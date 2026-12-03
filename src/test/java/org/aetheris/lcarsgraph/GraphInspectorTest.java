@@ -1,0 +1,321 @@
+/*
+ * Copyright (c) 2026 Clay Lambert <the.sovereign.systems.architect@gmail.com>
+ * All rights reserved.
+ *
+ * Author: Clay Lambert
+ *
+ * Licensed under the MIT License.
+ * If you use or modify this source, you must include this copyright notice
+ * and the MIT License permission notice in all copies or substantial portions
+ * of the software, including modifications.
+ */
+
+package org.aetheris.lcarsgraph;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Color;
+import java.awt.Graphics;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.List;
+
+import javax.swing.JFrame;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * A click on an intent in the inspector centers that intent.
+ * That click selects the intent.
+ * The selected node and that inspector line wear the electric blue stroke.
+ * The zoom stays. The closer picture stays.
+ * The frame sits off the screen and is disposed.
+ *
+ * @author clayl (2026-11-28)
+ */
+class GraphInspectorTest {
+
+    @Test
+    void aClickCentersTheNamedIntent() throws Exception {
+        GraphModel model = new GraphModel("inspector-click");
+        model.addIntent("near");
+        model.addIntent("far");
+        final GraphPane pane = new GraphPane(model);
+        final JFrame[] held = new JFrame[1];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    pane.forceLayout().seat("near", 0, 0);
+                    pane.forceLayout().seat("far", 5000, 4000);
+                    pane.picture().seatZoom(150);
+                    JFrame frame = new JFrame("f-339");
+                    frame.setLocation(-2400, -2400);
+                    frame.getContentPane().add(pane.canvasScroll());
+                    frame.setSize(900, 700);
+                    frame.setVisible(true);
+                    frame.validate();
+                    held[0] = frame;
+                    GraphInspector inspector = pane.inspector();
+                    List<String> names = inspector.names();
+                    int step = inspector.typePoints() + 6;
+                    int farY = 4 + names.indexOf("far") * step + 1;
+                    int nearY = 4 + names.indexOf("near") * step + 1;
+                    int missY = 4 + names.size() * step;
+                    assertEquals("far", inspector.intentAt(farY));
+                    assertEquals("near", inspector.intentAt(nearY));
+                    assertNull(inspector.intentAt(3));
+                    assertNull(inspector.intentAt(missY));
+                    press(inspector, farY);
+                    assertEquals("far", pane.selected());
+                    assertEquals(new Color(0x00D7FF), GraphInspector.selectInk());
+                    assertEquals(new Color(0x00D7FF), GraphPicture.selectInk());
+                    assertEquals(0x00D7FF, rowInk(inspector, "far"));
+                    assertEquals(150, pane.picture().zoomPercent());
+                    assertNull(pane.focusId());
+                    assertCentered(pane, "far");
+                    press(inspector, missY);
+                    assertEquals("far", pane.selected());
+                    assertEquals(0x00D7FF, rowInk(inspector, "far"));
+                    press(inspector, nearY);
+                    assertEquals("near", pane.selected());
+                    assertEquals(0x00D7FF, rowInk(inspector, "near"));
+                    assertTrue(rowInk(inspector, "far") != 0x00D7FF);
+                    assertEquals(150, pane.picture().zoomPercent());
+                    assertNull(pane.focusId());
+                    assertCentered(pane, "near");
+                }
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    if (held[0] != null) {
+                        held[0].setVisible(false);
+                        held[0].dispose();
+                    }
+                }
+            });
+        }
+    }
+
+    @Test
+    void aSelectedNodeWearsTheBlueStroke() throws Exception {
+        GraphModel model = new GraphModel("select-stroke");
+        model.addIntent("home");
+        final GraphPane pane = new GraphPane(model);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.forceLayout().seat("home", 0, 0);
+                pane.picture().seatZoom(100);
+                pane.select("home");
+                GraphPicture picture = pane.picture();
+                picture.setSize(640, 480);
+                BufferedImage image = new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB);
+                Graphics graphics = image.getGraphics();
+                picture.paint(graphics);
+                graphics.dispose();
+                int cx = picture.spotX("home");
+                int top = picture.spotY("home") - picture.height("home") / 2 - 3;
+                assertTrue(wearsBlue(image, cx, top), Integer.toHexString(image.getRGB(cx, top)));
+            }
+        });
+    }
+
+    /**
+     * A waiting count sits on a fixed row under the inspector.
+     * The row reads pending updates and the count.
+     * A zero count hides the row.
+     * Scrolling the list leaves the row at the bottom.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    @Test
+    void aPendingRowStaysUnderTheInspector() throws Exception {
+        GraphModel model = new GraphModel("pending-row");
+        for (int i = 0; i < 30; i++) {
+            model.addIntent("aim-" + i);
+        }
+        final GraphPane pane = new GraphPane(model);
+        final JFrame[] held = new JFrame[1];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    JFrame frame = new JFrame("f-371");
+                    frame.setLocation(-2400, -2400);
+                    frame.getContentPane().add(pane);
+                    frame.setSize(900, 500);
+                    frame.setVisible(true);
+                    frame.validate();
+                    held[0] = frame;
+                    pane.pendingUpdates(2);
+                    frame.validate();
+                    assertEquals("pending updates: 2", pane.pendingLine());
+                    assertTrue(pane.pendingRow().isVisible());
+                    JScrollPane scroll = pane.inspectorScroll();
+                    assertFalse(SwingUtilities.isDescendingFrom(pane.pendingRow(), scroll.getViewport()));
+                    assertSameParentFoot(pane);
+                    int rowY = pane.pendingRow().getY();
+                    scroll.getViewport().setViewPosition(new java.awt.Point(0, 80));
+                    frame.validate();
+                    assertEquals(rowY, pane.pendingRow().getY());
+                    assertEquals("pending updates: 2", pane.pendingLine());
+                    pane.pendingUpdates(0);
+                    frame.validate();
+                    assertNull(pane.pendingLine());
+                    assertFalse(pane.pendingRow().isVisible());
+                    assertEquals(pane.pendingRow().getParent().getHeight(), scroll.getHeight());
+                }
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    if (held[0] != null) {
+                        held[0].setVisible(false);
+                        held[0].dispose();
+                    }
+                }
+            });
+        }
+    }
+
+    private static void assertSameParentFoot(GraphPane pane) {
+        java.awt.Component row = pane.pendingRow();
+        java.awt.Component parent = row.getParent();
+        assertTrue(parent != null);
+        assertEquals(parent.getHeight(), row.getY() + row.getHeight());
+        JScrollPane scroll = pane.inspectorScroll();
+        assertTrue(scroll.getParent() == parent);
+        assertTrue(scroll.getY() + scroll.getHeight() <= row.getY());
+    }
+
+    /**
+     * A disabled intent name paints grey.
+     * The selected row still wears the electric blue stroke.
+     */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    @Test
+    void aDisabledIntentNameIsGrey() throws Exception {
+        GraphModel model = new GraphModel("inspector-grey");
+        model.addIntent("live");
+        model.addIntent("gone");
+        model.seatDisabled("gone", true);
+        final GraphPane pane = new GraphPane(model);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.select("gone");
+                GraphInspector inspector = pane.inspector();
+                inspector.seatType(20);
+                inspector.setSize(240, 120);
+                BufferedImage image = new BufferedImage(240, 120, BufferedImage.TYPE_INT_RGB);
+                Graphics graphics = image.getGraphics();
+                inspector.paint(graphics);
+                graphics.dispose();
+                assertEquals("gone", pane.selected());
+                assertTrue(brightInk(image, 8, 90, 10, 22), "live");
+                assertFalse(brightInk(image, 8, 90, 36, 48));
+                assertTrue(greyInk(image, 8, 90, 36, 48), "gone");
+                assertTrue(wearsBlue(image, 120, 30), Integer.toHexString(image.getRGB(120, 30)));
+            }
+        });
+    }
+
+    private static boolean brightInk(BufferedImage image, int x0, int x1, int y0, int y1) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int rgb = image.getRGB(x, y) & 0xFFFFFF;
+                int red = (rgb >> 16) & 0xFF;
+                int blue = rgb & 0xFF;
+                if (red > 180 && blue > 200) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean greyInk(BufferedImage image, int x0, int x1, int y0, int y1) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int rgb = image.getRGB(x, y) & 0xFFFFFF;
+                if (rgb == 0x2A1B42) {
+                    continue;
+                }
+                int red = (rgb >> 16) & 0xFF;
+                int green = (rgb >> 8) & 0xFF;
+                int blue = rgb & 0xFF;
+                int apart = Math.abs(red - green) + Math.abs(red - blue);
+                if (red > 0x30 && red < 0x90 && apart < 80) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int rowInk(GraphInspector inspector, String id) {
+        inspector.setSize(Math.max(220, inspector.getWidth()), Math.max(80, inspector.getHeight()));
+        BufferedImage image = new BufferedImage(
+                inspector.getWidth(), inspector.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics graphics = image.getGraphics();
+        inspector.paint(graphics);
+        graphics.dispose();
+        int step = inspector.typePoints() + 6;
+        int index = inspector.names().indexOf(id);
+        int y = 4 + index * step;
+        int x = inspector.getWidth() / 2;
+        return image.getRGB(x, y) & 0xFFFFFF;
+    }
+
+    private static boolean wearsBlue(BufferedImage image, int x, int y) {
+        for (int dy = -2; dy <= 2; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                int px = x + dx;
+                int py = y + dy;
+                if (px < 0 || py < 0 || px >= image.getWidth() || py >= image.getHeight()) {
+                    continue;
+                }
+                int rgb = image.getRGB(px, py) & 0xFFFFFF;
+                int red = (rgb >> 16) & 0xFF;
+                int green = (rgb >> 8) & 0xFF;
+                int blue = rgb & 0xFF;
+                if (red < 40 && green > 80 && blue > green && green > red + 60) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void press(GraphInspector inspector, int y) {
+        inspector.dispatchEvent(new MouseEvent(
+                inspector,
+                MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(),
+                0,
+                12,
+                y,
+                1,
+                false,
+                MouseEvent.BUTTON1));
+    }
+
+    private static void assertCentered(GraphPane pane, String id) {
+        JViewport port = (JViewport) pane.picture().getParent();
+        assertTrue(port.getWidth() > 1 && port.getHeight() > 1);
+        int zoom = pane.picture().zoomPercent();
+        int zx = pane.picture().spotX(id) * zoom / 100;
+        int zy = pane.picture().spotY(id) * zoom / 100;
+        assertEquals(port.getWidth() / 2, zx - port.getViewPosition().x);
+        assertEquals(port.getHeight() / 2, zy - port.getViewPosition().y);
+    }
+}

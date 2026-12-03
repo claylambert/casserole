@@ -30,4 +30,46 @@ public interface GraphDoor {
      * @throws Exception The exception is a door that does not send.
      */
     String ask(String brief) throws Exception;
+
+    /**
+     * The method returns the thought that arrived with the last ask.
+     * A door that keeps no thought returns an empty string.
+     * The driver reads this after {@link #ask} returns, on that same thread.
+     *
+     * @return The return value is that thought. It may be empty.
+     */
+    // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
+    default String thought() {
+        return "";
+    }
+
+    /**
+     * The method cuts the ask already in flight.
+     * A door that keeps no call returns.
+     * The desk does not wait for the cut.
+     */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
+    default void halt() {
+    }
+
+    /**
+     * The method selects the preamble for the walk that is about to start.
+     * On sends the fast preamble. Off sends the deep preamble.
+     * The situation ask stays the same. A door that keeps no session returns.
+     *
+     * @param on The flag is true when the fast preamble is sent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+    default void fast(boolean on) {
+    }
+
+    /**
+     * The method opens a new DSL session.
+     * The next ask sends the preamble. A later ask in that session sends the brief alone.
+     * A door that keeps no session returns.
+     */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    default void begin() {
+    }
 }

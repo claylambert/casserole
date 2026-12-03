@@ -16,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.casserole.llm.GrokCallOptions;
+import org.casserole.llm.LlamaCppCallOptions;
+import org.casserole.pool.PoolChatServer;
 
 /**
  * The seat is one user's graph model and the options chosen with it.
@@ -43,6 +45,10 @@ final class GraphModelSeat {
     private double llamaTemperature;
     private boolean llamaMaxPresent;
     private int llamaMaxTokens;
+    private boolean fast = true;
+    private boolean fastHeld;
+    private boolean dividerHeld;
+    private int divider = -1;
 
     /**
      * The method reads one yaml value.
@@ -102,6 +108,17 @@ final class GraphModelSeat {
                 seat.llamaMaxTokens = ((Number) row.get("llama_max_tokens")).intValue();
             }
         }
+        if (row.containsKey("graph_fast") && row.get("graph_fast") != null) {
+            seat.fastHeld = true;
+            seat.fast = flag(row.get("graph_fast"));
+        }
+        if (row.get("graph_divider") instanceof Number) {
+            int share = ((Number) row.get("graph_divider")).intValue();
+            if (share >= 0 && share <= 1000) {
+                seat.dividerHeld = true;
+                seat.divider = share;
+            }
+        }
         return seat;
     }
 
@@ -118,7 +135,18 @@ final class GraphModelSeat {
             return null;
         }
         if (!kept) {
-            return engine.trim();
+            if (!fastHeld && !dividerHeld) {
+                return engine.trim();
+            }
+            LinkedHashMap<String, Object> light = new LinkedHashMap<String, Object>();
+            light.put("engine", engine.trim());
+            if (fastHeld) {
+                light.put("graph_fast", Boolean.valueOf(fast));
+            }
+            if (dividerHeld) {
+                light.put("graph_divider", Integer.valueOf(divider));
+            }
+            return light;
         }
         LinkedHashMap<String, Object> row = new LinkedHashMap<String, Object>();
         row.put("engine", engine.trim());
@@ -137,6 +165,12 @@ final class GraphModelSeat {
         }
         if (llamaMaxPresent) {
             row.put("llama_max_tokens", Integer.valueOf(llamaMaxTokens));
+        }
+        if (fastHeld) {
+            row.put("graph_fast", Boolean.valueOf(fast));
+        }
+        if (dividerHeld) {
+            row.put("graph_divider", Integer.valueOf(divider));
         }
         return row;
     }
@@ -167,6 +201,44 @@ final class GraphModelSeat {
      */
     void engine(String word) {
         engine = word == null ? "" : word.trim();
+    }
+
+    /**
+     * The method stores an engine word when the seat has none.
+     * A seat that already has an engine keeps that word.
+     * An empty word leaves the engine empty.
+     * A kept seat with an empty engine is omitted from the think file.
+     *
+     * @param word The word is the engine. A null word leaves the engine empty.
+     */
+    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
+    void arm(String word) {
+        if (engine != null && engine.trim().length() > 0) {
+            return;
+        }
+        if (word == null || word.trim().length() == 0) {
+            return;
+        }
+        engine = word.trim();
+    }
+
+    /**
+     * The method stores the thinking flags and marks the options kept.
+     * The engine word stays as it is.
+     * A later open reads these flags from the kept seat.
+     *
+     * @param pool The flag is the pool thinking checkbox.
+     * @param ollama The flag is the Ollama thinking checkbox.
+     * @param level The level is the Ollama effort text.
+     * @param grok The flag is the Grok thinking checkbox.
+     */
+    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
+    void absorbThink(boolean pool, boolean ollama, String level, boolean grok) {
+        poolOn = pool;
+        ollamaOn = ollama;
+        ollamaLevel = level == null ? "" : level.trim();
+        grokOn = grok;
+        kept = true;
     }
 
     /**
@@ -213,8 +285,101 @@ final class GraphModelSeat {
      * @param on The flag is the pool thinking checkbox.
      */
     void keepPool(boolean on) {
+        keepPool(on, effort);
+    }
+
+    /**
+     * The method stores the pool thinking flag and the pool effort.
+     * A word outside the four levels is stored as {@code high}.
+     *
+     * @param on The flag is the pool thinking checkbox.
+     * @param level The level is the effort word.
+     */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
+    void keepPool(boolean on, String level) {
         poolOn = on;
+        String legal = PoolChatServer.poolLevel(level);
+        effort = legal.length() == 0 ? "high" : legal;
         kept = true;
+    }
+
+    /**
+     * The method stores the Fast flag.
+     * The kept options stay as they are.
+     * A word seat stays a word until this flag is stored.
+     *
+     * @param on The flag is true when the light brief is sent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    void keepFast(boolean on) {
+        fast = on;
+        fastHeld = true;
+    }
+
+    /**
+     * The method reports the Fast flag.
+     * A seat that has not stored the flag is on.
+     * A null value is not stored.
+     * A stored flag wins.
+     *
+     * @return The return value is true when the light brief is sent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-344.001.md FINESSE:f-344
+    boolean fast() {
+        return fast;
+    }
+
+    /**
+     * The method reports whether the Fast flag was stored.
+     *
+     * @return The return value is true when the operator stored the flag.
+     */
+    boolean fastHeld() {
+        return fastHeld;
+    }
+
+    /**
+     * The method stores the inspector divider share.
+     * The kept options stay as they are.
+     * A word seat stays a word until this share is stored.
+     * A share below 0 stores 0.
+     * A share above 1000 stores 1000.
+     *
+     * @param perMille The share is per mille of the span beside the divider.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    void keepDivider(int perMille) {
+        int stored = perMille;
+        if (stored < 0) {
+            stored = 0;
+        }
+        if (stored > 1000) {
+            stored = 1000;
+        }
+        divider = stored;
+        dividerHeld = true;
+    }
+
+    /**
+     * The method returns the stored divider share.
+     * A seat that has not stored a share returns -1.
+     *
+     * @return The return value is from 0 through 1000, or -1.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    int divider() {
+        return dividerHeld ? divider : -1;
+    }
+
+    /**
+     * The method reports whether the divider share was stored.
+     *
+     * @return The return value is true when the operator stored the share.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    boolean dividerHeld() {
+        return dividerHeld;
     }
 
     /**
@@ -234,17 +399,30 @@ final class GraphModelSeat {
     }
 
     /**
-     * The method builds the DSL call options for a kept Grok engine.
+     * The method builds the DSL call options for a kept engine.
+     * A pool engine returns the effort word only.
+     * A Grok engine returns the stored Grok options.
      * Any other engine returns null.
      * A seat that has not kept options returns null.
-     * Thinking on forces the stream on.
-     * A stored stream also turns the stream on.
+     * Thinking on forces the stream on for a Grok engine.
+     * A stored stream also turns the stream on for a Grok engine.
      *
      * @param thinking The flag is true when the thinking ear is open.
      * @return The return value is the call options, or null.
      */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     GrokCallOptions callOptions(boolean thinking) {
-        if (!kept || !"grok".equals(AetherisStage2.providerId(engine))) {
+        if (!kept) {
+            return null;
+        }
+        if ("pool".equals(AetherisStage2.providerId(engine))) {
+            GrokCallOptions options = new GrokCallOptions();
+            String level = PoolChatServer.poolLevel(effort);
+            options.reasoningEffort = level.length() == 0 ? "high" : level;
+            options.sendReasoningEffort = true;
+            return options;
+        }
+        if (!"grok".equals(AetherisStage2.providerId(engine))) {
             return null;
         }
         GrokCallOptions options = new GrokCallOptions();
@@ -253,6 +431,28 @@ final class GraphModelSeat {
         options.temperature = temperature;
         options.maxCompletionTokens = maxTokens < 1 ? 4000 : maxTokens;
         options.thinkStream = thinking || stream;
+        return options;
+    }
+
+    /**
+     * The method builds the llama call options for a stored temperature or cap.
+     * A seat with neither flag returns null.
+     * A Grok cap is not copied.
+     *
+     * @return The return value is the llama options, or null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    LlamaCppCallOptions llamaOptions() {
+        if (!llamaTemperaturePresent && !llamaMaxPresent) {
+            return null;
+        }
+        LlamaCppCallOptions options = new LlamaCppCallOptions();
+        if (llamaTemperaturePresent) {
+            options.temperature = Double.valueOf(llamaTemperature);
+        }
+        if (llamaMaxPresent) {
+            options.maxTokens = Integer.valueOf(llamaMaxTokens);
+        }
         return options;
     }
 

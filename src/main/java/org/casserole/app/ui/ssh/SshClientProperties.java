@@ -96,6 +96,8 @@ public class SshClientProperties {
     public static final String UI_CONNECTION_USERNAME = "ui.connection.username";
     public static final String UI_CONNECTION_PASSWORD = "ui.connection.password";
     public static final String UI_CONNECTION_REMEMBER_PASSWORD = "ui.connection.rememberPassword";
+    /** // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338 */
+    public static final String UI_GRAPH_ENABLED = "ui.graph.enabled";
     public static final String UI_CONNECTION_MODE = "ui.connection.mode";
     public static final String UI_CONNECTION_IDLE_TIMEOUT_MS = "ui.connection.idle-timeout-ms";
 
@@ -527,6 +529,29 @@ public class SshClientProperties {
         if (!remember) {
             properties.remove(UI_CONNECTION_PASSWORD);
         }
+    }
+
+    /**
+     * The method reports whether the graph tab is open.
+     * A missing key returns false.
+     * Off keeps the graph tab grey and does not load the graph.
+     *
+     * @return The return value is the stored Enable Graph flag.
+     */
+    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+    public boolean isGraphEnabled() {
+        return getBoolean(UI_GRAPH_ENABLED, false);
+    }
+
+    /**
+     * The method stores the Enable Graph flag.
+     * The flag is not a model option.
+     *
+     * @param enabled The flag is true when the graph tab is open.
+     */
+    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+    public void setGraphEnabled(boolean enabled) {
+        setString(UI_GRAPH_ENABLED, Boolean.toString(enabled));
     }
 
     /**

@@ -12,7 +12,7 @@ The map of the whole spine is [the spine map](../../../../README.md).
 
 ## The graph keeps the aims
 
-The graph model keeps the aims for one canvas. A conversation map is not a kept map. A real aim stays. Opening the graph leaves a model that already holds a real aim. The graph keeps its model. No defined model returns pool. The graph model keeps its options. A kept seat stores the options with the engine. A Grok seat drives the call.
+The graph model keeps the aims for one canvas. A conversation map is not a kept map. A real aim stays. Opening the graph leaves a model that already holds a real aim. The graph keeps its model. No defined model returns pool. The graph model keeps its options. A kept seat stores the options with the engine. An empty engine still stores the options under that user. A Thinking check stays with that user. A later open shows that check. A Grok seat drives the call.
 **semantic-key:** PK-1472
 
 ## The three layouts stay
@@ -22,12 +22,12 @@ The graph keeps a layered layout, a force-directed layout, and a radial layout. 
 
 ## The graph tab is its own pane
 
-The graph tab is its own pane. The pane is distinct from the SSH client and loose from the canvas. Each login has its own graph. The five acts sit on the force page. A click selects the node they use. The master font sets the buttons, the node letters, the mark, and the inspector. The graph tab reads the size the other tabs already store. The graph bar matches the canvas bar. The graph bar folds in two rows. A graph button wears a round corner. The corner arc is twelve pixels. The text keeps four pixels of pad. The row keeps four pixels around each button. A graph button wears its bar color. A bar fill keeps its hue. Saturation and brightness of a bar fill are four fifths. The bar ground keeps its hue. Saturation and brightness of a bar ground are four fifths. An intent node wears a thick hollow ring. A meat word wears a solid stone. A meat word wears the parent color. A join wears #FFC14D. The canvas scrolls past the viewport. A node drag grows the field. A pan leaves the seats. A node drag keeps the pointer and the drop. The drop keeps the grown canvas. The graph inspector drags, snaps, and scrolls. The picture thread measures. The event thread paints. A paint chooses each color once. The event thread stays free.
+The graph tab is its own pane. The pane is distinct from the SSH client and loose from the canvas. Each login has its own graph. The five acts sit on the force page. A click selects the node they use. The master font sets the buttons, the node letters, the mark, and the inspector. The graph tab reads the size the other tabs already store. The graph bar matches the canvas bar. The graph bar folds in two rows. A graph button wears a round corner. The corner arc is twelve pixels. The text keeps four pixels of pad. The row keeps four pixels around each button. BB1 keeps four more pixels above the buttons. BB2 keeps four more pixels below the buttons. A graph button wears its bar color. A bar fill keeps its hue. Saturation and brightness of a bar fill are four fifths. The bar ground keeps its hue. Saturation and brightness of a bar ground are four fifths. The bar ground is darkened once more. Saturation and brightness of that ground are four fifths again. An intent node wears a thick hollow ring. A meat word wears a solid stone. A meat word wears the parent color. A join wears #FFC14D. The canvas scrolls past the viewport. A node drag grows the field. A pan leaves the seats. A node drag keeps the pointer and the drop. The drop keeps the grown canvas. Reset Layout keeps that canvas. The graph inspector drags, snaps, and scrolls. The picture thread measures. The event thread paints. A paint chooses each color once. The event thread stays free. A click on an intent in the inspector centers that intent. The zoom stays. The closer picture stays. A selected node wears the electric blue stroke #00D7FF in the same manner as the orange active stroke. The inspector line for that intent wears the same stroke.
 **semantic-key:** PK-1474
 
 ## One canvas owns one graph
 
-The graph rows live in the H2 file the shell already stores. One canvas owns one graph. Reload clears the held graph for that canvas and reads the conversation again. Pins, rejects, and feed rows for that canvas go with the clear. A graph on another canvas stays. An empty conversation clears the graph and does not ask. Clear Turns zeros the graph.
+The graph rows live in the H2 file the shell already stores. One canvas owns one graph. Reload clears the held graph for that canvas and reads the conversation again. Pins, rejects, and feed rows for that canvas go with the clear. A graph on another canvas stays. An empty conversation clears the graph and does not ask. Clear Turns zeros the graph. Delete disables each intent anchored to the removed card. The intent greys. A surviving card does not keep it enabled. The ask does not run.
 **semantic-key:** PK-1475
 
 ## A changed mark speaks once
@@ -37,10 +37,175 @@ The model speaks once for each card whose graph mark changed.
 
 ## An empty graph reads the canvas
 
-An empty graph on start reads the associated canvas conversation. A graph that already holds rows stays those rows. The read walks one turn at a time. The picture paints before the next ask. A saved graph returns in one pour. A reload walks the same way. The model lane keeps the reasoning text. The event thread paints a coarse update. A paint that is already waiting is not posted again. The graph load leaves the event thread. The ask stays on the model thread. The graph Stop stops the live load. The graph door keeps one contract. The pool word opens the pool door.
+An empty graph on start reads the associated canvas conversation. A graph that already holds rows stays those rows. The read walks one turn at a time. A message that misses the block lands the thought when that thought passes. The picture paints before the next ask. A saved graph returns in one pour. A reload walks the same way. The model lane keeps the reasoning text. The event thread paints a coarse update. A paint that is already waiting is not posted again. The graph load leaves the event thread. The ask stays on the model thread. The graph Stop cuts the ask in flight. The walk returns. A later load still asks. The graph door keeps one contract. The pool word opens the pool door. Fast on uses the light ask. Off keeps the deep ask. Enable Graph stays off until the operator turns it on. The graph tab stays grey while it is off. A saved graph still returns when Enable Graph is on. Load is the only ask. Enable Graph off does not ask. Seating the graph tab does not ask. A sealed turn on an enabled graph folds the newest turn into a graph that already holds an aim. The fold asks once with opening turn. An empty graph still waits for Load. An unstored Fast flag reads on. A null Fast flag reads on. A stored flag stays that user's choice. A light carry is the card that holds the aim. Exclude seats E on each carried card. A birth is one born line. A cell that adds nothing cites the turn. The aim list leaves meat words off the wire. A walk paints each landed turn. A node moves when the correct place changed. A node that still fits stays.
 **semantic-key:** PK-1477
 
 ## An aim is one, two, or three words
 
-An aim is one, two, or three words. Those words are a conjugated context. A conversation map is not a kept map. A graph that holds a real aim stays. Meat words are not capped. Relations join aims. A shared word relates the aims. RELOAD is the control on the main graph bar. The rendering spinner shows while the driver is asking. The word stays rendering. The rendering spinner sits on the east. The mark stays beside it. The spinner keeps one line. The spinner goes wide on one line. Each spinner stays on its own seat. A thinking pane sits on the south of the graph when thinking is on for the model that drives the graph. The pane belongs to that model. A closed pane opens while the driver is asking.
+An aim is one, two, or three words. Those words are a conjugated context. A conversation map is not a kept map. A graph that holds a real aim stays. Meat words are not capped. Relations join aims. A shared word relates the aims. RELOAD is the control on the main graph bar. The rendering spinner shows while the driver is asking. The word stays rendering. The rendering spinner sits on the east. The mark stays beside it. The spinner keeps one line. The spinner goes wide on one line. Each spinner stays on its own seat. A thinking pane sits on the south of the graph when thinking is on for the model that drives the graph. The pane belongs to that model. A closed pane opens while the driver is asking. The control reads Load. A reasoning chunk names the login that owns the walk. That login's graph pane wears the strip.
 **semantic-key:** PK-1478
+
+## A DSL ask writes the request and the reply
+
+A DSL ask writes the request and the reply. The file is logs/dsl.log under the working directory. Each fence names the user.
+**semantic-key:** PK-1479
+
+## The preamble is the session grammar
+
+The preamble is the session grammar. One session receives it once. Later asks carry the cell and the graph. The DSL seat is not the shell seat.
+**semantic-key:** PK-1480
+
+## Deep keeps its own preamble
+
+Deep keeps its own preamble. One deep session receives it once. The walk is the same walk.
+**semantic-key:** PK-1481
+
+## EVERYTHING leaves the closer picture
+
+EVERYTHING leaves the closer picture. FORCE opens the force layout. The zoom field follows the closer picture.
+**semantic-key:** PK-1482
+
+## An unsaved Grok seat sends high
+
+An unsaved Grok seat sends high. The completion cap is the factory cap. A saved seat keeps its stored options.
+**semantic-key:** PK-1483
+
+## The Graph tab names its model
+
+The Graph tab names its model. A model change updates the line. The SSH tab keeps the pane model.
+**semantic-key:** PK-1484
+
+## A sealed turn is read against the context window
+
+A sealed turn is read against the context window. One aim may sit with another. Opening turn keeps one ask. The window lists each carried turn, then the sealed turn.
+**semantic-key:** PK-1485
+
+## A bare meat node keeps seventy-nine percent
+
+A bare meat node keeps seventy-nine percent. An intent ring stays its size.
+**semantic-key:** PK-1486
+
+## A spent palette returns to its first color
+
+A spent palette returns to its first color. A later node takes the next color.
+**semantic-key:** PK-1487
+
+## An empty canvas walks its first sealed turn
+
+An empty canvas walks its first sealed turn. The seat belongs to the login whose vault is open.
+**semantic-key:** PK-1488
+
+## A double-click isolates the intent
+
+A double-click isolates the intent. The zoom stays where the user set it.
+**semantic-key:** PK-1489
+
+## A live mood seats its words as intents
+
+A live mood seats its words as intents. The switch excludes those words.
+**semantic-key:** PK-1490
+
+## A ctrl-click seats another node in the group selection
+
+A ctrl-click seats another node in the group selection. Merge joins the selected meat words.
+**semantic-key:** PK-1491
+
+## A shared referent wears a diamond
+
+A shared referent wears a diamond. A focused intent draws its referent mates on a dotted edge.
+**semantic-key:** PK-1492
+
+## A promoted intent opens on itself
+
+A promoted intent opens on itself. A double-click on a promoted intent shows that intent.
+**semantic-key:** PK-1493
+
+## A rejected intent wears an orange slash
+
+A rejected intent wears an orange slash. The slash stays full while the ring stays quiet.
+**semantic-key:** PK-1494
+
+## A promoted intent stays linked to its parent
+
+A promoted intent stays linked to its parent. The focused view keeps the parent.
+**semantic-key:** PK-1496
+
+## The graph divider keeps its share
+
+The graph divider keeps its share. The next start uses that user's share.
+**semantic-key:** PK-1497
+
+## An unrejected intent keeps its color
+
+An unrejected intent keeps its color. The quiet fade leaves with the slash.
+**semantic-key:** PK-1498
+
+## A pinned intent wears a solid disk
+
+A pinned intent wears a solid disk. A second click on that intent lifts the pin.
+**semantic-key:** PK-1499
+
+## A cleared canvas walks opening fresh
+
+A cleared canvas walks opening fresh. A quiet mood seed stays and the old aim does not come back.
+**semantic-key:** PK-1500
+
+## A waiting turn shows under the inspector
+
+A waiting turn shows under the inspector. A zero count hides that row.
+**semantic-key:** PK-1501
+
+## A focused view keeps its own layout
+
+A focused view keeps its own layout. The opening ring stays until that choice.
+**semantic-key:** PK-1502
+
+## A layout click centers the cluster
+
+A layout click centers the cluster. The main view follows that cluster.
+**semantic-key:** PK-1503
+
+## A joined intent becomes a meat word
+
+A joined intent becomes a meat word. An unjoined intent stays an intent.
+**semantic-key:** PK-1504
+
+## A demoted intent keeps its edges
+
+A demoted intent keeps its edges. A later promote restores those edges.
+**semantic-key:** PK-1505
+
+## A blocked act shows a yellow reason
+
+A blocked act shows a yellow reason. A clear act hides that line.
+**semantic-key:** PK-1506
+
+## A user pull-down switches the graph
+
+A user pull-down switches the graph. The same name focuses that vault.
+**semantic-key:** PK-1507
+
+## The user pull-down sits under the intent label
+
+The user pull-down sits under the intent label. It shows only while the second bar is open.
+**semantic-key:** PK-1509
+
+## A load counts the turns that still remain
+
+A load counts the turns that still remain. The last turn hides that row.
+**semantic-key:** PK-1510
+
+## A later turn keeps the window once
+
+A later turn keeps the window once. Earlier rounds keep the turn label.
+**semantic-key:** PK-1512
+
+## A llama seat asks the llama server
+
+A llama seat asks the llama server. A grok word stays on the Grok door.
+**semantic-key:** PK-1513
+
+## An ollama seat asks the ollama server
+
+An ollama seat asks the ollama server. A pool word stays on the pool door.
+**semantic-key:** PK-1514

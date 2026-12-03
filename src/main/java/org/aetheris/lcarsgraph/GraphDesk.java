@@ -34,9 +34,12 @@ import javax.swing.SwingUtilities;
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 // @aa-sdd L40 aetheris-plan-f-308.001.md FINESSE:f-308
 // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
-public final class GraphDesk {
+// @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 
     private static final Map<String, GraphPane> PANES = new LinkedHashMap<>();
+    private static final List<String> USERS_KNOWN = new ArrayList<String>();
+    private static String usersSelected = "";
     private static final Map<String, Seat> SEATS = new LinkedHashMap<>();
     private static final Map<String, Boolean> PASSING = new LinkedHashMap<>();
     private static final Map<String, Lanes> LANES = new LinkedHashMap<>();
@@ -120,6 +123,10 @@ public final class GraphDesk {
      * The event thread enqueues the load and returns.
      * A null connection releases the hold and does not borrow.
      * The shelf stays keyed by username.
+     * A different canvas takes the connection this call brought.
+     * The same canvas keeps an open connection it already holds.
+     * A connection another login still holds is not closed.
+     * An empty model on that canvas is born for the first sealed turn.
      *
      * @param username The login that owns the graph.
      * @param connection The connection the vault already opened.
@@ -151,19 +158,27 @@ public final class GraphDesk {
         boolean changed = true;
         if (prior != null) {
             changed = !canvasId.equals(prior.canvasId) || prior.connection == null;
-            if (prior.connection != null && prior.connection != connection && open(prior.connection)) {
+            // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+            if (!changed && prior.connection != null && prior.connection != connection && open(prior.connection)) {
                 closeQuiet(connection);
                 held = prior.connection;
-            } else if (prior.connection != null && prior.connection != connection) {
+            } else if (prior.connection != null && prior.connection != connection
+                    && !heldByOther(username, prior.connection)) {
                 closeQuiet(prior.connection);
             }
         }
-        SEATS.put(username, new Seat(held, canvasId));
+        GraphPane pane = PANES.get(username);
+        boolean inline = changed && pane != null && pane.model() != null
+                && !EventQueue.isDispatchThread() && !"vault".equals(LANE.get());
         Lanes lanes = lanes(username);
         synchronized (lanes) {
             lanes.seatPending = false;
+            if (inline) {
+                // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+                lanes.loading = true;
+            }
+            SEATS.put(username, new Seat(held, canvasId));
         }
-        GraphPane pane = PANES.get(username);
         if (!changed || pane == null || pane.model() == null) {
             submit(lanes.model, "model", new Runnable() {
                 @Override
@@ -173,14 +188,35 @@ public final class GraphDesk {
             });
             return;
         }
-        if (!EventQueue.isDispatchThread() && !"vault".equals(LANE.get())) {
+        if (inline) {
+            boolean loaded = false;
             try {
                 new GraphStore(held).load(pane.model(), canvasId);
+                loaded = true;
             } catch (SQLException ex) {
                 // the pane keeps the shelf until a later load
             }
+            if (loaded) {
+                // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+                if (stillFresh(username, canvasId)) {
+                    pane.model().vacant();
+                }
+                // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+                seatLaneMood(username, pane.model());
+                // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+                noteEmpty(username, canvasId, pane);
+            }
             pane.recallCanvas();
             pane.repaint();
+            submit(lanes.model, "model", new Runnable() {
+                @Override
+                public void run() {
+                    synchronized (lanes) {
+                        lanes.loading = false;
+                    }
+                    flushWalk(username);
+                }
+            });
             return;
         }
         final Connection reading = held;
@@ -252,7 +288,7 @@ public final class GraphDesk {
                 Integer.toString(pane.layoutY(id))
             });
         }
-        final String layout = pane.layoutName();
+        final String layout = pane.openLayout();
         pane.holdSeats(layout, rows);
         if (EventQueue.isDispatchThread() || "picture".equals(LANE.get())) {
             final String username = usernameOf(pane);
@@ -276,15 +312,15 @@ public final class GraphDesk {
     static List<String[]> seats(GraphPane pane) {
         List<String[]> empty = new ArrayList<String[]>();
         if (pane != null && "picture".equals(LANE.get())) {
-            return pane.heldSeats(pane.layoutName());
+            return pane.heldSeats(pane.openLayout());
         }
         Seat seat = seatOf(pane);
         if (seat == null) {
             return empty;
         }
         try {
-            List<String[]> rows = new GraphStore(seat.connection).readSeats(seat.canvasId, pane.layoutName());
-            pane.holdSeats(pane.layoutName(), rows);
+            List<String[]> rows = new GraphStore(seat.connection).readSeats(seat.canvasId, pane.openLayout());
+            pane.holdSeats(pane.openLayout(), rows);
             return rows;
         } catch (SQLException ex) {
             return empty;
@@ -338,6 +374,70 @@ public final class GraphDesk {
     }
 
     /**
+     * The method returns the pane this login already keeps.
+     * A missing login returns nothing.
+     * An empty login returns nothing.
+     * A login that has no pane returns nothing.
+     * The call does not mint a pane.
+     *
+     * @param username The login that owns the graph.
+     * @return The pane, or null when that login has none.
+     */
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
+    public static GraphPane held(String username) {
+        if (username == null || username.isEmpty()) {
+            return null;
+        }
+        return PANES.get(username);
+    }
+
+    /**
+     * The method fills every held graph with the connected users.
+     * A later pane keeps that same list.
+     * A null name is skipped.
+     * An empty name is skipped.
+     * A repeated name is kept once.
+     * A null selection clears every pull-down.
+     * An empty selection clears every pull-down.
+     * A call off the event thread waits for that thread.
+     * A call on the event thread fills in line.
+     *
+     * @param names The names are the connected users.
+     * @param selected The selected name is the focused user.
+     */
+    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+    public static void showUsers(List<String> names, String selected) {
+        final List<String> copy = new ArrayList<String>();
+        if (names != null) {
+            for (int i = 0; i < names.size(); i++) {
+                String name = names.get(i);
+                if (name == null || name.isEmpty() || copy.contains(name)) {
+                    continue;
+                }
+                copy.add(name);
+            }
+        }
+        final String chosen = selected == null ? "" : selected;
+        Runnable job = new Runnable() {
+            @Override
+            public void run() {
+                USERS_KNOWN.clear();
+                USERS_KNOWN.addAll(copy);
+                usersSelected = chosen;
+                List<GraphPane> held = new ArrayList<GraphPane>(PANES.values());
+                for (int i = 0; i < held.size(); i++) {
+                    held.get(i).applyUsers(new ArrayList<String>(USERS_KNOWN), usersSelected);
+                }
+            }
+        };
+        if (EventQueue.isDispatchThread()) {
+            job.run();
+            return;
+        }
+        SwingUtilities.invokeLater(job);
+    }
+
+    /**
      * The method returns the pane for one username.
      * The same username returns the same pane.
      * A null or empty username returns nothing and stores nothing.
@@ -357,6 +457,8 @@ public final class GraphDesk {
         GraphModel model = new GraphModel(conversation);
         GraphPane created = new GraphPane(model);
         PANES.put(username, created);
+        // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+        created.applyUsers(new ArrayList<String>(USERS_KNOWN), usersSelected);
         Seat seat = SEATS.get(username);
         if (seat != null && seat.connection != null && seat.canvasId != null) {
             if (EventQueue.isDispatchThread()) {
@@ -376,12 +478,38 @@ public final class GraphDesk {
                     }
                 });
             } else {
+                final Lanes lanes = lanes(username);
+                synchronized (lanes) {
+                    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+                    lanes.loading = true;
+                }
+                boolean loaded = false;
                 try {
                     new GraphStore(seat.connection).load(model, seat.canvasId);
+                    loaded = true;
                 } catch (SQLException ex) {
                     // the pane is still the login's pane
                 }
+                if (loaded) {
+                    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+                    if (stillFresh(username, seat.canvasId)) {
+                        model.vacant();
+                    }
+                    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+                    seatLaneMood(username, model);
+                    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+                    noteEmpty(username, seat.canvasId, created);
+                }
                 created.recallCanvas();
+                submit(lanes.model, "model", new Runnable() {
+                    @Override
+                    public void run() {
+                        synchronized (lanes) {
+                            lanes.loading = false;
+                        }
+                        flushWalk(username);
+                    }
+                });
             }
         }
         return created;
@@ -430,7 +558,7 @@ public final class GraphDesk {
         synchronized (lanes) {
             token = lanes.haltToken;
         }
-        pass(username, turns, door, false, token, false);
+        pass(username, turns, door, false, token, false, false);
     }
 
     /**
@@ -480,7 +608,7 @@ public final class GraphDesk {
         synchronized (lanes) {
             token = lanes.haltToken;
         }
-        pass(username, turns, door, true, token, false);
+        pass(username, turns, door, true, token, false, false);
     }
 
     /**
@@ -488,6 +616,7 @@ public final class GraphDesk {
      * The model for that canvas is vacated. The vault rows for that canvas go.
      * A walk already in flight finishes its current ask and does not paint over the zero.
      * The next sealed turn on that canvas is opening fresh. Each later sealed turn is opening turn.
+     * A read while that zero is still fresh does not pour the deleted aims.
      * A null fallback is closed only when the seat has no connection of its own.
      *
      * @param username The login that owns the graph.
@@ -508,12 +637,22 @@ public final class GraphDesk {
             lanes.armedDoor = null;
             lanes.armedForce = false;
             lanes.armedGrow = false;
+            lanes.armedFold = false;
+            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+            lanes.armedCards = new ArrayList<String>();
+            lanes.walkingCards = new ArrayList<String>();
+            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+            lanes.loadLeft = 0;
             lanes.born = true;
             lanes.bornCanvas = canvasId;
+            // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+            lanes.fresh = true;
             lanes.epoch = lanes.epoch + 1;
             token = lanes.haltToken;
             epoch = lanes.epoch;
         }
+        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+        showPending(username, 0);
         submit(lanes.model, "model", new Runnable() {
             @Override
             public void run() {
@@ -558,7 +697,7 @@ public final class GraphDesk {
                     submit(lanes.picture, "picture", new Runnable() {
                         @Override
                         public void run() {
-                            paintPicture(username, canvasId, epoch, new GraphModel("picture"));
+                            paintPicture(username, canvasId, epoch, new GraphModel("picture"), true);
                         }
                     });
                 }
@@ -618,6 +757,8 @@ public final class GraphDesk {
                 }
                 token = lanes.haltToken;
             }
+            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+            noteWait(username, copy);
             submit(lanes.model, "model", new Runnable() {
                 @Override
                 public void run() {
@@ -657,36 +798,304 @@ public final class GraphDesk {
                     lanes.armedDoor = door;
                     lanes.armedForce = false;
                     lanes.armedGrow = true;
+                    lanes.armedFold = false;
                     lanes.armedToken = token;
                 }
                 return;
             }
         }
-        pass(username, copy, door, false, token, true);
+        pass(username, copy, door, false, token, true, false);
+    }
+
+    /**
+     * The method seats the mood line on this login's graph.
+     * The footer switch gates the directives.
+     * A login that has no pane yet keeps the line until the pane is seated.
+     * The aims are seated on the model thread.
+     * The picture places a new aim and paints after that seat.
+     *
+     * @param username The login that owns the graph.
+     * @param on The flag is true when the footer switch is on.
+     * @param line The saved mood line.
+     */
+    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+    public static void hearMood(String username, boolean on, String line) {
+        if (username == null || username.isEmpty()) {
+            return;
+        }
+        final Lanes lanes = lanes(username);
+        final boolean live = on && line != null && line.trim().length() > 0;
+        final String kept = line == null ? "" : line;
+        synchronized (lanes) {
+            lanes.moodOn = live;
+            lanes.moodLine = kept;
+        }
+        final GraphPane pane = PANES.get(username);
+        if (pane == null || pane.model() == null) {
+            return;
+        }
+        submit(lanes.model, "model", new Runnable() {
+            @Override
+            public void run() {
+                seatLaneMood(username, pane.model());
+                written(pane.model());
+                submit(lanes.picture, "picture", new Runnable() {
+                    @Override
+                    public void run() {
+                        GraphPane showing = PANES.get(username);
+                        if (showing == null || showing.model() == null) {
+                            return;
+                        }
+                        showing.landPicture(showing.model());
+                        showing.picture().measure(showing.model());
+                        SwingUtilities.invokeLater(new Runnable() {
+                            @Override
+                            public void run() {
+                                GraphPane painted = PANES.get(username);
+                                if (painted == null) {
+                                    return;
+                                }
+                                painted.picture().revalidate();
+                                painted.picture().repaint();
+                                painted.repaint();
+                            }
+                        });
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * The method chooses the walk for one sealed turn.
+     * A cleared canvas keeps the fresh walk.
+     * A settled graph asks for the newest turn.
+     * An empty graph walks opening fresh from the first turn.
+     * The ask runs on the model thread.
+     *
+     * @param username The login that owns the graph.
+     * @param turns The turns are the conversation, oldest first.
+     * @param door The door sends one brief.
+     */
+    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
+    public static void seal(final String username, final List<GraphTurn> turns, final GraphDoor door) {
+        if (username == null || username.isEmpty() || turns == null || turns.isEmpty() || door == null) {
+            return;
+        }
+        Lanes held;
+        synchronized (LANES) {
+            held = LANES.get(username);
+        }
+        boolean born = false;
+        String bornCanvas = null;
+        if (held != null) {
+            synchronized (held) {
+                born = held.born;
+                bornCanvas = held.bornCanvas;
+            }
+        }
+        Seat seat = SEATS.get(username);
+        if (born && seat != null && seat.canvasId != null && seat.canvasId.equals(bornCanvas)) {
+            grow(username, turns, door);
+            return;
+        }
+        fold(username, turns, door);
+    }
+
+    /**
+     * The method disables the named intents on the seated graph.
+     * A login that is not seated returns.
+     * A canvas that is not the seated canvas returns.
+     * An intent the model does not hold stays as the vault stored it.
+     * The ask does not run.
+     * The event thread does not save.
+     *
+     * @param username The login that owns the graph.
+     * @param canvasId The canvas whose cards were removed.
+     * @param names The intent names those cards anchored.
+     */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    public static void disable(final String username, final String canvasId, final List<String> names) {
+        if (username == null || username.isEmpty() || canvasId == null || canvasId.isEmpty()
+                || names == null || names.isEmpty()) {
+            return;
+        }
+        Seat seat = SEATS.get(username);
+        GraphPane pane = PANES.get(username);
+        if (seat == null || pane == null || seat.canvasId == null || !canvasId.equals(seat.canvasId)) {
+            return;
+        }
+        model(username, new Runnable() {
+            @Override
+            public void run() {
+                Seat current = SEATS.get(username);
+                GraphPane held = PANES.get(username);
+                if (current == null || held == null || held.model() == null
+                        || current.canvasId == null || !canvasId.equals(current.canvasId)) {
+                    return;
+                }
+                GraphModel model = held.model();
+                boolean marked = false;
+                for (int i = 0; i < names.size(); i++) {
+                    String name = names.get(i);
+                    if (name == null || !model.hasIntent(name)) {
+                        continue;
+                    }
+                    model.seatDisabled(name, true);
+                    marked = true;
+                }
+                if (!marked) {
+                    return;
+                }
+                written(model);
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        GraphPane showing = PANES.get(username);
+                        if (showing == null) {
+                            return;
+                        }
+                        showing.picture().repaint();
+                        showing.inspector().repaint();
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * The method folds the newest turn into a graph that already holds an aim.
+     * A login that has no pane yet keeps the turns until that pane exists.
+     * An empty model walks opening fresh from these turns.
+     * A map-phrase model returns and does not ask.
+     * A pass already in flight keeps this list for the end of that walk.
+     * The ask runs on the model thread. A cleared canvas is not this method.
+     *
+     * @param username The login that owns the graph.
+     * @param turns The turns are the conversation, oldest first.
+     * @param door The door sends one brief.
+     */
+    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
+    public static void fold(final String username, final List<GraphTurn> turns, final GraphDoor door) {
+        if (username == null || username.isEmpty() || turns == null || turns.isEmpty() || door == null) {
+            return;
+        }
+        final List<GraphTurn> copy = new ArrayList<GraphTurn>();
+        for (int i = 0; i < turns.size(); i++) {
+            GraphTurn turn = turns.get(i);
+            if (turn != null) {
+                copy.add(turn);
+            }
+        }
+        if (copy.isEmpty()) {
+            return;
+        }
+        final Lanes lanes = lanes(username);
+        // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+        if (PANES.get(username) == null) {
+            synchronized (lanes) {
+                lanes.armedTurns = copy;
+                lanes.armedDoor = door;
+                lanes.armedForce = false;
+                lanes.armedGrow = false;
+                lanes.armedFold = true;
+                lanes.armedToken = lanes.haltToken;
+            }
+            return;
+        }
+        if (!"model".equals(LANE.get())) {
+            final int token;
+            synchronized (lanes) {
+                token = lanes.haltToken;
+            }
+            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+            noteWait(username, copy);
+            submit(lanes.model, "model", new Runnable() {
+                @Override
+                public void run() {
+                    int now;
+                    synchronized (lanes) {
+                        now = lanes.haltToken;
+                    }
+                    if (now != token) {
+                        return;
+                    }
+                    fold(username, copy, door);
+                }
+            });
+            return;
+        }
+        final int token;
+        synchronized (lanes) {
+            token = lanes.haltToken;
+        }
+        synchronized (PASSING) {
+            if (PASSING.containsKey(username)) {
+                synchronized (lanes) {
+                    if (lanes.haltToken != token) {
+                        return;
+                    }
+                    lanes.armedTurns = copy;
+                    lanes.armedDoor = door;
+                    lanes.armedForce = false;
+                    lanes.armedGrow = false;
+                    lanes.armedFold = true;
+                    lanes.armedToken = token;
+                }
+                return;
+            }
+        }
+        pass(username, copy, door, false, token, false, true);
     }
 
     /**
      * The method stops the live graph load for one login.
-     * The ask already in flight finishes. A later ask does not start.
+     * The ask already in flight is cut. The walk returns.
+     * A later ask does not start.
      * The rendering spinner stops when that walk returns.
+     * The event thread does not wait for the cut.
      * The three seats stay up. A later reload still asks.
      *
      * @param username The login that owns the graph.
      */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     public static void halt(String username) {
         if (username == null || username.isEmpty()) {
             return;
         }
         Lanes lanes = lanes(username);
+        final Thread walker;
+        final GraphDoor live;
         synchronized (lanes) {
             lanes.haltToken = lanes.haltToken + 1;
             lanes.armedTurns = null;
             lanes.armedDoor = null;
             lanes.armedForce = false;
             lanes.armedGrow = false;
+            lanes.armedFold = false;
+            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+            lanes.armedCards = new ArrayList<String>();
+            lanes.walkingCards = new ArrayList<String>();
+            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+            lanes.loadLeft = 0;
             if (lanes.walking) {
                 lanes.epoch = lanes.epoch + 1;
             }
+            walker = lanes.walker;
+            live = lanes.liveDoor;
+        }
+        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+        showPending(username, 0);
+        if (walker != null && walker != Thread.currentThread()) {
+            walker.interrupt();
+        }
+        if (live != null) {
+            submit(lanes.picture, "picture", new Runnable() {
+                @Override
+                public void run() {
+                    live.halt();
+                }
+            });
         }
     }
 
@@ -724,7 +1133,7 @@ public final class GraphDesk {
     }
 
     private static void pass(final String username, final List<GraphTurn> turns, final GraphDoor door,
-            final boolean force, final int token, final boolean bornWalk) {
+            final boolean force, final int token, final boolean bornWalk, final boolean foldWalk) {
         if (username == null || username.isEmpty() || turns == null || door == null) {
             return;
         }
@@ -740,6 +1149,7 @@ public final class GraphDesk {
                 lanes.armedDoor = door;
                 lanes.armedForce = force;
                 lanes.armedGrow = bornWalk;
+                lanes.armedFold = foldWalk;
                 lanes.armedToken = token;
             }
         }
@@ -748,25 +1158,48 @@ public final class GraphDesk {
         }
         final GraphPane pane = PANES.get(username);
         if (pane == null || pane.model() == null) {
+            // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+            synchronized (lanes) {
+                if (lanes.haltToken == token) {
+                    lanes.armedTurns = turns;
+                    lanes.armedDoor = door;
+                    lanes.armedForce = force;
+                    lanes.armedGrow = bornWalk;
+                    lanes.armedFold = foldWalk;
+                    lanes.armedToken = token;
+                }
+            }
             return;
         }
         final boolean phrase = GraphDslDriver.phraseGraph(pane.model());
-        if (!bornWalk && !force && pane.model().intentCount() > 0 && !phrase) {
+        // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+        if (foldWalk && phrase) {
             return;
         }
-        if (bornWalk) {
-            String bornCanvas;
-            synchronized (lanes) {
-                bornCanvas = lanes.bornCanvas;
-            }
-            Seat bornSeat = SEATS.get(username);
-            if (bornSeat == null || bornSeat.canvasId == null || !bornSeat.canvasId.equals(bornCanvas)) {
+        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+        if (!bornWalk && !foldWalk && !force && pane.model().intentCount() > 0 && !phrase
+                && !pane.model().moodOnly()) {
+            return;
+        }
+        final Seat seat;
+        synchronized (lanes) {
+            Seat found = SEATS.get(username);
+            boolean missing = found == null || found.connection == null || found.canvasId == null;
+            if (missing) {
+                if (lanes.haltToken == token) {
+                    lanes.armedTurns = turns;
+                    lanes.armedDoor = door;
+                    lanes.armedForce = force;
+                    lanes.armedGrow = bornWalk;
+                    lanes.armedFold = foldWalk;
+                    lanes.armedToken = token;
+                }
                 return;
             }
-        }
-        final Seat seat = SEATS.get(username);
-        if (seat == null || seat.connection == null || seat.canvasId == null) {
-            return;
+            if (bornWalk && (found.canvasId == null || !found.canvasId.equals(lanes.bornCanvas))) {
+                return;
+            }
+            seat = found;
         }
         synchronized (PASSING) {
             if (PASSING.containsKey(username)) {
@@ -778,10 +1211,15 @@ public final class GraphDesk {
         final boolean clear = !bornWalk && (force || phrase);
         final int epoch;
         boolean committed = false;
+        int waiting = 0;
         synchronized (lanes) {
             if (lanes.haltToken == token) {
                 lanes.walking = true;
                 committed = true;
+                // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+                lanes.walkingCards = turnIds(turns);
+                lanes.armedCards.removeAll(lanes.walkingCards);
+                waiting = pendingCount(lanes);
                 if (clear) {
                     lanes.epoch = lanes.epoch + 1;
                 }
@@ -794,8 +1232,14 @@ public final class GraphDesk {
             }
             return;
         }
+        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+        showPending(username, waiting);
         pane.rendering(true);
         try {
+            synchronized (lanes) {
+                lanes.walker = Thread.currentThread();
+                lanes.liveDoor = door;
+            }
             if (clear) {
                 pane.model().vacant();
                 submit(lanes.vault, "vault", new Runnable() {
@@ -811,7 +1255,7 @@ public final class GraphDesk {
                 submit(lanes.picture, "picture", new Runnable() {
                     @Override
                     public void run() {
-                        paintPicture(username, canvas, epoch, new GraphModel("picture"));
+                        paintPicture(username, canvas, epoch, new GraphModel("picture"), true);
                     }
                 });
             }
@@ -829,6 +1273,41 @@ public final class GraphDesk {
                     }
                     return door.ask(brief);
                 }
+
+                /**
+                 * The method returns the thought the seated door kept.
+                 * The halt check stays on the ask. This read follows that ask.
+                 *
+                 * @return The return value is that thought. It may be empty.
+                 */
+                // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
+                @Override
+                public String thought() {
+                    return door.thought();
+                }
+
+                /**
+                 * The method selects the preamble on the door this walk already holds.
+                 * The situation ask stays the same.
+                 *
+                 * @param on The flag is true when this walk sends the fast preamble.
+                 */
+                // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+                // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+                @Override
+                public void fast(boolean on) {
+                    door.fast(on);
+                }
+
+                /**
+                 * The method opens the session on the door this walk already holds.
+                 * The next ask sends that door's preamble.
+                 */
+                // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+                @Override
+                public void begin() {
+                    door.begin();
+                }
             };
             GraphDslDriver.Land step = new GraphDslDriver.Land() {
                 @Override
@@ -837,17 +1316,55 @@ public final class GraphDesk {
                 }
             };
             // @aa-sdd L40 aetheris-plan-f-325.001.md FINESSE:f-325
-            GraphDslDriver.grow(pane.model(), turns, gate, step);
+            // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+            final boolean fastWalk = pane.fast();
+            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+            GraphDslDriver.Remain remain = new GraphDslDriver.Remain() {
+                @Override
+                void left(int count) {
+                    int shown;
+                    synchronized (lanes) {
+                        if (lanes.haltToken != token) {
+                            lanes.loadLeft = 0;
+                            shown = 0;
+                        } else {
+                            lanes.loadLeft = count;
+                            shown = count > 0 ? count : pendingCount(lanes);
+                        }
+                    }
+                    showPending(username, shown);
+                }
+            };
+            GraphDslDriver.grow(pane.model(), turns, gate, step, fastWalk, remain);
+            // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+            if (bornWalk && pane.model().intentCount() > 0 && !pane.model().moodOnly()) {
+                synchronized (lanes) {
+                    if (lanes.haltToken == token) {
+                        lanes.fresh = false;
+                    }
+                }
+            }
         } catch (Exception ex) {
             // a door that does not send leaves the graph as it stands
         } finally {
             int settle = -1;
             synchronized (lanes) {
+                if (lanes.walker == Thread.currentThread()) {
+                    lanes.walker = null;
+                }
+                if (lanes.liveDoor == door) {
+                    lanes.liveDoor = null;
+                }
                 lanes.walking = false;
+                // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+                lanes.loadLeft = 0;
+                waiting = pendingCount(lanes);
                 if (lanes.haltToken != token) {
                     settle = lanes.epoch;
                 }
             }
+            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+            showPending(username, waiting);
             if (settle >= 0) {
                 paintStep(username, canvas, pane, null, settle);
             }
@@ -866,6 +1383,7 @@ public final class GraphDesk {
                     });
                 }
             });
+            Thread.interrupted();
         }
     }
 
@@ -923,13 +1441,13 @@ public final class GraphDesk {
         submit(lanes.picture, "picture", new Runnable() {
             @Override
             public void run() {
-                paintPicture(username, canvas, epoch, frozen);
+                paintPicture(username, canvas, epoch, frozen, true);
             }
         });
     }
 
     private static void paintPicture(final String username, final String canvas, final int epoch,
-            final GraphModel frozen) {
+            final GraphModel frozen, final boolean shift) {
         Lanes lanes = LANES.get(username);
         final GraphPane pane = PANES.get(username);
         Seat seat = SEATS.get(username);
@@ -941,7 +1459,13 @@ public final class GraphDesk {
                 return;
             }
         }
-        pane.landPicture(frozen);
+        if (shift) {
+            // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
+            pane.landWalk(frozen);
+        } else {
+            pane.landPicture(frozen);
+            pane.forgetWalk();
+        }
         // @aa-sdd L40 aetheris-plan-f-326.001.md FINESSE:f-326
         pane.picture().measure(frozen);
         SwingUtilities.invokeLater(new Runnable() {
@@ -956,6 +1480,9 @@ public final class GraphDesk {
                     if (epoch != current.epoch) {
                         return;
                     }
+                }
+                if (shift) {
+                    pane.picture().revalidate();
                 }
                 pane.repaint();
             }
@@ -1018,16 +1545,37 @@ public final class GraphDesk {
                 GraphPane pane = PANES.get(username);
                 if (!miss && taken != null && current && pane != null && pane.model() != null
                         && now != null && canvasId.equals(now.canvasId)) {
-                    GraphStore.pour(pane.model(), taken);
-                    pane.holdSeats("layered", lay);
-                    pane.holdSeats("force", foc);
-                    pane.holdSeats("radial", rad);
+                    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+                    if (stillFresh(username, canvasId)) {
+                        pane.model().vacant();
+                    } else {
+                        GraphStore.pour(pane.model(), taken);
+                    }
+                    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+                    seatLaneMood(username, pane.model());
+                    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+                    noteEmpty(username, canvasId, pane);
+                    final boolean opened = stillFresh(username, canvasId);
+                    if (opened) {
+                        List<String[]> none = new ArrayList<String[]>();
+                        pane.holdSeats("layered", none);
+                        pane.holdSeats("force", none);
+                        pane.holdSeats("radial", none);
+                    } else {
+                        pane.holdSeats("layered", lay);
+                        pane.holdSeats("force", foc);
+                        pane.holdSeats("radial", rad);
+                    }
                     final GraphModel frozen = new GraphModel("picture");
-                    GraphStore.pour(frozen, taken);
+                    if (opened) {
+                        GraphStore.pour(frozen, GraphStore.snap(pane.model()));
+                    } else {
+                        GraphStore.pour(frozen, taken);
+                    }
                     submit(lanes.picture, "picture", new Runnable() {
                         @Override
                         public void run() {
-                            paintPicture(username, canvasId, epoch, frozen);
+                            paintPicture(username, canvasId, epoch, frozen, opened);
                         }
                     });
                 }
@@ -1045,6 +1593,7 @@ public final class GraphDesk {
         GraphDoor door;
         boolean force;
         boolean growWalk = false;
+        boolean foldWalk = false;
         int token;
         synchronized (lanes) {
             if (lanes.seatPending || lanes.loading || lanes.armedDoor == null) {
@@ -1055,6 +1604,7 @@ public final class GraphDesk {
                 lanes.armedDoor = null;
                 lanes.armedForce = false;
                 lanes.armedGrow = false;
+                lanes.armedFold = false;
                 return;
             }
             turns = lanes.armedTurns;
@@ -1062,15 +1612,19 @@ public final class GraphDesk {
             force = lanes.armedForce;
             token = lanes.armedToken;
             growWalk = lanes.armedGrow;
+            foldWalk = lanes.armedFold;
             lanes.armedTurns = null;
             lanes.armedDoor = null;
             lanes.armedForce = false;
             lanes.armedGrow = false;
+            lanes.armedFold = false;
         }
         if (growWalk) {
             grow(username, turns, door);
+        } else if (foldWalk) {
+            fold(username, turns, door);
         } else {
-            pass(username, turns, door, force, token, false);
+            pass(username, turns, door, force, token, false, false);
         }
     }
 
@@ -1187,6 +1741,219 @@ public final class GraphDesk {
         return null;
     }
 
+    /**
+     * The method seats the line this login already heard.
+     * A blank line leaves the aims as they stand only when none were seated.
+     * The call runs on the thread that already holds the model.
+     *
+     * @param username The login that owns the graph.
+     * @param model The model receives the mood words.
+     */
+    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+    private static void seatLaneMood(String username, GraphModel model) {
+        if (username == null || model == null) {
+            return;
+        }
+        Lanes lanes = lanes(username);
+        boolean on;
+        String line;
+        synchronized (lanes) {
+            on = lanes.moodOn;
+            line = lanes.moodLine;
+        }
+        if (line == null) {
+            line = "";
+        }
+        model.seatMood(GraphModel.moodWords(line), on, line);
+    }
+
+    /**
+     * The method marks an empty seated canvas as born.
+     * A model that already holds an aim is not born.
+     * The first sealed turn on a born canvas walks opening fresh.
+     * Another login's lanes stay as they are.
+     *
+     * @param username The login that owns the graph.
+     * @param canvasId The canvas that was just poured.
+     * @param pane The pane is that login's graph.
+     */
+    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+    private static void noteEmpty(String username, String canvasId, GraphPane pane) {
+        if (username == null || canvasId == null || pane == null || pane.model() == null) {
+            return;
+        }
+        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+        boolean empty = pane.model().intentCount() == 0 || pane.model().moodOnly();
+        Lanes lanes = lanes(username);
+        synchronized (lanes) {
+            // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+            if (lanes.fresh && canvasId.equals(lanes.bornCanvas)) {
+                lanes.born = true;
+                lanes.bornCanvas = canvasId;
+                return;
+            }
+            if (lanes.fresh) {
+                return;
+            }
+            lanes.born = empty;
+            lanes.bornCanvas = empty ? canvasId : null;
+        }
+    }
+
+    /**
+     * The method reports a canvas whose zero is still the start.
+     * A later read does not pour the aims that zero deleted.
+     * Mood seeds stay when that line is seated.
+     * A walk that accepts a real aim ends this hold.
+     *
+     * @param username The login that owns the graph.
+     * @param canvasId The canvas the read is pouring.
+     * @return True when that canvas is still the cleared start.
+     */
+    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+    /**
+     * The method keeps the turns that are waiting behind a live walk.
+     * A quiet lane leaves the count alone.
+     * The inspector foot shows that count.
+     * A count of zero hides the row.
+     *
+     * @param username The login that owns the graph.
+     * @param turns The turns are the sealed conversation, oldest first.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    private static void noteWait(String username, List<GraphTurn> turns) {
+        Lanes lanes = lanes(username);
+        boolean passing;
+        synchronized (PASSING) {
+            passing = PASSING.containsKey(username);
+        }
+        int count;
+        synchronized (lanes) {
+            if (!lanes.walking && !passing) {
+                return;
+            }
+            lanes.armedCards = turnIds(turns);
+            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+            count = lanes.loadLeft > 0 ? lanes.loadLeft : pendingCount(lanes);
+        }
+        showPending(username, count);
+    }
+
+    /**
+     * The method reports how many armed turns are not in the live walk.
+     * The caller holds the lane lock.
+     *
+     * @param lanes The lanes belong to one login.
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    private static int pendingCount(Lanes lanes) {
+        int count = 0;
+        for (int i = 0; i < lanes.armedCards.size(); i++) {
+            if (!lanes.walkingCards.contains(lanes.armedCards.get(i))) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * The method collects one id for each turn.
+     * A card id wins. An empty card uses the protocol label.
+     * A blank id is left out. A repeated id is left out.
+     *
+     * @param turns The turns are oldest first.
+     * @return The return value is those ids.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    private static List<String> turnIds(List<GraphTurn> turns) {
+        List<String> ids = new ArrayList<String>();
+        if (turns == null) {
+            return ids;
+        }
+        for (int i = 0; i < turns.size(); i++) {
+            GraphTurn turn = turns.get(i);
+            if (turn == null) {
+                continue;
+            }
+            String id = turn.card();
+            if (id == null || id.length() == 0) {
+                id = turn.label();
+            }
+            if (id == null || id.length() == 0 || ids.contains(id)) {
+                continue;
+            }
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    /**
+     * The method posts the waiting count onto the login's inspector.
+     * A missing pane returns.
+     * The event thread seats the row.
+     *
+     * @param username The login that owns the graph.
+     * @param count The count is the number of turns waiting for a walk.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    private static void showPending(final String username, final int count) {
+        final GraphPane pane = PANES.get(username);
+        if (pane == null) {
+            return;
+        }
+        if (EventQueue.isDispatchThread()) {
+            pane.pendingUpdates(count);
+            return;
+        }
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                GraphPane showing = PANES.get(username);
+                if (showing == null) {
+                    return;
+                }
+                showing.pendingUpdates(count);
+            }
+        });
+    }
+
+    private static boolean stillFresh(String username, String canvasId) {
+        if (username == null || canvasId == null) {
+            return false;
+        }
+        Lanes lanes = lanes(username);
+        synchronized (lanes) {
+            return lanes.fresh && canvasId.equals(lanes.bornCanvas);
+        }
+    }
+
+    /**
+     * The method reports a connection another login still holds.
+     * This login's own seat is not that hold.
+     * A shared connection is left open when this seat lets it go.
+     *
+     * @param username The login that is taking a new connection.
+     * @param connection The connection this seat used to hold.
+     * @return The return value is true when another login's seat is that connection.
+     */
+    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+    private static boolean heldByOther(String username, Connection connection) {
+        if (connection == null) {
+            return false;
+        }
+        for (Map.Entry<String, Seat> entry : SEATS.entrySet()) {
+            if (username.equals(entry.getKey())) {
+                continue;
+            }
+            Seat other = entry.getValue();
+            if (other != null && other.connection == connection) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean open(Connection connection) {
         try {
             return connection != null && !connection.isClosed();
@@ -1228,15 +1995,27 @@ public final class GraphDesk {
         private int epoch;
         private int haltToken;
         private boolean walking;
+        private Thread walker;
+        private GraphDoor liveDoor;
         private boolean loading;
         private boolean seatPending;
         private List<GraphTurn> armedTurns;
         private GraphDoor armedDoor;
         private boolean armedForce;
         private boolean armedGrow;
+        private boolean armedFold;
         private int armedToken;
         private boolean born;
         private String bornCanvas;
+        // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+        private boolean fresh;
+        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+        private List<String> walkingCards = new ArrayList<String>();
+        private List<String> armedCards = new ArrayList<String>();
+        // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+        private int loadLeft;
+        private boolean moodOn;
+        private String moodLine = "";
 
         private Lanes(String username) {
             this.model = lane("graph-model-" + username);

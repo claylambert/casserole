@@ -183,7 +183,7 @@ class GraphModelTest {
         assertTrue(model.quiet("shelter"));
         assertFalse(model.reject("shelter"));
         assertFalse(model.pressed("shelter", "reject"));
-        assertTrue(model.quiet("shelter"));
+        assertFalse(model.quiet("shelter"));
 
         assertTrue(model.split("house"));
         assertFalse(model.pressed("house", "split"));

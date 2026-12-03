@@ -29,7 +29,7 @@ package org.casserole.app.ui.ssh;
 // @aa-sdd PK-668 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-669 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1360 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
-public final class Vt100StatusLine {
+public final class Vt100StatusLine { // @aa-sdd PK-1484 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 
     /**
      * The {@code MOOD_ACTIVE} constant is the text added when the SSH mood gate is on.
@@ -225,6 +225,33 @@ public final class Vt100StatusLine {
         String heldHost = host == null ? "" : host;
         String heldPort = port == null ? "" : port;
         return heldHost + ":" + heldPort;
+    }
+
+    /**
+     * The plateEngine method picks the model word for the thin status line.
+     * Tab {@code 2} is the Graph tab.
+     * That tab returns the graph model.
+     * A blank graph model returns {@code pool}.
+     * Every other tab returns the SSH pane model.
+     *
+     * @param tab The selected product tab. The value {@code 2} is Graph.
+     * @param sshEngine The focused SSH pane's model. The value may be null.
+     * @param graphEngine The graph model's word. The value may be null.
+     * @return The return value is the model word for that tab.
+     */
+    // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
+    public static String plateEngine(int tab, String sshEngine, String graphEngine) {
+        if (tab == 2) {
+            if (graphEngine == null) {
+                return "pool";
+            }
+            String trimmed = graphEngine.trim();
+            if (trimmed.length() == 0) {
+                return "pool";
+            }
+            return trimmed;
+        }
+        return sshEngine;
     }
 
     /**

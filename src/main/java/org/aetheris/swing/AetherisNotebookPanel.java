@@ -154,7 +154,9 @@ import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
 import org.aetheris.config.AetherisYaml;
+import org.aetheris.lcarsgraph.GraphDesk;
 import org.aetheris.lcarsgraph.GraphModelListener;
+import org.aetheris.lcarsgraph.GraphPane;
 import org.aetheris.lcarsgraph.GraphTurn;
 import org.aetheris.vault.CanvasHead;
 import org.aetheris.vault.CanvasRecord;
@@ -187,6 +189,7 @@ import org.casserole.app.ui.ssh.SshClientTheme;
 import org.casserole.chat.ReasonSpinner;
 import org.casserole.edit.EditMemory;
 import org.casserole.llm.GrokCallOptions;
+import org.casserole.llm.LlamaCppCallOptions;
 import org.casserole.llm.LlamaCppLlmService;
 import org.casserole.mood.MoodDesk;
 import org.casserole.app.ui.ssh.SshTtyConnector;
@@ -655,6 +658,13 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         void sendTerminalPaste(String text) throws IOException;
 
         /**
+         * The method repaints the thin status strip.
+         * The Graph tab shows {@link #graphEngine}.
+         * A canvas status line stays as it is.
+         */
+        void noteGraphEngine();
+
+        /**
          * The method stores the SSH engine word on the focused pane and repaints the thin status strip.
          * The word is that pane's selected model. A canvas cell is not this word.
          * A null word is stored as an empty string.
@@ -718,6 +728,16 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * A graph that was not zeroed stays as it stands.
          */
         void graphSealed();
+
+        /**
+         * The method disables each intent anchored to a removed card.
+         * The ask does not run.
+         * An empty name list returns.
+         *
+         * @param canvasId the canvas that owned the removed cards
+         * @param names the intent names those cards anchored
+         */
+        void graphDisabled(String canvasId, List<String> names);
     }
 
     // @aa-sdd L40 aetheris-plan-stage-1.001.md
@@ -1087,6 +1107,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private JComboBox<String> dialogGrokStream;
     private JCheckBox dialogGrokThink;
     private JCheckBox dialogPoolThink;
+    private JComboBox<String> dialogPoolEffort;
     private JCheckBox dialogGrokBurner;
     private JTextField dialogGrokTemperature;
     private JTextField dialogGrokMaxTokens;
@@ -1134,15 +1155,10 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private String graphEngineChoice = "";
     /** Defined graph model for each casserole user. The key is {@link #openUsername()}. */
     private final LinkedHashMap<String, GraphModelSeat> graphModels = new LinkedHashMap<String, GraphModelSeat>();
-    /** Seats the graph thinking band when a reasoning chunk arrives. */
-    private Runnable graphSeat;
-    /** The model lane keeps the reasoning text. The event thread paints a coarse update. */
-    private final GraphThoughtDrain graphThoughts = new GraphThoughtDrain(new Runnable() {
-        @Override
-        public void run() {
-            paintGraphThought();
-        }
-    });
+    /** The casserole user whose graph seat was already restored from the think file. */
+    private String graphSeatRestoredFor = "";
+    /** One reasoning buffer for each graph login. */
+    private final GraphThoughtLanes graphLanes = new GraphThoughtLanes();
     private static final String GRAPH_CELL = "11111111-1111-4111-8111-111111111111";
     /** Set in {@code windowClosing} so a dispose event and a late result stay quiet. */
     private boolean consoleDialogDismissed;
@@ -1173,6 +1189,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private String consoleGrokThink = "";
     /** Pool Thinking for this console. */
     private boolean consolePoolOn;
+    private String consolePoolEffort = "";
     /** Family combo while the modal is open. */
     private JComboBox<String> dialogFamily;
     /** Console effort seed. Empty and {@code true} are not a level. Not a cell holder. */
@@ -2943,11 +2960,14 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
 
     /**
      * The method reads the focused canvas as protocol turns.
-     * An ephemeral card is skipped. A card with no words is skipped.
+     * An ephemeral card is skipped. A card the context state leaves empty is skipped.
      * The oldest card is first. The label is turn-1, then turn-2.
+     * A carried mark means that card still sits in the context window.
+     * The desk sets the mark. The model does not.
      *
      * @return the turns the empty graph can read
      */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     public List<GraphTurn> graphTurns() {
         List<GraphTurn> turns = new ArrayList<GraphTurn>();
         CanvasRecord canvas = currentCanvas();
@@ -2955,17 +2975,23 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             return turns;
         }
         List<CellRecord> ordered = orderedCells(canvas);
+        ArrayList<CellRecord> kept = new ArrayList<CellRecord>();
         for (int i = 0; i < ordered.size(); i++) {
             CellRecord cell = ordered.get(i);
-            if (cell == null || cell.ephemeral) {
+            if (cell == null || cell.ephemeral || !cell.readable) {
                 continue;
             }
-            String words = graphWords(cell.userText, cell.assistantText);
-            if (words.length() == 0) {
+            if (graphTurnWords(cell.state, cell.userText, cell.assistantText).length() == 0) {
                 continue;
             }
+            kept.add(cell);
+        }
+        boolean[] carried = graphCarried(managedTokens(), kept);
+        for (int i = 0; i < kept.size(); i++) {
+            CellRecord cell = kept.get(i);
+            String words = graphTurnWords(cell.state, cell.userText, cell.assistantText);
             String card = cell.id == null ? "" : cell.id;
-            turns.add(new GraphTurn(card, "turn-" + (turns.size() + 1), words));
+            turns.add(new GraphTurn(card, "turn-" + (i + 1), words, carried[i]));
         }
         return turns;
     }
@@ -2978,7 +3004,24 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * @return the engine word
      */
     public String graphEngine() {
-        GraphModelSeat seat = heldGraphSeat();
+        return graphEngine(openUsername());
+    }
+
+    /**
+     * The method returns the model defined for one graph user.
+     * The open user reads the seat on screen.
+     * Another user reads that user's stored seat.
+     * No defined model returns {@code pool}.
+     *
+     * @param user the sanitized user
+     * @return the engine word
+     */
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
+    public String graphEngine(String user) {
+        if (user == null || user.length() == 0) {
+            return "pool";
+        }
+        GraphModelSeat seat = graphModels.get(user);
         if (seat != null && seat.engine().length() > 0) {
             return seat.engine();
         }
@@ -2995,11 +3038,84 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      */
     // @aa-sdd L40 aetheris-plan-f-324.001.md FINESSE:f-324
     public GrokCallOptions graphCallOptions() {
-        GraphModelSeat seat = heldGraphSeat();
+        return graphCallOptions(openUsername());
+    }
+
+    /**
+     * The method returns the stored Grok options for one graph user.
+     * The open user reads the seat on screen.
+     * Another user reads that user's stored seat.
+     * A seat that has not kept options returns null.
+     * A family other than Grok returns null.
+     * Thinking on forces the stream on.
+     *
+     * @param user the sanitized user
+     * @return The return value is the call options, or null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
+    public GrokCallOptions graphCallOptions(String user) {
+        if (user == null || user.length() == 0) {
+            return null;
+        }
+        GraphModelSeat seat = graphModels.get(user);
         if (seat == null) {
             return null;
         }
-        return seat.callOptions(graphThinking());
+        return seat.callOptions(graphThinking(user));
+    }
+
+    /**
+     * The method returns the stored llama options for one graph user.
+     * A missing seat returns null.
+     * A seat that has not stored a llama temperature or cap returns null.
+     *
+     * @param user the sanitized user
+     * @return The return value is the llama options, or null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    public LlamaCppCallOptions graphLlamaOptions(String user) {
+        if (user == null || user.length() == 0) {
+            return null;
+        }
+        GraphModelSeat seat = graphModels.get(user);
+        if (seat == null) {
+            return null;
+        }
+        return seat.llamaOptions();
+    }
+
+    /**
+     * The method returns the Ollama think text for one graph user.
+     * An empty user returns an empty string.
+     * A missing seat returns an empty string.
+     * Thinking off returns an empty string.
+     * A family other than ollama returns an empty string.
+     * A stored level is returned when thinking is on.
+     * An empty level returns the word true.
+     *
+     * @param user the sanitized user
+     * @return The return value is the think text.
+     */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+    public String graphOllamaThink(String user) {
+        if (user == null || user.length() == 0) {
+            return "";
+        }
+        GraphModelSeat seat = graphModels.get(user);
+        if (seat == null) {
+            return "";
+        }
+        if (!graphThinking(user)) {
+            return "";
+        }
+        if (!"ollama".equals(AetherisStage2.providerId(seat.engine()))) {
+            return "";
+        }
+        String level = seat.ollamaLevel();
+        if (level != null && level.length() > 0) {
+            return level;
+        }
+        return "true";
     }
 
     /**
@@ -3030,6 +3146,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         seat.engine(kept);
         graphEngineChoice = kept;
         saveThinkStore();
+        // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
+        host.noteGraphEngine();
     }
 
     /**
@@ -3067,6 +3185,100 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     }
 
     /**
+     * The method stores an engine word when the open user's seat has none.
+     * A seat that already has an engine keeps that word.
+     * The choice follows the stored word.
+     *
+     * @param seat The seat is the open user's graph model.
+     * @param word The word is the engine. An empty word leaves the seat.
+     */
+    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
+    private void armGraphSeat(GraphModelSeat seat, String word) {
+        if (seat == null) {
+            return;
+        }
+        seat.arm(word);
+        if (seat.engine().length() > 0) {
+            graphEngineChoice = seat.engine();
+        }
+    }
+
+    /**
+     * The method reports whether the legacy graph cell holds a thinking flag.
+     * An empty cell is not a stored check.
+     *
+     * @param stored The cell is the graph sentinel, or null.
+     * @return The return value is true when a flag or a level is stored.
+     */
+    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
+    private static boolean legacyGraphThink(CellThink stored) {
+        if (stored == null) {
+            return false;
+        }
+        if (stored.poolOn || stored.ollamaOn || stored.grokOn) {
+            return true;
+        }
+        return stored.ollamaLevel != null && stored.ollamaLevel.length() > 0;
+    }
+
+    /**
+     * The method copies a legacy graph cell onto this user's seat.
+     * A kept seat with an engine is left as it is.
+     * An empty engine becomes pool when no choice is stored.
+     * The think file is written when the seat gains an engine or the legacy flags.
+     * A missing user returns without a write.
+     */
+    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
+    private void restoreGraphSeat() {
+        String user = openUsername();
+        if (user == null || user.length() == 0) {
+            return;
+        }
+        if (user.equals(graphSeatRestoredFor)) {
+            return;
+        }
+        GraphModelSeat seat = heldGraphSeat();
+        CellThink stored = ollamaThink.get(GRAPH_CELL);
+        boolean legacy = legacyGraphThink(stored);
+        if (seat == null && !legacy) {
+            graphSeatRestoredFor = user;
+            return;
+        }
+        if (seat == null) {
+            seat = ensureGraphSeat();
+            if (seat == null) {
+                return;
+            }
+        }
+        boolean dirty = false;
+        if (seat.engine().length() == 0) {
+            String word = graphEngineChoice == null ? "" : graphEngineChoice.trim();
+            if (word.length() == 0) {
+                word = "pool";
+            }
+            armGraphSeat(seat, word);
+            dirty = seat.engine().length() > 0;
+        }
+        if (!seat.kept() && legacy) {
+            seat.absorbThink(stored.poolOn, stored.ollamaOn, stored.ollamaLevel, stored.grokOn);
+            dirty = true;
+        }
+        graphSeatRestoredFor = user;
+        if (seat.kept()) {
+            CellThink box = thinkOf(GRAPH_CELL);
+            box.poolOn = seat.poolOn();
+            box.ollamaOn = seat.ollamaOn();
+            box.ollamaLevel = seat.ollamaLevel();
+            box.grokOn = seat.grokOn();
+        }
+        if (dirty) {
+            saveThinkStore();
+            // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
+            host.noteGraphEngine();
+        }
+    }
+
+    /**
      * The method stores the open graph modal's Grok options on the user seat.
      * A missing user returns without writing.
      * A bad temperature or a bad cap sets the status line and leaves the seat.
@@ -3083,7 +3295,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             modelId = String.valueOf(dialogGrokModel.getSelectedItem()).trim();
         }
         if (modelId.length() == 0) {
-            modelId = AetherisStage2.modelAfterSlash(seat.engine());
+            // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+            modelId = AetherisStage2.grokId(seat.engine());
         }
         String effort = seat.effort();
         if (dialogGrokEffort != null && dialogGrokEffort.getSelectedItem() != null) {
@@ -3133,10 +3346,14 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         if (modelId.length() > 0) {
             seat.engine("grok/" + modelId);
             graphEngineChoice = seat.engine();
+        } else {
+            armGraphSeat(seat, "grok");
         }
         seat.keepGrok(modelId, effort, send, stream, burner, temp, max, thinking);
         thinkOf(GRAPH_CELL).grokOn = thinking;
         saveThinkStore();
+        // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
+        host.noteGraphEngine();
     }
 
     /**
@@ -3166,25 +3383,153 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     }
 
     /**
-     * The method keeps the seat that places the graph thinking band.
-     * A null seat leaves a chunk on the strip without moving the band.
+     * The method reports the Fast switch for this user's graph.
+     * A null seat is on.
+     * A seat that has not stored the flag is on.
+     * A stored flag wins.
+     * Off keeps the deep brief.
      *
-     * @param seat the seat runs on the event thread before a chunk is written
+     * @return The return value is true when the light brief is sent.
      */
-    public void hearGraphSeat(Runnable seat) {
-        graphSeat = seat;
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-344.001.md FINESSE:f-344
+    public boolean graphFast() {
+        GraphModelSeat seat = heldGraphSeat();
+        if (seat == null) {
+            return true;
+        }
+        return seat.fast();
+    }
+
+    /**
+     * The method stores the Fast switch for the open user.
+     * A word seat gains the flag and keeps the engine word.
+     * The kept options stay as they are.
+     * An empty engine is armed with the engine the graph already uses.
+     *
+     * @param on The flag is true when the light brief is sent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    public void keepGraphFast(boolean on) {
+        GraphModelSeat seat = ensureGraphSeat();
+        if (seat == null) {
+            return;
+        }
+        if (seat.engine().length() == 0) {
+            armGraphSeat(seat, graphEngine());
+        }
+        seat.keepFast(on);
+        saveThinkStore();
+    }
+
+    /**
+     * The method returns the stored inspector divider for this user.
+     * A null seat returns -1.
+     * A seat that has not stored a share returns -1.
+     * A stored share is per mille of the span.
+     *
+     * @return The return value is from 0 through 1000, or -1.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    public int graphDivider() {
+        return graphDivider(openUsername());
+    }
+
+    /**
+     * The method returns the stored inspector divider for one user.
+     * A missing user returns -1.
+     * A seat that has not stored a share returns -1.
+     *
+     * @param user the sanitized user
+     * @return The return value is from 0 through 1000, or -1.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    public int graphDivider(String user) {
+        if (user == null || user.length() == 0) {
+            return -1;
+        }
+        GraphModelSeat seat = graphModels.get(user);
+        if (seat == null || !seat.dividerHeld()) {
+            return -1;
+        }
+        return seat.divider();
+    }
+
+    /**
+     * The method stores the inspector divider for the open user.
+     * A word seat gains the share and keeps the engine word.
+     * The kept options stay as they are.
+     * An empty engine is armed with the engine the graph already uses.
+     *
+     * @param perMille The share is per mille of the span beside the divider.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    public void keepGraphDivider(int perMille) {
+        GraphModelSeat seat = ensureGraphSeat();
+        if (seat == null) {
+            return;
+        }
+        if (seat.engine().length() == 0) {
+            armGraphSeat(seat, graphEngine());
+        }
+        seat.keepDivider(perMille);
+        saveThinkStore();
     }
 
     /**
      * The method reports the Thinking checkbox for the graph model.
-     * The flag is the one stored on the graph cell.
+     * A kept seat uses the flag for that engine.
+     * A seat that has not kept options uses the same flag on the graph cell.
+     * Pool reads the pool flag. Ollama reads the Ollama flag. Grok reads the Grok flag.
      *
      * @return true when that checkbox is on
      */
+    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
     public boolean graphThinking() {
-        GraphModelSeat seat = heldGraphSeat();
+        return thinkingOn(heldGraphSeat(), true);
+    }
+
+    /**
+     * The method reports the Thinking checkbox for one graph user.
+     * The open user reads the checkbox on screen.
+     * Another user reads that user's stored seat.
+     * A stored seat that has not kept options stays quiet.
+     * The open user's graph cell does not decide another user.
+     *
+     * @param user the sanitized user
+     * @return true when that user's checkbox is on
+     */
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
+    public boolean graphThinking(String user) {
+        if (user == null || user.length() == 0) {
+            return false;
+        }
+        if (user.equals(openUsername())) {
+            return graphThinking();
+        }
+        return thinkingOn(graphModels.get(user), false);
+    }
+
+    /**
+     * The method reads the Thinking flag for one seat.
+     * A kept seat uses the flag for that engine.
+     * Pool reads the pool flag. Ollama reads the Ollama flag. Grok reads the Grok flag.
+     * A live cell is the open user's graph cell.
+     * A quiet cell returns false.
+     *
+     * @param seat the stored seat, or null
+     * @param liveCell true when the open graph cell may answer
+     * @return true when that checkbox is on
+     */
+    private boolean thinkingOn(GraphModelSeat seat, boolean liveCell) {
+        String family = "pool";
+        if (seat != null && seat.engine().length() > 0) {
+            String id = AetherisStage2.providerId(seat.engine());
+            if (id != null && id.length() > 0) {
+                family = id;
+            }
+        }
         if (seat != null && seat.kept()) {
-            String family = AetherisStage2.providerId(seat.engine());
             if ("pool".equals(family)) {
                 return seat.poolOn();
             }
@@ -3196,128 +3541,168 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             }
             return false;
         }
-        return thinkOf(GRAPH_CELL).grokOn;
+        if (!liveCell) {
+            return false;
+        }
+        CellThink held = ollamaThink.get(GRAPH_CELL);
+        if (held == null) {
+            return false;
+        }
+        if ("pool".equals(family)) {
+            return held.poolOn;
+        }
+        if ("ollama".equals(family)) {
+            return held.ollamaOn;
+        }
+        if ("grok".equals(family)) {
+            return held.grokOn;
+        }
+        return false;
     }
 
     /**
      * The method returns the thinking pane for this user and the DSL model.
-     * A quiet checkbox returns null.
+     * A quiet checkbox for this user returns null.
      * An empty user returns null.
      * An empty engine uses {@code pool}.
+     * Another user's checkbox stays on that user's seat.
      *
      * @param user the sanitized user
      * @return the pane, or null
      */
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
     public JComponent graphBand(String user) {
-        if (user == null || user.length() == 0 || !graphThinking()) {
+        if (user == null || user.length() == 0 || !graphThinking(user)) {
             return null;
         }
-        final String name = user;
-        final String engine = graphEngineWord();
-        final String key = ThinkSeats.graphKey(name, engine);
-        return thinkPanes.acquire(key, new ThinkPaneManager.StripSource() {
+        return graphStrip(user);
+    }
+
+    /**
+     * The method keeps one reasoning chunk on that login's lane.
+     * An empty chunk returns without a post.
+     * A paint that is already waiting for that login is not posted again.
+     * Another login keeps its own buffer.
+     * The event thread drains that login, seats that login's strip, and writes it once.
+     *
+     * @param login the login that owns the walk
+     * @param chunk the reasoning text
+     */
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
+    public void graphThought(String login, String chunk) {
+        // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
+        final String key = login;
+        graphLanes.offer(login, chunk, new Runnable() {
             @Override
-            public ThinkStrip create() {
-                return newGraphStrip(name, engine);
+            public void run() {
+                paintGraphThought(key);
             }
         });
     }
 
     /**
-     * The method keeps one reasoning chunk on the model lane.
-     * An empty chunk returns without a post.
-     * A paint that is already waiting is not posted again.
-     * The event thread drains the text, seats the strip, and writes it once.
-     * A quiet checkbox drops that paint.
-     * An empty user drops that paint.
-     *
-     * @param chunk the reasoning text
-     */
-    public void graphThought(String chunk) {
-        // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
-        graphThoughts.offer(chunk);
-    }
-
-    /**
-     * The method writes the drained reasoning text on the graph strip.
-     * A quiet checkbox returns without writing.
-     * An empty user returns without writing.
-     * The seat runs once so the pane is on the graph.
-     * The strip is inserted and pinned. The picture is not painted here.
+     * The method writes one login's reasoning on that login's graph.
+     * A missing pane drops the text and does not mint a pane.
+     * The strip belongs to the vault name stored on that model.
+     * The foot of that pane receives the strip.
+     * Another pane keeps the band it already wears.
+     * A quiet checkbox for that user drops the text.
+     * The picture is not painted here.
      * The log is not written here.
+     *
+     * @param login the login that owns the walk
      */
-    private void paintGraphThought() {
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
+    private void paintGraphThought(String login) {
         // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
-        String chunk = graphThoughts.take();
-        if (chunk == null || chunk.length() == 0 || !graphThinking()) {
+        String chunk = graphLanes.take(login);
+        if (chunk == null || chunk.length() == 0) {
             return;
         }
-        String user = openUsername();
-        if (user == null || user.length() == 0) {
+        GraphPane pane = GraphDesk.held(login);
+        String user = vaultOf(pane);
+        if (pane == null || user.length() == 0 || !graphThinking(user)) {
             return;
         }
-        if (graphSeat != null) {
-            graphSeat.run();
-        }
-        String engine = graphEngineWord();
         ThinkStrip strip = graphStrip(user);
+        if (strip == null) {
+            return;
+        }
+        pane.foot(strip);
+        String engine = graphEngine(user);
         thinkPanes.stream().offerLive(strip, GRAPH_CELL, ThinkSeats.word(shortModelName(engine)), chunk);
     }
 
     /**
      * The method returns the graph thinking pane for this user.
-     * A missing pane is created when thinking is on.
+     * A missing pane is created.
+     * The engine is that user's engine.
      *
      * @param user the sanitized user
      * @return the pane, or null
      */
     private ThinkStrip graphStrip(String user) {
-        String engine = graphEngineWord();
-        ThinkStrip strip = thinkPanes.acquire(ThinkSeats.graphKey(user, engine), null);
-        if (strip == null) {
-            JComponent band = graphBand(user);
-            if (band instanceof ThinkStrip) {
-                strip = (ThinkStrip) band;
-            }
+        if (user == null || user.length() == 0) {
+            return null;
         }
-        return strip;
+        final String name = user;
+        final String engine = graphEngine(name);
+        final String key = ThinkSeats.graphKey(name, engine);
+        ThinkStrip strip = thinkPanes.acquire(key, null);
+        if (strip != null) {
+            return strip;
+        }
+        JComponent band = thinkPanes.acquire(key, new ThinkPaneManager.StripSource() {
+            @Override
+            public ThinkStrip create() {
+                return newGraphStrip(name, engine);
+            }
+        });
+        if (band instanceof ThinkStrip) {
+            return (ThinkStrip) band;
+        }
+        return null;
     }
 
     /**
-     * The method closes the open block on the graph thinking pane.
+     * The method closes the open block on that login's graph thinking pane.
      * The pane stays open or folded as the user left it.
-     * A missing pane returns without a call.
+     * A missing graph pane returns without a call.
      * A call off the event thread posts itself and returns.
-     * Any text still waiting is written once before the block closes.
+     * Any text still waiting for that login is written once before the block closes.
      * The checkbox may already be off. The block still closes.
-     * The log is written once, off the event thread.
+     * The log is written once, under that user, off the event thread.
+     *
+     * @param login the login that owns the walk
      */
-    public void graphThoughtEnd() {
+    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
+    public void graphThoughtEnd(final String login) {
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
                 @Override
                 public void run() {
-                    graphThoughtEnd();
+                    graphThoughtEnd(login);
                 }
             });
             return;
         }
         // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
-        String rest = graphThoughts.take();
-        String user = openUsername();
-        if (user == null || user.length() == 0) {
+        String rest = graphLanes.take(login);
+        GraphPane pane = GraphDesk.held(login);
+        String user = vaultOf(pane);
+        if (pane == null || user.length() == 0) {
             return;
         }
-        String engine = graphEngineWord();
+        String engine = graphEngine(user);
         ThinkStrip strip = thinkPanes.acquire(ThinkSeats.graphKey(user, engine), null);
-        if (rest != null && rest.length() > 0 && graphThinking()) {
-            if (graphSeat != null) {
-                graphSeat.run();
-            }
+        if (rest != null && rest.length() > 0 && graphThinking(user)) {
             if (strip == null) {
                 strip = graphStrip(user);
             }
-            thinkPanes.stream().offerLive(strip, GRAPH_CELL, ThinkSeats.word(shortModelName(engine)), rest);
+            if (strip != null) {
+                pane.foot(strip);
+                thinkPanes.stream().offerLive(strip, GRAPH_CELL, ThinkSeats.word(shortModelName(engine)), rest);
+            }
         }
         thinkPanes.stream().finish(strip);
         if (strip == null) {
@@ -3335,24 +3720,166 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     }
 
     /**
-     * The method returns the engine word the graph thinking pane uses.
-     * An empty engine uses {@code pool}.
+     * The method returns the vault name stored on one graph model.
+     * A missing pane returns an empty string.
+     * A conversation that is not text returns an empty string.
      *
-     * @return the engine word
+     * @param pane the login's graph
+     * @return the vault name, or an empty string
      */
-    private String graphEngineWord() {
-        String engine = graphEngine();
-        if (engine == null || engine.trim().length() == 0) {
-            return "pool";
+    private static String vaultOf(GraphPane pane) {
+        if (pane == null || pane.model() == null || !(pane.model().conversation() instanceof String)) {
+            return "";
         }
-        return engine.trim();
+        String name = ((String) pane.model().conversation()).trim();
+        if (name.length() == 0) {
+            return "";
+        }
+        return name;
     }
 
-    private static String graphWords(String userText, String assistantText) {
+    /**
+     * The method returns the words one card contributes to a graph turn.
+     * {@code EXCLUDED} returns an empty string.
+     * {@code INPUT_ONLY} returns the user text.
+     * {@code OUTPUT_ONLY} returns the assistant text.
+     * {@code INCLUDED} returns both, and a null state does the same.
+     *
+     * @param state the context state, or null
+     * @param userText the user text, or null
+     * @param assistantText the assistant text, or null
+     * @return the words on one line
+     */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    static String graphTurnWords(CellState state, String userText, String assistantText) {
+        if (state == CellState.EXCLUDED) {
+            return "";
+        }
         StringBuilder sb = new StringBuilder();
-        appendGraphWords(sb, userText);
-        appendGraphWords(sb, assistantText);
+        if (state == null || state == CellState.INCLUDED || state == CellState.INPUT_ONLY) {
+            appendGraphWords(sb, userText);
+        }
+        if (state == null || state == CellState.INCLUDED || state == CellState.OUTPUT_ONLY) {
+            appendGraphWords(sb, assistantText);
+        }
         return sb.toString().trim();
+    }
+
+    /**
+     * The method marks the cards that still sit in the context window.
+     * An allowance of {@code 0} or below marks every card.
+     * A list with no packed head marks every card.
+     * Any other list uses the same cut the wire uses.
+     * A card is marked when one of its halves is in that cut.
+     * A refused cut marks every card.
+     *
+     * @param allowance the managed-token allowance
+     * @param cells the cards that already have graph words, oldest first
+     * @return one flag per card
+     */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    static boolean[] graphCarried(int allowance, List<CellRecord> cells) {
+        int count = cells == null ? 0 : cells.size();
+        boolean[] carried = new boolean[count];
+        if (count == 0) {
+            return carried;
+        }
+        boolean designated = false;
+        for (int i = 0; i < count; i++) {
+            CellRecord cell = cells.get(i);
+            if (cell != null && cell.headLock) {
+                designated = true;
+            }
+        }
+        if (allowance <= 0 || !designated) {
+            for (int i = 0; i < count; i++) {
+                carried[i] = true;
+            }
+            return carried;
+        }
+        ArrayList<Integer> turnAt = new ArrayList<Integer>();
+        ArrayList<String> texts = new ArrayList<String>();
+        ArrayList<Byte> roleAt = new ArrayList<Byte>();
+        ArrayList<Boolean> headAt = new ArrayList<Boolean>();
+        ArrayList<Boolean> stayAt = new ArrayList<Boolean>();
+        for (int i = 0; i < count; i++) {
+            CellRecord cell = cells.get(i);
+            if (cell == null || !cell.readable || cell.state == CellState.EXCLUDED) {
+                continue;
+            }
+            boolean userHalf = cell.state == null || cell.state == CellState.INCLUDED
+                    || cell.state == CellState.INPUT_ONLY;
+            boolean replyHalf = cell.state == null || cell.state == CellState.INCLUDED
+                    || cell.state == CellState.OUTPUT_ONLY;
+            if (userHalf && cell.userText != null && cell.userText.length() > 0) {
+                turnAt.add(Integer.valueOf(i));
+                texts.add(cell.userText);
+                roleAt.add(Byte.valueOf(Role.USER));
+                headAt.add(Boolean.valueOf(cell.headLock));
+                stayAt.add(Boolean.valueOf(MoodDesk.lineAtTurnHead(cell.userText) != null));
+            }
+            if (replyHalf && cell.assistantText != null && cell.assistantText.length() > 0) {
+                turnAt.add(Integer.valueOf(i));
+                texts.add(cell.assistantText);
+                roleAt.add(Byte.valueOf(Role.ASSISTANT));
+                headAt.add(Boolean.valueOf(cell.headLock));
+                stayAt.add(Boolean.FALSE);
+            }
+        }
+        if (texts.isEmpty()) {
+            for (int i = 0; i < count; i++) {
+                carried[i] = true;
+            }
+            return carried;
+        }
+        int pieces = texts.size();
+        long[] seqs = new long[pieces];
+        byte[] roles = new byte[pieces];
+        int[] tokens = new int[pieces];
+        boolean[] heads = new boolean[pieces];
+        boolean[] stays = new boolean[pieces];
+        boolean[] lives = new boolean[pieces];
+        HeuristicTokenCounter counter = new HeuristicTokenCounter();
+        int liveAt = -1;
+        for (int i = 0; i < pieces; i++) {
+            seqs[i] = i + 1L;
+            roles[i] = roleAt.get(i).byteValue();
+            tokens[i] = counter.count(texts.get(i));
+            heads[i] = headAt.get(i).booleanValue();
+            stays[i] = stayAt.get(i).booleanValue();
+            if (roles[i] != Role.USER) {
+                continue;
+            }
+            boolean assistantAfter = false;
+            for (int j = i + 1; j < pieces; j++) {
+                if (roleAt.get(j).byteValue() == Role.ASSISTANT) {
+                    assistantAfter = true;
+                    break;
+                }
+            }
+            if (!assistantAfter) {
+                liveAt = i;
+            }
+        }
+        if (liveAt >= 0) {
+            lives[liveAt] = true;
+            seqs[liveAt] = 0L;
+        }
+        RouxEngine.SinkCut cut = RouxEngine.selectCut(allowance, seqs, roles, tokens, heads, stays, lives);
+        if (cut == null || cut.ordinals == null) {
+            for (int i = 0; i < count; i++) {
+                carried[i] = true;
+            }
+            return carried;
+        }
+        for (int i = 0; i < cut.ordinals.length; i++) {
+            int at = cut.ordinals[i];
+            if (at < 0 || at >= pieces) {
+                continue;
+            }
+            carried[turnAt.get(at).intValue()] = true;
+        }
+        return carried;
     }
 
     private static void appendGraphWords(StringBuilder sb, String text) {
@@ -5948,7 +6475,12 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The new first turn keeps the armed cell's model word.
      * A missing armed cell, or a null target, keeps an empty model word.
      * The worker clears the canvas, saves that model word, and saves an order of one cell.
-     * The event thread then replaces the canvas cells, forgets the removed ids, pins the mood at {@code head}, rebuilds the tabs, and sets the status to {@code cleared turns on } plus the canvas name.
+     * The event thread replaces the canvas cells and forgets the removed ids.
+     * It pins the mood at {@code head}.
+     * It zeros the graph before the tabs rebuild.
+     * The cleared canvas tab stays selected.
+     * The new cell is armed and the caret lands in its prompt.
+     * The status is {@code cleared turns on } plus the canvas name.
      * A database failure sets the status to {@code clear turns failed: } plus the message.
      * // @aa-sdd PK-1087 docs/specs/common/formal-plan.spec.md FINESSE:f-193
      */
@@ -6006,6 +6538,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                          * Removed ids other than the new cell are forgotten.
                          * A canvas id pins the mood at {@code head}, clears the pending mood, and saves the mood store.
                          * The new cell's expanded flag is cleared.
+                         * The graph is zeroed before the tabs rebuild.
+                         * The cleared canvas tab stays selected.
+                         * The new cell is armed and the caret lands in its prompt.
                          * The status is {@code cleared turns on } plus the canvas name.
                          */
                         @Override
@@ -6016,6 +6551,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                             canvas.cellOrder.add(cell.id);
                             pendingFocusId = cell.id;
                             pendingFocusAssistant = false;
+                            pendingLandOnInput = true;
+                            armFocusedCell(cell.id);
                             holdCardId = null;
                             ArrayList<String> forget = new ArrayList<String>();
                             for (int i = 0; i < removedIds.size(); i++) {
@@ -6032,12 +6569,16 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                                 saveMoodStore();
                             }
                             setExpanded(cell.id, false);
+                            // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+                            host.graphZero(canvas.id, fallback);
+                            int tab = canvases.indexOf(canvas);
                             rebuildTabs();
+                            if (tab >= 0 && tab < canvasTabs.getTabCount()) {
+                                canvasTabs.setSelectedIndex(tab);
+                            }
                             host.aetherisStatus("cleared turns on " + name);
                             refreshDeleteButton();
                             refreshInspector();
-                            // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
-                            host.graphZero(canvas.id, fallback);
                         }
                     });
                 } catch (SQLException ex) {
@@ -9324,6 +9865,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * A mood walk that is present is stored and saved.
      * Think state, expanded-view marks, and edit memory for the removed ids are dropped.
      * The status line is {@code deleted group on} or {@code deleted turn on}, followed by the canvas name.
+     * A successful delete disables each intent anchored to a removed cell.
+     * The ask does not run.
      * An {@link java.sql.SQLException} unburies the ids.
      * The failure status is {@code delete group failed:} or {@code delete turn failed:}, followed by the exception message.
      */
@@ -9395,7 +9938,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             @Override
             public void run() {
                 try {
-                    store.deleteTurns(canvas.id, removedIds, remaining);
+                    final List<String> anchored = store.deleteTurns(canvas.id, removedIds, remaining);
                     /**
                      * The task removes the deleted cells from the open canvas.
                      */
@@ -9413,6 +9956,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                          * The pending focus does not aim at the assistant text.
                          * The held card id is cleared.
                          * The tabs are rebuilt and the inspector is refreshed.
+                         * Each intent anchored to a removed cell is disabled.
+                         * The ask does not run.
                          * A group delete shows {@code deleted group on} plus the canvas name.
                          * A single-card delete shows {@code deleted turn on} plus the canvas name.
                          */
@@ -9451,6 +9996,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                                 host.aetherisStatus("deleted turn on " + name);
                             }
                             refreshInspector();
+                            // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+                            host.graphDisabled(canvas.id, anchored);
                         }
                     });
                 } catch (SQLException ex) {
@@ -9823,6 +10370,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         next.ollamaId = source.ollamaId == null ? "" : source.ollamaId;
         next.grokOn = source.grokOn;
         next.poolOn = source.poolOn;
+        next.poolEffort = source.poolEffort == null ? "" : source.poolEffort;
         return next;
     }
 
@@ -10056,6 +10604,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             if (held != null && held.poolOn) {
                 body.think = "true";
             }
+            String rawEffort = held == null ? "" : held.poolEffort;
+            String level = org.casserole.pool.PoolChatServer.poolLevel(rawEffort);
+            body.reasoningEffort = level.length() == 0 ? "high" : level;
         } else if ("llama-openapi".equals(bodyProvider)) {
             CellThink held = ollamaThink.get(target.id);
             if (held != null && held.llamaTemperaturePresent) {
@@ -21456,6 +22007,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             moodSwitch.setToolTipText(moodSwitchTip());
         }
         paintMoodStatus();
+        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+        GraphDesk.hearMood(openUsername(), moodOn && moodHasLine(), moodLine == null ? "" : moodLine);
     }
 
     /**
@@ -24062,6 +24615,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         dialogCardField = null;
         dialogCellId = GRAPH_CELL;
         dialogShowId = "";
+        restoreGraphSeat();
         String held = graphEngine();
         String provider = AetherisStage2.providerId(held);
         if (provider == null || provider.length() == 0) {
@@ -24073,6 +24627,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             seed.ollamaOn = seat.ollamaOn();
             seed.ollamaLevel = seat.ollamaLevel();
             seed.poolOn = seat.poolOn();
+            seed.poolEffort = seat.effort();
             seed.grokOn = seat.grokOn();
             seed.llamaTemperaturePresent = seat.llamaTemperaturePresent();
             seed.llamaTemperature = seat.llamaTemperature();
@@ -24082,6 +24637,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             box.ollamaOn = seed.ollamaOn;
             box.ollamaLevel = seed.ollamaLevel;
             box.poolOn = seed.poolOn;
+            box.poolEffort = seed.poolEffort;
             box.grokOn = seed.grokOn;
         }
         mountModelDialog(provider, AetherisStage2.modelAfterSlash(held), seed);
@@ -24231,6 +24787,30 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         } else {
             dialogPoolThink.setSelected(held != null && held.poolOn);
         }
+        dialogPoolEffort = new JComboBox<String>();
+        dialogPoolEffort.setEditable(false);
+        theme.applyComboBox(dialogPoolEffort);
+        dialogPoolEffort.setToolTipText(buttonTip(
+                "The level sent as reasoning_effort."
+                        + "<br>The words are low, medium, high, and xhigh."
+                        + "<br>High is the factory word."));
+        dialogPoolEffort.addItem("low");
+        dialogPoolEffort.addItem("medium");
+        dialogPoolEffort.addItem("high");
+        dialogPoolEffort.addItem("xhigh");
+        String shownEffort = "high";
+        if (dialogConsole) {
+            String legal = org.casserole.pool.PoolChatServer.poolLevel(consolePoolEffort);
+            if (legal.length() > 0) {
+                shownEffort = legal;
+            }
+        } else if (held != null) {
+            String legal = org.casserole.pool.PoolChatServer.poolLevel(held.poolEffort);
+            if (legal.length() > 0) {
+                shownEffort = legal;
+            }
+        }
+        dialogPoolEffort.setSelectedItem(shownEffort);
         dialogOllamaEffort = new JComboBox<String>();
         dialogOllamaEffort.setEditable(false);
         theme.applyComboBox(dialogOllamaEffort);
@@ -24301,14 +24881,20 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         poolPane.setLayout(new BoxLayout(poolPane, BoxLayout.Y_AXIS));
         theme.applyPanel(poolPane);
         JLabel poolSentence = label(
-                "This cell chats on the Heavy pool, with no API key, no model id, no effort, and no temperature.");
+                "This cell chats on the Heavy pool, with no API key, no model id, and no temperature.");
         poolSentence.setAlignmentX(Component.LEFT_ALIGNMENT);
         JPanel poolThinkRow = new JPanel(new GridLayout(1, 2, 8, 6));
         theme.applyPanel(poolThinkRow);
         poolThinkRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         poolThinkRow.add(label("Thinking"));
         poolThinkRow.add(dialogPoolThink);
+        JPanel poolEffortRow = new JPanel(new GridLayout(1, 2, 8, 6));
+        theme.applyPanel(poolEffortRow);
+        poolEffortRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        poolEffortRow.add(label("Effort"));
+        poolEffortRow.add(dialogPoolEffort);
         poolPane.add(poolSentence);
+        poolPane.add(poolEffortRow);
         poolPane.add(poolThinkRow);
         dialogLlamaModel = new JComboBox<String>();
         dialogLlamaModel.setEditable(true);
@@ -24501,6 +25087,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     if (dialogCell != null) {
                         askOllamaTags(dialogCell.id);
                         askOllamaShow(dialogCell.id, dialogOllamaModelId());
+                    } else if (dialogGraph) {
+                        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+                        askOllamaTags(GRAPH_CELL);
                     }
                 } else if ("Grok".equals(chosen)) {
                     applyGrokFamily();
@@ -24714,6 +25303,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         thinkOf(GRAPH_CELL).poolOn = on;
                         GraphModelSeat seat = ensureGraphSeat();
                         if (seat != null) {
+                            armGraphSeat(seat, "pool");
                             seat.keepPool(on);
                             saveThinkStore();
                         }
@@ -24721,6 +25311,47 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     return;
                 }
                 thinkOf(dialogCell.id).poolOn = dialogPoolThink.isSelected();
+                saveThinkStore();
+                persistQuiet(dialogCell);
+            }
+        });
+        /**
+         * The item listener stores the pool effort word.
+         * A selection during setup returns.
+         * The console sends the shell model text.
+         * The graph seat stores the word with the thinking flag.
+         * A cell stores the word on its holder.
+         */
+        // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
+        dialogPoolEffort.addItemListener(new ItemListener() {
+            @Override
+            public void itemStateChanged(ItemEvent e) {
+                if (e.getStateChange() != ItemEvent.SELECTED) {
+                    return;
+                }
+                if (dialogAdjusting || dialogPoolEffort == null) {
+                    return;
+                }
+                String level = poolEffortSelection();
+                if (dialogConsole) {
+                    consolePoolEffort = level;
+                    sendConsoleSet();
+                    return;
+                }
+                if (dialogCell == null) {
+                    if (dialogGraph) {
+                        thinkOf(GRAPH_CELL).poolEffort = level;
+                        GraphModelSeat seat = ensureGraphSeat();
+                        if (seat != null) {
+                            armGraphSeat(seat, "pool");
+                            boolean on = dialogPoolThink != null && dialogPoolThink.isSelected();
+                            seat.keepPool(on, level);
+                            saveThinkStore();
+                        }
+                    }
+                    return;
+                }
+                thinkOf(dialogCell.id).poolEffort = level;
                 saveThinkStore();
                 persistQuiet(dialogCell);
             }
@@ -24891,6 +25522,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         thinkOf(GRAPH_CELL).ollamaOn = on;
                         GraphModelSeat seat = ensureGraphSeat();
                         if (seat != null) {
+                            String id = dialogOllamaModelId();
+                            String word = id.length() == 0 ? "ollama" : "ollama/" + id;
+                            armGraphSeat(seat, word);
                             seat.keepOllama(on, level);
                             saveThinkStore();
                         }
@@ -24953,6 +25587,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         thinkOf(GRAPH_CELL).ollamaLevel = level;
                         GraphModelSeat seat = ensureGraphSeat();
                         if (seat != null) {
+                            String id = dialogOllamaModelId();
+                            String word = id.length() == 0 ? "ollama" : "ollama/" + id;
+                            armGraphSeat(seat, word);
                             seat.keepOllama(on, level);
                             saveThinkStore();
                         }
@@ -25266,6 +25903,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         dialogGrokStream = null;
         dialogGrokThink = null;
         dialogPoolThink = null;
+        dialogPoolEffort = null;
         dialogGrokBurner = null;
         dialogGrokTemperature = null;
         dialogGrokMaxTokens = null;
@@ -25318,8 +25956,10 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             GraphModelSeat seat = ensureGraphSeat();
             if (seat != null && dialogPoolThink != null) {
                 boolean on = dialogPoolThink.isSelected();
-                seat.keepPool(on);
+                String level = poolEffortSelection();
+                seat.keepPool(on, level);
                 thinkOf(GRAPH_CELL).poolOn = on;
+                thinkOf(GRAPH_CELL).poolEffort = level;
                 saveThinkStore();
             }
             return;
@@ -25336,6 +25976,16 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             CellThink held = ollamaThink.get(dialogCell.id);
             dialogAdjusting = true;
             dialogPoolThink.setSelected(held != null && held.poolOn);
+            if (dialogPoolEffort != null) {
+                String level = "high";
+                if (held != null) {
+                    String legal = org.casserole.pool.PoolChatServer.poolLevel(held.poolEffort);
+                    if (legal.length() > 0) {
+                        level = legal;
+                    }
+                }
+                dialogPoolEffort.setSelectedItem(level);
+            }
             dialogAdjusting = false;
         }
         persistQuiet(dialogCell);
@@ -25348,9 +25998,12 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private void applyGrokFamily() {
         if (dialogCell == null) {
             if (dialogGraph) {
+                // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
                 String id = persistedDialogGrokModel();
                 if (id.length() > 0) {
                     keepGraphModel("grok/" + id);
+                } else {
+                    keepGraphModel("grok");
                 }
             }
             return;
@@ -25942,6 +26595,25 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * sets the status line {@code settings} and does not send. Nil cell id. Off the EDT.
      * An empty Grok combo keeps the model already stored for this pane.
      */
+    /**
+     * The method reads the pool effort pull-down.
+     * A missing pull-down returns {@code high}. An unknown word returns {@code high}.
+     *
+     * @return The return value is low, medium, high, or xhigh.
+     */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
+    private String poolEffortSelection() {
+        if (dialogPoolEffort == null || dialogPoolEffort.getSelectedItem() == null) {
+            return "high";
+        }
+        String level = org.casserole.pool.PoolChatServer.poolLevel(
+                String.valueOf(dialogPoolEffort.getSelectedItem()));
+        if (level.length() == 0) {
+            return "high";
+        }
+        return level;
+    }
+
     private void sendConsoleSet() {
         if (dialogAdjusting || !dialogConsole) {
             return;
@@ -26021,6 +26693,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         boolean burner = dialogGrokBurner != null && dialogGrokBurner.isSelected();
         String grokThink = dialogGrokThink != null && dialogGrokThink.isSelected() ? "true" : "";
         String poolThink = dialogPoolThink != null && dialogPoolThink.isSelected() ? "true" : "";
+        consolePoolEffort = poolEffortSelection();
         if (consoleGrok == null) {
             consoleGrok = blankGrok(grokModel);
         }
@@ -26056,7 +26729,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                 + (tempPresent ? "temperature: " + numberText(temp) + "\n" : "")
                 + (maxPresent ? "max_tokens: " + max + "\n" : "")
                 + "burner: " + (burner ? "true" : "false") + "\n"
-                + "pool_think: " + cleanWire(poolThink) + "\n";
+                + "pool_think: " + cleanWire(poolThink) + "\n"
+                + "pool_effort: " + cleanWire(poolEffortSelection()) + "\n";
         final SshTtyConnector connector = host.focusedAmwpConnector();
         if (connector == null || !connector.isAmwp()) {
             return;
@@ -26194,6 +26868,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         }
         consoleGrokThink = shellLine(text, "grok_think:");
         consolePoolOn = "true".equals(shellLine(text, "pool_think:"));
+        consolePoolEffort = shellLine(text, "pool_effort:");
         consoleOllamaThink = shellLine(text, "think:");
         openConsoleDialog(ollama, consoleOllamaThink);
     }
@@ -26475,6 +27150,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             if (dialogGraph) {
                 GraphModelSeat seat = ensureGraphSeat();
                 if (seat != null) {
+                    String id = dialogLlamaModelId();
+                    String word = id.length() == 0 ? "llama-openapi" : "llama-openapi/" + id;
+                    armGraphSeat(seat, word);
                     seat.keepLlama(tempPresent, temp, maxPresent, max);
                     saveThinkStore();
                 }
@@ -26940,8 +27618,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      */
     private String persistedDialogGrokModel() {
         if (dialogGraph) {
-            String id = AetherisStage2.modelAfterSlash(graphEngine());
-            return id == null ? "" : id.trim();
+            // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+            return AetherisStage2.grokId(graphEngine());
         }
         GrokSettingsDocument.Entry entry;
         if (dialogConsole) {
@@ -27331,6 +28009,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     held.ollamaId = yamlText(row.get("ollama_id"));
                     held.grokOn = yamlFlag(row.get("grok_on"));
                     held.poolOn = yamlFlag(row.get("pool_on"));
+                    held.poolEffort = yamlText(row.get("pool_effort"));
                     ollamaThink.put(String.valueOf(one.getKey()), held);
                 }
             }
@@ -27394,6 +28073,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             row.put("ollama_id", held.ollamaId == null ? "" : held.ollamaId);
             row.put("grok_on", Boolean.valueOf(held.grokOn));
             row.put("pool_on", Boolean.valueOf(held.poolOn));
+            row.put("pool_effort", held.poolEffort == null ? "" : held.poolEffort);
             cells.put(one.getKey(), row);
         }
         root.put("cells", cells);
@@ -27447,6 +28127,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             return true;
         }
         if (held.ollamaLevel != null && held.ollamaLevel.length() > 0) {
+            return true;
+        }
+        if (held.poolEffort != null && held.poolEffort.length() > 0) {
             return true;
         }
         return held.ollamaId != null && held.ollamaId.length() > 0;
@@ -27745,6 +28428,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * The flag stays off until the checkbox is set.
          */
         boolean poolOn;
+        /** The field is the pool effort word for this session. Empty sends high. */
+        String poolEffort = "";
         /** The field is the llama-openapi model id for this session. */
         String llamaId = "";
         /** The field is true when this cell stored a llama temperature. */

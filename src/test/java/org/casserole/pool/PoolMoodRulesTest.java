@@ -32,8 +32,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
-// @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
+// @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md FINESSE:f-190
 /**
  * The class checks {@link ChatSession#porchRules} and the session parameters from {@link PoolChatServer}.
  * A placed mood pair becomes porch rules.
@@ -58,12 +58,17 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 // @aa-sdd PK-691 docs/specs/common/pre-plan.spec.md
 // @aa-sdd PK-692 docs/specs/common/pre-plan.spec.md
 // @aa-sdd PK-694 docs/specs/common/pre-plan.spec.md
+// @aa-sdd GK-1989 aetheris-pre-plan-f-196.001.md
+// @aa-sdd GK-1993 aetheris-pre-plan-f-198.001.md
+// @aa-sdd GK-2420 rust-aetheris-blank-host.draft.001.md
+// @aa-sdd GK-2440 rust-aetheris-client.draft.001.md
+// @aa-sdd GK-2502 rust-aetheris-ssh-pool-mood.draft.001.md
 // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
-class PoolMoodRulesTest { // @aa-sdd PK-1083 PK-1084 PK-1089 PK-1092 PK-1094 docs/specs/common/formal-plan.spec.md
+class PoolMoodRulesTest {
 
     private static final String RULES =
             MoodDesk.OPENER + "\n\nlantern-keep\n\n" + MoodDesk.CLOSER;
@@ -184,6 +189,7 @@ class PoolMoodRulesTest { // @aa-sdd PK-1083 PK-1084 PK-1089 PK-1092 PK-1094 doc
         live.add(PoolChatServer.seatKey("bob", PoolChat.Seat.CANVAS));
         live.add(PoolChatServer.seatKey("joe", PoolChat.Seat.SSH));
         assertTrue(PoolChatServer.admitsLogin(live, PoolChatServer.seatKey("clay", PoolChat.Seat.CANVAS), 4));
+        assertTrue(PoolChatServer.admitsLogin(live, PoolChatServer.seatKey("clay", PoolChat.Seat.DSL), 4));
         assertFalse(PoolChatServer.admitsLogin(live, PoolChatServer.seatKey("ada", PoolChat.Seat.SSH), 4));
         assertTrue(PoolChatServer.admitsLogin(live, PoolChatServer.seatKey("ada", PoolChat.Seat.SSH), 6));
         assertTrue(PoolChatServer.ceilingLine(4).startsWith("pool ceiling"));
@@ -284,6 +290,28 @@ class PoolMoodRulesTest { // @aa-sdd PK-1083 PK-1084 PK-1089 PK-1092 PK-1094 doc
         } finally {
             deleteTree(parent);
         }
+    }
+
+    /**
+     * The method checks the four pool effort words and the config parameters.
+     * {@code minimal} and a boolean are empty. The parameters name {@code reasoning_effort}.
+     * The value object carries the level.
+     */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
+    @Test
+    void aPoolEffortIsALevel() {
+        assertEquals("low", PoolChatServer.poolLevel("low"));
+        assertEquals("medium", PoolChatServer.poolLevel(" Medium "));
+        assertEquals("high", PoolChatServer.poolLevel("HIGH"));
+        assertEquals("xhigh", PoolChatServer.poolLevel("xhigh"));
+        assertEquals("", PoolChatServer.poolLevel("true"));
+        assertEquals("", PoolChatServer.poolLevel("minimal"));
+        assertEquals("", PoolChatServer.poolLevel(null));
+        ObjectNode params = PoolChatServer.effortParams(new ObjectMapper(), "sess-1", "high");
+        assertEquals("sess-1", params.get("sessionId").asText());
+        assertEquals("reasoning_effort", params.get("configId").asText());
+        assertEquals("high", params.get("value").get("value").asText());
+        assertFalse(params.get("value").get("value").isBoolean());
     }
 
     /**

@@ -1356,6 +1356,23 @@ public class SshClientTheme {
     private static final class PlateTabUi extends BasicTabbedPaneUI {
 
         /**
+         * The {@code installUI} method installs the plate painter and then builds one rectangle per tab.
+         * A fresh painter starts with an empty rectangle list.
+         * The mouse hit test reads that list before the next layout.
+         * Building the rectangles here keeps that hit on an empty rectangle.
+         *
+         * @param component The tab strip.
+         */
+        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
+        @Override
+        public void installUI(JComponent component) {
+            super.installUI(component);
+            if (tabPane != null) {
+                assureRectsCreated(tabPane.getTabCount());
+            }
+        }
+
+        /**
          * The {@code installDefaults} method keeps the stock tab defaults and then sets the insets.
          * The content border inset is zero on every side.
          * The tab inset is two, eight, two, and eight.
@@ -1369,6 +1386,31 @@ public class SshClientTheme {
             tabInsets = new Insets(2, 8, 2, 8);
             selectedTabPadInsets = new Insets(0, 0, 0, 0);
             tabAreaInsets = new Insets(2, 2, 0, 2);
+        }
+
+        /**
+         * The {@code tabForCoordinate} method names the tab under one point.
+         * A pane with no tabs returns {@code -1}.
+         * A rectangle list shorter than the tab count returns {@code -1}.
+         * That short list is the state just after this painter is installed.
+         * The stock hit test runs only when every tab has a rectangle.
+         *
+         * @param pane The tab strip.
+         * @param x The x coordinate in the strip.
+         * @param y The y coordinate in the strip.
+         * @return The tab index, or {@code -1} when the point misses.
+         */
+        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
+        @Override
+        public int tabForCoordinate(JTabbedPane pane, int x, int y) {
+            int count = 0;
+            if (pane != null) {
+                count = pane.getTabCount();
+            }
+            if (count <= 0 || rects == null || rects.length < count) {
+                return -1;
+            }
+            return super.tabForCoordinate(pane, x, y);
         }
 
         /**

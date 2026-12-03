@@ -64,6 +64,37 @@ class GraphThoughtDrainTest {
     }
 
     /**
+     * Two logins keep two buffers.
+     * A chunk for one login stays out of the other buffer.
+     * An empty login stores nothing.
+     */
+    @Test
+    void eachLoginKeepsItsOwnBuffer() {
+        final AtomicInteger posts = new AtomicInteger();
+        GraphThoughtLanes lanes = new GraphThoughtLanes(new GraphThoughtDrain.Poster() {
+            @Override
+            void post(Runnable task) {
+                posts.incrementAndGet();
+            }
+        });
+        Runnable paint = new Runnable() {
+            @Override
+            public void run() {
+            }
+        };
+        lanes.offer("alice", "al", paint);
+        lanes.offer("alice", "ice", paint);
+        lanes.offer("clay", "cl", paint);
+        lanes.offer("", "nope", paint);
+        lanes.offer(null, "nope", paint);
+        assertEquals(2, posts.get());
+        assertEquals("alice", lanes.take("alice"));
+        assertEquals("cl", lanes.take("clay"));
+        assertEquals("", lanes.take("alice"));
+        assertEquals("", lanes.take(""));
+    }
+
+    /**
      * A live block is inserted once and pinned on the strip.
      * The host does not store the log.
      * The host does not lay the picture out.

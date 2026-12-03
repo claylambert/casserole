@@ -18,8 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.EventQueue;
+import java.awt.FontMetrics;
+import java.awt.event.MouseEvent;
 import java.lang.reflect.Method;
 
+import javax.swing.JFrame;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -186,6 +192,106 @@ class GraphLayoutTest {
     }
 
     @Test
+    void resetLayoutKeepsTheCanvasScrollable() throws Exception {
+        final GraphPane pane = new GraphPane(fixture());
+        final JFrame[] held = new JFrame[1];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.showPage(12);
+                JFrame frame = new JFrame("f-336");
+                frame.setLocation(-2400, -2400);
+                frame.getContentPane().add(pane.canvasScroll());
+                frame.setSize(1000, 800);
+                frame.setVisible(true);
+                frame.validate();
+                held[0] = frame;
+            }
+        });
+        long start = System.currentTimeMillis();
+        while (!pane.forceLayout().placed("bird")) {
+            if (System.currentTimeMillis() - start > 2000) {
+                break;
+            }
+            Thread.sleep(15);
+        }
+        assertTrue(pane.forceLayout().placed("bird"));
+        final int originX = pane.layoutX("house");
+        final int originY = pane.layoutY("house");
+        final int[] grown = new int[4];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                held[0].validate();
+                GraphPicture picture = pane.picture();
+                JScrollPane scroll = pane.canvasScroll();
+                JViewport port = scroll.getViewport();
+                int spotX = picture.spotX("house");
+                int spotY = picture.spotY("house");
+                int pointerX = spotX - port.getViewPosition().x;
+                int pointerY = spotY - port.getViewPosition().y;
+                long when = System.currentTimeMillis();
+                picture.dispatchEvent(pointerEvent(picture, MouseEvent.MOUSE_PRESSED, when,
+                        pointerX + port.getViewPosition().x, pointerY + port.getViewPosition().y));
+                for (int i = 0; i < 28; i++) {
+                    pointerX = pointerX + 48;
+                    pointerY = pointerY + 36;
+                    picture.dispatchEvent(pointerEvent(picture, MouseEvent.MOUSE_DRAGGED, when,
+                            pointerX + port.getViewPosition().x, pointerY + port.getViewPosition().y));
+                }
+                picture.dispatchEvent(pointerEvent(picture, MouseEvent.MOUSE_RELEASED, when,
+                        pointerX + port.getViewPosition().x, pointerY + port.getViewPosition().y));
+                held[0].validate();
+                JScrollBar across = scroll.getHorizontalScrollBar();
+                grown[0] = picture.getWidth();
+                grown[1] = picture.getHeight();
+                grown[2] = across.getMaximum() - across.getModel().getExtent();
+                grown[3] = port.getWidth();
+                pane.strip().press("RESET LAYOUT");
+            }
+        });
+        waitFor(pane, "house", originX, originY);
+        Thread.sleep(80);
+        final int[] after = new int[6];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    held[0].validate();
+                    int[] reach = paintedReach(pane);
+                    JScrollPane scroll = pane.canvasScroll();
+                    JScrollBar across = scroll.getHorizontalScrollBar();
+                    after[0] = pane.picture().getWidth();
+                    after[1] = pane.picture().getHeight();
+                    after[2] = across.getMaximum() - across.getModel().getExtent();
+                    after[3] = scroll.getViewport().getWidth();
+                    after[4] = reach[0];
+                    after[5] = reach[1];
+                }
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    held[0].setVisible(false);
+                    held[0].dispose();
+                }
+            });
+        }
+        assertTrue(grown[0] > grown[3] && grown[2] > 0,
+                "drag did not grow the canvas " + grown[0] + " port " + grown[3] + " scroll " + grown[2]);
+        assertTrue(after[0] >= grown[0] && after[1] >= grown[1],
+                "reset trimmed the canvas " + grown[0] + "x" + grown[1]
+                        + " to " + after[0] + "x" + after[1]
+                        + " scroll " + after[2] + " port " + after[3]
+                        + " paint " + after[4] + "x" + after[5]);
+        assertTrue(after[2] > 0, "reset left no horizontal scroll " + after[2]);
+        assertTrue(after[0] >= after[4] && after[1] >= after[5],
+                "canvas misses the fresh paint " + after[0] + "x" + after[1]
+                        + " paint " + after[4] + "x" + after[5]);
+    }
+
+    @Test
     void meatSitsNearItsIntent() {
         GraphModel model = fixture();
         LayeredLayout layered = new LayeredLayout();
@@ -239,6 +345,26 @@ class GraphLayoutTest {
         int other = Math.abs(radial.x("east") - radial.x("north"))
                 + Math.abs(radial.y("east") - radial.y("north"));
         assertTrue(meat < other);
+    }
+
+    @Test
+    void aWalkPaintsTheNextPlace() {
+        GraphModel model = new GraphModel("walk");
+        model.addIntent("porch");
+        GraphPane pane = new GraphPane(model);
+        pane.showPage(11);
+        pane.layeredLayout().seat("porch", 500, 500);
+        pane.landWalk(model);
+        assertEquals(500, pane.layoutX("porch"));
+        assertEquals(500, pane.layoutY("porch"));
+        pane.landWalk(model);
+        assertEquals(500, pane.layoutX("porch"));
+        assertEquals(500, pane.layoutY("porch"));
+        model.addIntent("shelter");
+        model.relate("supports", "shelter", "porch");
+        pane.landWalk(model);
+        assertTrue(pane.layeredLayout().placed("shelter"));
+        assertTrue(pane.layoutY("porch") != 500);
     }
 
     @Test
@@ -367,6 +493,66 @@ class GraphLayoutTest {
             seat[0] + box[1],
             seat[1] + box[3]
         };
+    }
+
+    private static MouseEvent pointerEvent(GraphPicture picture, int id, long when, int x, int y) {
+        return new MouseEvent(picture, id, when, 0, x, y, 1, false, MouseEvent.BUTTON1);
+    }
+
+    private static int[] paintedReach(GraphPane pane) {
+        GraphPicture picture = pane.picture();
+        picture.getPreferredSize();
+        int zoom = picture.zoomPercent();
+        FontMetrics metrics = picture.getFontMetrics(picture.getFont());
+        int right = 1;
+        int bottom = 1;
+        java.util.List<String> ids = pane.model().intentIds();
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            int[] edge = nodeEdge(picture, metrics, id, true);
+            if (edge[0] > right) {
+                right = edge[0];
+            }
+            if (edge[1] > bottom) {
+                bottom = edge[1];
+            }
+            java.util.List<String> words = pane.model().meatWords(id);
+            for (int w = 0; w < words.size(); w++) {
+                int[] word = nodeEdge(picture, metrics, words.get(w), false);
+                if (word[0] > right) {
+                    right = word[0];
+                }
+                if (word[1] > bottom) {
+                    bottom = word[1];
+                }
+            }
+        }
+        return new int[] {right * zoom / 100, bottom * zoom / 100};
+    }
+
+    private static int[] nodeEdge(GraphPicture picture, FontMetrics metrics, String id, boolean intent) {
+        int sx = picture.spotX(id);
+        int sy = picture.spotY(id);
+        int glyphRight = sx + picture.width(id) / 2;
+        int glyphBottom = sy + picture.height(id) / 2;
+        int textRight;
+        int textBottom;
+        if (intent) {
+            textRight = sx + 8 + metrics.stringWidth(id);
+            textBottom = sy - 8;
+        } else {
+            textRight = sx + picture.width(id) / 2 + 4 + metrics.stringWidth(id);
+            textBottom = sy + 4;
+        }
+        int right = glyphRight > textRight ? glyphRight : textRight;
+        int bottom = glyphBottom > textBottom ? glyphBottom : textBottom;
+        if (right < 1) {
+            right = 1;
+        }
+        if (bottom < 1) {
+            bottom = 1;
+        }
+        return new int[] {right, bottom};
     }
 
     private static GraphModel fixture() {

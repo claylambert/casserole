@@ -25,13 +25,18 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
 
 import org.casserole.chat.ReasonSpinner;
 
@@ -39,7 +44,7 @@ import org.casserole.chat.ReasonSpinner;
  * The graph is its own pane.
  * It opens on the force picture.
  * The bar ground keeps its hue.
- * Saturation and brightness are four fifths of the source.
+ * Saturation and brightness are four fifths, then four fifths again.
  *
  * @author clayl (2026-11-24)
  */
@@ -51,7 +56,9 @@ import org.casserole.chat.ReasonSpinner;
 // @aa-sdd L40 aetheris-plan-f-320.001.md FINESSE:f-320
 // @aa-sdd L40 aetheris-plan-f-321.001.md FINESSE:f-321
 // @aa-sdd L40 aetheris-plan-f-331.001.md FINESSE:f-331
-public final class GraphPane extends JPanel {
+// @aa-sdd L40 aetheris-plan-f-333.001.md FINESSE:f-333
+// @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 
     public static final String LABEL = "INTENT SHAPE GRAPH";
 
@@ -63,20 +70,29 @@ public final class GraphPane extends JPanel {
     private final GraphDivider divider;
     private final GraphInspector inspector;
     private final GraphStrip strip;
+    private final JLabel pendingLabel;
+    private final JLabel cautionLabel;
     private final JPanel north;
     private final ShareRow share;
     private final ReasonSpinner renderingSpin;
     private JComponent foot;
     private Runnable modelAsk;
     private Runnable reloadAsk;
+    private Runnable fastAsk;
+    private Runnable dividerAsk;
+    private Consumer<String> userPick;
+    private volatile boolean fast;
     private final Map<String, String> palette = new LinkedHashMap<>();
     private final List<String> allowed = new ArrayList<>();
     private final List<String> words = new ArrayList<>();
+    private final LinkedHashSet<String> picks = new LinkedHashSet<>();
     private int page = 12;
     private String active = "force";
     private String filter = "WHOLE";
     private String selected;
-    private String focusId;
+    private volatile String focusId;
+    private volatile String focusLayout;
+    private volatile int focusWave;
     private String heldLayout = "force";
     private int heldPage = 12;
     private int typePoints = 20;
@@ -86,7 +102,9 @@ public final class GraphPane extends JPanel {
     private volatile boolean placing;
     private volatile int placeWave;
     private volatile int waveMode;
+    private boolean placeCenters;
     private final Map<String, List<String[]>> heldSeats = new LinkedHashMap<String, List<String[]>>();
+    private List<String[]> walkSeats;
 
     public GraphPane(GraphModel model) {
         super(new BorderLayout());
@@ -97,6 +115,8 @@ public final class GraphPane extends JPanel {
         this.picture = new GraphPicture(this);
         this.divider = new GraphDivider(this);
         this.inspector = new GraphInspector(this);
+        this.pendingLabel = newPendingLabel();
+        this.cautionLabel = newCautionLabel();
         this.strip = new GraphStrip(this);
         this.renderingSpin = new ReasonSpinner("rendering");
         this.renderingSpin.setOpaque(false);
@@ -104,12 +124,16 @@ public final class GraphPane extends JPanel {
         setBackground(new Color(0x0C0C0C));
         this.north = new JPanel(new BorderLayout());
         north.setOpaque(true);
-        north.setBackground(GraphStrip.deepen(new Color(0x3A78C2)));
+        north.setBackground(GraphStrip.barGround());
         JPanel markSeat = new JPanel(new BorderLayout());
         markSeat.setOpaque(false);
         markSeat.add(new GraphMark(), BorderLayout.NORTH);
+        // @aa-sdd L40 aetheris-plan-f-379.001.md FINESSE:f-379
+        markSeat.add(strip.userSeat(), BorderLayout.SOUTH);
         north.add(strip, BorderLayout.CENTER);
         north.add(markSeat, BorderLayout.EAST);
+        // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
+        north.add(cautionLabel, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
         this.share = new ShareRow();
         add(share, BorderLayout.CENTER);
@@ -139,13 +163,212 @@ public final class GraphPane extends JPanel {
     }
 
     /**
-     * The method keeps the opener for the Reload control.
+     * The method keeps the opener for the Load control.
      * A null opener leaves the control quiet.
      *
      * @param ask The ask clears this graph and infers the conversation again.
      */
     public void hearReload(Runnable ask) {
         reloadAsk = ask;
+    }
+
+    /**
+     * The method keeps the pull-down that switches the connected user.
+     * A null pick leaves the pull-down quiet.
+     *
+     * @param pick The pick focuses that connected user.
+     */
+    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+    public void hearUser(Consumer<String> pick) {
+        userPick = pick;
+    }
+
+    /**
+     * The method fills the user pull-down.
+     * A call off the event thread waits for that thread.
+     * A call on the event thread fills in line.
+     * A repeated name is kept once.
+     * A null selection clears the pull-down.
+     * An empty selection clears the pull-down.
+     *
+     * @param names The names are the connected users.
+     * @param selected The selected name is the focused user.
+     */
+    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+    public void showUsers(List<String> names, String selected) {
+        final List<String> copy = distinctUsers(names);
+        final String chosen = selected == null ? "" : selected;
+        if (EventQueue.isDispatchThread()) {
+            applyUsers(copy, chosen);
+            return;
+        }
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                applyUsers(copy, chosen);
+            }
+        });
+    }
+
+    /**
+     * The method fills the pull-down on the calling thread.
+     * A pane created off the event thread uses this fill.
+     *
+     * @param names The names are the connected users.
+     * @param selected The selected name is the focused user.
+     */
+    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+    void applyUsers(List<String> names, String selected) {
+        strip.showUsers(names, selected);
+    }
+
+    /**
+     * The method reports the user pull-down.
+     *
+     * @return The return value is that pull-down.
+     */
+    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+    public JComboBox<String> userCombo() {
+        return strip.userCombo();
+    }
+
+    /**
+     * The method tells the seated pick which user was chosen.
+     * A missing pick returns.
+     * A null name returns.
+     * An empty name returns.
+     * The choice is not a blocked act.
+     *
+     * @param name The name is the connected user.
+     */
+    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+    void pickUser(String name) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        Consumer<String> pick = userPick;
+        if (pick == null) {
+            return;
+        }
+        pick.accept(name);
+    }
+
+    /**
+     * The method keeps one copy of each connected name.
+     * A null list keeps nothing.
+     * A null name is skipped.
+     * An empty name is skipped.
+     *
+     * @param names The names are the connected users.
+     * @return The return value is that copy.
+     */
+    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
+    private static List<String> distinctUsers(List<String> names) {
+        List<String> copy = new ArrayList<String>();
+        if (names == null) {
+            return copy;
+        }
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
+            if (name == null || name.isEmpty() || copy.contains(name)) {
+                continue;
+            }
+            copy.add(name);
+        }
+        return copy;
+    }
+
+    /**
+     * The method reports whether this pane asks the light brief.
+     * Off keeps the deep brief.
+     *
+     * @return The return value is true when the light brief is sent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    public boolean fast() {
+        return fast;
+    }
+
+    /**
+     * The method keeps the saver for the Fast switch.
+     * A null saver leaves the flag on the pane.
+     *
+     * @param ask The ask stores the flag for this user.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    public void hearFast(Runnable ask) {
+        fastAsk = ask;
+    }
+
+    /**
+     * The method stores the Fast switch and tells the saver.
+     * The call stays on the event thread. The walk is not started here.
+     *
+     * @param on The flag is true when the light brief is sent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    void seatFast(boolean on) {
+        fast = on;
+        strip.showFast(on);
+        if (fastAsk != null) {
+            fastAsk.run();
+        }
+    }
+
+    /**
+     * The method shows a stored Fast flag.
+     * The saver is not called.
+     *
+     * @param on The flag is true when the light brief is sent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    public void showFast(boolean on) {
+        fast = on;
+        strip.showFast(on);
+    }
+
+    /**
+     * The method keeps the saver for the inspector divider.
+     * A null saver leaves the share on the pane.
+     *
+     * @param ask The ask stores the share for this user.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    public void hearDivider(Runnable ask) {
+        dividerAsk = ask;
+    }
+
+    /**
+     * The method returns the picture share beside the inspector.
+     * The share is per mille of the span.
+     *
+     * @return The return value is from 0 through 1000.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    public int dividerPerMille() {
+        return divider.perMille();
+    }
+
+    /**
+     * The method shows a stored divider share.
+     * The saver is not called.
+     *
+     * @param perMille The share is from 0 through 1000.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    public void showDivider(int perMille) {
+        divider.recall(perMille);
+    }
+
+    /**
+     * The method tells the saver that the operator moved the divider.
+     * A null saver leaves the share on the pane.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    void noteDivider() {
+        if (dividerAsk != null) {
+            dividerAsk.run();
+        }
     }
 
     /**
@@ -367,6 +590,94 @@ public final class GraphPane extends JPanel {
         applySeats(prior);
     }
 
+    /**
+     * The method places one landed turn while a walk is in flight.
+     * The picture thread calls this method.
+     * A new id takes a fresh place.
+     * A node moves when the correct place changed.
+     * A node that still fits stays, including a seat the operator moved.
+     * An empty generation clears the active seats.
+     *
+     * @param frozen The snapshot the model thread handed over.
+     */
+    // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
+    void landWalk(GraphModel frozen) {
+        GraphModel source = frozen == null ? model : frozen;
+        if (source == null || source.intentIds().isEmpty()) {
+            clearActive();
+            walkSeats = new ArrayList<String[]>();
+            return;
+        }
+        List<String[]> prior = copySeats(seatedNow());
+        boolean baseline = walkSeats != null;
+        List<String[]> canon = walkSeats;
+        placeFresh(source);
+        List<String[]> fresh = copySeats(seatedNow());
+        List<String> move = new ArrayList<String>();
+        for (int i = 0; i < fresh.size(); i++) {
+            String[] row = fresh.get(i);
+            if (row == null || row.length < 3 || row[0] == null) {
+                continue;
+            }
+            if (findSeat(prior, row[0]) == null) {
+                move.add(row[0]);
+                continue;
+            }
+            if (!baseline) {
+                continue;
+            }
+            int[] old = findSeat(canon, row[0]);
+            int fx = parseSeat(row[1]);
+            int fy = parseSeat(row[2]);
+            if (old == null || old[0] != fx || old[1] != fy) {
+                move.add(row[0]);
+            }
+        }
+        for (int i = 0; i < move.size(); i++) {
+            String id = move.get(i);
+            if (!source.hasIntent(id)) {
+                continue;
+            }
+            List<String> words = source.meatWords(id);
+            for (int w = 0; w < words.size(); w++) {
+                if (!move.contains(words.get(w))) {
+                    move.add(words.get(w));
+                }
+            }
+        }
+        List<String[]> chosen = new ArrayList<String[]>();
+        for (int i = 0; i < fresh.size(); i++) {
+            String[] row = fresh.get(i);
+            if (row == null || row.length < 3 || row[0] == null) {
+                continue;
+            }
+            if (move.contains(row[0])) {
+                chosen.add(keptMeat(source, prior, fresh, move, row));
+                continue;
+            }
+            int[] was = findSeat(prior, row[0]);
+            if (was == null) {
+                chosen.add(row);
+                continue;
+            }
+            chosen.add(new String[] {row[0], Integer.toString(was[0]), Integer.toString(was[1])});
+        }
+        clearActive();
+        applySeats(chosen);
+        separateOverlaps(source, prior, fresh);
+        walkSeats = fresh;
+    }
+
+    /**
+     * The method forgets the correct places from the walk.
+     * A loaded picture calls this method.
+     * The next walk keeps the seats already held.
+     */
+    // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
+    void forgetWalk() {
+        walkSeats = null;
+    }
+
     private boolean coveredModel(GraphModel source) {
         if (source == null) {
             return false;
@@ -442,7 +753,18 @@ public final class GraphPane extends JPanel {
         force.nudge(id, dx, dy);
     }
 
+    /**
+     * The method reports the page the bar shows.
+     * A choice on the closer picture reports that layout's page.
+     * An open picture reports the stored page.
+     *
+     * @return The return value is that page.
+     */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     public int page() {
+        if (focusLayout != null) {
+            return pageFor(focusLayout);
+        }
         return page;
     }
 
@@ -450,8 +772,60 @@ public final class GraphPane extends JPanel {
         return LABEL;
     }
 
+    /**
+     * The method reports the layout the bar shows.
+     * A choice on the closer picture reports that choice.
+     * An open picture reports the layout that stores the seats.
+     *
+     * @return The return value is layered, force, or radial.
+     */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     public String layoutName() {
+        if (focusLayout != null) {
+            return focusLayout;
+        }
         return active;
+    }
+
+    /**
+     * The method reports the layout that stores seats.
+     * A choice on the closer picture does not change this name.
+     *
+     * @return The return value is layered, force, or radial.
+     */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
+    String openLayout() {
+        return active;
+    }
+
+    /**
+     * The method reports whether the bar marks this layout button.
+     * The closer picture marks a button only after a choice.
+     * The opening ring marks none of the three.
+     * An open picture marks the layout that stores the seats.
+     *
+     * @param button The button is LAYERED, FORCE, or RADIAL.
+     * @return The return value is true when that button is the choice.
+     */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
+    boolean layoutMarked(String button) {
+        int shown = page();
+        if (button == null || shown < 10 || shown > 13) {
+            return false;
+        }
+        if (focusId != null && focusLayout == null) {
+            return false;
+        }
+        if ("LAYERED".equals(button)) {
+            return "layered".equals(layoutName());
+        }
+        if ("FORCE".equals(button)) {
+            return "force".equals(layoutName());
+        }
+        if ("RADIAL".equals(button)) {
+            return "radial".equals(layoutName());
+        }
+        return false;
     }
 
     public String filter() {
@@ -463,19 +837,166 @@ public final class GraphPane extends JPanel {
     }
 
     public void select(String id) {
-        selected = id;
+        // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
+        pick(id, false);
+    }
+
+    /**
+     * The method seats one node in the group selection.
+     * A plain click keeps that node and clears the others.
+     * A ctrl-click adds the node, or removes it when it is already seated.
+     * The blue stroke follows this set.
+     * PIN, SPLIT, MERGE, REJECT, PROMOTE, and DEMOTE read this set.
+     *
+     * @param id The id is an intent or a meat word.
+     * @param more True when the click keeps the nodes already seated.
+     */
+    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
+    public void pick(String id, boolean more) {
+        if (id == null || id.isEmpty()) {
+            if (!more) {
+                picks.clear();
+                selected = null;
+                syncWords();
+                refreshPick();
+            }
+            return;
+        }
+        if (!more) {
+            picks.clear();
+            picks.add(id);
+            selected = model.hasIntent(id) ? id : null;
+        } else if (picks.contains(id)) {
+            picks.remove(id);
+            if (id.equals(selected)) {
+                selected = lastIntent();
+            }
+        } else {
+            picks.add(id);
+            if (model.hasIntent(id)) {
+                selected = id;
+            }
+        }
+        syncWords();
+        refreshPick();
+    }
+
+    /**
+     * The method lifts the pin on an intent the picture already holds.
+     * A second plain click on that selected intent calls this method.
+     * The intent stays selected. The disk leaves with the pin.
+     *
+     * @param id The id is the selected intent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-369.001.md FINESSE:f-369
+    void liftPin(String id) {
+        if (id == null || !model.hasIntent(id) || !picked(id) || !model.pinned(id)) {
+            return;
+        }
+        model.pin(id);
+        GraphDesk.written(model);
+        refreshPick();
+    }
+
+    /**
+     * The method reports whether the group selection holds this node.
+     *
+     * @param id The id is an intent or a meat word.
+     * @return The return value is true when the blue stroke belongs on it.
+     */
+    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
+    public boolean picked(String id) {
+        return id != null && picks.contains(id);
+    }
+
+    /**
+     * The method returns the group selection in click order.
+     *
+     * @return The return value is those node ids.
+     */
+    public List<String> pickedIds() {
+        return new ArrayList<>(picks);
+    }
+
+    private String lastIntent() {
+        String found = null;
+        for (String id : picks) {
+            if (model.hasIntent(id)) {
+                found = id;
+            }
+        }
+        return found;
+    }
+
+    private void syncWords() {
+        words.clear();
+        for (String id : picks) {
+            if (!model.hasIntent(id) && model.node(id)) {
+                words.add(id);
+            }
+        }
+    }
+
+    private List<String> meatPicks() {
+        return new ArrayList<>(words);
+    }
+
+    private void refreshPick() {
         strip.sync();
+        picture.repaint();
+        inspector.repaint();
+    }
+
+    /**
+     * The method centers one intent on the canvas.
+     * A click in the inspector names that intent.
+     * The zoom stays. The closer picture stays.
+     *
+     * @param id The id is the intent.
+     */
+    void centerIntent(String id) {
+        // @aa-sdd L40 aetheris-plan-f-339.001.md FINESSE:f-339
+        if (id == null || !model.hasIntent(id)) {
+            return;
+        }
+        centerIntent(id, false);
+    }
+
+    /**
+     * The method centers one intent and seats it in the group selection.
+     * A plain click keeps that intent alone.
+     * A ctrl-click keeps the nodes already seated.
+     * The zoom stays. The closer picture stays.
+     *
+     * @param id The id is the intent.
+     * @param more True when the click keeps the nodes already seated.
+     */
+    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
+    void centerIntent(String id, boolean more) {
+        if (id == null || !model.hasIntent(id)) {
+            return;
+        }
+        pick(id, more);
+        if (id.equals(selected)) {
+            picture.centerSelected();
+        }
+        picture.repaint();
     }
 
     /**
      * The method opens the closer picture on one intent.
      * The picture keeps that intent, its meat words, and a door intent.
+     * A referent mate comes in with the surfaces that share the referent.
      * A door intent draws alone, on a ring around the focused intent.
+     * The ring is the opening layout.
+     * A later choice of layered, force, or radial lays out this picture only.
      * A drag in this picture stays on the close canvas.
      * The seats of the open layout stay.
+     * The zoom stays where the user set it.
      *
      * @param id The id is the intent under the double-click.
      */
+    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void focusIntent(String id) {
         if (id == null || !model.hasIntent(id)) {
             return;
@@ -485,10 +1006,15 @@ public final class GraphPane extends JPanel {
             heldPage = pageFor(active);
             picture.holdFrame();
         }
+        if (focusId == null || !id.equals(focusId)) {
+            focusWave = focusWave + 1;
+            focusLayout = null;
+        }
         focusId = id;
-        selected = id;
+        select(id);
         page = heldPage;
         picture.frameFocus();
+        // @aa-sdd L40 aetheris-plan-f-352.001.md FINESSE:f-352
         strip.sync();
         picture.repaint();
     }
@@ -496,12 +1022,17 @@ public final class GraphPane extends JPanel {
     /**
      * The method leaves the closer picture.
      * The zoomed-out page of the layout that was open before the double-click returns.
+     * A layout choice on the closer picture leaves with it.
+     * The zoom stays where the user set it.
      */
+    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void releaseFocus() {
         if (focusId == null) {
             return;
         }
         int back = heldPage;
+        focusWave = focusWave + 1;
+        focusLayout = null;
         focusId = null;
         picture.restoreFrame();
         showPage(back);
@@ -509,6 +1040,20 @@ public final class GraphPane extends JPanel {
 
     String focusId() {
         return focusId;
+    }
+
+    /**
+     * The method reports whether a closer-picture layout is still the one in flight.
+     *
+     * @param token The token is the wave that started the choice.
+     * @param name The name is layered, force, or radial.
+     * @param focus The focus is the intent that was open.
+     * @return The return value is true when that choice is still current.
+     */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
+    boolean focusLive(int token, String name, String focus) {
+        return token == focusWave && name != null && name.equals(focusLayout) && focus != null
+                && focus.equals(focusId);
     }
 
     boolean focused() {
@@ -533,9 +1078,100 @@ public final class GraphPane extends JPanel {
             return true;
         }
         if (model.hasIntent(id)) {
-            return door(id);
+            // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
+            return door(id) || model.referentMates(focusId).contains(id);
         }
-        return model.meatWords(focusId).contains(id);
+        if (model.meatWords(focusId).contains(id)) {
+            return true;
+        }
+        return model.referentSurface(focusId, id);
+    }
+
+    /**
+     * The method copies the nodes the closer picture draws.
+     * The focused intent is the first intent.
+     * A hidden intent stays out.
+     * A shown meat word stays on its intent.
+     * A relation stays when both ends are shown.
+     *
+     * @return The return value is that copy.
+     */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
+    GraphModel shownCopy() {
+        GraphModel copy = new GraphModel(model.conversation());
+        if (focusId == null || !model.hasIntent(focusId)) {
+            return copy;
+        }
+        List<String> intents = new ArrayList<String>();
+        intents.add(focusId);
+        List<String> ids = model.intentIds();
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (!id.equals(focusId) && shown(id)) {
+                intents.add(id);
+            }
+        }
+        for (int i = 0; i < intents.size(); i++) {
+            copy.addIntent(intents.get(i));
+        }
+        for (int i = 0; i < intents.size(); i++) {
+            String id = intents.get(i);
+            StringBuilder phrase = new StringBuilder();
+            List<String> words = model.meatWords(id);
+            for (int w = 0; w < words.size(); w++) {
+                if (!shown(words.get(w))) {
+                    continue;
+                }
+                if (phrase.length() > 0) {
+                    phrase.append(' ');
+                }
+                phrase.append(words.get(w));
+            }
+            copy.takeWords(id, phrase.toString());
+        }
+        for (int i = 0; i < ids.size(); i++) {
+            List<String> words = model.meatWords(ids.get(i));
+            for (int w = 0; w < words.size(); w++) {
+                String word = words.get(w);
+                if (!shown(word) || copyHasWord(copy, intents, word)) {
+                    continue;
+                }
+                copy.takeWords(focusId, word);
+            }
+        }
+        String[] relations = new String[] {
+            "supports", "refines", "contains", "pulls against"
+        };
+        for (int i = 0; i < intents.size(); i++) {
+            String id = intents.get(i);
+            for (int r = 0; r < relations.length; r++) {
+                List<String> targets = model.targets(id, relations[r]);
+                List<String> keep = new ArrayList<String>();
+                for (int t = 0; t < targets.size(); t++) {
+                    if (intents.contains(targets.get(t))) {
+                        keep.add(targets.get(t));
+                    }
+                }
+                if (keep.isEmpty()) {
+                    continue;
+                }
+                String[] ends = new String[keep.size()];
+                for (int t = 0; t < keep.size(); t++) {
+                    ends[t] = keep.get(t);
+                }
+                copy.relate(relations[r], id, ends);
+            }
+        }
+        return copy;
+    }
+
+    private static boolean copyHasWord(GraphModel copy, List<String> intents, String word) {
+        for (int i = 0; i < intents.size(); i++) {
+            if (copy.meatWords(intents.get(i)).contains(word)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean door(String id) {
@@ -559,6 +1195,41 @@ public final class GraphPane extends JPanel {
         return false;
     }
 
+    /**
+     * The method lays out the closer picture with one layout.
+     * The opening ring stays until this choice.
+     * The stored seats stay on the open layout.
+     *
+     * @param name The name is layered, force, or radial.
+     */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
+    private void showFocusLayout(String name) {
+        if (focusId == null || name == null) {
+            return;
+        }
+        String focus = focusId;
+        picture.openClose();
+        int anchorX = picture.closeX(focus);
+        int anchorY = picture.closeY(focus);
+        focusWave = focusWave + 1;
+        final int token = focusWave;
+        focusLayout = name;
+        if (EventQueue.isDispatchThread()) {
+            GraphDesk.place(this, new Runnable() {
+                @Override
+                public void run() {
+                    picture.layFocus(name, focus, anchorX, anchorY, token, true);
+                }
+            });
+            strip.sync();
+            return;
+        }
+        picture.layFocus(name, focus, anchorX, anchorY, token, false);
+        strip.sync();
+        picture.revalidate();
+        picture.repaint();
+    }
+
     private static int pageFor(String layout) {
         if ("layered".equals(layout)) {
             return 11;
@@ -570,15 +1241,10 @@ public final class GraphPane extends JPanel {
     }
 
     public void selectWord(String word) {
-        if (word == null || word.isEmpty()) {
+        if (word == null || word.isEmpty() || picks.contains(word)) {
             return;
         }
-        if (!words.contains(word)) {
-            words.add(word);
-        }
-        if (words.size() > 2) {
-            words.remove(0);
-        }
+        pick(word, true);
     }
 
     public List<String> selectedWords() {
@@ -665,9 +1331,187 @@ public final class GraphPane extends JPanel {
     }
 
     /**
+     * The method seats the waiting count on the inspector foot.
+     * A count of zero hides the row.
+     * A positive count shows {@code pending updates: } and that count.
+     * The row stays under the scrolling list.
+     *
+     * @param count The count is the number of turns waiting for a walk.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    void pendingUpdates(final int count) {
+        if (!EventQueue.isDispatchThread()) {
+            SwingUtilities.invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    pendingUpdates(count);
+                }
+            });
+            return;
+        }
+        if (count <= 0) {
+            pendingLabel.setVisible(false);
+        } else {
+            pendingLabel.setText("pending updates: " + count);
+            pendingLabel.setVisible(true);
+        }
+        share.revalidate();
+        share.repaint();
+    }
+
+    /**
+     * The method returns the waiting line when that row is showing.
+     * A hidden row returns null.
+     *
+     * @return The return value is the line, or null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    String pendingLine() {
+        if (!pendingLabel.isVisible()) {
+            return null;
+        }
+        return pendingLabel.getText();
+    }
+
+    /**
+     * The method returns the waiting row.
+     * The scroll pane does not hold this row.
+     *
+     * @return The return value is that row.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    JComponent pendingRow() {
+        return pendingLabel;
+    }
+
+    private static JLabel newPendingLabel() {
+        JLabel label = new JLabel();
+        label.setOpaque(true);
+        label.setBackground(new Color(0x2A1B42));
+        label.setForeground(new Color(0xE0F4FF));
+        label.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 20));
+        label.setBorder(new EmptyBorder(4, 8, 4, 8));
+        label.setVisible(false);
+        return label;
+    }
+
+    /**
+     * The method seats one yellow reason under the actions.
+     * A clear act hides the line.
+     * The ink stays yellow.
+     *
+     * @param line The line is the reason. A null line hides it.
+     */
+    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
+    void caution(final String line) {
+        if (!EventQueue.isDispatchThread()) {
+            SwingUtilities.invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    caution(line);
+                }
+            });
+            return;
+        }
+        if (line == null || line.isEmpty()) {
+            cautionLabel.setText("");
+            cautionLabel.setVisible(false);
+        } else {
+            cautionLabel.setText(line);
+            cautionLabel.setVisible(true);
+        }
+        north.revalidate();
+        north.repaint();
+    }
+
+    /**
+     * The method returns the yellow reason when that row is showing.
+     * A hidden row returns null.
+     *
+     * @return The return value is the line, or null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
+    String cautionLine() {
+        if (!cautionLabel.isVisible()) {
+            return null;
+        }
+        return cautionLabel.getText();
+    }
+
+    /**
+     * The method returns the yellow ink.
+     * The row uses that ink for the reason.
+     *
+     * @return The return value is that ink.
+     */
+    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
+    Color cautionInk() {
+        return cautionLabel.getForeground();
+    }
+
+    /**
+     * The method stores a palette color on the selected intent.
+     * A missing intent names that block.
+     * A missing palette color names that block.
+     */
+    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
+    void colorSelected() {
+        String id = selected;
+        String ink = stored("intent");
+        if (id == null || !model.hasIntent(id)) {
+            caution(model.block("color", id, null));
+            return;
+        }
+        if (ink == null) {
+            caution("Color is not possible. Choose a palette color first.");
+            return;
+        }
+        model.setColor(id, ink);
+        caution(null);
+        picture.repaint();
+    }
+
+    /**
+     * The method toggles exclude on the selected intent.
+     * A missing intent names that block.
+     * A stored intent changes its mark.
+     */
+    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
+    void excludeSelected() {
+        String id = selected;
+        if (id == null || !model.hasIntent(id)) {
+            caution(model.block("exclude", id, null));
+            return;
+        }
+        if (model.excluded(id)) {
+            model.include(id);
+        } else {
+            model.exclude(id);
+        }
+        caution(null);
+        GraphDesk.written(model);
+        picture.repaint();
+    }
+
+    private static JLabel newCautionLabel() {
+        JLabel label = new JLabel();
+        label.setName("graph-caution");
+        label.setOpaque(true);
+        label.setBackground(new Color(0x3A2A08));
+        label.setForeground(new Color(0xFFE14A));
+        label.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 20));
+        label.setBorder(new EmptyBorder(4, 8, 4, 8));
+        label.setVisible(false);
+        return label;
+    }
+
+    /**
      * The method seats one point size on the graph text.
      * A size below 8 seats as 8.
      * The buttons, the zoom field, the node letters, the mark, the inspector, and the rendering word take that size.
+     * The user pull-down takes that size.
+     * The pending row takes that size.
+     * The caution row takes that size.
      *
      * @param size The size is the master font size, in points.
      */
@@ -677,6 +1521,8 @@ public final class GraphPane extends JPanel {
         strip.seatType(seated);
         picture.seatType(seated);
         inspector.seatType(seated);
+        pendingLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, seated));
+        cautionLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, seated));
         renderingSpin.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, seated));
         north.revalidate();
         revalidate();
@@ -728,6 +1574,8 @@ public final class GraphPane extends JPanel {
         if (next == 9 || next < 1 || next > 13) {
             return;
         }
+        focusWave = focusWave + 1;
+        focusLayout = null;
         page = next;
         boolean layout = false;
         if (next == 11) {
@@ -746,12 +1594,26 @@ public final class GraphPane extends JPanel {
             picture.dropCluster();
             beginLayout(0);
             if (EventQueue.isDispatchThread()) {
+                strip.sync();
                 return;
             }
         }
         strip.sync();
         picture.revalidate();
         picture.repaint();
+    }
+
+    /**
+     * The method opens one whole-graph layout from a layout button.
+     * The shown cluster moves to the center of the view.
+     * The stored seats stay the seats that layout writes.
+     *
+     * @param next The next page is layered, force, or radial.
+     */
+    // @aa-sdd L40 aetheris-plan-f-373.001.md FINESSE:f-373
+    private void showOpenLayout(int next) {
+        placeCenters = true;
+        showPage(next);
     }
 
     public void click(int x, int y) {
@@ -782,7 +1644,8 @@ public final class GraphPane extends JPanel {
             }
             strip.sync();
             return;
-        } else if ("RELOAD".equals(name)) {
+        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+        } else if ("LOAD".equals(name)) {
             if (reloadAsk != null) {
                 reloadAsk.run();
             }
@@ -795,24 +1658,39 @@ public final class GraphPane extends JPanel {
         } else if ("PALETTE".equals(name)) {
             strip.sync();
             return;
+        // @aa-sdd L40 aetheris-plan-f-352.001.md FINESSE:f-352
         } else if ("EVERYTHING".equals(name)) {
-            showPage(10);
-            return;
-        } else if ("LAYERED".equals(name)) {
-            showPage(11);
-            return;
-        } else if ("FORCE".equals(name)) {
             if (focusId != null) {
                 releaseFocus();
                 return;
             }
-            showPage(12);
+            showPage(10);
+            return;
+        } else if ("LAYERED".equals(name)) {
+            if (focusId != null) {
+                showFocusLayout("layered");
+                return;
+            }
+            showOpenLayout(11);
+            return;
+        } else if ("FORCE".equals(name)) {
+            if (focusId != null) {
+                showFocusLayout("force");
+                return;
+            }
+            showOpenLayout(12);
             return;
         } else if ("RADIAL".equals(name)) {
-            showPage(13);
+            if (focusId != null) {
+                showFocusLayout("radial");
+                return;
+            }
+            showOpenLayout(13);
             return;
         } else if ("RESET LAYOUT".equals(name)) {
             if (focusId != null) {
+                focusWave = focusWave + 1;
+                focusLayout = null;
                 focusId = null;
                 picture.dropFrame();
             }
@@ -827,36 +1705,41 @@ public final class GraphPane extends JPanel {
             inspector.repaint();
             return;
         } else if ("PIN".equals(name)) {
-            if (selected == null || !model.hasIntent(selected)) {
+            // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
+            if (!markIntents(true)) {
+                refreshPick();
                 return;
             }
-            model.pin(selected);
             wrote = true;
         } else if ("REJECT".equals(name)) {
-            if (selected == null || !model.hasIntent(selected)) {
+            if (!markIntents(false)) {
+                refreshPick();
                 return;
             }
-            model.reject(selected);
             wrote = true;
         } else if ("SPLIT".equals(name)) {
-            String word = lastWord();
-            if (word == null) {
+            if (!splitPicked()) {
+                refreshPick();
                 return;
             }
-            model.split(word);
             wrote = true;
         } else if ("MERGE".equals(name)) {
-            if (words.size() < 2) {
+            if (!mergePicked()) {
+                refreshPick();
                 return;
             }
-            model.merge(words.get(0), words.get(1));
             wrote = true;
         } else if ("PROMOTE".equals(name)) {
-            String word = lastWord();
-            if (word == null) {
+            if (!promotePicked()) {
+                refreshPick();
                 return;
             }
-            model.promote(word);
+            wrote = true;
+        } else if ("DEMOTE".equals(name)) {
+            if (!demotePicked()) {
+                refreshPick();
+                return;
+            }
             wrote = true;
         }
         if (wrote) {
@@ -867,11 +1750,249 @@ public final class GraphPane extends JPanel {
         inspector.repaint();
     }
 
-    private String lastWord() {
-        if (words.isEmpty()) {
-            return null;
+    private boolean markIntents(boolean pin) {
+        String act = pin ? "pin" : "reject";
+        String title = pin ? "Pin" : "Reject";
+        String reason = null;
+        boolean any = false;
+        boolean saw = false;
+        for (String id : new ArrayList<>(picks)) {
+            if (!model.hasIntent(id)) {
+                continue;
+            }
+            saw = true;
+            String block = model.block(act, id, null);
+            if (block != null) {
+                if (reason == null) {
+                    reason = block;
+                }
+                continue;
+            }
+            if (pin) {
+                model.pin(id);
+            } else {
+                model.reject(id);
+            }
+            any = true;
         }
-        return words.get(words.size() - 1);
+        if (!saw) {
+            reason = model.block(act, null, null);
+            if (reason == null) {
+                reason = title + " is not possible. " + title + " acts on an intent.";
+            }
+        }
+        caution(reason);
+        return any;
+    }
+
+    private boolean splitPicked() {
+        List<String> meat = meatPicks();
+        if (meat.isEmpty()) {
+            caution(model.block("split", null, null));
+            return false;
+        }
+        String reason = null;
+        boolean any = false;
+        for (int i = 0; i < meat.size(); i++) {
+            String word = meat.get(i);
+            String block = model.block("split", word, null);
+            if (block != null) {
+                if (reason == null) {
+                    reason = block;
+                }
+                continue;
+            }
+            if (model.split(word)) {
+                any = true;
+            }
+        }
+        caution(reason);
+        return any;
+    }
+
+    private boolean mergePicked() {
+        List<String> meat = meatPicks();
+        if (meat.size() < 2) {
+            caution(model.block("merge", null, null));
+            return false;
+        }
+        String first = meat.get(0);
+        String reason = null;
+        boolean any = false;
+        for (int i = 1; i < meat.size(); i++) {
+            String block = model.block("merge", first, meat.get(i));
+            if (block != null) {
+                if (reason == null) {
+                    reason = block;
+                }
+                continue;
+            }
+            if (model.merge(first, meat.get(i))) {
+                any = true;
+            }
+        }
+        caution(reason);
+        return any;
+    }
+
+    /**
+     * The method turns each selected intent into meat.
+     * An intent that joins no other intent stays.
+     * The focused intent leaves the closer picture when it becomes meat.
+     *
+     * @return The return value is true when one intent became meat.
+     */
+    // @aa-sdd L40 aetheris-plan-f-374.001.md FINESSE:f-374
+    private boolean demotePicked() {
+        boolean any = false;
+        boolean release = false;
+        boolean saw = false;
+        String reason = null;
+        for (String id : new ArrayList<String>(picks)) {
+            if (!model.hasIntent(id)) {
+                continue;
+            }
+            saw = true;
+            String block = model.block("demote", id, null);
+            if (block != null) {
+                if (reason == null) {
+                    reason = block;
+                }
+                continue;
+            }
+            if (!model.demote(id)) {
+                continue;
+            }
+            picks.remove(id);
+            if (id.equals(selected)) {
+                selected = lastIntent();
+            }
+            if (id.equals(focusId)) {
+                release = true;
+            }
+            any = true;
+        }
+        syncWords();
+        if (release) {
+            releaseFocus();
+        }
+        if (!saw) {
+            reason = model.block("demote", null, null);
+        }
+        caution(reason);
+        return any;
+    }
+
+    private boolean promotePicked() {
+        List<String> meat = meatPicks();
+        if (meat.isEmpty()) {
+            String reason = null;
+            boolean saw = false;
+            for (String id : new ArrayList<String>(picks)) {
+                if (!model.hasIntent(id)) {
+                    continue;
+                }
+                saw = true;
+                String block = model.block("promote", id, null);
+                if (reason == null) {
+                    reason = block;
+                }
+            }
+            if (!saw) {
+                reason = model.block("promote", null, null);
+            }
+            caution(reason);
+            return false;
+        }
+        String reason = null;
+        boolean any = false;
+        for (int i = 0; i < meat.size(); i++) {
+            String word = meat.get(i);
+            String block = model.block("promote", word, null);
+            if (block != null) {
+                if (reason == null) {
+                    reason = block;
+                }
+                continue;
+            }
+            String home = model.tether(word);
+            if (!model.promote(word)) {
+                continue;
+            }
+            // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
+            seatApart(word, home);
+            any = true;
+        }
+        caution(reason);
+        return any;
+    }
+
+    /**
+     * The method seats a promoted intent outside the intent that held it.
+     * The other seats stay.
+     * A later force pass keeps this seat.
+     *
+     * @param id The id is the promoted intent.
+     * @param home The home is the intent that held the word.
+     */
+    // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
+    private void seatApart(String id, String home) {
+        if (id == null || home == null || home.equals(id)) {
+            return;
+        }
+        int gap = picture.width(home) / 2 + picture.width(id) / 2 + 48;
+        if (gap < 96) {
+            gap = 96;
+        }
+        String[] layouts = new String[] {"force", "layered", "radial"};
+        for (int i = 0; i < layouts.length; i++) {
+            String layout = layouts[i];
+            if (!placedOn(layout, home)) {
+                continue;
+            }
+            int px = layoutSeatX(layout, home) + gap;
+            int py = layoutSeatY(layout, home);
+            seatOn(layout, id, px, py);
+            rewriteHeld(layout, id, px, py);
+        }
+        GraphDesk.keep(this);
+    }
+
+    private int layoutSeatX(String layout, String id) {
+        if ("layered".equals(layout)) {
+            return layered.x(id);
+        }
+        if ("radial".equals(layout)) {
+            return radial.x(id);
+        }
+        return force.x(id);
+    }
+
+    private int layoutSeatY(String layout, String id) {
+        if ("layered".equals(layout)) {
+            return layered.y(id);
+        }
+        if ("radial".equals(layout)) {
+            return radial.y(id);
+        }
+        return force.y(id);
+    }
+
+    private void rewriteHeld(String layout, String id, int px, int py) {
+        List<String[]> rows = heldSeats.get(layout);
+        if (rows == null) {
+            return;
+        }
+        List<String[]> next = new ArrayList<String[]>();
+        for (int i = 0; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            if (row == null || row.length < 3 || id.equals(row[0])) {
+                continue;
+            }
+            next.add(row);
+        }
+        next.add(new String[] {id, Integer.toString(px), Integer.toString(py)});
+        heldSeats.put(layout, next);
     }
 
     private String radialCenter() {
@@ -886,8 +2007,13 @@ public final class GraphPane extends JPanel {
     }
 
     private void beginLayout(final int mode) {
+        final boolean center = placeCenters && mode == 0;
+        placeCenters = false;
         if (!EventQueue.isDispatchThread()) {
             runLayout(mode);
+            if (center) {
+                picture.centerCluster();
+            }
             return;
         }
         waveMode = mode;
@@ -907,7 +2033,7 @@ public final class GraphPane extends JPanel {
                         if (seen != placeWave) {
                             return;
                         }
-                        paintLayout(waveMode);
+                        paintLayout(waveMode, center);
                     }
                 });
             }
@@ -929,9 +2055,11 @@ public final class GraphPane extends JPanel {
         runPlace();
     }
 
-    private void paintLayout(int mode) {
+    private void paintLayout(int mode, boolean center) {
         if (mode == 1) {
             picture.home();
+        } else if (center) {
+            picture.centerCluster();
         }
         strip.sync();
         picture.revalidate();
@@ -1008,6 +2136,151 @@ public final class GraphPane extends JPanel {
             }
         }
         return true;
+    }
+
+    private String[] keptMeat(GraphModel source, List<String[]> prior, List<String[]> fresh,
+            List<String> move, String[] row) {
+        if (source == null || source.hasIntent(row[0])) {
+            return row;
+        }
+        String home = source.tether(row[0]);
+        if (home == null || move.contains(home)) {
+            return row;
+        }
+        int[] freshHome = findSeat(fresh, home);
+        int[] keptHome = findSeat(prior, home);
+        if (freshHome == null || keptHome == null) {
+            return row;
+        }
+        if (freshHome[0] == keptHome[0] && freshHome[1] == keptHome[1]) {
+            return row;
+        }
+        int dx = keptHome[0] - freshHome[0];
+        int dy = keptHome[1] - freshHome[1];
+        return new String[] {
+            row[0],
+            Integer.toString(parseSeat(row[1]) + dx),
+            Integer.toString(parseSeat(row[2]) + dy)
+        };
+    }
+
+    private void separateOverlaps(GraphModel source, List<String[]> prior, List<String[]> fresh) {
+        int guard = fresh.size();
+        for (int pass = 0; pass < guard; pass++) {
+            boolean moved = false;
+            for (int i = 0; i < fresh.size(); i++) {
+                String[] row = fresh.get(i);
+                if (row == null || row[0] == null || findSeat(prior, row[0]) == null) {
+                    continue;
+                }
+                if (layoutX(row[0]) != findSeat(prior, row[0])[0]
+                        || layoutY(row[0]) != findSeat(prior, row[0])[1]) {
+                    continue;
+                }
+                if (!overlapsAnother(source, row[0])) {
+                    continue;
+                }
+                seatFamily(source, row[0], fresh);
+                moved = true;
+            }
+            if (!moved) {
+                return;
+            }
+        }
+    }
+
+    private void seatFamily(GraphModel source, String id, List<String[]> fresh) {
+        int[] at = findSeat(fresh, id);
+        if (at != null) {
+            seatOn(active, id, at[0], at[1]);
+        }
+        if (source == null || !source.hasIntent(id)) {
+            return;
+        }
+        List<String> words = source.meatWords(id);
+        for (int i = 0; i < words.size(); i++) {
+            int[] word = findSeat(fresh, words.get(i));
+            if (word != null) {
+                seatOn(active, words.get(i), word[0], word[1]);
+            }
+        }
+    }
+
+    private boolean overlapsAnother(GraphModel source, String id) {
+        int[] mine = spanOf(source, id);
+        if (mine == null) {
+            return false;
+        }
+        String home = source.hasIntent(id) ? id : source.tether(id);
+        List<String> ids = source.intentIds();
+        for (int i = 0; i < ids.size(); i++) {
+            String intent = ids.get(i);
+            if (home != null && home.equals(intent)) {
+                continue;
+            }
+            if (!intent.equals(id) && hits(mine, spanOf(source, intent))) {
+                return true;
+            }
+            List<String> words = source.meatWords(intent);
+            for (int w = 0; w < words.size(); w++) {
+                String word = words.get(w);
+                if (word.equals(id)) {
+                    continue;
+                }
+                if (hits(mine, spanOf(source, word))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private int[] spanOf(GraphModel source, String id) {
+        if (id == null || !placedOn(active, id)) {
+            return null;
+        }
+        boolean intent = source.hasIntent(id);
+        int reached = intent ? GraphSpan.gather(source, id) : 0;
+        int[] box = GraphSpan.box(id, intent, reached, typePoints);
+        int x = layoutX(id);
+        int y = layoutY(id);
+        return new int[] {x - box[0], y - box[2], x + box[1], y + box[3]};
+    }
+
+    private static boolean hits(int[] one, int[] two) {
+        if (one == null || two == null) {
+            return false;
+        }
+        return one[0] < two[2] && two[0] < one[2] && one[1] < two[3] && two[1] < one[3];
+    }
+
+    private static List<String[]> copySeats(List<String[]> rows) {
+        List<String[]> copy = new ArrayList<String[]>();
+        if (rows == null) {
+            return copy;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            if (row == null || row.length < 3 || row[0] == null) {
+                continue;
+            }
+            copy.add(new String[] {row[0], row[1], row[2]});
+        }
+        return copy;
+    }
+
+    private static int[] findSeat(List<String[]> rows, String id) {
+        if (rows == null || id == null) {
+            return null;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            if (row == null || row.length < 3 || !id.equals(row[0])) {
+                continue;
+            }
+            return new int[] {parseSeat(row[1]), parseSeat(row[2])};
+        }
+        return null;
     }
 
     private void applySeats(List<String[]> stored) {
@@ -1092,6 +2365,7 @@ public final class GraphPane extends JPanel {
 
         private final JScrollPane pictureScroll;
         private final JScrollPane inspectorScroll;
+        private final JPanel inspectorColumn;
 
         private ShareRow() {
             setOpaque(false);
@@ -1118,9 +2392,15 @@ public final class GraphPane extends JPanel {
                     inspectorScroll.requestFocusInWindow();
                 }
             });
+            inspectorColumn = new JPanel(new BorderLayout());
+            inspectorColumn.setOpaque(true);
+            inspectorColumn.setBackground(new Color(0x2A1B42));
+            inspectorColumn.add(inspectorScroll, BorderLayout.CENTER);
+            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+            inspectorColumn.add(pendingLabel, BorderLayout.SOUTH);
             add(pictureScroll);
             add(divider);
-            add(inspectorScroll);
+            add(inspectorColumn);
         }
 
         @Override
@@ -1143,7 +2423,7 @@ public final class GraphPane extends JPanel {
             }
             pictureScroll.setBounds(0, 0, pictureWidth, height);
             divider.setBounds(pictureWidth, 0, bar, height);
-            inspectorScroll.setBounds(pictureWidth + bar, 0, inspectorWidth, height);
+            inspectorColumn.setBounds(pictureWidth + bar, 0, inspectorWidth, height);
         }
     }
 }

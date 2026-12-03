@@ -515,25 +515,45 @@ public final class VaultStore {
      * Parent pointers are not rewritten.
      * Prompt text is not rewritten.
      * The canvas {@code cell_order} becomes the remaining ids.
+     * Each intent anchored to a removed cell stores a disabled act in this transaction.
+     * The feed rows are read before they go.
+     * An intent that does not exist on the canvas stores no act and is omitted.
+     * A later card that still anchors the same intent does not keep the intent enabled.
+     * The ask does not run.
      * A failure rolls the transaction back.
      *
      * @param canvasId The canvas id is the canvas that owns the rows.
      * @param cellIds The cell ids are the rows to remove.
      * @param remaining The remaining cells stay, in canvas order.
+     * @return The return value is the distinct intent names that were disabled.
      * @throws SQLException The exception is a JDBC failure.
      */
-    public void deleteTurns(String canvasId, List<String> cellIds, List<CellRecord> remaining) throws SQLException {
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    public List<String> deleteTurns(String canvasId, List<String> cellIds, List<CellRecord> remaining)
+            throws SQLException {
+        ArrayList<String> anchored = new ArrayList<String>();
         Connection c = dataSource.getConnection();
         boolean prior = c.getAutoCommit();
         try {
             c.setAutoCommit(false);
             if (cellIds != null) {
+                GraphStore graphs = new GraphStore(c);
                 for (int i = 0; i < cellIds.size(); i++) {
                     String cellId = cellIds.get(i);
                     if (cellId == null || cellId.length() == 0) {
                         continue;
                     }
-                    new GraphStore(c).deleteFeed(cellId);
+                    List<String> names = graphs.feedNames(cellId);
+                    for (int n = 0; n < names.size(); n++) {
+                        String name = names.get(n);
+                        if (anchored.contains(name)) {
+                            continue;
+                        }
+                        if (graphs.markDisabled(canvasId, name)) {
+                            anchored.add(name);
+                        }
+                    }
+                    graphs.deleteFeed(cellId);
                     PreparedStatement traces = c.prepareStatement(VaultSql.DELETE_TRACE_FOR_CELL);
                     try {
                         traces.setString(1, cellId);
@@ -590,6 +610,7 @@ public final class VaultStore {
             }
             c.close();
         }
+        return anchored;
     }
 
     /**

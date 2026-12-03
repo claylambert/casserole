@@ -125,6 +125,12 @@ public final class GraphStore {
         shot.ends = read(GraphSql.SELECT_RELATION_END, canvasId, 3);
         shot.evidence = read(GraphSql.SELECT_EVIDENCE, canvasId, 3);
         shot.acts = read(GraphSql.SELECT_ACT, canvasId, 2);
+        List<String[]> feeds = read(GraphSql.SELECT_FEED_CANVAS, canvasId, 2);
+        shot.carries = new ArrayList<String[]>();
+        for (int i = 0; i < feeds.size(); i++) {
+            String[] row = feeds.get(i);
+            shot.carries.add(new String[] {row[1], row[0]});
+        }
         return shot;
     }
 
@@ -172,6 +178,9 @@ public final class GraphStore {
             if (model.rejected(id)) {
                 shot.acts.add(new String[] {"reject", id});
             }
+            if (model.disabled(id)) {
+                shot.acts.add(new String[] {"disabled", id});
+            }
         }
         List<String[]> edges = model.heldEdges();
         for (int i = 0; i < edges.size(); i++) {
@@ -187,6 +196,11 @@ public final class GraphStore {
         for (int i = 0; i < evidence.size(); i++) {
             String[] row = evidence.get(i);
             shot.evidence.add(new String[] {row[0], row[1], row[2]});
+        }
+        List<String[]> carries = model.heldCarries();
+        for (int i = 0; i < carries.size(); i++) {
+            String[] row = carries.get(i);
+            shot.carries.add(new String[] {row[0], row[1]});
         }
         return shot;
     }
@@ -228,6 +242,7 @@ public final class GraphStore {
         List<String[]> ends = shot.ends;
         List<String[]> evidence = shot.evidence;
         List<String[]> acts = shot.acts;
+        List<String[]> carries = shot.carries;
         model.vacant();
         for (int i = 0; i < nodes.size(); i++) {
             String[] row = nodes.get(i);
@@ -236,7 +251,7 @@ public final class GraphStore {
             model.setMark(name, row[1]);
             model.setQuiet(name, "1".equals(row[2]) || "TRUE".equalsIgnoreCase(row[2]));
             if ("1".equals(row[3]) || "TRUE".equalsIgnoreCase(row[3])) {
-                model.exclude(name);
+                model.seatExcluded(name, true);
             }
             model.setColor(name, row[4]);
         }
@@ -271,12 +286,20 @@ public final class GraphStore {
             if (targets.isEmpty()) {
                 continue;
             }
-            String[] array = targets.toArray(new String[targets.size()]);
-            model.relate(relation[1], relation[0], array);
+            // @aa-sdd L40 aetheris-plan-f-375.001.md FINESSE:f-375
+            for (int t = 0; t < targets.size(); t++) {
+                model.seatEdge(relation[0], relation[1], targets.get(t));
+            }
         }
         for (int i = 0; i < evidence.size(); i++) {
             String[] row = evidence.get(i);
             model.evidence(row[0], row[1], row[2]);
+        }
+        if (carries != null) {
+            for (int i = 0; i < carries.size(); i++) {
+                String[] row = carries.get(i);
+                model.carry(row[0], row[1]);
+            }
         }
         for (int i = 0; i < acts.size(); i++) {
             String[] row = acts.get(i);
@@ -284,6 +307,8 @@ public final class GraphStore {
                 model.seatPinned(row[1], true);
             } else if ("reject".equals(row[0])) {
                 model.seatRejected(row[1], true);
+            } else if ("disabled".equals(row[0])) {
+                model.seatDisabled(row[1], true);
             }
         }
     }
@@ -334,6 +359,80 @@ public final class GraphStore {
         } finally {
             st.close();
         }
+    }
+
+    /**
+     * The method removes the feed rows for one cell.
+     * The call joins the transaction the caller already opened.
+     *
+     * @param cellId The cell whose feed rows go.
+     * @throws SQLException The exception is a JDBC failure.
+     */
+    /**
+     * The method names the intents anchored to one cell.
+     * A null cell returns an empty list.
+     * An empty cell returns an empty list.
+     * A repeated name is kept once.
+     *
+     * @param cellId The cell whose feed rows are read.
+     * @return The return value is those intent names.
+     * @throws SQLException The exception is a JDBC failure.
+     */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    public List<String> feedNames(String cellId) throws SQLException {
+        List<String> names = new ArrayList<String>();
+        if (cellId == null || cellId.length() == 0) {
+            return names;
+        }
+        PreparedStatement st = connection.prepareStatement(GraphSql.SELECT_FEED_NAMES);
+        try {
+            st.setString(1, cellId);
+            ResultSet rs = st.executeQuery();
+            try {
+                while (rs.next()) {
+                    String name = rs.getString(1);
+                    if (name != null && name.length() > 0 && !names.contains(name)) {
+                        names.add(name);
+                    }
+                }
+            } finally {
+                rs.close();
+            }
+        } finally {
+            st.close();
+        }
+        return names;
+    }
+
+    /**
+     * The method stores the disabled act for one intent.
+     * A missing intent stores nothing.
+     * An act that is already stored stays one row.
+     * The call does not remove the intent.
+     * The call does not speak.
+     *
+     * @param canvasId The canvas that owns the intent.
+     * @param name The intent name.
+     * @return True when that intent exists on the canvas.
+     * @throws SQLException The exception is a JDBC failure.
+     */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    public boolean markDisabled(String canvasId, String name) throws SQLException {
+        if (canvasId == null || name == null || name.length() == 0) {
+            return false;
+        }
+        if (!nodeHeld(canvasId, name)) {
+            return false;
+        }
+        if (!actHeld(canvasId, "disabled", name)) {
+            PreparedStatement acts = connection.prepareStatement(GraphSql.INSERT_ACT);
+            try {
+                bindAct(acts, canvasId, "disabled", name);
+            } finally {
+                acts.close();
+            }
+        }
+        return true;
     }
 
     /**
@@ -559,9 +658,47 @@ public final class GraphStore {
                 if (model.excluded(id)) {
                     bindAct(acts, canvasId, "exclude", id);
                 }
+                if (model.disabled(id)) {
+                    bindAct(acts, canvasId, "disabled", id);
+                }
             }
         } finally {
             acts.close();
+        }
+    }
+
+    private boolean nodeHeld(String canvasId, String name) throws SQLException {
+        PreparedStatement st = connection.prepareStatement(GraphSql.SELECT_NODE_NAME);
+        try {
+            st.setString(1, canvasId);
+            st.setString(2, name);
+            ResultSet rs = st.executeQuery();
+            try {
+                return rs.next();
+            } finally {
+                rs.close();
+            }
+        } finally {
+            st.close();
+        }
+    }
+
+    private boolean actHeld(String canvasId, String act, String name) throws SQLException {
+        PreparedStatement st = connection.prepareStatement(GraphSql.SELECT_ACT_NODE);
+        try {
+            st.setString(1, canvasId);
+            st.setString(2, act);
+            st.setString(3, name);
+            st.setString(4, "");
+            st.setString(5, "");
+            ResultSet rs = st.executeQuery();
+            try {
+                return rs.next();
+            } finally {
+                rs.close();
+            }
+        } finally {
+            st.close();
         }
     }
 
@@ -815,5 +952,6 @@ public final class GraphStore {
         private List<String[]> ends = new ArrayList<String[]>();
         private List<String[]> evidence = new ArrayList<String[]>();
         private List<String[]> acts = new ArrayList<String[]>();
+        private List<String[]> carries = new ArrayList<String[]>();
     }
 }

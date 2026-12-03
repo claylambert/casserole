@@ -31,13 +31,17 @@ import javax.swing.JComponent;
  * Two arrow buttons sit around the vertical center.
  * A drag on the bar body moves the share at once.
  * The share stays on the instance.
+ * A finished drag tells the pane.
+ * An arrow tells the pane.
+ * A recalled share does not.
  *
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 // @aa-sdd L40 aetheris-plan-f-307.001.md FINESSE:f-307
 // @aa-sdd L40 aetheris-plan-f-311.001.md FINESSE:f-311
-public final class GraphDivider extends JComponent {
+// @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+public final class GraphDivider extends JComponent { // @aa-sdd PK-1497 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 
     public static final int BREADTH = 11;
 
@@ -61,6 +65,7 @@ public final class GraphDivider extends JComponent {
     private boolean hotInspector;
     private int pressZone;
     private int pressX;
+    private boolean dragged;
 
     public GraphDivider(GraphPane pane) {
         this.pane = pane;
@@ -75,6 +80,7 @@ public final class GraphDivider extends JComponent {
                     return;
                 }
                 pressX = event.getXOnScreen();
+                dragged = false;
                 if (pictureArrow().contains(event.getPoint())) {
                     pressZone = 1;
                 } else if (inspectorArrow().contains(event.getPoint())) {
@@ -93,8 +99,11 @@ public final class GraphDivider extends JComponent {
                     pressUpper();
                 } else if (pressZone == 2 && inspectorArrow().contains(event.getPoint())) {
                     pressLower();
+                } else if (pressZone == 3 && dragged) {
+                    tell();
                 }
                 pressZone = 0;
+                dragged = false;
             }
 
             @Override
@@ -112,6 +121,7 @@ public final class GraphDivider extends JComponent {
                 if (pressZone != 3) {
                     return;
                 }
+                dragged = true;
                 int dx = event.getXOnScreen() - pressX;
                 pressX = event.getXOnScreen();
                 dragBy(dx);
@@ -196,6 +206,27 @@ public final class GraphDivider extends JComponent {
         settle();
     }
 
+    /**
+     * The method stores a share the operator already set.
+     * The saver is not called.
+     * The next layout uses this share.
+     *
+     * @param nextPerMille The share is from 0 through 1000.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    public void recall(int nextPerMille) {
+        int stored = nextPerMille;
+        if (stored < 0) {
+            stored = 0;
+        }
+        if (stored > 1000) {
+            stored = 1000;
+        }
+        ratio = stored / 1000.0;
+        lastSpan = -1;
+        settle();
+    }
+
     public void pressUpper() {
         if (ratio >= 1.0) {
             ratio = restoreShare();
@@ -207,7 +238,7 @@ public final class GraphDivider extends JComponent {
             parkedHeld = true;
             ratio = 0.0;
         }
-        settle();
+        note();
     }
 
     public void pressLower() {
@@ -221,7 +252,7 @@ public final class GraphDivider extends JComponent {
             parkedHeld = true;
             ratio = 1.0;
         }
-        settle();
+        note();
     }
 
     /**
@@ -342,6 +373,22 @@ public final class GraphDivider extends JComponent {
             getParent().repaint();
         } else if (pane != null) {
             pane.revalidate();
+        }
+    }
+
+    /**
+     * The method settles the bar and tells the pane.
+     * A recalled share does not call this method.
+     */
+    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
+    private void note() {
+        settle();
+        tell();
+    }
+
+    private void tell() {
+        if (pane != null) {
+            pane.noteDivider();
         }
     }
 

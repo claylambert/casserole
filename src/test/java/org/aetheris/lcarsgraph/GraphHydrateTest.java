@@ -292,11 +292,11 @@ class GraphHydrateTest {
         assertEquals(2, applied);
         assertEquals(2, briefs.size());
         assertTrue(briefs.get(0).contains("opening: fresh\n"));
-        assertTrue(briefs.get(0).contains("role: name each aim this cell holds\n"));
+        assertFalse(briefs.get(0).contains("role:"));
         assertTrue(briefs.get(1).contains("opening: turn\n"));
-        assertTrue(briefs.get(1).contains(
-                "role: read the wire window and name an add, a drop, or a change\n"));
-        assertTrue(briefs.get(1).contains("already-read:\n- none\n"));
+        assertFalse(briefs.get(1).contains("role:"));
+        assertFalse(briefs.get(1).contains("already-read:"));
+        assertFalse(briefs.get(1).contains("fallen:"));
         assertTrue(model.hasIntent("shelter"));
         assertTrue(model.hasIntent("porch"));
     }
@@ -325,6 +325,439 @@ class GraphHydrateTest {
         assertEquals(0, GraphDslDriver.importEmpty(model, turns, door, null));
     }
 
+    /**
+     * The method checks a thought block lands the turn.
+     * The message is prose. The ask count stays one. The land runs once.
+     * The next turn still opens as turn.
+     */
+    @Test
+    void aThoughtBlockLandsTheTurn() throws Exception {
+        GraphModel model = new GraphModel("born");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+        turns.add(new GraphTurn("card-2", "turn-2", "lane"));
+        final List<String> briefs = new ArrayList<String>();
+        final int[] lands = new int[1];
+        Scripted door = new Scripted(briefs);
+        door.add("The note names the aim in prose.", block("turn-1", "shelter", "bird"));
+        door.add(block("turn-2", "porch", "lane"), "");
+        int applied = GraphDslDriver.grow(model, turns, door, new GraphDslDriver.Land() {
+            @Override
+            public void land(List<String[]> feeds) {
+                lands[0]++;
+            }
+        });
+        assertEquals(2, applied);
+        assertEquals(2, door.asks);
+        assertEquals(2, lands[0]);
+        assertTrue(briefs.get(0).contains("opening: fresh\n"));
+        assertTrue(briefs.get(1).contains("opening: turn\n"));
+        assertTrue(model.hasIntent("shelter"));
+        assertTrue(model.hasIntent("porch"));
+    }
+
+    /**
+     * The method checks a passing message keeps its own block.
+     * The thought holds a different aim. That aim stays off the model.
+     */
+    @Test
+    void aPassingMessageIgnoresTheThought() throws Exception {
+        GraphModel model = new GraphModel("born");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+        Scripted door = new Scripted(new ArrayList<String>());
+        door.add(block("turn-1", "shelter", "bird"), block("turn-1", "porch", "lane"));
+        int applied = GraphDslDriver.grow(model, turns, door, null);
+        assertEquals(1, applied);
+        assertEquals(1, door.asks);
+        assertTrue(model.hasIntent("shelter"));
+        assertFalse(model.hasIntent("porch"));
+    }
+
+    /**
+     * The method checks a miss on both texts asks once more.
+     * A repair thought that passes lands. Two misses leave the model empty.
+     */
+    @Test
+    void aMissedPairHearsTheRepairThought() throws Exception {
+        GraphModel model = new GraphModel("born");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+        final int[] lands = new int[1];
+        Scripted door = new Scripted(new ArrayList<String>());
+        door.add("The note names the aim in prose.", "still prose");
+        door.add("The repair stays prose.", block("turn-1", "shelter", "bird"));
+        int applied = GraphDslDriver.grow(model, turns, door, new GraphDslDriver.Land() {
+            @Override
+            public void land(List<String[]> feeds) {
+                lands[0]++;
+            }
+        });
+        assertEquals(1, applied);
+        assertEquals(2, door.asks);
+        assertEquals(1, lands[0]);
+        assertTrue(model.hasIntent("shelter"));
+
+        GraphModel empty = new GraphModel("empty");
+        Scripted missed = new Scripted(new ArrayList<String>());
+        missed.add("prose", "prose");
+        missed.add("prose", "prose");
+        final int[] quiet = new int[1];
+        int none = GraphDslDriver.grow(empty, turns, missed, new GraphDslDriver.Land() {
+            @Override
+            public void land(List<String[]> feeds) {
+                quiet[0]++;
+            }
+        });
+        assertEquals(0, none);
+        assertEquals(2, missed.asks);
+        assertEquals(0, quiet[0]);
+        assertEquals(0, empty.intentCount());
+    }
+
+    /**
+     * The method checks the light brief names the aim and leaves the meat off the wire.
+     * A short reply still births the aim. The repair resends that short brief.
+     * The deep brief still carries the meat.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    @Test
+    void aFastWalkLeavesMeatOffTheWire() throws Exception {
+        GraphModel model = new GraphModel("fast");
+        model.addIntent("shelter");
+        model.takeWords("shelter", "bird");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "nest"));
+        turns.add(new GraphTurn("card-2", "turn-2", "lane"));
+        final List<String> briefs = new ArrayList<String>();
+        final boolean[] flagged = new boolean[1];
+        final boolean[] light = new boolean[1];
+        final int[] asks = new int[1];
+        GraphDoor door = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                briefs.add(brief);
+                asks[0]++;
+                if (asks[0] == 1) {
+                    return "The note stays prose.";
+                }
+                return lightBlock("turn-2", "porch");
+            }
+
+            @Override
+            public String thought() {
+                return "";
+            }
+
+            @Override
+            public void fast(boolean on) {
+                flagged[0] = true;
+                light[0] = on;
+            }
+        };
+        int applied = GraphDslDriver.grow(model, turns, door, null, true);
+        assertEquals(1, applied);
+        assertEquals(2, asks[0]);
+        assertTrue(flagged[0]);
+        assertTrue(light[0]);
+        assertTrue(briefs.get(0).contains("- shelter stated\n"));
+        assertFalse(briefs.get(0).contains("role:"));
+        assertFalse(briefs.get(0).contains("evidence: waits\n"));
+        assertFalse(briefs.get(0).contains("carried meat"));
+        assertFalse(briefs.get(0).contains("bird"));
+        assertTrue(briefs.get(1).startsWith("intent-repair: 1\n"));
+        assertFalse(briefs.get(1).contains("carried meat"));
+        assertTrue(model.hasIntent("shelter"));
+        assertTrue(model.hasIntent("porch"));
+        assertEquals(List.of("bird"), model.meatWords("shelter"));
+        assertTrue(model.meatWords("porch").isEmpty());
+
+        GraphModel deep = new GraphModel("deep");
+        deep.addIntent("shelter");
+        deep.takeWords("shelter", "bird");
+        final List<String> deepBriefs = new ArrayList<String>();
+        final boolean[] deepFlag = new boolean[1];
+        final boolean[] deepOn = new boolean[] {true};
+        GraphDoor deepDoor = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                deepBriefs.add(brief);
+                return block("turn-2", "porch", "lane");
+            }
+
+            @Override
+            public void fast(boolean on) {
+                deepFlag[0] = true;
+                deepOn[0] = on;
+            }
+        };
+        int deepApplied = GraphDslDriver.grow(deep, turns, deepDoor, null);
+        assertEquals(1, deepApplied);
+        assertTrue(deepFlag[0]);
+        assertFalse(deepOn[0]);
+        assertFalse(deepBriefs.get(0).contains("carried meat"));
+        assertFalse(deepBriefs.get(0).contains("bird"));
+        assertTrue(deepBriefs.get(0).contains("- shelter stated\n"));
+        assertFalse(deepBriefs.get(0).contains("role:"));
+    }
+
+    /**
+     * A light cell line carries the card. Evidence stays empty.
+     * Exclude speaks that card.
+     */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
+    @Test
+    void aLightCellLineSpeaksTheCard() {
+        GraphModel model = new GraphModel("conversation-1");
+        String reply = lightBlock("turn-1", "kettle");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("cell-9", "turn-1", "water"));
+        List<String[]> feeds = new ArrayList<String[]>();
+        List<String> cards = new ArrayList<String>();
+
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+        GraphDslDriver.apply(model, turns, turns, reply, feeds);
+        model.hear(new GraphModelListener() {
+            @Override
+            public void notice(String card, String mark) {
+                cards.add(card + " " + mark);
+            }
+        });
+        model.exclude("kettle");
+
+        assertTrue(model.heldEvidence().isEmpty());
+        assertEquals(1, model.heldCarries().size());
+        assertEquals("kettle", model.heldCarries().get(0)[0]);
+        assertEquals("cell-9", model.heldCarries().get(0)[1]);
+        assertEquals(1, feeds.size());
+        assertEquals("cell-9", feeds.get(0)[0]);
+        assertEquals("kettle", feeds.get(0)[1]);
+        assertEquals(List.of("cell-9 excluded"), cards);
+    }
+
+    /**
+     * A deep sees line still passes with no cell line.
+     * Exclude speaks the window card. The light carry stays empty.
+     * The role line stays off the ask.
+     */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
+    @Test
+    void aDeepSeesLineSpeaksWithoutACarry() {
+        GraphModel model = new GraphModel("conversation-1");
+        String reply = "intent-pass: 1\n"
+                + "act:\n- shelter born inferred\n"
+                + "shift:\n- shelter added\n"
+                + "meat:\n- bird on shelter\n"
+                + "evidence:\n- shelter sees bird\n";
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+        List<String> cards = new ArrayList<String>();
+        String deepBrief = GraphDslDriver.brief(model, turns, turns, 1, 1, "fresh");
+
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+        GraphDslDriver.apply(model, turns, turns, reply, new ArrayList<String[]>());
+        model.hear(new GraphModelListener() {
+            @Override
+            public void notice(String card, String mark) {
+                cards.add(card + " " + mark);
+            }
+        });
+        model.exclude("shelter");
+
+        assertFalse(deepBrief.contains("role:"));
+        assertTrue(deepBrief.contains("intent-ask: 1\n"));
+        assertTrue(model.heldCarries().isEmpty());
+        assertEquals(1, model.heldEvidence().size());
+        assertEquals("card-1", model.heldEvidence().get(0)[1]);
+        assertTrue(model.walk("shelter").contains("card-1"));
+        assertEquals(List.of("card-1 excluded"), cards);
+    }
+
+    /**
+     * A later cell line carries a second card for an aim already on the graph.
+     * Exclude speaks both cards.
+     */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
+    @Test
+    void aLaterCellLineAddsASecondCard() {
+        GraphModel model = new GraphModel("conversation-1");
+        List<GraphTurn> known = new ArrayList<GraphTurn>();
+        known.add(new GraphTurn("cell-1", "turn-1", "water"));
+        known.add(new GraphTurn("cell-2", "turn-2", "steam"));
+        List<GraphTurn> first = new ArrayList<GraphTurn>();
+        first.add(known.get(0));
+        List<GraphTurn> window = new ArrayList<GraphTurn>();
+        window.add(known.get(1));
+        String later = "intent-pass: 1\n"
+                + "act: none\n"
+                + "shift: none\n"
+                + "cell:\n- turn-2 kettle\n";
+        List<String> cards = new ArrayList<String>();
+
+        assertNull(GraphDslDriver.fault(model, known, first, "fresh", lightBlock("turn-1", "kettle")));
+        GraphDslDriver.apply(model, known, first, lightBlock("turn-1", "kettle"), new ArrayList<String[]>());
+        assertNull(GraphDslDriver.fault(model, known, window, "turn", later));
+        GraphDslDriver.apply(model, known, window, later, new ArrayList<String[]>());
+        model.hear(new GraphModelListener() {
+            @Override
+            public void notice(String card, String mark) {
+                cards.add(card);
+            }
+        });
+        model.exclude("kettle");
+
+        assertTrue(model.heldEvidence().isEmpty());
+        assertEquals(2, model.heldCarries().size());
+        assertEquals("cell-1", model.heldCarries().get(0)[1]);
+        assertEquals("cell-2", model.heldCarries().get(1)[1]);
+        assertEquals(List.of("cell-1", "cell-2"), cards);
+    }
+
+    /**
+     * A birth stands on one born line and one cell line.
+     * The shift group is empty. The mark is inferred.
+     * A later turn omits already-read and fallen. The aim list leaves the meat words off.
+     */
+    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
+    @Test
+    void aBirthStandsOnOneVerb() {
+        GraphModel model = new GraphModel("conversation-1");
+        String reply = "intent-pass: 1\n"
+                + "act:\n- kettle born\n"
+                + "shift: none\n"
+                + "cell:\n- turn-1 kettle\n";
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("cell-9", "turn-1", "water"));
+        List<String[]> feeds = new ArrayList<String[]>();
+        String stray = "intent-pass: 1\nact: none\nshift:\n- kettle added\n";
+
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+        GraphDslDriver.apply(model, turns, turns, reply, feeds);
+        assertEquals("added", GraphDslDriver.fault(model, turns, turns, "turn", stray));
+
+        assertTrue(model.hasIntent("kettle"));
+        assertEquals("inferred", model.mark("kettle"));
+        assertEquals(1, feeds.size());
+        assertEquals("cell-9", feeds.get(0)[0]);
+        assertEquals("kettle", feeds.get(0)[1]);
+
+        List<GraphTurn> known = new ArrayList<GraphTurn>();
+        known.add(turns.get(0));
+        known.add(new GraphTurn("cell-4", "turn-4", "steam"));
+        List<GraphTurn> window = new ArrayList<GraphTurn>();
+        window.add(known.get(1));
+        String brief = GraphDslDriver.brief(model, known, window, 1, 1, "turn");
+        String light = GraphDslDriver.briefFast(model, known, window, 1, 1, "turn");
+
+        assertFalse(brief.contains("already-read:"));
+        assertFalse(brief.contains("fallen:"));
+        assertFalse(brief.contains("carried meat"));
+        assertFalse(brief.contains("reinforced"));
+        assertTrue(brief.contains("- kettle inferred\n"));
+        assertFalse(brief.contains("cell-line:"));
+        assertFalse(brief.contains("echo:"));
+        assertFalse(light.contains("already-read:"));
+        assertFalse(light.contains("fallen:"));
+        assertFalse(light.contains("reinforced"));
+        assertFalse(light.contains("echo:"));
+        assertFalse(light.contains("cell-line:"));
+        assertTrue(light.contains("- kettle inferred\n"));
+    }
+
+    /**
+     * Opening turn keeps one ask.
+     * A carried earlier turn is in the window. A turn the context left out is absent.
+     * The sealed turn is last. Already-read and fallen stay off.
+     * Fast and deep send that same window.
+     */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    @Test
+    void aHeldGraphReadsTheContextWindow() throws Exception {
+        GraphModel model = new GraphModel("held");
+        model.addIntent("shelter");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird on the roof", true));
+        turns.add(new GraphTurn("card-2", "turn-2", "old lane", false));
+        turns.add(new GraphTurn("card-3", "turn-3", "steam rises", false));
+        final List<String> briefs = new ArrayList<String>();
+        GraphDoor door = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                briefs.add(brief);
+                return block("turn-3", "porch", "steam");
+            }
+        };
+
+        int applied = GraphDslDriver.grow(model, turns, door, null);
+        List<GraphTurn> window = GraphDslDriver.openingWindow(turns, turns.get(2));
+        String deep = GraphDslDriver.brief(model, turns, window, 1, 1, "turn");
+        String light = GraphDslDriver.briefFast(model, turns, window, 1, 1, "turn");
+
+        assertEquals(1, applied);
+        assertEquals(1, briefs.size());
+        assertTrue(briefs.get(0).contains("opening: turn\n"));
+        assertTrue(briefs.get(0).contains("turn: turn-3\n"));
+        assertTrue(briefs.get(0).contains("- turn-1 bird on the roof\n"));
+        assertTrue(briefs.get(0).contains("- turn-3 steam rises\n"));
+        assertFalse(briefs.get(0).contains("old lane"));
+        assertFalse(briefs.get(0).contains("already-read:"));
+        assertFalse(briefs.get(0).contains("fallen:"));
+        assertEquals(deep, light);
+    }
+
+    /**
+     * A fresh canvas still births from the first cell alone.
+     * A later turn reads a carried earlier turn and leaves an uncarried turn out.
+     * A turn after the sealed turn stays out of that ask.
+     */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    @Test
+    void aLaterTurnReadsCarriedPriors() throws Exception {
+        GraphModel model = new GraphModel("born");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird on the roof", true));
+        turns.add(new GraphTurn("card-2", "turn-2", "old lane", false));
+        turns.add(new GraphTurn("card-3", "turn-3", "steam rises", true));
+        final List<String> briefs = new ArrayList<String>();
+        GraphDoor door = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                briefs.add(brief);
+                if (briefs.size() == 1) {
+                    return block("turn-1", "shelter", "bird");
+                }
+                if (briefs.size() == 2) {
+                    return block("turn-2", "porch", "lane");
+                }
+                return block("turn-3", "kettle", "steam");
+            }
+        };
+
+        int applied = GraphDslDriver.grow(model, turns, door, null);
+
+        assertEquals(3, applied);
+        assertTrue(briefs.get(0).contains("opening: fresh\n"));
+        assertTrue(briefs.get(0).contains("- turn-1 bird on the roof\n"));
+        assertFalse(briefs.get(0).contains("old lane"));
+        assertFalse(briefs.get(0).contains("steam rises"));
+        assertTrue(briefs.get(1).contains("opening: turn\n"));
+        assertTrue(briefs.get(1).contains("- turn-1 bird on the roof\n"));
+        assertTrue(briefs.get(1).contains("- turn-2 old lane\n"));
+        assertFalse(briefs.get(1).contains("steam rises"));
+        assertFalse(briefs.get(1).contains("already-read:"));
+        assertTrue(briefs.get(2).contains("- turn-1 bird on the roof\n"));
+        assertFalse(briefs.get(2).contains("old lane"));
+        assertTrue(briefs.get(2).contains("- turn-3 steam rises\n"));
+        assertTrue(briefs.get(2).contains("turn: turn-3\n"));
+    }
+
+    private static String lightBlock(String card, String intent) {
+        return "intent-pass: 1\n"
+                + "act:\n- " + intent + " born inferred\n"
+                + "shift:\n- " + intent + " added\n"
+                + "cell:\n- " + card + " " + intent + "\n";
+    }
+
     private static String words(int count) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < count; i++) {
@@ -341,6 +774,37 @@ class GraphHydrateTest {
                 + "meat:\n- " + word + " on " + intent + "\n"
                 + "evidence:\n- " + intent + " sees " + word + "\n"
                 + "cell:\n- " + card + " " + intent + "\n";
+    }
+
+    private static final class Scripted implements GraphDoor {
+        private final List<String> briefs;
+        private final List<String> messages = new ArrayList<String>();
+        private final List<String> thoughts = new ArrayList<String>();
+        private String heard = "";
+        private int asks;
+
+        private Scripted(List<String> briefs) {
+            this.briefs = briefs;
+        }
+
+        private void add(String message, String thought) {
+            messages.add(message);
+            thoughts.add(thought);
+        }
+
+        @Override
+        public String ask(String brief) {
+            briefs.add(brief);
+            heard = thoughts.get(asks);
+            String message = messages.get(asks);
+            asks++;
+            return message;
+        }
+
+        @Override
+        public String thought() {
+            return heard;
+        }
     }
 
     private static final class Script implements GraphDoor {

@@ -1,0 +1,487 @@
+/*
+ * Copyright (c) 2026 Clay Lambert <the.sovereign.systems.architect@gmail.com>
+ * All rights reserved.
+ *
+ * Author: Clay Lambert
+ *
+ * Licensed under the MIT License.
+ * If you use or modify this source, you must include this copyright notice
+ * and the MIT License permission notice in all copies or substantial portions
+ * of the software, including modifications.
+ */
+
+package org.casserole.app.ui.ssh;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+
+import org.aetheris.lcarsgraph.GraphDoor;
+import org.casserole.llm.GrokLlmService;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.yaml.snakeyaml.Yaml;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/**
+ * The door sends one intent brief to the ollama server.
+ * The model id is the text after the slash.
+ * The call posts {@code /api/chat}.
+ * The Grok key is not read.
+ *
+ * @author clayl (2026-12-03)
+ */
+// @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+
+    /** The mapper reads and writes the chat JSON. */
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    /** The field is the chat path. */
+    static final String CHAT_PATH = "/api/chat";
+
+    /** The field is the default base URL. */
+    static final String DEFAULT_BASE = "http://localhost:11434";
+
+    /**
+     * The class sends one completion.
+     * A test supplies a wire that does not open a socket.
+     */
+    static abstract class Wire {
+
+        /**
+         * The method returns the assistant text.
+         * An empty think string omits the think field.
+         *
+         * @param model The model is the id after the slash.
+         * @param prompt The prompt is the preamble and the ask.
+         * @param think The think text is the level, the word true, or empty.
+         * @param slot The slot receives the HTTP future. The value may be null.
+         * @param sink The sink hears a thought. The value may be null.
+         * @return The return value is the assistant text.
+         * @throws Exception The method throws this exception when the call fails.
+         */
+        abstract String complete(String model, Prompt prompt, String think,
+                GrokLlmService.HttpSlot slot, GrokLlmService.DeltaSink sink) throws Exception;
+    }
+
+    private final String model;
+    private final String think;
+    private final GrokLlmService.DeltaSink sink;
+    private final Runnable end;
+    private final Wire wire;
+    private final DslSession session = new DslSession();
+    private final GrokLlmService.HttpSlot slot = new GrokLlmService.HttpSlot();
+    private boolean fast;
+    private String user = "";
+
+    /**
+     * The constructor keeps the model id and the wire.
+     * A null wire uses the ollama server on the configured base URL.
+     * An empty tail is stored empty and {@link #ask} throws before HTTP.
+     *
+     * @param engine The engine is the graph seat. The value may be empty.
+     * @param name The name is the open SSH user. The value may be empty.
+     * @param sink The sink hears a thought. The value may be null.
+     * @param end The end closes the thinking block. The value may be null.
+     * @param think The think text is the level, the word true, or empty.
+     * @param wire The wire sends the completion. A null wire uses the ollama server.
+     */
+    GraphOllamaDoor(String engine, String name, GrokLlmService.DeltaSink sink, Runnable end,
+            String think, Wire wire) {
+        this.model = modelId(engine);
+        this.user = name == null ? "" : name;
+        this.sink = sink;
+        this.end = end;
+        this.think = think == null ? "" : think;
+        this.wire = wire == null ? new ServiceWire() : wire;
+    }
+
+    /**
+     * The method reads the model id from an engine word.
+     * The text after the slash is trimmed.
+     * A missing tail returns an empty string.
+     *
+     * @param engine The engine is the graph seat. The value may be null.
+     * @return The return value is the model id, or an empty string.
+     */
+    static String modelId(String engine) {
+        if (engine == null) {
+            return "";
+        }
+        String trimmed = engine.trim();
+        int slash = trimmed.indexOf('/');
+        if (slash < 0 || slash + 1 >= trimmed.length()) {
+            return "";
+        }
+        return trimmed.substring(slash + 1).trim();
+    }
+
+    /**
+     * The method sends the brief and returns the assistant text.
+     * An empty model throws {@link GrokLlmService.NoModelException} before HTTP.
+     * A thrown call does not keep the ask.
+     * {@code end} runs when the ask returns, including when the call throws.
+     *
+     * @param brief The brief is the intent ask.
+     * @return The return value is the assistant text.
+     * @throws Exception The exception is a door that does not send.
+     */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+    @Override
+    public String ask(String brief) throws Exception {
+        if (model.length() == 0) {
+            throw new GrokLlmService.NoModelException();
+        }
+        String message = "";
+        Exception failed = null;
+        boolean sent = false;
+        try {
+            if (Thread.interrupted()) {
+                throw new IllegalStateException("stop");
+            }
+            String ask = brief == null ? "" : brief;
+            String grammar = GraphGrokDoor.grammarFor(fast);
+            String text = session.compose(grammar, ask);
+            List<Message> messages = GraphGrokDoor.seatedMessages(grammar, session.rounds(), ask);
+            // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
+            DslTrafficLog.request(user, text);
+            sent = true;
+            String got = wire.complete(model, new Prompt(messages), think, slot, sink);
+            message = got == null ? "" : got;
+            session.land(text, message);
+            return message;
+        } catch (Exception ex) {
+            failed = ex;
+            throw ex;
+        } finally {
+            if (sent) {
+                DslTrafficLog.response(user, failed == null ? message : failed.toString());
+            }
+            if (end != null) {
+                end.run();
+            }
+        }
+    }
+
+    /**
+     * The method cancels the HTTP call this ask is inside.
+     * A call that has not published its future returns.
+     * The desk does not wait for the cancel.
+     */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
+    @Override
+    public void halt() {
+        CompletableFuture<?> future = slot.future;
+        if (future != null) {
+            future.cancel(true);
+        }
+    }
+
+    /**
+     * The method opens a new DSL session.
+     * The next ask sends the preamble.
+     */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    @Override
+    public void begin() {
+        session.begin();
+    }
+
+    /**
+     * The method selects the preamble for this walk.
+     * A change opens a new session so the other grammar is not appended.
+     *
+     * @param on The flag is true when the walk sends the fast preamble.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    @Override
+    public void fast(boolean on) {
+        if (on != fast) {
+            session.begin();
+        }
+        fast = on;
+    }
+
+    /**
+     * The method builds the chat JSON.
+     * {@code model} is always written.
+     * {@code stream} is false.
+     * An empty think string omits the think field.
+     * The word true writes a boolean.
+     * Any other think text writes that level.
+     * A context above zero writes {@code options.num_ctx}.
+     * A zero context omits options.
+     *
+     * @param model The model is the model id.
+     * @param messages The messages are the prompt instructions.
+     * @param think The think text is the level, the word true, or empty.
+     * @param numCtx The context is the yaml window. Zero omits the field.
+     * @return The return value is the JSON body.
+     * @throws Exception The method throws this exception for an empty prompt or an unknown role.
+     */
+    static String requestBody(String model, List<Message> messages, String think, int numCtx) throws Exception {
+        if (messages == null) {
+            throw new Exception("ollama empty prompt");
+        }
+        ObjectNode root = MAPPER.createObjectNode();
+        root.put("model", model == null ? "" : model);
+        ArrayNode wire = root.putArray("messages");
+        for (int i = 0; i < messages.size(); i++) {
+            Message message = messages.get(i);
+            if (message == null || message.getMessageType() == null) {
+                throw new Exception("ollama unknown role");
+            }
+            String role = message.getMessageType().getValue();
+            if (!"system".equals(role) && !"user".equals(role) && !"assistant".equals(role)) {
+                throw new Exception("ollama unknown role");
+            }
+            String text = message.getText();
+            if (text == null) {
+                text = "";
+            }
+            ObjectNode one = wire.addObject();
+            one.put("role", role);
+            one.put("content", text);
+        }
+        root.put("stream", false);
+        String level = think == null ? "" : think.trim();
+        if ("true".equals(level)) {
+            root.put("think", true);
+        } else if (level.length() > 0 && !"false".equals(level)) {
+            root.put("think", level);
+        }
+        if (numCtx > 0) {
+            ObjectNode options = root.putObject("options");
+            options.put("num_ctx", numCtx);
+        }
+        try {
+            return MAPPER.writeValueAsString(root);
+        } catch (Exception ex) {
+            throw new Exception("ollama content shape");
+        }
+    }
+
+    /**
+     * The class posts one chat to the ollama server.
+     * The base URL comes from the classpath yaml.
+     * A missing block uses {@code http://localhost:11434}.
+     * The call sends no Authorization header.
+     */
+    private static final class ServiceWire extends Wire {
+
+        @Override
+        String complete(String model, Prompt prompt, String think,
+                GrokLlmService.HttpSlot slot, GrokLlmService.DeltaSink sink) throws Exception {
+            if (model == null || model.trim().length() == 0) {
+                throw new GrokLlmService.NoModelException();
+            }
+            if (prompt == null || prompt.getInstructions() == null) {
+                throw new Exception("ollama empty prompt");
+            }
+            Seat seat = ollamaSeat();
+            String json = requestBody(model.trim(), prompt.getInstructions(), think, seat.numCtx);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(seat.base + CHAT_PATH))
+                    .timeout(Duration.ofSeconds(120))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                    .build();
+            HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+            CompletableFuture<HttpResponse<String>> call = http.sendAsync(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (slot != null) {
+                slot.future = call;
+            }
+            HttpResponse<String> response = waitString(call);
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new GrokLlmService.StatusException(response.statusCode(),
+                        "Ollama HTTP " + response.statusCode());
+            }
+            return replyOf(response.body(), sink);
+        }
+    }
+
+    /**
+     * The method reads {@code message.content}.
+     * A non-empty {@code message.thinking} is one thought when a sink is present.
+     * Empty content throws.
+     *
+     * @param body The body is the response text.
+     * @param sink The sink hears a thought. The value may be null.
+     * @return The return value is the assistant content.
+     * @throws Exception The method throws this exception when the body cannot be read.
+     */
+    private static String replyOf(String body, GrokLlmService.DeltaSink sink) throws Exception {
+        if (body == null || body.trim().length() == 0) {
+            throw new Exception("ollama empty content");
+        }
+        JsonNode root;
+        try {
+            root = MAPPER.readTree(body);
+        } catch (Exception ex) {
+            throw new Exception("ollama content shape");
+        }
+        JsonNode message = root.get("message");
+        if (message == null || !message.isObject()) {
+            throw new Exception("ollama empty content");
+        }
+        JsonNode thinking = message.get("thinking");
+        if (thinking != null && thinking.isTextual() && thinking.asText().length() > 0 && sink != null) {
+            sink.delta('t', thinking.asText());
+        }
+        JsonNode content = message.get("content");
+        if (content == null || content.isNull()) {
+            throw new Exception("ollama empty content");
+        }
+        if (!content.isTextual()) {
+            throw new Exception("ollama content shape");
+        }
+        if (content.asText().length() == 0) {
+            throw new Exception("ollama empty content");
+        }
+        return content.asText();
+    }
+
+    /**
+     * The method waits for the string response.
+     * Cancel throws {@link GrokLlmService.CallStopped}.
+     * Interrupt sets the thread interrupt flag and throws {@link GrokLlmService.CallStopped}.
+     *
+     * @param call The future is the HTTP call.
+     * @return The return value is the HTTP response.
+     * @throws Exception The method throws this exception when the wait is stopped or the send fails.
+     */
+    private static HttpResponse<String> waitString(CompletableFuture<HttpResponse<String>> call) throws Exception {
+        try {
+            return call.get();
+        } catch (CancellationException ex) {
+            throw new GrokLlmService.CallStopped();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new GrokLlmService.CallStopped();
+        } catch (ExecutionException ex) {
+            if (call.isCancelled()) {
+                throw new GrokLlmService.CallStopped();
+            }
+            Throwable cause = ex.getCause();
+            if (cause instanceof GrokLlmService.CallStopped) {
+                throw (GrokLlmService.CallStopped) cause;
+            }
+            if (cause instanceof GrokLlmService.StatusException) {
+                throw (GrokLlmService.StatusException) cause;
+            }
+            throw new Exception("ollama transport");
+        }
+    }
+
+    /**
+     * The class holds the base URL and the context window.
+     * A missing context stays zero.
+     */
+    private static final class Seat {
+        private String base = DEFAULT_BASE;
+        private int numCtx;
+    }
+
+    /**
+     * The method reads {@code spring.ai.ollama}.
+     * A missing resource uses the default base and omits the context.
+     * The Grok key is not read.
+     *
+     * @return The return value is the base URL and the context window.
+     */
+    private static Seat ollamaSeat() {
+        Seat seat = new Seat();
+        InputStream in = GraphOllamaDoor.class.getResourceAsStream("/application.yaml");
+        if (in == null) {
+            return seat;
+        }
+        try {
+            Object loaded = new Yaml().load(in);
+            if (!(loaded instanceof Map<?, ?>)) {
+                return seat;
+            }
+            Object spring = ((Map<?, ?>) loaded).get("spring");
+            if (!(spring instanceof Map<?, ?>)) {
+                return seat;
+            }
+            Object ai = ((Map<?, ?>) spring).get("ai");
+            if (!(ai instanceof Map<?, ?>)) {
+                return seat;
+            }
+            Object block = ((Map<?, ?>) ai).get("ollama");
+            if (!(block instanceof Map<?, ?>)) {
+                return seat;
+            }
+            Map<?, ?> ollama = (Map<?, ?>) block;
+            Object base = ollama.get("base-url");
+            if (base instanceof String) {
+                String text = ((String) base).trim();
+                while (text.endsWith("/")) {
+                    text = text.substring(0, text.length() - 1);
+                }
+                if (text.length() > 0) {
+                    seat.base = text;
+                }
+            }
+            seat.numCtx = numCtxOf(ollama);
+            return seat;
+        } catch (RuntimeException ex) {
+            return seat;
+        } finally {
+            try {
+                in.close();
+            } catch (IOException closed) {
+                // The text already left the stream.
+            }
+        }
+    }
+
+    /**
+     * The method reads {@code chat.options.num-ctx}.
+     * A missing field returns zero.
+     * Zero omits {@code options.num_ctx}.
+     *
+     * @param ollama The map is the ollama block.
+     * @return The return value is the context window, or zero.
+     */
+    private static int numCtxOf(Map<?, ?> ollama) {
+        Object chat = ollama.get("chat");
+        if (!(chat instanceof Map<?, ?>)) {
+            return 0;
+        }
+        Object options = ((Map<?, ?>) chat).get("options");
+        if (!(options instanceof Map<?, ?>)) {
+            return 0;
+        }
+        Object value = ((Map<?, ?>) options).get("num-ctx");
+        int read = 0;
+        if (value instanceof Number) {
+            read = ((Number) value).intValue();
+        } else if (value instanceof String) {
+            try {
+                read = Integer.parseInt(((String) value).trim());
+            } catch (NumberFormatException ex) {
+                return 0;
+            }
+        }
+        if (read < 0) {
+            return 0;
+        }
+        return read;
+    }
+}

@@ -180,6 +180,22 @@ public final class AetherisStage2 {
         return target.substring(slash + 1).trim();
     }
 
+    /**
+     * The method returns the Grok model id.
+     * A family other than grok returns an empty string.
+     * A grok word with no slash tail returns an empty string.
+     *
+     * @param target The target is the stored execution target, and it may be null.
+     * @return The return value is the model id, or an empty string.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    public static String grokId(String target) {
+        if (!"grok".equals(providerId(target))) {
+            return "";
+        }
+        return modelAfterSlash(target);
+    }
+
     // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The method reports whether the provider is not a local family.

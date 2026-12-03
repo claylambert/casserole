@@ -34,9 +34,11 @@ import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
+import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -45,8 +47,11 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
+import javax.swing.plaf.basic.BasicButtonUI;
 
 import org.casserole.app.ui.ssh.AppleScrollBar;
+import org.casserole.app.ui.ssh.SshClientProperties;
+import org.casserole.app.ui.ssh.SshClientTheme;
 import org.casserole.chat.ReasonSpinner;
 import javax.swing.SwingUtilities;
 
@@ -67,8 +72,8 @@ class GraphPaintTest {
         assertEquals("chip", picture.shape("home"));
         assertEquals(new Color(0xE4DED6), picture.fill("home"));
         assertEquals(picture.fill("home"), picture.stroke("home"));
-        assertEquals(56, picture.width("home"));
-        assertEquals(32, picture.height("home"));
+        assertEquals(44, picture.width("home"));
+        assertEquals(25, picture.height("home"));
     }
 
     @Test
@@ -1161,8 +1166,8 @@ class GraphPaintTest {
         });
         assertEquals("house", pane.focusId());
         assertEquals(12, center[0]);
-        assertEquals(200, center[1]);
-        assertEquals("200", zoomField(pane).getText());
+        assertEquals(100, center[1]);
+        assertEquals("100", zoomField(pane).getText());
         assertTrue(pane.shown("house"));
         assertTrue(pane.shown("home"));
         assertTrue(pane.shown("bird"));
@@ -1179,6 +1184,12 @@ class GraphPaintTest {
         assertFalse(pane.shown("home"));
         assertFalse(pane.shown("lane"));
         pane.strip().press("FORCE");
+        assertEquals("bird", pane.focusId());
+        assertEquals(12, pane.page());
+        assertEquals("force", pane.layoutName());
+        assertEquals(100, picture.zoomPercent());
+        assertEquals(seat, pane.layoutX("house"));
+        pane.strip().press("EVERYTHING");
         assertNull(pane.focusId());
         assertTrue(pane.shown("lane"));
         assertTrue(pane.shown("home"));
@@ -1187,15 +1198,42 @@ class GraphPaintTest {
         assertEquals(seat, pane.layoutX("house"));
         assertEquals(100, picture.zoomPercent());
         assertEquals("100", zoomField(pane).getText());
+        pane.strip().press("EVERYTHING");
+        assertEquals(10, pane.page());
+        assertNull(pane.focusId());
+        pane.strip().press("FORCE");
+        assertEquals(12, pane.page());
+        assertEquals("force", pane.layoutName());
+        assertNull(pane.focusId());
+        assertEquals(100, picture.zoomPercent());
         pane.showPage(11);
         final int layered = pane.layoutX("house");
         pane.focusIntent("house");
         pane.strip().press("FORCE");
+        assertEquals("house", pane.focusId());
+        assertEquals(12, pane.page());
+        assertEquals("force", pane.layoutName());
+        assertEquals(100, picture.zoomPercent());
+        pane.strip().press("EVERYTHING");
         assertNull(pane.focusId());
         assertEquals(11, pane.page());
         assertEquals("layered", pane.layoutName());
         assertEquals(layered, pane.layoutX("house"));
         assertEquals(100, picture.zoomPercent());
+        pane.picture().seatZoom(150);
+        pane.focusIntent("house");
+        assertEquals("house", pane.focusId());
+        assertEquals(150, picture.zoomPercent());
+        assertEquals("150", zoomField(pane).getText());
+        assertTrue(pane.shown("house"));
+        assertTrue(pane.shown("home"));
+        assertTrue(pane.shown("lane"));
+        pane.strip().press("EVERYTHING");
+        assertNull(pane.focusId());
+        assertEquals(11, pane.page());
+        assertEquals("layered", pane.layoutName());
+        assertEquals(150, picture.zoomPercent());
+        assertEquals("150", zoomField(pane).getText());
     }
 
     @Test
@@ -1236,8 +1274,8 @@ class GraphPaintTest {
         assertEquals("chip", picture.shape("kiln"));
         assertEquals(new Color(0x6B93FF), picture.fill("home"));
         assertEquals(picture.fill("home"), picture.stroke("home"));
-        assertEquals(56, picture.width("home"));
-        assertEquals(32, picture.height("home"));
+        assertEquals(44, picture.width("home"));
+        assertEquals(25, picture.height("home"));
         BufferedImage chips = paintOf(picture);
         int cx = picture.spotX("home");
         int cy = picture.spotY("home");
@@ -1277,8 +1315,8 @@ class GraphPaintTest {
         assertEquals(new Color(0xE879F9), picture.fill("clay"));
         assertEquals(new Color(0xFFC14D), picture.fill("shared"));
         assertEquals(picture.fill("shared"), picture.stroke("shared"));
-        assertEquals(56, picture.width("shared"));
-        assertEquals(32, picture.height("shared"));
+        assertEquals(44, picture.width("shared"));
+        assertEquals(25, picture.height("shared"));
         pane.showPage(12);
         pane.showPage(1);
         BufferedImage chips = paintOf(picture);
@@ -1350,7 +1388,7 @@ class GraphPaintTest {
         assertEquals(drawnX + 48, picture.spotX("bird"));
         assertEquals(birdX, pane.layoutX("bird"));
         assertEquals(laneX, pane.layoutX("lane"));
-        pane.strip().press("FORCE");
+        pane.strip().press("EVERYTHING");
         assertNull(pane.focusId());
         assertEquals(birdX, pane.layoutX("bird"));
         assertEquals(laneX, pane.layoutX("lane"));
@@ -1395,6 +1433,69 @@ class GraphPaintTest {
 
     private static String hex(int rgb) {
         return Integer.toHexString(rgb & 0xFFFFFF);
+    }
+
+    private static BufferedImage plate(JButton button) {
+        Dimension size = button.getPreferredSize();
+        int width = 8;
+        int height = 8;
+        if (size != null) {
+            if (size.width > width) {
+                width = size.width;
+            }
+            if (size.height > height) {
+                height = size.height;
+            }
+        }
+        button.setSize(width, height);
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            button.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    private static int fillPixel(JButton button) {
+        BufferedImage image = plate(button);
+        return image.getRGB(image.getWidth() / 2, 2) & 0xFFFFFF;
+    }
+
+    private static boolean wearsWhite(JButton button) {
+        BufferedImage image = plate(button);
+        int width = image.getWidth();
+        int height = image.getHeight();
+        for (int y = 2; y < height - 2; y++) {
+            for (int x = 2; x < width - 2; x++) {
+                int rgb = image.getRGB(x, y) & 0xFFFFFF;
+                int red = (rgb >> 16) & 255;
+                int green = (rgb >> 8) & 255;
+                int blue = rgb & 255;
+                if (red >= 250 && green >= 250 && blue >= 250) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static JButton buttonText(Component root, String text) {
+        if (root instanceof JButton && text.equals(((JButton) root).getText())) {
+            return (JButton) root;
+        }
+        if (root instanceof Container) {
+            Container box = (Container) root;
+            int count = box.getComponentCount();
+            for (int i = 0; i < count; i++) {
+                JButton found = buttonText(box.getComponent(i), text);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static JTextField zoomField(GraphPane pane) {
@@ -1510,17 +1611,38 @@ class GraphPaintTest {
         assertEquals(houseY, pane.layoutY("house"));
         assertTrue(picture.width("bird") * picture.zoomPercent() / 100 >= 32);
         assertTrue(picture.width("lane") * picture.zoomPercent() / 100 >= 32);
-        assertTrue(picture.width("home") * picture.zoomPercent() / 100 >= 32);
-        assertTrue(picture.height("home") * picture.zoomPercent() / 100 >= 32);
+        assertEquals(25, picture.width("home") * picture.zoomPercent() / 100);
+        assertEquals(25, picture.height("home") * picture.zoomPercent() / 100);
         picture.seatZoom(100);
         pane.showPage(1);
         picture.seatZoom(25);
-        assertEquals(56, picture.width("home") * picture.zoomPercent() / 100);
-        assertEquals(32, picture.height("home") * picture.zoomPercent() / 100);
+        assertEquals(44, picture.width("home") * picture.zoomPercent() / 100);
+        assertEquals(25, picture.height("home") * picture.zoomPercent() / 100);
         picture.seatZoom(100);
-        assertEquals(56, picture.width("home"));
-        assertEquals(32, picture.height("home"));
+        assertEquals(44, picture.width("home"));
+        assertEquals(25, picture.height("home"));
         assertEquals("intent", picture.shape("house"));
+        assertTrue(picture.width("house") * picture.zoomPercent() / 100 >= 32);
+    }
+
+    @Test
+    void aBareMeatNodeKeepsSeventyNinePercent() {
+        GraphPane pane = fixture("ft-meat");
+        pane.showPage(1);
+        GraphPicture picture = pane.picture();
+        assertEquals("chip", picture.shape("home"));
+        assertEquals("intent", picture.shape("house"));
+        assertEquals(44, picture.width("home"));
+        assertEquals(25, picture.height("home"));
+        int ring = picture.width("house");
+        assertEquals(picture.diameter("house"), ring);
+        assertTrue(ring >= 48);
+        pane.showPage(12);
+        assertEquals("circle", picture.shape("home"));
+        assertEquals(32, picture.diameter("home"));
+        assertEquals(25, picture.width("home"));
+        assertEquals(25, picture.height("home"));
+        assertEquals(ring, picture.width("house"));
     }
 
     private static GraphPane fixture(String username) {

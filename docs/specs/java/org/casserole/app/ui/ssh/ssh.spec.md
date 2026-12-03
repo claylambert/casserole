@@ -1007,3 +1007,18 @@ The SSH heatbar fills against the model already selected on the SSH pane. A canv
 
 One SSH pane keeps one thinking pane. Closing that pane releases it. A reply leaves the pane in place. The methods are `closeFocusedPane` and `releaseSessionThought`. The file is [SshClientApp.java](../../../../../../../../src/main/java/org/casserole/app/ui/ssh/SshClientApp.java).
 **semantic-key:** PK-1456
+
+## The exit shows Exiting App
+
+The exit shows Exiting App. The spinner stays up while the client stores its state.
+**semantic-key:** PK-1495
+
+## A fresh tab painter keeps one rectangle per tab
+
+A fresh tab painter keeps one rectangle per tab. A failed exit question still leaves.
+**semantic-key:** PK-1508
+
+## The exit arc turns on its own thread
+
+The exit arc turns on its own thread. A blocked event thread does not stall it.
+**semantic-key:** PK-1511

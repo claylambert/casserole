@@ -22,13 +22,17 @@ import org.casserole.config.CasseroleProperties;
 import org.casserole.lamina.LaminaEngine;
 import org.casserole.llm.GrokCallOptions;
 import org.casserole.llm.GrokLlmService;
+import org.casserole.llm.LlamaCppCallOptions;
 import org.casserole.pool.PoolChat;
 import org.casserole.pool.PoolChatServer;
 import org.yaml.snakeyaml.Yaml;
 
 /**
  * The class chooses the door for the engine word.
- * The word pool opens the pool door. Any other word opens the Grok door.
+ * The word pool opens the pool door.
+ * The family llama-openapi opens the llama door.
+ * The family ollama opens the ollama door.
+ * Any other word opens the Grok door.
  *
  * @author clayl (2026-11-24)
  */
@@ -60,8 +64,56 @@ final class GraphDoors {
     }
 
     /**
+     * The method reports whether the engine word is llama-openapi.
+     * The family is the text before the slash.
+     * The compare is lowercase after trim.
+     * The bare word llama is not this family.
+     *
+     * @param engineWord The engine is the card's execution target.
+     * @return The return value is true when the family is llama-openapi.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    static boolean llamaWord(String engineWord) {
+        if (engineWord == null) {
+            return false;
+        }
+        String trimmed = engineWord.trim();
+        if (trimmed.length() == 0) {
+            return false;
+        }
+        int slash = trimmed.indexOf('/');
+        String family = slash < 0 ? trimmed : trimmed.substring(0, slash);
+        return "llama-openapi".equals(family.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * The method reports whether the engine word is ollama.
+     * The family is the text before the slash.
+     * The compare is lowercase after trim.
+     * The bare word ollama is this family.
+     *
+     * @param engineWord The engine is the card's execution target.
+     * @return The return value is true when the family is ollama.
+     */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+    static boolean ollamaWord(String engineWord) {
+        if (engineWord == null) {
+            return false;
+        }
+        String trimmed = engineWord.trim();
+        if (trimmed.length() == 0) {
+            return false;
+        }
+        int slash = trimmed.indexOf('/');
+        String family = slash < 0 ? trimmed : trimmed.substring(0, slash);
+        return "ollama".equals(family.toLowerCase(Locale.ROOT));
+    }
+
+    /**
      * The method opens the door for the engine word.
      * The word pool returns a pool door that builds its chat on the first ask.
+     * The family llama-openapi returns the llama door.
+     * The family ollama returns the ollama door.
      * Any other word returns the Grok door.
      *
      * @param engineWord The engine is the card's execution target.
@@ -74,15 +126,25 @@ final class GraphDoors {
     static GraphDoor open(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end) {
         if (poolWord(engineWord)) {
-            return new GraphPoolDoor(null, true, user, thinking, sink, end);
+            return new GraphPoolDoor(null, true, user, thinking, sink, end, "");
         }
-        return grok(engineWord, thinking, sink, end);
+        // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+        if (llamaWord(engineWord)) {
+            return llama(engineWord, user, thinking, sink, end, null, null);
+        }
+        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+        if (ollamaWord(engineWord)) {
+            return ollama(engineWord, user, thinking, sink, end, null, "");
+        }
+        return grok(engineWord, user, thinking, sink, end);
     }
 
     /**
      * The method opens the door and uses an injected pool chat.
      * A null chat on the pool word throws on ask and does not build an engine.
      * A Grok word ignores the injected chat.
+     * A llama-openapi word ignores the injected chat.
+     * An ollama word ignores the injected chat.
      *
      * @param engineWord The engine is the card's execution target.
      * @param user The user is the open SSH name.
@@ -95,15 +157,89 @@ final class GraphDoors {
     static GraphDoor open(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, PoolChat injected) {
         if (poolWord(engineWord)) {
-            return new GraphPoolDoor(injected, false, user, thinking, sink, end);
+            return new GraphPoolDoor(injected, false, user, thinking, sink, end, "");
         }
-        return grok(engineWord, thinking, sink, end);
+        // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+        if (llamaWord(engineWord)) {
+            return llama(engineWord, user, thinking, sink, end, null, null);
+        }
+        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+        if (ollamaWord(engineWord)) {
+            return ollama(engineWord, user, thinking, sink, end, null, "");
+        }
+        return grok(engineWord, user, thinking, sink, end);
+    }
+
+    /**
+     * The method opens the door and uses an injected llama wire.
+     * A null wire on a llama-openapi word uses the llama server.
+     * A pool word ignores the wire.
+     * An ollama word ignores the wire and opens the ollama door.
+     * Any other word ignores the wire and opens the Grok door.
+     *
+     * @param engineWord The engine is the card's execution target.
+     * @param user The user is the open SSH name.
+     * @param thinking The flag is true when a thought ear is present.
+     * @param sink The sink hears a reasoning chunk. The value may be null.
+     * @param end The end closes the thinking block. The value may be null.
+     * @param wire The wire sends the llama completion. The value may be null.
+     * @param llamaOptions The options are the stored llama fields. The value may be null.
+     * @return The door for this walk.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    static GraphDoor open(String engineWord, String user, boolean thinking,
+            GrokLlmService.DeltaSink sink, Runnable end, GraphLlamaDoor.Wire wire,
+            LlamaCppCallOptions llamaOptions) {
+        if (poolWord(engineWord)) {
+            return new GraphPoolDoor(null, true, user, thinking, sink, end, "");
+        }
+        if (llamaWord(engineWord)) {
+            return llama(engineWord, user, thinking, sink, end, wire, llamaOptions);
+        }
+        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+        if (ollamaWord(engineWord)) {
+            return ollama(engineWord, user, thinking, sink, end, null, "");
+        }
+        return grok(engineWord, user, thinking, sink, end);
+    }
+
+    /**
+     * The method opens the door and uses an injected ollama wire.
+     * A null wire on an ollama word uses the ollama server.
+     * A pool word ignores the wire.
+     * A llama-openapi word ignores the wire.
+     * Any other word ignores the wire and opens the Grok door.
+     *
+     * @param engineWord The engine is the card's execution target.
+     * @param user The user is the open SSH name.
+     * @param thinking The flag is true when a thought ear is present.
+     * @param sink The sink hears a reasoning chunk. The value may be null.
+     * @param end The end closes the thinking block. The value may be null.
+     * @param wire The wire sends the ollama completion. The value may be null.
+     * @param think The think text is the level, the word true, or empty.
+     * @return The door for this walk.
+     */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+    static GraphDoor open(String engineWord, String user, boolean thinking,
+            GrokLlmService.DeltaSink sink, Runnable end, GraphOllamaDoor.Wire wire, String think) {
+        if (poolWord(engineWord)) {
+            return new GraphPoolDoor(null, true, user, thinking, sink, end, "");
+        }
+        if (llamaWord(engineWord)) {
+            return llama(engineWord, user, thinking, sink, end, null, null);
+        }
+        if (ollamaWord(engineWord)) {
+            return ollama(engineWord, user, thinking, sink, end, wire, think);
+        }
+        return grok(engineWord, user, thinking, sink, end);
     }
 
     /**
      * The method opens the door and keeps the stored model options.
      * A null options value leaves the Grok door on its own call options.
      * The word pool still opens the pool door.
+     * The family llama-openapi opens the llama door.
+     * The family ollama opens the ollama door.
      *
      * @param engineWord The engine is the card's execution target.
      * @param user The user is the open SSH name.
@@ -111,18 +247,33 @@ final class GraphDoors {
      * @param sink The sink hears a reasoning chunk. The value may be null.
      * @param end The end closes the thinking block. The value may be null.
      * @param options The options are the stored model options. The value may be null.
+     * @param llamaOptions The options are the stored llama fields. The value may be null.
+     * @param ollamaThink The think text is the level, the word true, or empty.
      * @return The door for this walk.
      */
     // @aa-sdd L40 aetheris-plan-f-324.001.md FINESSE:f-324
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     static GraphDoor openSeated(String engineWord, String user, boolean thinking,
-            GrokLlmService.DeltaSink sink, Runnable end, GrokCallOptions options) {
+            GrokLlmService.DeltaSink sink, Runnable end, GrokCallOptions options,
+            LlamaCppCallOptions llamaOptions, String ollamaThink) {
         if (poolWord(engineWord)) {
-            return new GraphPoolDoor(null, true, user, thinking, sink, end);
+            // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
+            String level = options == null ? "" : options.reasoningEffort;
+            return new GraphPoolDoor(null, true, user, thinking, sink, end, level);
         }
-        if (thinking) {
-            return new GraphGrokDoor(engineWord, sink, end, options);
+        if (llamaWord(engineWord)) {
+            return llama(engineWord, user, thinking, sink, end, null, llamaOptions);
         }
-        return new GraphGrokDoor(engineWord, null, null, options);
+        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+        if (ollamaWord(engineWord)) {
+            return ollama(engineWord, user, thinking, sink, end, null, ollamaThink);
+        }
+        GraphGrokDoor door = thinking
+                ? new GraphGrokDoor(engineWord, sink, end, options)
+                : new GraphGrokDoor(engineWord, null, null, options);
+        // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
+        door.seatUser(user);
+        return door;
     }
 
     /**
@@ -168,21 +319,71 @@ final class GraphDoors {
     }
 
     /**
+     * The method opens the llama door.
+     * Thinking off leaves the call unstreamed.
+     * A null wire uses the llama server.
+     *
+     * @param engineWord The engine is the card's execution target.
+     * @param user The user is the open SSH name.
+     * @param thinking The flag is true when a thought ear is present.
+     * @param sink The sink hears a reasoning chunk. The value may be null.
+     * @param end The end closes the thinking block. The value may be null.
+     * @param wire The wire sends the completion. The value may be null.
+     * @param llamaOptions The options are the stored llama fields. The value may be null.
+     * @return The llama door.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    private static GraphDoor llama(String engineWord, String user, boolean thinking,
+            GrokLlmService.DeltaSink sink, Runnable end, GraphLlamaDoor.Wire wire,
+            LlamaCppCallOptions llamaOptions) {
+        if (thinking) {
+            return new GraphLlamaDoor(engineWord, user, sink, end, llamaOptions, wire);
+        }
+        return new GraphLlamaDoor(engineWord, user, null, null, llamaOptions, wire);
+    }
+
+    /**
+     * The method opens the ollama door.
+     * Thinking off leaves the call unstreamed and omits think.
+     * A null wire uses the ollama server.
+     *
+     * @param engineWord The engine is the card's execution target.
+     * @param user The user is the open SSH name.
+     * @param thinking The flag is true when a thought ear is present.
+     * @param sink The sink hears a reasoning chunk. The value may be null.
+     * @param end The end closes the thinking block. The value may be null.
+     * @param wire The wire sends the completion. The value may be null.
+     * @param think The think text is the level, the word true, or empty.
+     * @return The ollama door.
+     */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+    private static GraphDoor ollama(String engineWord, String user, boolean thinking,
+            GrokLlmService.DeltaSink sink, Runnable end, GraphOllamaDoor.Wire wire, String think) {
+        if (thinking) {
+            String level = think == null ? "" : think;
+            return new GraphOllamaDoor(engineWord, user, sink, end, level, wire);
+        }
+        return new GraphOllamaDoor(engineWord, user, null, null, "", wire);
+    }
+
+    /**
      * The method opens the Grok door.
      * Thinking off leaves the call unstreamed.
      *
      * @param engineWord The engine is the card's execution target.
+     * @param user The user is the open SSH name.
      * @param thinking The flag is true when a thought ear is present.
      * @param sink The sink hears a reasoning chunk. The value may be null.
      * @param end The end closes the thinking block. The value may be null.
      * @return The Grok door.
      */
-    private static GraphDoor grok(String engineWord, boolean thinking,
+    private static GraphDoor grok(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end) {
-        if (thinking) {
-            return new GraphGrokDoor(engineWord, sink, end);
-        }
-        return new GraphGrokDoor(engineWord);
+        GraphGrokDoor door = thinking
+                ? new GraphGrokDoor(engineWord, sink, end)
+                : new GraphGrokDoor(engineWord);
+        door.seatUser(user);
+        return door;
     }
 
     /**

@@ -167,6 +167,14 @@ public final class GraphSql {
             "SELECT act, node_name FROM graph_act WHERE canvas_id=?";
     public static final String SELECT_FEED =
             "SELECT node_name FROM graph_cell_feed WHERE cell_id=? AND node_name=?";
+    public static final String SELECT_FEED_NAMES =
+            "SELECT node_name FROM graph_cell_feed WHERE cell_id=?";
+    public static final String SELECT_FEED_CANVAS =
+            "SELECT cell_id, node_name FROM graph_cell_feed WHERE canvas_id=? ORDER BY cell_id, node_name";
+    public static final String SELECT_NODE_NAME =
+            "SELECT name FROM graph_node WHERE canvas_id=? AND name=?";
+    public static final String SELECT_ACT_NODE =
+            "SELECT act FROM graph_act WHERE canvas_id=? AND act=? AND node_name=? AND word=? AND other_word=?";
     public static final String SELECT_SEAT =
             "SELECT node_name, x, y FROM graph_seat WHERE canvas_id=? AND layout=?";
     public static final String SELECT_SEAT_ALL =

@@ -92,7 +92,7 @@ import javax.swing.plaf.basic.BasicTabbedPaneUI;
 // @aa-sdd PK-228 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 // @aa-sdd PK-237 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 // @aa-sdd PK-241 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
-final class FoldingPanel extends JPanel {
+final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 
     /**
      * The {@code FOLD_TIP} is the tooltip while the bar is open.
@@ -1125,8 +1125,26 @@ final class FoldingPanel extends JPanel {
      * The content border inset is set to zero.
      * The tab area height is zero.
      * The content border is not painted.
+     * A mouse move before the rectangles exist misses.
      */
     private static final class HiddenTabs extends BasicTabbedPaneUI {
+        /**
+         * The {@code installUI} method installs the hidden painter and then builds one rectangle per tab.
+         * A fresh painter starts with an empty rectangle list.
+         * The mouse hit test reads that list before the next layout.
+         * Building the rectangles here keeps that hit on an empty rectangle.
+         *
+         * @param component The tab strip.
+         */
+        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
+        @Override
+        public void installUI(JComponent component) {
+            super.installUI(component);
+            if (tabPane != null) {
+                assureRectsCreated(tabPane.getTabCount());
+            }
+        }
+
         /**
          * The {@code installDefaults} method keeps the stock tab defaults and then clears the content border.
          * The content border inset becomes zero on every side.
@@ -1135,6 +1153,31 @@ final class FoldingPanel extends JPanel {
         protected void installDefaults() {
             super.installDefaults();
             contentBorderInsets = new Insets(0, 0, 0, 0);
+        }
+
+        /**
+         * The {@code tabForCoordinate} method names the tab under one point.
+         * A pane with no tabs returns {@code -1}.
+         * A rectangle list shorter than the tab count returns {@code -1}.
+         * That short list is the state just after this painter is installed.
+         * The stock hit test runs only when every tab has a rectangle.
+         *
+         * @param pane The tab strip.
+         * @param x The x coordinate in the strip.
+         * @param y The y coordinate in the strip.
+         * @return The tab index, or {@code -1} when the point misses.
+         */
+        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
+        @Override
+        public int tabForCoordinate(JTabbedPane pane, int x, int y) {
+            int count = 0;
+            if (pane != null) {
+                count = pane.getTabCount();
+            }
+            if (count <= 0 || rects == null || rects.length < count) {
+                return -1;
+            }
+            return super.tabForCoordinate(pane, x, y);
         }
 
         /**

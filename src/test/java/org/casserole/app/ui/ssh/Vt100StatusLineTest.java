@@ -22,12 +22,15 @@ import org.junit.jupiter.api.Test;
  * The class checks the status text from {@link Vt100StatusLine}.
  * The test does not open a window.
  * The test does not open a pseudo-terminal.
+ * // @aa-sdd L40 aa-sdd-source-prose.md#Vt100StatusLineTest
  *
  * @author clayl (2026-10-31)
  */
+// @aa-sdd GK-1184 aetheris-audit-slice-b.draft.001.md
 // @aa-sdd PK-775 docs/specs/common/stages.spec.md
 // @aa-sdd PK-668 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-669 docs/specs/common/formal-plan.spec.md
+// @aa-sdd GK-2073 aetheris-pre-plan-f-228.001.md
 class Vt100StatusLineTest {
 
     /**
@@ -237,5 +240,37 @@ class Vt100StatusLineTest {
         assertEquals("pool", Vt100StatusLine.engineFromShellResult("shell_model_result:\nprovider: pool\n"));
         assertNull(Vt100StatusLine.engineFromShellResult("vault: disk  engine: grok/m"));
         assertNull(Vt100StatusLine.engineFromShellResult(null));
+    }
+
+    /**
+     * The method arranges an SSH model and a graph model.
+     * The method calls {@link Vt100StatusLine#plateEngine} and {@link Vt100StatusLine#facts}.
+     * Tab {@code 2} returns the graph model.
+     * The facts line ends with {@code engine: grok/grok-4.3-latest}.
+     * A later graph word {@code pool} ends the line with {@code engine: pool}.
+     * A blank graph word returns {@code pool}.
+     * Tab {@code 0} keeps the SSH model.
+     * That line ends with {@code engine: ollama/deepseek-r1:7b}.
+     *
+     * @return The method returns nothing.
+     */
+    // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
+    @Test
+    void theGraphTabNamesTheGraphModel() {
+        String ssh = "ollama/deepseek-r1:7b";
+        String graph = "grok/grok-4.3-latest";
+        assertEquals(graph, Vt100StatusLine.plateEngine(2, ssh, graph));
+        String opened = Vt100StatusLine.facts("vt100", "true", Vt100StatusLine.plateEngine(2, ssh, graph));
+        assertEquals("vault: disk  VT100  air-gap: true  engine: grok/grok-4.3-latest", opened);
+        assertFalse(opened.contains("deepseek"));
+        assertEquals("pool", Vt100StatusLine.plateEngine(2, ssh, "pool"));
+        assertEquals(
+                "vault: disk  VT100  air-gap: true  engine: pool",
+                Vt100StatusLine.facts("vt100", "true", Vt100StatusLine.plateEngine(2, ssh, "pool")));
+        assertEquals("pool", Vt100StatusLine.plateEngine(2, ssh, "  "));
+        assertEquals(ssh, Vt100StatusLine.plateEngine(0, ssh, graph));
+        assertEquals(
+                "vault: disk  VT100  air-gap: true  engine: ollama/deepseek-r1:7b",
+                Vt100StatusLine.facts("vt100", "true", Vt100StatusLine.plateEngine(0, ssh, graph)));
     }
 }

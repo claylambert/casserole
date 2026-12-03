@@ -141,6 +141,29 @@ class GraphNoticeTest {
         assertTrue(model.excluded("shelter"));
     }
 
+    /**
+     * A light carry speaks each card. The same card is spoken once.
+     * Evidence stays empty.
+     */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
+    @Test
+    void aCarrySpeaksEachCard() {
+        GraphModel model = new GraphModel("conversation-1");
+        model.addIntent("shelter");
+        model.carry("shelter", "card-a");
+        model.carry("shelter", "card-b");
+        model.carry("shelter", "card-a");
+        Heard heard = new Heard();
+        model.hear(heard);
+
+        model.exclude("shelter");
+
+        assertEquals(List.of("card-a", "card-b"), heard.cards);
+        assertEquals(List.of("excluded", "excluded"), heard.marks);
+        assertTrue(model.heldEvidence().isEmpty());
+        assertEquals(2, model.heldCarries().size());
+    }
+
     @Test
     void n6ALaterHearReplacesTheListener() {
         GraphModel model = new GraphModel("conversation-1");

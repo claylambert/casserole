@@ -250,6 +250,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
     private boolean consoleBurner;
     /** The field is the pool think string. {@code true} means on. */
     private String consolePoolThink;
+    /** The field is the pool effort word. Empty sends {@code high}. */
+    private String consolePoolEffort;
     /** The field is one pool boot id for this shell. */
     private final String consolePoolBoot;
     /** The field is the family of the turn now in flight. Ctrl+C on {@code pool} cancels that child. */
@@ -368,6 +370,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
         this.consoleMaxTokens = 128000;
         this.consoleBurner = false;
         this.consolePoolThink = "";
+        this.consolePoolEffort = "";
         this.consolePoolBoot = UUID.randomUUID().toString();
         this.turnProvider = "ollama";
         this.amwpFacade = amwpFacade;
@@ -1016,6 +1019,9 @@ public class ChatShell implements Command, Runnable, CommandContext {
                     if ("true".equals(consolePoolThink)) {
                         req.think = "true";
                     }
+                    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
+                    String level = org.casserole.pool.PoolChatServer.poolLevel(consolePoolEffort);
+                    req.reasoningEffort = level.length() == 0 ? "high" : level;
                 // @aa-sdd aetheris-plan-f-278.001.md
                 } else if ("llama-openapi".equals(provider)) {
                     String id = consoleLlamaModel == null ? "" : consoleLlamaModel.trim();
@@ -2263,6 +2269,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
             String stream = null;
             String burner = null;
             String poolThink = null;
+            String poolEffort = null;
             boolean sawTemp = false;
             String temp = "";
             boolean sawMax = false;
@@ -2285,6 +2292,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
                     grokThink = row.substring("grok_think:".length()).trim();
                 } else if (row.startsWith("pool_think:")) {
                     poolThink = row.substring("pool_think:".length()).trim();
+                } else if (row.startsWith("pool_effort:")) {
+                    poolEffort = row.substring("pool_effort:".length()).trim();
                 } else if (row.startsWith("send_effort:")) {
                     sendEffort = row.substring("send_effort:".length()).trim();
                 } else if (row.startsWith("think:")) {
@@ -2342,6 +2351,9 @@ public class ChatShell implements Command, Runnable, CommandContext {
             }
             if (poolThink != null) {
                 consolePoolThink = poolThink;
+            }
+            if (poolEffort != null) {
+                consolePoolEffort = poolEffort;
             }
             if (sawTemp) {
                 if (temp.length() == 0) {
@@ -2429,6 +2441,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
             }
             writer.write("burner: " + (consoleBurner ? "true" : "false") + "\n");
             writer.write("pool_think: " + oneLine(consolePoolThink) + "\n");
+            writer.write("pool_effort: " + oneLine(consolePoolEffort) + "\n");
         } catch (Exception ignored) {
             // a missed write leaves the previous model
         } finally {
@@ -2778,6 +2791,10 @@ public class ChatShell implements Command, Runnable, CommandContext {
         }
         this.consoleBurner = "true".equals(lineValue(body, "burner:"));
         this.consolePoolThink = lineValue(body, "pool_think:");
+        String poolEffort = lineValue(body, "pool_effort:");
+        if (body != null && body.indexOf("pool_effort:") >= 0) {
+            this.consolePoolEffort = poolEffort;
+        }
         saveConsoleModel();
     }
 
@@ -3004,6 +3021,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
         }
         sb.append("burner: ").append(consoleBurner ? "true" : "false").append('\n');
         sb.append("pool_think: ").append(oneLine(consolePoolThink)).append('\n');
+        sb.append("pool_effort: ").append(oneLine(consolePoolEffort)).append('\n');
         return sb.toString();
     }
 

@@ -17,10 +17,27 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
 import org.aetheris.lcarsgraph.GraphDoor;
+import org.aetheris.swing.AetherisStage2;
 import org.casserole.llm.GrokCallOptions;
 import org.casserole.llm.GrokLlmService;
+import org.casserole.llm.LlamaCppCallOptions;
+import org.casserole.llm.LlamaCppLlmService;
 import org.casserole.pool.PoolChat;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.prompt.Prompt;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -35,29 +52,50 @@ class GraphGrokDoorTest {
     /**
      * The method calls {@link GraphGrokDoor#callOptions} with thinking off.
      * {@code thinkStream} stays false.
-     * {@code sendReasoningEffort} stays false.
-     * {@code maxCompletionTokens} stays 4000.
+     * {@code reasoningEffort} is high.
+     * {@code sendReasoningEffort} stays true.
+     * {@code maxCompletionTokens} stays the factory cap.
      */
     @Test
     void aQuietDoorLeavesTheStreamOff() {
         GrokCallOptions options = GraphGrokDoor.callOptions(false);
         assertFalse(options.thinkStream);
-        assertFalse(options.sendReasoningEffort);
-        assertEquals(4000, options.maxCompletionTokens);
+        assertEquals("high", options.reasoningEffort);
+        assertTrue(options.sendReasoningEffort);
+        assertEquals(GrokCallOptions.FACTORY_MAX_COMPLETION_TOKENS, options.maxCompletionTokens);
     }
 
     /**
      * The method calls {@link GraphGrokDoor#callOptions} with thinking on.
      * {@code thinkStream} is true.
-     * {@code sendReasoningEffort} stays false.
-     * {@code maxCompletionTokens} stays 4000.
+     * {@code reasoningEffort} is high.
+     * {@code sendReasoningEffort} stays true.
+     * {@code maxCompletionTokens} stays the factory cap.
      */
     @Test
     void aThinkingDoorStreams() {
         GrokCallOptions options = GraphGrokDoor.callOptions(true);
         assertTrue(options.thinkStream);
-        assertFalse(options.sendReasoningEffort);
-        assertEquals(4000, options.maxCompletionTokens);
+        assertEquals("high", options.reasoningEffort);
+        assertTrue(options.sendReasoningEffort);
+        assertEquals(GrokCallOptions.FACTORY_MAX_COMPLETION_TOKENS, options.maxCompletionTokens);
+    }
+
+    /**
+     * The method builds a door with no stored options.
+     * The effort is high.
+     * The completion cap is the factory cap.
+     * A quiet door leaves the stream off.
+     */
+    @Test
+    void anUnsavedSeatSendsHigh() {
+        GraphGrokDoor door = new GraphGrokDoor("grok/grok-4.3-latest");
+        GrokCallOptions options = door.seatedOptions();
+        assertEquals("high", options.reasoningEffort);
+        assertTrue(options.sendReasoningEffort);
+        assertEquals(GrokCallOptions.FACTORY_MAX_COMPLETION_TOKENS, options.maxCompletionTokens);
+        assertFalse(options.thinkStream);
+        assertEquals("grok-4.3-latest", GraphGrokDoor.modelOf("grok/grok-4.3-latest"));
     }
 
     /**
@@ -114,23 +152,114 @@ class GraphGrokDoorTest {
 
     /**
      * The method checks one pool ask returns the done message.
-     * The prompt starts with the system teaching.
-     * The seat is the shell seat. The boot and the rules are empty.
+     * The prompt starts with the preamble. The seat is the DSL seat. The boot is {@code dsl}.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void aPoolAskReturnsTheDoneMessage() throws Exception {
         Fake fake = new Fake();
         fake.message = "intent-pass: 1";
         GraphDoor door = GraphDoors.open("pool", "ada", false, null, null, fake);
+        door.fast(true);
         String reply = door.ask("window lines");
         assertEquals("intent-pass: 1", reply);
         assertEquals("ada", fake.user);
-        assertEquals(PoolChat.Seat.SSH, fake.seat);
-        assertEquals("", fake.boot);
+        assertEquals(PoolChat.Seat.DSL, fake.seat);
+        assertEquals("dsl", fake.boot);
         assertEquals("", fake.rules);
         assertFalse(fake.think);
-        assertTrue(fake.text.startsWith("You assign intent."));
+        assertTrue(fake.text.startsWith("You build one graph from one cell at a time."));
         assertTrue(fake.text.endsWith("\nwindow lines"));
+        assertEquals(1, times(fake.text, "You build one graph"));
+    }
+
+    /**
+     * The method checks one session sends the preamble once.
+     * A later ask continues that session. A new session starts again.
+     * The shell seat is not used.
+     */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    @Test
+    void aDslSessionSendsThePreambleOnce() throws Exception {
+        Fake fake = new Fake();
+        fake.message = "intent-pass: 1\nact: none\nshift: none\n";
+        GraphDoor door = GraphDoors.open("pool", "ada", false, null, null, fake);
+        door.fast(true);
+        String firstBrief = "intent-ask: 1\nturn: turn-1\n";
+        door.ask(firstBrief);
+        String first = fake.text;
+        assertEquals(GraphGrokDoor.preamble() + "\n" + firstBrief, first);
+        assertEquals(PoolChat.Seat.DSL, fake.seat);
+        assertEquals("dsl", fake.boot);
+        assertEquals("", fake.rules);
+        String secondBrief = "intent-ask: 1\nturn: turn-2\n";
+        door.ask(secondBrief);
+        String second = fake.text;
+        assertTrue(second.startsWith(GraphGrokDoor.preamble() + "\n"));
+        assertEquals(1, times(second, "You build one graph"));
+        assertTrue(second.contains("assistant\n" + fake.message + "\n\n"));
+        assertTrue(second.endsWith(secondBrief));
+        assertTrue(second.contains(firstBrief));
+        door.begin();
+        String thirdBrief = "intent-ask: 1\nturn: turn-9\n";
+        door.ask(thirdBrief);
+        assertEquals(GraphGrokDoor.preamble() + "\n" + thirdBrief, fake.text);
+        assertFalse(fake.text.contains("turn-2"));
+    }
+
+    /**
+     * The method checks the preamble is the fence in the spec.
+     * The Grok messages keep that grammar on the system message.
+     * The current brief is the user message.
+     */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    @Test
+    void thePreambleIsTheSpecFence() throws Exception {
+        String page = Files.readString(Path.of(
+                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-355.001.md"));
+        int section = page.indexOf("## 4. The preamble");
+        int fence = page.indexOf("```\n", section);
+        int close = page.indexOf("\n```", fence + 4);
+        String body = page.substring(fence + 4, close).replace("\r\n", "\n");
+        assertEquals(body, GraphGrokDoor.preamble());
+        List<String[]> rounds = new ArrayList<String[]>();
+        rounds.add(new String[] {"intent-ask: 1\n", "intent-pass: 1\n"});
+        List<Message> messages = GraphGrokDoor.seatedMessages(GraphGrokDoor.preamble(), rounds,
+                "intent-repair: 1\n");
+        assertEquals(4, messages.size());
+        assertTrue(messages.get(0) instanceof SystemMessage);
+        assertEquals(GraphGrokDoor.preamble(), messages.get(0).getText());
+        assertTrue(messages.get(1) instanceof UserMessage);
+        assertEquals("intent-ask: 1\n", messages.get(1).getText());
+        assertTrue(messages.get(2) instanceof AssistantMessage);
+        assertEquals("intent-pass: 1\n", messages.get(2).getText());
+        assertTrue(messages.get(3) instanceof UserMessage);
+        assertEquals("intent-repair: 1\n", messages.get(3).getText());
+    }
+
+    /**
+     * The method checks the deep preamble is the fence in the spec.
+     * The Grok system message keeps that grammar. The current brief stays the user message.
+     */
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+    @Test
+    void theDeepPreambleIsTheSpecFence() throws Exception {
+        String page = Files.readString(Path.of(
+                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-355.001.md"));
+        int section = page.indexOf("## 5. The deep preamble");
+        int fence = page.indexOf("```\n", section);
+        int close = page.indexOf("\n```", fence + 4);
+        String body = page.substring(fence + 4, close).replace("\r\n", "\n");
+        assertEquals(body, GraphGrokDoor.deepPreamble());
+        List<String[]> rounds = new ArrayList<String[]>();
+        rounds.add(new String[] {"intent-ask: 1\n", "intent-pass: 1\n"});
+        List<Message> messages = GraphGrokDoor.seatedMessages(GraphGrokDoor.deepPreamble(), rounds,
+                "intent-ask: 1\n");
+        assertEquals(4, messages.size());
+        assertTrue(messages.get(0) instanceof SystemMessage);
+        assertEquals(GraphGrokDoor.deepPreamble(), messages.get(0).getText());
+        assertTrue(messages.get(3) instanceof UserMessage);
+        assertEquals("intent-ask: 1\n", messages.get(3).getText());
     }
 
     /**
@@ -169,6 +298,172 @@ class GraphGrokDoorTest {
         assertTrue(fake.think);
         assertEquals('t', heard.kind);
         assertEquals("spark", heard.text);
+        assertEquals("spark", door.thought());
+    }
+
+    /**
+     * The method checks the ask returns the message and keeps the thought.
+     * A later ask with no thought clears the kept text.
+     * The strip still hears the chunk when thinking is on.
+     */
+    @Test
+    void aPoolAskKeepsTheThought() throws Exception {
+        Fake fake = new Fake();
+        fake.thought = "intent-pass: 1\n";
+        fake.message = "prose";
+        Heard heard = new Heard();
+        GraphDoor door = GraphDoors.open("pool", "ada", true, heard, null, fake);
+        assertEquals("prose", door.ask("window lines"));
+        assertEquals("intent-pass: 1\n", door.thought());
+        assertEquals("intent-pass: 1\n", heard.text);
+        fake.thought = null;
+        fake.message = "next";
+        assertEquals("next", door.ask("again"));
+        assertEquals("", door.thought());
+    }
+
+    /**
+     * The method checks a waiting pool prompt returns when the door is halted.
+     * The cancel names this user and the DSL seat.
+     * The test does not open a socket.
+     */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
+    @Test
+    void aPoolHaltCutsThePrompt() throws Exception {
+        final Fake fake = new Fake();
+        fake.block = true;
+        final GraphDoor door = GraphDoors.open("pool", "ada", true, null, null, fake);
+        final boolean[] failed = new boolean[1];
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    door.ask("window lines");
+                } catch (Exception ex) {
+                    failed[0] = true;
+                }
+            }
+        });
+        worker.setDaemon(true);
+        worker.start();
+        long end = System.currentTimeMillis() + 8000L;
+        while (System.currentTimeMillis() < end && fake.user == null) {
+            Thread.sleep(20L);
+        }
+        assertEquals("ada", fake.user);
+        door.halt();
+        worker.join(8000L);
+        assertFalse(worker.isAlive());
+        assertFalse(failed[0]);
+        assertEquals("ada", fake.cancelUser);
+        assertEquals(PoolChat.Seat.DSL, fake.cancelSeat);
+    }
+
+    /**
+     * The method checks a fresh Grok door halt does not throw.
+     * A published future is cancelled. The test does not open a socket.
+     */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
+    @Test
+    void aFreshGrokHaltCancelsTheFuture() {
+        GraphGrokDoor fresh = new GraphGrokDoor("grok/grok-4.7");
+        fresh.halt();
+        CompletableFuture<String> future = new CompletableFuture<String>();
+        fresh.slot.future = future;
+        fresh.halt();
+        assertTrue(future.isCancelled());
+    }
+
+    /**
+     * The method checks Fast on sends the fast preamble and Fast off sends the deep preamble.
+     * A flag change is a new session. The older teaching strings stay on the class.
+     * The test does not open a socket.
+     */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+    @Test
+    void aFastDoorUsesTheLightTeaching() {
+        GraphGrokDoor door = new GraphGrokDoor("grok/grok-4.7");
+        assertEquals(GraphGrokDoor.deepPreamble(), door.teaching());
+        assertTrue(door.teaching().contains("steam dropped word on kettle"));
+        assertTrue(door.teaching().contains("kettle sees steam"));
+        assertTrue(door.teaching().contains("Do not write a referent group or a quiet group."));
+        assertFalse(door.teaching().contains("You build one graph"));
+        door.fast(true);
+        assertEquals(GraphGrokDoor.preamble(), door.teaching());
+        assertTrue(door.teaching().contains("harbor light"));
+        assertTrue(GraphGrokDoor.systemText().contains("Shape two"));
+        assertTrue(GraphGrokDoor.systemText().contains("Shape three"));
+        assertTrue(GraphGrokDoor.systemText().contains("constraint-kept:"));
+        assertFalse(GraphGrokDoor.systemText().contains("sees"));
+        assertTrue(GraphGrokDoor.systemTextLight().contains("kettle"));
+        assertFalse(GraphGrokDoor.systemTextLight().contains("harbor light"));
+        GraphPoolDoor pool = new GraphPoolDoor(null, false, "ada", false, null, null, "");
+        assertEquals(GraphGrokDoor.deepPreamble(), pool.teaching());
+        pool.fast(true);
+        assertEquals(GraphGrokDoor.preamble(), pool.teaching());
+        assertEquals("dsl", GraphGrokDoor.bootFor(true));
+        assertEquals("dsl-deep", GraphGrokDoor.bootFor(false));
+        door.fast(false);
+        assertEquals(GraphGrokDoor.deepPreamble(), door.teaching());
+    }
+
+    /**
+     * The method checks a deep session keeps boot {@code dsl-deep}.
+     * A later ask stays in that session. Fast opens the other session.
+     * The test does not open a socket.
+     */
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+    @Test
+    void aDeepSessionKeepsItsOwnBoot() throws Exception {
+        Fake fake = new Fake();
+        fake.message = "intent-pass: 1\nact: none\nshift: none\n";
+        GraphDoor door = GraphDoors.open("pool", "ada", false, null, null, fake);
+        String firstBrief = "intent-ask: 1\nturn: turn-1\n";
+        door.ask(firstBrief);
+        assertEquals("dsl-deep", fake.boot);
+        assertEquals(PoolChat.Seat.DSL, fake.seat);
+        assertEquals(GraphGrokDoor.deepPreamble() + "\n" + firstBrief, fake.text);
+        assertEquals(1, times(fake.text, "You maintain one graph"));
+        String secondBrief = "intent-ask: 1\nturn: turn-2\n";
+        door.ask(secondBrief);
+        assertEquals(1, times(fake.text, "You maintain one graph"));
+        assertTrue(fake.text.contains("assistant\n" + fake.message + "\n\n"));
+        assertTrue(fake.text.endsWith(secondBrief));
+        door.fast(true);
+        String thirdBrief = "intent-ask: 1\nturn: turn-9\n";
+        door.ask(thirdBrief);
+        assertEquals("dsl", fake.boot);
+        assertEquals(GraphGrokDoor.preamble() + "\n" + thirdBrief, fake.text);
+        assertFalse(fake.text.contains(secondBrief));
+        door.fast(false);
+        String fourthBrief = "intent-ask: 1\nturn: turn-4\n";
+        door.ask(fourthBrief);
+        assertEquals("dsl-deep", fake.boot);
+        assertEquals(GraphGrokDoor.deepPreamble() + "\n" + fourthBrief, fake.text);
+        assertFalse(fake.text.contains("turn-9"));
+    }
+
+    /**
+     * The grammar asks how one aim sits with another.
+     * The model does not decide which turns fit.
+     * The four relation names stay.
+     */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    @Test
+    void theGrammarReadsAimToAim() {
+        String fast = GraphGrokDoor.preamble();
+        String deep = GraphGrokDoor.deepPreamble();
+
+        assertTrue(fast.contains("how one aim sits with another aim across the window"));
+        assertTrue(deep.contains("A meat word on one aim is not that relation."));
+        assertTrue(fast.contains("You do not decide which turns fit."));
+        assertTrue(deep.contains("You do not decide which turns fit."));
+        assertTrue(fast.contains("supports, refines, contains, and pulls against"));
+        assertTrue(deep.contains("supports, refines, contains, and pulls against"));
+        assertFalse(fast.contains("only when the cell states the link"));
+        assertFalse(deep.contains("only when the cell states the link"));
     }
 
     /**
@@ -188,6 +483,289 @@ class GraphGrokDoorTest {
     }
 
     /**
+     * The method checks a later turn sends the window once.
+     * An earlier round keeps the turn label.
+     * The words on that line stay off the later round.
+     * The graph line from that round stays.
+     * The Grok messages keep those words on the current brief alone.
+     */
+    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
+    @Test
+    void aLaterTurnKeepsTheWindowOnce() {
+        DslSession session = new DslSession();
+        String meat = "porch-light-on-the-harbor";
+        String first = "intent-ask: 1\nopening: fresh\nturn: turn-1\nwindow:\n- turn-1 " + meat
+                + "\ngraph:\n- kettle stated\n";
+        String sent = session.compose("GRAMMAR", first);
+        session.land(sent, "intent-pass: 1\nact:\n- kettle born stated\n");
+        String second = "intent-ask: 1\nopening: turn\nturn: turn-2\nwindow:\n- turn-1 " + meat
+                + "\n- turn-2 steam\ngraph:\n- kettle stated\n";
+        String next = session.compose("GRAMMAR", second);
+        assertEquals(1, times(next, meat));
+        assertTrue(next.contains("- turn-1\n"));
+        assertTrue(next.contains("- turn-2 steam"));
+        assertTrue(next.contains("- kettle stated"));
+        assertEquals(1, session.rounds().size());
+        assertFalse(session.rounds().get(0)[0].contains(meat));
+        assertTrue(session.rounds().get(0)[0].contains("- turn-1\n"));
+        List<Message> messages = GraphGrokDoor.seatedMessages("GRAMMAR", session.rounds(), second);
+        int meatMessages = 0;
+        for (int i = 0; i < messages.size(); i++) {
+            if (messages.get(i).getText().contains(meat)) {
+                meatMessages++;
+            }
+        }
+        assertEquals(1, meatMessages);
+        assertTrue(messages.get(messages.size() - 1).getText().contains(meat));
+    }
+
+    /**
+     * The method checks forty turns keep one copy of the window.
+     * The current ask still lists every turn.
+     * An earlier round does not repeat those words.
+     */
+    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
+    @Test
+    void aLongWalkKeepsOneCopyOfEachWindow() {
+        DslSession session = new DslSession();
+        String meat = "m".repeat(2000);
+        StringBuilder window = new StringBuilder();
+        String ask = "";
+        String sent = "";
+        for (int n = 1; n <= 40; n++) {
+            window.append("- turn-").append(n).append(' ').append(meat).append('\n');
+            String opening = n == 1 ? "fresh" : "turn";
+            ask = "intent-ask: 1\nopening: " + opening + "\nturn: turn-" + n + "\nwindow:\n" + window
+                    + "graph:\n- none\n";
+            sent = session.compose("G", ask);
+            if (n < 40) {
+                session.land(sent, "intent-pass: 1\n");
+            }
+        }
+        assertEquals(40, times(sent, meat));
+        assertTrue(sent.length() < 120000);
+        assertEquals(39, session.rounds().size());
+        for (int i = 0; i < session.rounds().size(); i++) {
+            assertFalse(session.rounds().get(i)[0].contains(meat));
+            assertTrue(session.rounds().get(i)[0].contains("- turn-" + (i + 1) + "\n"));
+        }
+        List<Message> messages = GraphGrokDoor.seatedMessages("G", session.rounds(), ask);
+        int meatMessages = 0;
+        for (int i = 0; i < messages.size(); i++) {
+            if (messages.get(i).getText().contains(meat)) {
+                meatMessages++;
+            }
+        }
+        assertEquals(1, meatMessages);
+    }
+
+    /**
+     * The method checks a llama-openapi seat opens the llama door.
+     * The wire records {@code Falcon3-3B} and returns one block.
+     * The body carries that model id.
+     * A stored temperature and cap are on the body.
+     * The call does not open a socket.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    @Test
+    void aLlamaSeatAsksTheLlamaServer() throws Exception {
+        Path dir = Files.createTempDirectory("f383-llama");
+        DslTrafficLog.seat(dir.toFile());
+        try {
+            LlamaWire wire = new LlamaWire();
+            LlamaCppCallOptions options = new LlamaCppCallOptions();
+            options.temperature = Double.valueOf(0.4d);
+            options.maxTokens = Integer.valueOf(512);
+            GraphDoor door = GraphDoors.open("llama-openapi/Falcon3-3B", "ada", false, null, null, wire, options);
+            GraphDoor upper = GraphDoors.open("LLAMA-OPENAPI/Falcon3-3B", "ada", false, null, null, wire, null);
+            GraphDoor grok = GraphDoors.open("grok/grok-4.7", "ada", false, null, null, wire, options);
+            assertTrue(door instanceof GraphLlamaDoor);
+            assertTrue(upper instanceof GraphLlamaDoor);
+            assertTrue(grok instanceof GraphGrokDoor);
+            assertEquals(GraphGrokDoor.FRONTIER, GraphGrokDoor.modelOf("llama-openapi/Falcon3-3B"));
+            assertEquals(GraphGrokDoor.FRONTIER, GraphGrokDoor.modelOf("pool"));
+            assertEquals("", AetherisStage2.grokId("llama-openapi/Falcon3-3B"));
+            assertEquals("grok-4.7", AetherisStage2.grokId("grok/grok-4.7"));
+            assertEquals("intent-pass: 1", door.ask("window:\n- turn-1 kettle"));
+            assertEquals(1, wire.calls);
+            assertEquals("Falcon3-3B", wire.model);
+            assertEquals(0.4d, wire.options.temperature.doubleValue(), 0.0001d);
+            assertEquals(512, wire.options.maxTokens.intValue());
+            String json = LlamaCppLlmService.requestBody(wire.model, wire.prompt.getInstructions(), wire.options, false);
+            JsonNode root = new ObjectMapper().readTree(json);
+            assertEquals("Falcon3-3B", root.get("model").asText());
+            assertEquals(0.4d, root.get("temperature").asDouble(), 0.0001d);
+            assertEquals(512, root.get("max_tokens").asInt());
+            assertFalse(root.has("n_predict"));
+            String log = Files.readString(dir.resolve("dsl.log"));
+            assertTrue(log.contains("intent-pass: 1"));
+            assertFalse(log.contains("Grok HTTP"));
+            door.halt();
+        } finally {
+            DslTrafficLog.seat(null);
+        }
+    }
+
+    /**
+     * The method checks an empty llama tail throws before the wire runs.
+     * The bare word llama stays on the Grok door.
+     */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
+    @Test
+    void aLlamaWordWithoutAModelDoesNotPost() {
+        LlamaWire wire = new LlamaWire();
+        GraphDoor bare = GraphDoors.open("llama", "ada", false, null, null, wire, null);
+        GraphDoor empty = GraphDoors.open("llama-openapi", "ada", false, null, null, wire, null);
+        assertTrue(bare instanceof GraphGrokDoor);
+        assertTrue(empty instanceof GraphLlamaDoor);
+        assertThrows(GrokLlmService.NoModelException.class, new Executable() {
+            @Override
+            public void execute() throws Throwable {
+                empty.ask("window:\n- turn-1 kettle");
+            }
+        });
+        assertEquals(0, wire.calls);
+    }
+
+    /**
+     * The method checks an ollama seat opens the ollama door.
+     * The wire records the slash tail and the think level.
+     * The body carries that model id.
+     * A zero context omits options.
+     * A set context writes options.num_ctx.
+     * The call does not open a socket.
+     */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+    @Test
+    void aOllamaSeatAsksTheOllamaServer() throws Exception {
+        Path dir = Files.createTempDirectory("f384-ollama");
+        DslTrafficLog.seat(dir.toFile());
+        try {
+            OllamaWire wire = new OllamaWire();
+            GraphDoor door = GraphDoors.open("ollama/deepseek-r1:7b", "ada", true, null, null, wire, "high");
+            GraphDoor upper = GraphDoors.open("OLLAMA/DeepSeek", "ada", false, null, null, wire, "true");
+            GraphDoor grok = GraphDoors.open("grok/grok-4.7", "ada", false, null, null, wire, "high");
+            GraphDoor pool = GraphDoors.open("pool", "ada", false, null, null, wire, "high");
+            GraphDoor llama = GraphDoors.open("llama-openapi/Falcon3-3B", "ada", false, null, null, wire, "high");
+            assertTrue(door instanceof GraphOllamaDoor);
+            assertTrue(upper instanceof GraphOllamaDoor);
+            assertTrue(grok instanceof GraphGrokDoor);
+            assertTrue(pool instanceof GraphPoolDoor);
+            assertTrue(llama instanceof GraphLlamaDoor);
+            assertEquals(GraphGrokDoor.FRONTIER, GraphGrokDoor.modelOf("ollama/deepseek-r1:7b"));
+            assertEquals("", AetherisStage2.grokId("ollama/deepseek-r1:7b"));
+            assertEquals("intent-pass: 1", door.ask("window:\n- turn-1 kettle"));
+            assertEquals(1, wire.calls);
+            assertEquals("deepseek-r1:7b", wire.model);
+            assertEquals("high", wire.think);
+            String json = GraphOllamaDoor.requestBody(wire.model, wire.prompt.getInstructions(), wire.think, 0);
+            JsonNode root = new ObjectMapper().readTree(json);
+            assertEquals("deepseek-r1:7b", root.get("model").asText());
+            assertEquals("high", root.get("think").asText());
+            assertFalse(root.has("options"));
+            assertFalse(root.get("stream").asBoolean());
+            String wide = GraphOllamaDoor.requestBody(wire.model, wire.prompt.getInstructions(), "true", 131072);
+            JsonNode wideRoot = new ObjectMapper().readTree(wide);
+            assertTrue(wideRoot.get("think").isBoolean());
+            assertTrue(wideRoot.get("think").asBoolean());
+            assertEquals(131072, wideRoot.get("options").get("num_ctx").asInt());
+            String quiet = GraphOllamaDoor.requestBody(wire.model, wire.prompt.getInstructions(), "", 0);
+            JsonNode quietRoot = new ObjectMapper().readTree(quiet);
+            assertFalse(quietRoot.has("think"));
+            String log = Files.readString(dir.resolve("dsl.log"));
+            assertTrue(log.contains("intent-pass: 1"));
+            assertFalse(log.contains("Grok HTTP"));
+            door.halt();
+        } finally {
+            DslTrafficLog.seat(null);
+        }
+    }
+
+    /**
+     * The method checks an empty ollama tail throws before the wire runs.
+     * The bare word ollama opens the ollama door and does not post.
+     */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
+    @Test
+    void aOllamaWordWithoutAModelDoesNotPost() {
+        OllamaWire wire = new OllamaWire();
+        GraphDoor bare = GraphDoors.open("ollama", "ada", false, null, null, wire, "high");
+        GraphDoor empty = GraphDoors.open("ollama/", "ada", true, null, null, wire, "true");
+        assertTrue(bare instanceof GraphOllamaDoor);
+        assertTrue(empty instanceof GraphOllamaDoor);
+        assertThrows(GrokLlmService.NoModelException.class, new Executable() {
+            @Override
+            public void execute() throws Throwable {
+                bare.ask("window:\n- turn-1 kettle");
+            }
+        });
+        assertThrows(GrokLlmService.NoModelException.class, new Executable() {
+            @Override
+            public void execute() throws Throwable {
+                empty.ask("window:\n- turn-1 kettle");
+            }
+        });
+        assertEquals(0, wire.calls);
+    }
+
+    private static int times(String text, String needle) {
+        int count = 0;
+        int at = 0;
+        if (text == null || needle == null || needle.length() == 0) {
+            return 0;
+        }
+        while ((at = text.indexOf(needle, at)) >= 0) {
+            count++;
+            at += needle.length();
+        }
+        return count;
+    }
+
+    /**
+     * The class records one llama completion and does not open a socket.
+     */
+    private static final class LlamaWire extends GraphLlamaDoor.Wire {
+
+        private String model;
+        private LlamaCppCallOptions options;
+        private Prompt prompt;
+        private int calls;
+        private String text = "intent-pass: 1";
+
+        @Override
+        String complete(String model, Prompt prompt, LlamaCppCallOptions options,
+                GrokLlmService.HttpSlot slot, GrokLlmService.DeltaSink sink) {
+            this.model = model;
+            this.prompt = prompt;
+            this.options = options;
+            this.calls = this.calls + 1;
+            return text;
+        }
+    }
+
+    /**
+     * The class records one ollama completion and does not open a socket.
+     */
+    private static final class OllamaWire extends GraphOllamaDoor.Wire {
+
+        private String model;
+        private String think;
+        private Prompt prompt;
+        private int calls;
+        private String text = "intent-pass: 1";
+
+        @Override
+        String complete(String model, Prompt prompt, String think,
+                GrokLlmService.HttpSlot slot, GrokLlmService.DeltaSink sink) {
+            this.model = model;
+            this.prompt = prompt;
+            this.think = think;
+            this.calls = this.calls + 1;
+            return text;
+        }
+    }
+
+    /**
      * The class records one prompt and completes it.
      */
     private static final class Fake implements PoolChat {
@@ -201,6 +779,10 @@ class GraphGrokDoorTest {
         private String thought;
         private String reason = "";
         private String message = "";
+        private boolean block;
+        private String cancelUser;
+        private PoolChat.Seat cancelSeat;
+        private final Object lock = new Object();
 
         @Override
         public void start(String user, PoolChat.Seat seat) {
@@ -208,13 +790,20 @@ class GraphGrokDoorTest {
 
         @Override
         public void prompt(String user, PoolChat.Seat seat, String text, String boot, boolean think, String rules,
-                PoolChat.Sink sink) throws Exception {
+                String effort, PoolChat.Sink sink) throws Exception {
             this.user = user;
             this.seat = seat;
             this.text = text;
             this.boot = boot;
             this.think = think;
             this.rules = rules;
+            if (block) {
+                synchronized (lock) {
+                    while (cancelSeat == null) {
+                        lock.wait();
+                    }
+                }
+            }
             if (thought != null) {
                 sink.thought(thought);
             }
@@ -223,6 +812,11 @@ class GraphGrokDoorTest {
 
         @Override
         public void cancel(String user, PoolChat.Seat seat) {
+            synchronized (lock) {
+                this.cancelUser = user;
+                this.cancelSeat = seat;
+                lock.notifyAll();
+            }
         }
 
         @Override

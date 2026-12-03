@@ -15,17 +15,23 @@ package org.casserole.app.ui.ssh;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
 import javax.swing.AbstractButton;
 import javax.swing.BoxLayout;
@@ -145,6 +151,15 @@ public class SshConnectionPanel extends JPanel {
          * The bar stays open until a connect lands.
          */
         void usernameChosen();
+
+        /**
+         * The method runs when Enable Graph changes.
+         * On opens the graph tab. Off keeps the tab grey.
+         *
+         * @param on The flag is true when the graph tab is open.
+         */
+        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+        void graphEnabled(boolean on);
     }
 
     private final SshClientProperties properties;
@@ -156,6 +171,11 @@ public class SshConnectionPanel extends JPanel {
     private final JComboBox<String> usernameCombo;
     private final JPasswordField passwordField;
     private final JCheckBox rememberPasswordCheck;
+    /**
+     * The field is the Enable Graph knob.
+     * Off keeps the graph tab grey.
+     */
+    private final GraphSwitch graphSwitch;
     private final JComboBox<SshSessionMode> modeCombo;
     private final JButton fontMinus;
     private final JButton fontPlus;
@@ -229,6 +249,8 @@ public class SshConnectionPanel extends JPanel {
             passwordField.setText(properties.getPassword());
         }
         rememberPasswordCheck = new JCheckBox("Remember password", properties.isRememberPassword());
+        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+        graphSwitch = new GraphSwitch(properties.isGraphEnabled());
         modeCombo = new JComboBox<SshSessionMode>(SshSessionMode.values());
         modeCombo.setSelectedItem(properties.getMode());
         int storedFont = properties.getFontSize();
@@ -605,6 +627,19 @@ public class SshConnectionPanel extends JPanel {
     private static final String REMEMBER_TIP = "Remember password keeps the password for this user.";
 
     /**
+     * The text is the tool tip for Enable Graph.
+     * On opens the graph tab. Off keeps the tab grey.
+     * A sealed turn folds the newest turn into a graph that already holds rows.
+     * An empty graph still waits for Load.
+     */
+    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
+    private static final String GRAPH_TIP =
+            "Enable Graph on opens the graph tab. Off keeps the tab grey. "
+                    + "A sealed turn folds the newest turn into a graph that already holds rows. "
+                    + "An empty graph still waits for Load.";
+
+    /**
      * The text is the tool tip for the session-mode combo and its label.
      */
     private static final String MODE_TIP = "Mode for this session.";
@@ -788,6 +823,15 @@ public class SshConnectionPanel extends JPanel {
         host.add(flowLabel("Password", PASSWORD_TIP));
         host.add(passwordField);
         host.add(rememberPasswordCheck);
+        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+        JPanel graphSeat = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        graphSeat.setName("graph-enable");
+        graphSeat.setOpaque(false);
+        JLabel graphWord = flowLabel("Enable Graph", GRAPH_TIP);
+        graphWord.setName("graph-enable-word");
+        graphSeat.add(graphSwitch);
+        graphSeat.add(graphWord);
+        host.add(graphSeat);
 
         buttonRow = new FlowRow();
         theme.applyPanel(buttonRow);
@@ -1357,6 +1401,93 @@ public class SshConnectionPanel extends JPanel {
             }
             h = h + rowH + insets.bottom;
             return new Dimension(used + insets.left + insets.right, h);
+        }
+    }
+
+    /**
+     * The switch opens the graph tab.
+     * The track is 36 by 22.
+     * On sits the green knob on the right. Off sits the red knob on the left.
+     * A disabled knob is grey.
+     * The click stores the flag in memory and does not write the client file.
+     */
+    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+    private final class GraphSwitch extends JComponent {
+
+        private boolean on;
+
+        private GraphSwitch(boolean start) {
+            on = start;
+            setName("graph-enable-switch");
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setOpaque(false);
+            setToolTipText(GRAPH_TIP);
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent event) {
+                    if (!isEnabled()) {
+                        return;
+                    }
+                    on = !on;
+                    repaint();
+                    properties.setGraphEnabled(on);
+                    if (listener != null) {
+                        listener.graphEnabled(on);
+                    }
+                }
+            });
+        }
+
+        @Override
+        public void setEnabled(boolean enabled) {
+            super.setEnabled(enabled);
+            int cursor = enabled ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR;
+            setCursor(Cursor.getPredefinedCursor(cursor));
+            repaint();
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(36, 22);
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+                if (w < 4 || h < 4) {
+                    return;
+                }
+                g2.setColor(new Color(255, 255, 255, 70));
+                g2.fillRoundRect(0, 2, w - 1, h - 4, h, h);
+                int d = h - 6;
+                int x = on ? w - d - 2 : 2;
+                Color knob;
+                if (!isEnabled()) {
+                    knob = new Color(0x9E, 0x9E, 0x9E);
+                } else if (on) {
+                    knob = new Color(0x00, 0xFF, 0x66);
+                } else {
+                    knob = new Color(0xE5, 0x39, 0x35);
+                }
+                g2.setColor(knob);
+                g2.fillOval(x, 3, d, d);
+            } finally {
+                g2.dispose();
+            }
         }
     }
 }

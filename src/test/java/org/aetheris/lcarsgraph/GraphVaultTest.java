@@ -17,12 +17,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -30,6 +33,9 @@ import java.sql.Statement;
 
 import javax.swing.SwingUtilities;
 
+import org.aetheris.config.AetherisYaml;
+import org.aetheris.vault.CellRecord;
+import org.aetheris.vault.CellState;
 import org.aetheris.vault.VaultStore;
 import org.junit.jupiter.api.Test;
 
@@ -517,6 +523,110 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The method checks Stop cuts the ask that is already waiting.
+     * The test does not release that ask. The cut ask does not land.
+     * The model thread is not left interrupted. A later reload still asks.
+     */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
+    @Test
+    void aStopCutsTheAskInFlight() throws Exception {
+        Connection connection = open("cut");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-c");
+            GraphDesk.seat("cut-user", connection, "canvas-c");
+            GraphPane pane = GraphDesk.pane("cut-user", "talk");
+            assertTrue(pane.model().hasIntent("house"));
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-a", "turn-a", "seed"));
+            turns.add(new GraphTurn("card-b", "turn-b", "bird"));
+            final int[] asked = new int[1];
+            final Object gate = new Object();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) throws Exception {
+                    synchronized (gate) {
+                        asked[0]++;
+                        while (true) {
+                            gate.wait();
+                        }
+                    }
+                }
+            };
+            GraphDesk.reload("cut-user", turns, door);
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end && asked[0] < 1) {
+                Thread.sleep(20L);
+            }
+            assertEquals(1, asked[0]);
+            GraphDesk.halt("cut-user");
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end && GraphDesk.passing("cut-user")) {
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("cut-user"));
+            assertEquals(1, asked[0]);
+            assertFalse(pane.model().hasIntent("shelter"));
+            assertFalse(pane.model().hasIntent("porch"));
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    // the spinner stop posts onto the event thread
+                }
+            });
+            assertFalse(pane.renderingOn());
+            GraphModel loaded = new GraphModel("talk");
+            store.load(loaded, "canvas-c");
+            assertFalse(loaded.hasIntent("shelter"));
+            assertFalse(loaded.hasIntent("porch"));
+            final int[] ran = new int[1];
+            final boolean[] interrupted = new boolean[1];
+            GraphDesk.model("cut-user", new Runnable() {
+                @Override
+                public void run() {
+                    interrupted[0] = Thread.currentThread().isInterrupted();
+                    ran[0]++;
+                }
+            });
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end && ran[0] < 1) {
+                Thread.sleep(20L);
+            }
+            assertEquals(1, ran[0]);
+            assertFalse(interrupted[0]);
+            final int[] again = new int[1];
+            GraphDoor second = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    synchronized (gate) {
+                        again[0]++;
+                    }
+                    if (brief.indexOf("\nturn: turn-b\n") >= 0) {
+                        return passLine("turn-b", "porch", "bird");
+                    }
+                    return passLine("turn-a", "shelter", "seed");
+                }
+            };
+            GraphDesk.reload("cut-user", turns, second);
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("cut-user") && pane.model().hasIntent("porch")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("cut-user"));
+            assertEquals(2, again[0]);
+            assertTrue(pane.model().hasIntent("shelter"));
+            assertTrue(pane.model().hasIntent("porch"));
+        } finally {
+            connection.close();
+        }
+    }
+
     @Test
     void aClearZerosTheGraphAndTheNextTurnIsFresh() throws Exception {
         Connection connection = open("zero-cycle");
@@ -599,7 +709,334 @@ class GraphVaultTest {
             assertTrue(pane.model().hasIntent("shelter"));
             assertTrue(pane.model().hasIntent("porch"));
             assertTrue(briefs.get(briefs.size() - 1).contains("opening: turn\n"));
-            assertTrue(briefs.get(briefs.size() - 1).contains("already-read:\n- none\n"));
+            assertFalse(briefs.get(briefs.size() - 1).contains("already-read:"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * A settled graph does not ask on grow.
+     * A sealed turn asks once for the newest turn.
+     * The aim already held stays.
+     */
+    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
+    @Test
+    void aSettledSealFoldsTheNewestTurn() throws Exception {
+        Connection connection = open("fold-settled");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-fold");
+            GraphDesk.seat("fold-user", connection, "canvas-fold");
+            GraphPane pane = GraphDesk.pane("fold-user", "talk");
+            assertTrue(pane.model().hasIntent("house"));
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-2", "porch", "lane");
+                }
+            };
+            List<GraphTurn> quiet = new ArrayList<GraphTurn>();
+            quiet.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.grow("fold-user", quiet, door);
+            final int[] ran = new int[1];
+            GraphDesk.model("fold-user", new Runnable() {
+                @Override
+                public void run() {
+                    ran[0]++;
+                }
+            });
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end && ran[0] < 1) {
+                Thread.sleep(20L);
+            }
+            assertEquals(1, ran[0]);
+            assertEquals(0, briefs.size());
+            assertTrue(pane.model().hasIntent("house"));
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+            turns.add(new GraphTurn("card-2", "turn-2", "lane"));
+            GraphDesk.seal("fold-user", turns, door);
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("fold-user") && pane.model().hasIntent("porch")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("fold-user"));
+            assertEquals(1, briefs.size());
+            assertTrue(briefs.get(0).contains("opening: turn\n"));
+            assertTrue(briefs.get(0).contains("\nturn: turn-2\n"));
+            assertFalse(briefs.get(0).contains("already-read:"));
+            assertTrue(pane.model().hasIntent("house"));
+            assertTrue(pane.model().hasIntent("porch"));
+            GraphModel loaded = new GraphModel("talk");
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                loaded = new GraphModel("talk");
+                store.load(loaded, "canvas-fold");
+                if (loaded.hasIntent("house") && loaded.hasIntent("porch")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertTrue(loaded.hasIntent("house"));
+            assertTrue(loaded.hasIntent("porch"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * An empty graph walks opening fresh from the first sealed turn.
+     * The seat still does not ask until that turn.
+     */
+    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+    @Test
+    void anEmptySealWalksTheFirstTurn() throws Exception {
+        Connection connection = open("fold-empty");
+        try {
+            GraphDesk.seat("fold-empty", connection, "canvas-fold-empty");
+            GraphPane pane = GraphDesk.pane("fold-empty", "talk");
+            assertEquals(0, pane.model().intentCount());
+            assertFalse(GraphDesk.passing("fold-empty"));
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-1", "shelter", "bird");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.seal("fold-empty", turns, door);
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("fold-empty") && pane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("fold-empty"));
+            assertEquals(1, briefs.size());
+            assertTrue(briefs.get(0).contains("opening: fresh\n"));
+            assertTrue(pane.model().hasIntent("shelter"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * A second login walks its own empty canvas.
+     * The login that already holds an aim keeps that aim.
+     * The second door is the one that is asked.
+     */
+    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+    @Test
+    void aSecondLoginWalksAFreshCanvas() throws Exception {
+        Connection alice = open("f358-alice");
+        Connection joe = open("f358-joe");
+        try {
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            new GraphStore(alice).save(seed, "canvas-alice");
+            GraphDesk.seat("f358-alice", alice, "canvas-alice");
+            GraphPane alicePane = GraphDesk.pane("f358-alice", "talk");
+            assertTrue(alicePane.model().hasIntent("house"));
+            GraphDesk.seat("f358-joe", joe, "canvas-joe");
+            GraphPane joePane = GraphDesk.pane("f358-joe", "talk");
+            assertEquals(0, joePane.model().intentCount());
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor joeDoor = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-1", "shelter", "matrix");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "matrix"));
+            GraphDesk.seal("f358-joe", turns, joeDoor);
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("f358-joe") && joePane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("f358-joe"));
+            assertEquals(1, briefs.size());
+            assertTrue(briefs.get(0).contains("opening: fresh\n"));
+            assertTrue(joePane.model().hasIntent("shelter"));
+            assertTrue(alicePane.model().hasIntent("house"));
+            assertFalse(alicePane.model().hasIntent("shelter"));
+        } finally {
+            alice.close();
+            joe.close();
+        }
+    }
+
+    /**
+     * A seal that arrives before the seat still walks once the seat lands.
+     * The empty canvas is the one that is asked.
+     */
+    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+    @Test
+    void aSealBeforeTheSeatStillWalks() throws Exception {
+        Connection connection = open("f358-late");
+        try {
+            final GraphPane pane = GraphDesk.pane("f358-late", "talk");
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-1", "shelter", "matrix");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "matrix"));
+            GraphDesk.seal("f358-late", turns, door);
+            GraphDesk.seat("f358-late", connection, "canvas-late");
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("f358-late") && pane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("f358-late"));
+            assertEquals(1, briefs.size());
+            assertTrue(briefs.get(0).contains("opening: fresh\n"));
+            assertTrue(pane.model().hasIntent("shelter"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * A later canvas keeps the connection this seat brought.
+     * The earlier database keeps the aim it already stored.
+     * The new aim is written on the later database.
+     */
+    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
+    @Test
+    void aMovedCanvasWritesTheNewConnection() throws Exception {
+        Connection first = open("f358-move-a");
+        Connection second = open("f358-move-b");
+        try {
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            new GraphStore(first).save(seed, "canvas-a");
+            GraphDesk.seat("f358-move", first, "canvas-a");
+            GraphPane pane = GraphDesk.pane("f358-move", "talk");
+            assertTrue(pane.model().hasIntent("house"));
+            GraphDesk.seat("f358-move", second, "canvas-b");
+            assertEquals(0, pane.model().intentCount());
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-1", "shelter", "matrix");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "matrix"));
+            GraphDesk.seal("f358-move", turns, door);
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("f358-move") && pane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("f358-move"));
+            assertEquals(1, briefs.size());
+            assertTrue(pane.model().hasIntent("shelter"));
+            end = System.currentTimeMillis() + 8000L;
+            boolean stored = false;
+            while (System.currentTimeMillis() < end) {
+                GraphModel loaded = new GraphModel("talk");
+                new GraphStore(second).load(loaded, "canvas-b");
+                if (loaded.hasIntent("shelter")) {
+                    stored = true;
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertTrue(stored);
+            Connection check = DriverManager.getConnection(
+                    "jdbc:h2:mem:f358-move-a;DB_CLOSE_DELAY=-1", "sa", "");
+            try {
+                GraphModel kept = new GraphModel("talk");
+                new GraphStore(check).load(kept, "canvas-a");
+                assertTrue(kept.hasIntent("house"));
+                assertFalse(kept.hasIntent("shelter"));
+            } finally {
+                check.close();
+            }
+        } finally {
+            first.close();
+            second.close();
+        }
+    }
+
+    /**
+     * A cleared canvas keeps the fresh walk when the next turn is sealed.
+     */
+    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
+    @Test
+    void aClearedSealStillWalksFresh() throws Exception {
+        Connection connection = open("fold-born");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-born");
+            GraphDesk.seat("fold-born", connection, "canvas-born");
+            GraphPane pane = GraphDesk.pane("fold-born", "talk");
+            assertTrue(pane.model().hasIntent("house"));
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-1", "shelter", "bird");
+                }
+            };
+            GraphDesk.zero("fold-born", "canvas-born");
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                GraphModel loaded = new GraphModel("talk");
+                store.load(loaded, "canvas-born");
+                if (pane.model().intentCount() == 0 && loaded.intentCount() == 0) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertEquals(0, pane.model().intentCount());
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.seal("fold-born", turns, door);
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("fold-born") && pane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("fold-born"));
+            assertFalse(pane.model().hasIntent("house"));
+            assertTrue(pane.model().hasIntent("shelter"));
+            assertEquals(1, briefs.size());
+            assertTrue(briefs.get(0).contains("opening: fresh\n"));
         } finally {
             connection.close();
         }
@@ -704,6 +1141,743 @@ class GraphVaultTest {
         } finally {
             connection.close();
         }
+    }
+
+    /**
+     * A saved graph returns when the seat is poured.
+     * The pour does not ask.
+     * An empty canvas stays empty and does not ask.
+     */
+    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
+    @Test
+    void aSeatPoursAndDoesNotAsk() throws Exception {
+        Connection connection = open("pour-held");
+        try {
+            GraphModel saved = new GraphModel("talk");
+            saved.addIntent("shelter");
+            new GraphStore(connection).save(saved, "canvas-pour");
+            GraphPane held = GraphDesk.pane("pour-held", "talk");
+            GraphDesk.seat("pour-held", connection, "canvas-pour");
+            assertTrue(held.model().hasIntent("shelter"));
+            assertFalse(GraphDesk.passing("pour-held"));
+            GraphPane empty = GraphDesk.pane("pour-empty", "talk");
+            GraphDesk.seat("pour-empty", connection, "canvas-none");
+            assertEquals(0, empty.model().intentCount());
+            assertFalse(GraphDesk.passing("pour-empty"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * A disabled intent stays on the graph and paints grey.
+     * The mark does not speak.
+     * A later fold does not clear it.
+     * A second card can still anchor it.
+     */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    @Test
+    void aDisabledIntentStaysGrey() throws Exception {
+        GraphModel spoken = new GraphModel("talk");
+        spoken.addIntent("house");
+        spoken.evidence("house", "card-1", "roof");
+        final int[] heard = new int[1];
+        spoken.hear(new GraphModelListener() {
+            @Override
+            public void notice(String card, String mark) {
+                heard[0]++;
+            }
+        });
+        spoken.seatDisabled("house", true);
+        assertEquals(0, heard[0]);
+        assertTrue(spoken.disabled("house"));
+        assertFalse(spoken.excluded("house"));
+        spoken.exclude("house");
+        assertEquals(1, heard[0]);
+        spoken.addIntent("house");
+        assertTrue(spoken.disabled("house"));
+        Connection connection = open("grey-store");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel model = new GraphModel("talk");
+            model.addIntent("house");
+            model.addIntent("bird");
+            model.addIntent("lane");
+            model.takeWords("house", "roof");
+            model.seatDisabled("house", true);
+            model.setQuiet("house", true);
+            store.save(model, "canvas-g");
+            store.insertFeed("cell-1", "house", "canvas-g");
+            store.insertFeed("cell-1", "bird", "canvas-g");
+            store.insertFeed("cell-2", "house", "canvas-g");
+            store.insertFeed("cell-1", "porch", "canvas-g");
+            List<String> names = store.feedNames("cell-1");
+            assertEquals(3, names.size());
+            assertTrue(names.contains("house"));
+            assertTrue(names.contains("bird"));
+            assertTrue(names.contains("porch"));
+            assertEquals(0, store.feedNames("cell-none").size());
+            assertEquals(0, store.feedNames(null).size());
+            assertTrue(store.markDisabled("canvas-g", "house"));
+            assertTrue(store.markDisabled("canvas-g", "house"));
+            assertTrue(store.markDisabled("canvas-g", "bird"));
+            assertFalse(store.markDisabled("canvas-g", "porch"));
+            assertEquals(2, count(connection, "SELECT COUNT(*) FROM graph_act WHERE act='disabled'"));
+            assertEquals(0, count(connection, "SELECT COUNT(*) FROM graph_node WHERE excluded=TRUE"));
+            store.deleteFeed("cell-1");
+            assertFalse(store.feedHeld("cell-1", "house"));
+            assertTrue(store.feedHeld("cell-2", "house"));
+            assertEquals(3, count(connection, "SELECT COUNT(*) FROM graph_node"));
+            final int[] poured = new int[1];
+            GraphModel loaded = new GraphModel("talk");
+            loaded.hear(new GraphModelListener() {
+                @Override
+                public void notice(String card, String mark) {
+                    poured[0]++;
+                }
+            });
+            store.load(loaded, "canvas-g");
+            assertEquals(0, poured[0]);
+            assertTrue(loaded.disabled("house"));
+            assertTrue(loaded.disabled("bird"));
+            assertFalse(loaded.disabled("porch"));
+            assertFalse(loaded.excluded("house"));
+            assertFalse(loaded.excluded("bird"));
+            GraphPane pane = new GraphPane(loaded);
+            assertEquals(Color.DARK_GRAY, pane.picture().fill("house"));
+            assertEquals(Color.DARK_GRAY, pane.picture().fill("roof"));
+            assertEquals(Color.DARK_GRAY, pane.picture().fill("bird"));
+            assertEquals(1f, pane.picture().alpha("house"));
+            assertFalse(Color.DARK_GRAY.equals(pane.picture().fill("lane")));
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("cell-2", "turn-1", "roof"));
+            final int[] asked = new int[1];
+            final String[] sent = new String[1];
+            GraphDslDriver.grow(loaded, turns, new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    asked[0]++;
+                    if (sent[0] == null) {
+                        sent[0] = brief;
+                    }
+                    return passLine("turn-1", "barn", "door");
+                }
+            }, null);
+            assertEquals(1, asked[0]);
+            assertTrue(sent[0] != null && !sent[0].contains("disabled"));
+            assertTrue(loaded.disabled("house"));
+            assertFalse(loaded.excluded("house"));
+            assertTrue(loaded.hasIntent("barn"));
+            assertFalse(loaded.disabled("barn"));
+            assertFalse(GraphDesk.passing("grey-store"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * Deleting a card disables each intent that card anchored.
+     * A card that still anchors the same intent does not keep it enabled.
+     * The intent stays. The feed for the removed card goes.
+     */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    @Test
+    void aDeletedCellDisablesTheAnchoredIntent() throws Exception {
+        Path yamlPath = Files.createTempFile("f343-vault", ".yaml");
+        VaultStore vault = null;
+        boolean opened = false;
+        try {
+            Files.write(yamlPath, "aetheris:\n  vault:\n    mode: ram\n".getBytes(StandardCharsets.UTF_8));
+            AetherisYaml yaml = AetherisYaml.load(new String[] {"--aetheris-yaml", yamlPath.toString()});
+            assertTrue(yaml.isRamVault());
+            vault = new VaultStore(yaml, "f343");
+            assertTrue(vault.isRam());
+            vault.open();
+            opened = true;
+            Connection setup = vault.borrow();
+            try {
+                Statement st = setup.createStatement();
+                try {
+                    st.execute(
+                            "INSERT INTO workspace (id, username, name, created_ms)"
+                                    + " VALUES ('ws-d', 'f343', 'desk', 1)");
+                    st.execute(
+                            "INSERT INTO canvas (id, workspace_id, name, cell_order, created_ms)"
+                                    + " VALUES ('canvas-d', 'ws-d', 'desk', 'cell-gone,cell-stay,cell-plain', 1)");
+                    st.execute(
+                            "INSERT INTO cell (id, canvas_id, turn_index, branch_id, column_position,"
+                                    + " context_state, is_ephemeral, collapsed, head_lock, user_clob,"
+                                    + " assistant_clob, created_ms)"
+                                    + " VALUES ('cell-gone', 'canvas-d', 1, 'main', 0, 'INCLUDED',"
+                                    + " FALSE, FALSE, FALSE, 'a', 'b', 1)");
+                    st.execute(
+                            "INSERT INTO cell (id, canvas_id, turn_index, branch_id, column_position,"
+                                    + " context_state, is_ephemeral, collapsed, head_lock, user_clob,"
+                                    + " assistant_clob, created_ms)"
+                                    + " VALUES ('cell-stay', 'canvas-d', 2, 'main', 0, 'INCLUDED',"
+                                    + " FALSE, FALSE, FALSE, 'c', 'd', 2)");
+                    st.execute(
+                            "INSERT INTO cell (id, canvas_id, turn_index, branch_id, column_position,"
+                                    + " context_state, is_ephemeral, collapsed, head_lock, user_clob,"
+                                    + " assistant_clob, created_ms)"
+                                    + " VALUES ('cell-plain', 'canvas-d', 3, 'main', 0, 'INCLUDED',"
+                                    + " FALSE, FALSE, FALSE, 'e', 'f', 3)");
+                } finally {
+                    st.close();
+                }
+                GraphStore store = new GraphStore(setup);
+                GraphModel model = new GraphModel("talk");
+                model.addIntent("house");
+                model.addIntent("bird");
+                store.save(model, "canvas-d");
+                store.insertFeed("cell-gone", "house", "canvas-d");
+                store.insertFeed("cell-gone", "bird", "canvas-d");
+                store.insertFeed("cell-gone", "porch", "canvas-d");
+                store.insertFeed("cell-stay", "house", "canvas-d");
+            } finally {
+                setup.close();
+            }
+            ArrayList<String> removed = new ArrayList<String>();
+            removed.add("cell-gone");
+            removed.add("cell-plain");
+            removed.add("");
+            removed.add(null);
+            CellRecord stay = new CellRecord();
+            stay.id = "cell-stay";
+            stay.state = CellState.INCLUDED;
+            stay.branchId = "main";
+            stay.userText = "c";
+            stay.assistantText = "d";
+            ArrayList<CellRecord> remaining = new ArrayList<CellRecord>();
+            remaining.add(stay);
+            List<String> names = vault.deleteTurns("canvas-d", removed, remaining);
+            assertEquals(2, names.size());
+            assertTrue(names.contains("house"));
+            assertTrue(names.contains("bird"));
+            assertFalse(names.contains("porch"));
+            Connection check = vault.borrow();
+            try {
+                GraphStore store = new GraphStore(check);
+                assertFalse(store.feedHeld("cell-gone", "house"));
+                assertFalse(store.feedHeld("cell-gone", "bird"));
+                assertTrue(store.feedHeld("cell-stay", "house"));
+                assertEquals(2, count(check, "SELECT COUNT(*) FROM graph_node"));
+                assertEquals(2, count(check, "SELECT COUNT(*) FROM graph_act WHERE act='disabled'"));
+                assertEquals(0, count(check, "SELECT COUNT(*) FROM graph_node WHERE excluded=TRUE"));
+                assertEquals(1, count(check, "SELECT COUNT(*) FROM cell WHERE canvas_id='canvas-d'"));
+                GraphModel loaded = new GraphModel("talk");
+                final int[] heard = new int[1];
+                loaded.hear(new GraphModelListener() {
+                    @Override
+                    public void notice(String card, String mark) {
+                        heard[0]++;
+                    }
+                });
+                store.load(loaded, "canvas-d");
+                assertEquals(0, heard[0]);
+                assertTrue(loaded.disabled("house"));
+                assertTrue(loaded.disabled("bird"));
+                assertFalse(loaded.excluded("house"));
+                assertFalse(loaded.excluded("bird"));
+                assertTrue(loaded.hasIntent("house"));
+                assertTrue(loaded.hasIntent("bird"));
+            } finally {
+                check.close();
+            }
+            ArrayList<String> second = new ArrayList<String>();
+            second.add("cell-stay");
+            List<String> again = vault.deleteTurns("canvas-d", second, new ArrayList<CellRecord>());
+            assertEquals(1, again.size());
+            assertEquals("house", again.get(0));
+            Connection after = vault.borrow();
+            try {
+                GraphStore store = new GraphStore(after);
+                assertFalse(store.feedHeld("cell-stay", "house"));
+                assertEquals(1, count(after, "SELECT COUNT(*) FROM graph_act WHERE act='disabled' AND node_name='house'"));
+                assertEquals(2, count(after, "SELECT COUNT(*) FROM graph_node"));
+                GraphModel loaded = new GraphModel("talk");
+                store.load(loaded, "canvas-d");
+                assertTrue(loaded.disabled("house"));
+                assertFalse(loaded.excluded("house"));
+                List<String> none = vault.deleteTurns("canvas-d", new ArrayList<String>(), new ArrayList<CellRecord>());
+                assertEquals(0, none.size());
+            } finally {
+                after.close();
+            }
+        } finally {
+            if (vault != null) {
+                vault.close();
+            }
+            if (opened) {
+                Connection end = DriverManager.getConnection("jdbc:h2:mem:aetheris", "sa", "");
+                Statement shut = end.createStatement();
+                try {
+                    shut.execute("SHUTDOWN");
+                } finally {
+                    shut.close();
+                }
+            }
+            Files.deleteIfExists(yamlPath);
+        }
+    }
+
+    /**
+     * A seated graph for that canvas greys the intent.
+     * A different canvas is left alone.
+     * A login that is not seated does not ask.
+     */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+    @Test
+    void aSeatedCanvasGreysTheDisabledIntent() throws Exception {
+        Connection connection = open("disable-live");
+        try {
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            seed.takeWords("house", "roof");
+            new GraphStore(connection).save(seed, "canvas-g");
+            GraphPane pane = GraphDesk.pane("disable-live", "talk");
+            GraphDesk.seat("disable-live", connection, "canvas-g");
+            assertTrue(pane.model().hasIntent("house"));
+            pane.model().addIntent("bird");
+            List<String> other = new ArrayList<String>();
+            other.add("bird");
+            GraphDesk.disable("disable-live", "canvas-other", other);
+            assertFalse(pane.model().disabled("bird"));
+            List<String> absent = new ArrayList<String>();
+            absent.add("house");
+            GraphDesk.disable("disable-absent", "canvas-g", absent);
+            assertFalse(GraphDesk.passing("disable-absent"));
+            List<String> names = new ArrayList<String>();
+            names.add("house");
+            names.add("missing");
+            GraphDesk.disable("disable-live", "canvas-g", names);
+            long end = System.currentTimeMillis() + 8000L;
+            boolean stored = false;
+            while (System.currentTimeMillis() < end) {
+                if (pane.model().disabled("house") && !pane.model().disabled("bird")) {
+                    GraphModel loaded = new GraphModel("talk");
+                    try {
+                        new GraphStore(connection).load(loaded, "canvas-g");
+                    } catch (SQLException busy) {
+                        Thread.sleep(20L);
+                        continue;
+                    }
+                    if (loaded.disabled("house") && !loaded.excluded("house") && !loaded.disabled("bird")) {
+                        stored = true;
+                        break;
+                    }
+                }
+                Thread.sleep(20L);
+            }
+            assertTrue(stored);
+            assertTrue(pane.model().disabled("house"));
+            assertFalse(pane.model().excluded("house"));
+            assertEquals(Color.DARK_GRAY, pane.picture().fill("house"));
+            assertEquals(Color.DARK_GRAY, pane.picture().fill("roof"));
+            assertEquals(1f, pane.picture().alpha("house"));
+            assertFalse(GraphDesk.passing("disable-live"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * A saved cell feed returns as a light carry.
+     * The load does not speak. A later exclude speaks that card.
+     * A second save keeps the feed. An excluded reload stays silent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
+    @Test
+    void aLightFeedSpeaksAfterLoad() throws Exception {
+        Connection connection = open("carry-feed");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel model = new GraphModel("talk");
+            model.addIntent("house");
+            store.save(model, "canvas-c");
+            store.insertFeed("card-1", "house", "canvas-c");
+            store.save(model, "canvas-c");
+            assertTrue(store.feedHeld("card-1", "house"));
+            final List<String> cards = new ArrayList<String>();
+            GraphModel loaded = new GraphModel("talk");
+            loaded.hear(new GraphModelListener() {
+                @Override
+                public void notice(String card, String mark) {
+                    cards.add(card + " " + mark);
+                }
+            });
+            store.load(loaded, "canvas-c");
+            assertEquals(0, cards.size());
+            assertTrue(loaded.hasIntent("house"));
+            assertFalse(loaded.excluded("house"));
+            assertEquals(1, loaded.heldCarries().size());
+            assertEquals("house", loaded.heldCarries().get(0)[0]);
+            assertEquals("card-1", loaded.heldCarries().get(0)[1]);
+            loaded.exclude("house");
+            assertEquals(List.of("card-1 excluded"), cards);
+            store.save(loaded, "canvas-c");
+            assertTrue(store.feedHeld("card-1", "house"));
+            final List<String> againCards = new ArrayList<String>();
+            GraphModel again = new GraphModel("talk");
+            again.hear(new GraphModelListener() {
+                @Override
+                public void notice(String card, String mark) {
+                    againCards.add(card + " " + mark);
+                }
+            });
+            store.load(again, "canvas-c");
+            assertEquals(0, againCards.size());
+            assertTrue(again.excluded("house"));
+            assertEquals("card-1", again.heldCarries().get(0)[1]);
+            again.include("house");
+            assertEquals(List.of("card-1 included"), againCards);
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * A quiet mood line stays excluded after Clear turns.
+     * The next sealed turn still walks opening fresh.
+     * The old aim is gone.
+     */
+    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+    @Test
+    void aQuietMoodClearStillWalksTheFirstTurn() throws Exception {
+        Connection connection = open("clear-mood");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            seed.pin("house");
+            store.save(seed, "canvas-mood");
+            GraphDesk.seat("clear-mood", connection, "canvas-mood");
+            GraphPane pane = GraphDesk.pane("clear-mood", "talk");
+            awaitModel("clear-mood");
+            assertTrue(pane.model().hasIntent("house"));
+            GraphDesk.hearMood("clear-mood", false, "warm hearth");
+            awaitModel("clear-mood");
+            assertTrue(pane.model().excluded("warm"));
+            GraphDesk.zero("clear-mood", "canvas-mood");
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!pane.model().hasIntent("house") && pane.model().excluded("warm")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(pane.model().hasIntent("house"));
+            assertFalse(pane.model().pinned("house"));
+            assertTrue(pane.model().excluded("warm"));
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-1", "shelter", "bird");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.seal("clear-mood", turns, door);
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("clear-mood") && pane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("clear-mood"));
+            assertFalse(pane.model().hasIntent("house"));
+            assertTrue(pane.model().hasIntent("shelter"));
+            assertTrue(pane.model().excluded("warm"));
+            assertTrue(briefs.size() >= 1);
+            assertTrue(briefs.get(0).contains("opening: fresh\n"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * Clear turns rebuilds the tabs before the zero.
+     * That rebuild seats another canvas. The cleared canvas is seated again.
+     * A snapshot taken before the delete is not the start.
+     * The next sealed turn walks opening fresh. The old pin is gone.
+     */
+    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
+    @Test
+    void aClearedCanvasStaysAtTheStartWhenTheSeatReturns() throws Exception {
+        Connection connection = open("clear-return");
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            seed.pin("house");
+            store.save(seed, "canvas-cleared");
+            GraphModel other = new GraphModel("talk");
+            other.addIntent("barn");
+            store.save(other, "canvas-other");
+            GraphDesk.seat("clear-return", connection, "canvas-cleared");
+            GraphPane pane = GraphDesk.pane("clear-return", "talk");
+            awaitModel("clear-return");
+            assertTrue(pane.model().pinned("house"));
+            GraphDesk.vault("clear-return", new Runnable() {
+                @Override
+                public void run() {
+                    entered.countDown();
+                    try {
+                        release.await();
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            });
+            assertTrue(entered.await(8L, TimeUnit.SECONDS));
+            GraphDesk.hold("clear-return");
+            GraphDesk.seat("clear-return", connection, "canvas-other");
+            assertTrue(pane.model().hasIntent("barn"));
+            GraphDesk.zero("clear-return", "canvas-cleared");
+            awaitModel("clear-return");
+            GraphDesk.hold("clear-return");
+            GraphDesk.seat("clear-return", connection, "canvas-cleared");
+            release.countDown();
+            awaitModel("clear-return");
+            final List<String> briefs = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    briefs.add(brief);
+                    return passLine("turn-1", "shelter", "bird");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.seal("clear-return", turns, door);
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("clear-return") && pane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("clear-return"));
+            assertFalse(pane.model().hasIntent("house"));
+            assertFalse(pane.model().pinned("house"));
+            assertTrue(pane.model().hasIntent("shelter"));
+            assertTrue(briefs.size() >= 1);
+            assertTrue(briefs.get(0).contains("opening: fresh\n"));
+        } finally {
+            release.countDown();
+            connection.close();
+        }
+    }
+
+    /**
+     * A sealed turn that arrives during a walk waits.
+     * The inspector shows pending updates and that count.
+     * The row hides when the waiting turn's walk starts.
+     */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    @Test
+    void aWaitingTurnShowsUnderTheInspector() throws Exception {
+        Connection connection = open("pending-walk");
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-pending");
+            GraphDesk.seat("pending-walk", connection, "canvas-pending");
+            final GraphPane pane = GraphDesk.pane("pending-walk", "talk");
+            awaitModel("pending-walk");
+            assertTrue(pane.model().hasIntent("house"));
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) throws Exception {
+                    entered.countDown();
+                    release.await(8L, TimeUnit.SECONDS);
+                    return passLine("turn-1", "shelter", "bird");
+                }
+            };
+            List<GraphTurn> first = new ArrayList<GraphTurn>();
+            first.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.seal("pending-walk", first, door);
+            assertTrue(entered.await(8L, TimeUnit.SECONDS));
+            List<GraphTurn> second = new ArrayList<GraphTurn>();
+            second.add(new GraphTurn("card-1", "turn-1", "bird"));
+            second.add(new GraphTurn("card-2", "turn-2", "nest"));
+            GraphDesk.seal("pending-walk", second, door);
+            long end = System.currentTimeMillis() + 8000L;
+            String line = null;
+            while (System.currentTimeMillis() < end) {
+                line = pendingLine(pane);
+                if ("pending updates: 1".equals(line)) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertEquals("pending updates: 1", line);
+            release.countDown();
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("pending-walk") && pendingLine(pane) == null) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("pending-walk"));
+            assertNull(pendingLine(pane));
+        } finally {
+            release.countDown();
+            connection.close();
+        }
+    }
+
+    /**
+     * A load of several turns counts the turns that still sit after the ask in flight.
+     * The inspector foot shows pending updates and that count.
+     * The last turn hides the row.
+     */
+    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+    @Test
+    void aLoadCountsTheTurnsThatRemain() throws Exception {
+        Connection connection = open("load-count");
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-load");
+            GraphDesk.seat("load-count", connection, "canvas-load");
+            final GraphPane pane = GraphDesk.pane("load-count", "talk");
+            awaitModel("load-count");
+            assertTrue(pane.model().hasIntent("house"));
+            final List<String> lines = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) throws Exception {
+                    lines.add(pendingLine(pane));
+                    if (lines.size() == 1) {
+                        entered.countDown();
+                        release.await(8L, TimeUnit.SECONDS);
+                        return passLine("turn-1", "shelter", "bird");
+                    }
+                    if (lines.size() == 2) {
+                        return passLine("turn-2", "porch", "lane");
+                    }
+                    return passLine("turn-3", "kettle", "steam");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird on the roof", true));
+            turns.add(new GraphTurn("card-2", "turn-2", "old lane", false));
+            turns.add(new GraphTurn("card-3", "turn-3", "steam rises", true));
+            GraphDesk.reload("load-count", turns, door);
+            assertTrue(entered.await(8L, TimeUnit.SECONDS));
+            assertEquals("pending updates: 2", pendingLine(pane));
+            release.countDown();
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("load-count") && pendingLine(pane) == null
+                        && pane.model().hasIntent("kettle")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("load-count"));
+            assertNull(pendingLine(pane));
+            assertEquals(3, lines.size());
+            assertEquals("pending updates: 2", lines.get(0));
+            assertEquals("pending updates: 1", lines.get(1));
+            assertNull(lines.get(2));
+            assertFalse(pane.model().hasIntent("house"));
+            assertTrue(pane.model().hasIntent("shelter"));
+        } finally {
+            release.countDown();
+            connection.close();
+        }
+    }
+
+    /**
+     * A load of one turn is the last turn.
+     * The inspector foot stays hidden while that ask is in flight.
+     */
+    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
+    @Test
+    void aLoadOfTheLastTurnHidesTheRow() throws Exception {
+        Connection connection = open("load-last");
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-last");
+            GraphDesk.seat("load-last", connection, "canvas-last");
+            final GraphPane pane = GraphDesk.pane("load-last", "talk");
+            awaitModel("load-last");
+            assertTrue(pane.model().hasIntent("house"));
+            final List<String> lines = new ArrayList<String>();
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) throws Exception {
+                    lines.add(pendingLine(pane));
+                    entered.countDown();
+                    release.await(8L, TimeUnit.SECONDS);
+                    return passLine("turn-1", "shelter", "bird");
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.reload("load-last", turns, door);
+            assertTrue(entered.await(8L, TimeUnit.SECONDS));
+            assertNull(pendingLine(pane));
+            release.countDown();
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("load-last") && pane.model().hasIntent("shelter")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("load-last"));
+            assertNull(pendingLine(pane));
+            assertEquals(1, lines.size());
+            assertNull(lines.get(0));
+        } finally {
+            release.countDown();
+            connection.close();
+        }
+    }
+
+    private static String pendingLine(final GraphPane pane) throws Exception {
+        final String[] held = new String[1];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                held[0] = pane.pendingLine();
+            }
+        });
+        return held[0];
+    }
+
+    private static void awaitModel(String username) throws Exception {
+        final int[] ran = new int[1];
+        GraphDesk.model(username, new Runnable() {
+            @Override
+            public void run() {
+                ran[0]++;
+            }
+        });
+        long end = System.currentTimeMillis() + 8000L;
+        while (System.currentTimeMillis() < end && ran[0] < 1) {
+            Thread.sleep(20L);
+        }
+        assertEquals(1, ran[0]);
     }
 
     private static String passLine(String label, String aim, String word) {

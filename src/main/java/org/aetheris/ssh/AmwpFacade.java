@@ -74,6 +74,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
 // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
+// @aa-sdd GK-0163 aetheris-stage-2-finessing.001.md FINESSE:f-222
 // @aa-sdd PK-1184 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-23
 // @aa-sdd PK-53 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-24
 // @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md FINESSE:f-25
@@ -1528,7 +1529,8 @@ public class AmwpFacade {
             String boot = req.poolBoot == null ? "" : req.poolBoot;
             try {
                 poolChat.prompt(user, PoolChat.Seat.SSH, poolPromptText(messages), boot,
-                        "true".equals(poolThink), ChatSession.porchRules(messages), collected);
+                        "true".equals(poolThink), ChatSession.porchRules(messages),
+                        poolEffortWord(req), collected);
             } catch (PoolChat.TooLarge ex) {
                 throw new Exception("too-large");
             } catch (InterruptedException ex) {
@@ -2071,6 +2073,23 @@ public class AmwpFacade {
     }
 
     /**
+     * The method keeps a pool effort word.
+     * An empty or unknown word becomes {@code high}.
+     *
+     * @param req The request is the execute body.
+     * @return The return value is {@code low}, {@code medium}, {@code high}, or {@code xhigh}.
+     */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
+    private static String poolEffortWord(AmwpToon.ExecuteBody req) {
+        String raw = req == null ? "" : req.reasoningEffort;
+        String level = org.casserole.pool.PoolChatServer.poolLevel(raw);
+        if (level.length() == 0) {
+            return "high";
+        }
+        return level;
+    }
+
+    /**
      * The {@code runPool} method runs pool chat for this cell.
      * Frames leave through {@link PoolSink}.
      * This method does not send a second frame.
@@ -2102,7 +2121,7 @@ public class AmwpFacade {
         }
         try {
             poolChat.prompt(user, PoolChat.Seat.CANVAS, poolPromptText(messages), boot, thinkOn,
-                    ChatSession.porchRules(messages), sink);
+                    ChatSession.porchRules(messages), poolEffortWord(req), sink);
         } catch (PoolChat.TooLarge ex) {
             return;
         } catch (InterruptedException ex) {
