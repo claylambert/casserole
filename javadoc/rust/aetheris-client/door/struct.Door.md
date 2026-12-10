@@ -15,7 +15,7 @@ It holds the host text, the port, the user name, the password, the remember flag
 
 | | |
 | --- | --- |
-| **Specification** | PK-1150 docs/specs/common/formal-plan.spec.md |
+| **Specification** | PK-1150 docs/specs/common/formal-plan.spec.md FINESSE:f-107 |
 
 ## Field Summary
 
@@ -38,6 +38,7 @@ It holds the host text, the port, the user name, the password, the remember flag
 | --- | --- | --- |
 | fn | [`memory_only`](#method-memory_only) | The `memory_only` method returns a [`Door`] that is held in memory. |
 | fn | [`has_file`](#method-has_file) | The `has_file` method reports whether this [`Door`] has a path. |
+| fn | [`yaml_path`](#method-yaml_path) | The `yaml_path` method returns the settings file path. |
 | fn | [`load_home`](#method-load_home) | The `load_home` method loads `ssh-client.yaml` from the home directory. |
 | fn | [`open`](#method-open) | The `open` method loads `yaml`, or imports `legacy` once when the YAML file is missing. |
 | fn | [`host`](#method-host) | The `host` method returns the SSH host text this [`Door`] holds. |
@@ -53,8 +54,13 @@ It holds the host text, the port, the user name, the password, the remember flag
 | fn | [`save_line_chars`](#method-save_line_chars) | The `save_line_chars` method writes the inspector line length. |
 | fn | [`view_rows`](#method-view_rows) | The `view_rows` method returns the open-card row count. |
 | fn | [`save_view_rows`](#method-save_view_rows) | The `save_view_rows` method writes the open-card row count. |
+| fn | [`product_tab`](#method-product_tab) | The `product_tab` method returns the stored product word. |
 | fn | [`product_tab_is_aetheris`](#method-product_tab_is_aetheris) | The `product_tab_is_aetheris` method reports the stored product tab. |
-| fn | [`save_product_tab`](#method-save_product_tab) | The `save_product_tab` method stores `ssh` or `aetheris`. |
+| fn | [`save_product_tab`](#method-save_product_tab) | The `save_product_tab` method stores `ssh`, `graph`, or `aetheris`. |
+| fn | [`graph_view`](#method-graph_view) | The saved picture viewport. The keys are `ui.graph.view.x` and `ui.graph.view.y`. |
+| fn | [`save_graph_view`](#method-save_graph_view) | Writes the picture viewport. A negative coordinate is stored as `0`. |
+| fn | [`graph_layout`](#method-graph_layout) | The open graph layout. The key is `ui.graph.layout`. A missing or unknown word is `FORCE`. |
+| fn | [`save_graph_layout`](#method-save_graph_layout) | Writes the open graph layout. The same word does not rewrite the file. Other keys stay. |
 | fn | [`pin_bar_open`](#method-pin_bar_open) | The `pin_bar_open` method reports whether the pin bar is showing. |
 | fn | [`save_pin_bar_open`](#method-save_pin_bar_open) | The `save_pin_bar_open` method stores `true` or `false`. |
 | fn | [`chooser_bounds`](#method-chooser_bounds) | The `chooser_bounds` method returns the saved dialog rectangle. |
@@ -77,6 +83,12 @@ It holds the host text, the port, the user name, the password, the remember flag
 | fn | [`set_username`](#method-set_username) | The `set_username` method stores the user name. |
 | fn | [`set_password`](#method-set_password) | The `set_password` method stores the password. |
 | fn | [`set_remember`](#method-set_remember) | The `set_remember` method stores the remember flag. |
+| fn | [`graph_enabled`](#method-graph_enabled) | Missing `ui.graph.enabled` reads off. Only the word `true` is on. |
+| fn | [`set_graph_enabled`](#method-set_graph_enabled) | Stores the flag. Other keys stay. The file is not written until `save`. |
+| fn | [`graph_divider`](#method-graph_divider) | The saved graph inspector share. The key is `ui.graph.divider`. |
+| fn | [`save_graph_divider`](#method-save_graph_divider) | Writes one per-mille for the graph inspector divider. |
+| fn | [`graph_model`](#method-graph_model) | The stored graph model seat. The key is `ui.graph.model`. An absent key returns `None`. |
+| fn | [`save_graph_model`](#method-save_graph_model) | Writes the graph model seat. The same text does not rewrite the file. Other keys stay. |
 | fn | [`can_save`](#method-can_save) | The `can_save` method reports whether `save` can write a file. |
 | fn | [`write_warning`](#method-write_warning) | The `write_warning` method returns the warning from a failed import write. |
 | fn | [`account_names`](#method-account_names) | The `account_names` method returns the stored user names. |
@@ -191,6 +203,17 @@ pub fn has_file(&self) -> bool
 
 The `has_file` method reports whether this [`Door`](struct.Door.md) has a path.
 A value from `memory_only` has no path. That value does not read a file and does not write a file.
+
+### yaml_path
+
+<a id="method-yaml_path"></a>
+
+```rust
+pub(crate) fn yaml_path(&self) -> Option<PathBuf>
+```
+
+The `yaml_path` method returns the settings file path.
+A door held only in memory returns none. The connect worker opens this path on its own thread.
 
 ### load_home
 
@@ -361,6 +384,19 @@ pub fn save_view_rows(&mut self, rows: u32) -> Result<(), DoorError>
 The `save_view_rows` method writes the open-card row count.
 A count under 1 is stored as 1. The same stored text does not rewrite the file. Other keys stay. No path returns [`DoorError::Write`](enum.DoorError.md#member-write).
 
+### product_tab
+
+<a id="method-product_tab"></a>
+
+```rust
+pub fn product_tab(&self) -> &'static str
+```
+
+The `product_tab` method returns the stored product word.
+The word `aetheris` is returned only when that exact word is stored after trim.
+The word `graph` is returned only when that exact word is stored after trim.
+Every other value returns `ssh`. A missing key returns `ssh`.
+
 ### product_tab_is_aetheris
 
 <a id="method-product_tab_is_aetheris"></a>
@@ -370,18 +406,62 @@ pub fn product_tab_is_aetheris(&self) -> bool
 ```
 
 The `product_tab_is_aetheris` method reports the stored product tab.
-It returns true only when the stored word is `aetheris` after trim. A missing key returns false, which is the SSH tab.
+It returns true only when `Self::product_tab` is `aetheris`.
 
 ### save_product_tab
 
 <a id="method-save_product_tab"></a>
 
 ```rust
-pub fn save_product_tab(&mut self, aetheris: bool) -> Result<(), DoorError>
+pub fn save_product_tab(&mut self, word: &str) -> Result<(), DoorError>
 ```
 
-The `save_product_tab` method stores `ssh` or `aetheris`.
-True stores `aetheris`. False stores `ssh`. The same stored text does not rewrite the file. Other keys stay. No path returns [`DoorError::Write`](enum.DoorError.md#member-write).
+The `save_product_tab` method stores `ssh`, `graph`, or `aetheris`.
+Only the exact word `aetheris` after trim is stored as `aetheris`.
+Only the exact word `graph` after trim is stored as `graph`.
+Every other value is stored as `ssh`. The same stored text does not rewrite the file. Other keys stay. No path returns [`DoorError::Write`](enum.DoorError.md#member-write).
+
+### graph_view
+
+<a id="method-graph_view"></a>
+
+```rust
+pub fn graph_view(&self) -> (i32, i32)
+```
+
+The saved picture viewport. The keys are `ui.graph.view.x` and `ui.graph.view.y`.
+A missing key is `0`. A value that is not an integer is `0`. A negative value is `0`. Zoom is not read.
+
+### save_graph_view
+
+<a id="method-save_graph_view"></a>
+
+```rust
+pub fn save_graph_view(&mut self, x: i32, y: i32) -> Result<(), DoorError>
+```
+
+Writes the picture viewport. A negative coordinate is stored as `0`.
+The same pair does not rewrite the file. Other keys stay. Zoom is not written.
+
+### graph_layout
+
+<a id="method-graph_layout"></a>
+
+```rust
+pub fn graph_layout(&self) -> &'static str
+```
+
+The open graph layout. The key is `ui.graph.layout`. A missing or unknown word is `FORCE`.
+
+### save_graph_layout
+
+<a id="method-save_graph_layout"></a>
+
+```rust
+pub fn save_graph_layout(&mut self, word: &str) -> Result<(), DoorError>
+```
+
+Writes the open graph layout. The same word does not rewrite the file. Other keys stay.
 
 ### pin_bar_open
 
@@ -636,6 +716,68 @@ pub fn set_remember(&mut self, remember: bool)
 
 The `set_remember` method stores the remember flag.
 The file is not written until `save`.
+
+### graph_enabled
+
+<a id="method-graph_enabled"></a>
+
+```rust
+pub fn graph_enabled(&self) -> bool
+```
+
+Missing `ui.graph.enabled` reads off. Only the word `true` is on.
+
+### set_graph_enabled
+
+<a id="method-set_graph_enabled"></a>
+
+```rust
+pub fn set_graph_enabled(&mut self, on: bool)
+```
+
+Stores the flag. Other keys stay. The file is not written until `save`.
+
+### graph_divider
+
+<a id="method-graph_divider"></a>
+
+```rust
+pub fn graph_divider(&self) -> Option<u16>
+```
+
+The saved graph inspector share. The key is `ui.graph.divider`.
+The number is a per-mille from 0 through 1000. An absent key returns `None`. A negative number returns `None`. A number above 1000 returns 1000.
+
+### save_graph_divider
+
+<a id="method-save_graph_divider"></a>
+
+```rust
+pub fn save_graph_divider(&mut self, per_mille: u16) -> Result<(), DoorError>
+```
+
+Writes one per-mille for the graph inspector divider.
+A value above 1000 is stored as 1000. The same value does not rewrite the file. Other keys stay.
+
+### graph_model
+
+<a id="method-graph_model"></a>
+
+```rust
+pub fn graph_model(&self) -> Option<String>
+```
+
+The stored graph model seat. The key is `ui.graph.model`. An absent key returns `None`.
+
+### save_graph_model
+
+<a id="method-save_graph_model"></a>
+
+```rust
+pub fn save_graph_model(&mut self, wire: &str) -> Result<(), DoorError>
+```
+
+Writes the graph model seat. The same text does not rewrite the file. Other keys stay.
 
 ### can_save
 

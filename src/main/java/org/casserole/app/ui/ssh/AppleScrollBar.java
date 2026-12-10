@@ -25,6 +25,7 @@ import java.awt.PointerInfo;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -43,26 +44,29 @@ import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 import javax.swing.plaf.basic.BasicScrollPaneUI;
 
-// @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-// @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
-// @aa-sdd PK-1009 docs/specs/common/formal-plan.spec.md
-// @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+// @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md FINESSE:f-85
+// @aa-sdd PK-1009 docs/specs/common/formal-plan.spec.md FINESSE:f-86
+// @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
 /**
  * The {@code AppleScrollBar} paints overlay scroll bars.
  * A bar floats on the edge of a {@code JScrollPane} instead of reserving a gutter.
  * {@link #install} arms the vertical bar and the horizontal bar of one pane.
  * {@link #armStrip} arms one bar whose parent sets the bounds.
  *
- * The wide bar is {@link #BAR_PX} pixels.
- * The thin bar is {@link #THIN_PX} pixels.
+ * The wide bar starts at {@link #BAR_PX} pixels.
+ * {@link #widePx()} is the live wide thickness.
+ * The thin bar is {@link #THIN_PX} pixels, or the live width when that width is smaller.
  * The handle length is {@link #thumbSpan}.
  * The fade lasts {@link #ANIM_SEC} seconds.
  * The painted fade uses a cubic-out curve.
  * The track color is {@link #PLATE}.
  *
+ * // @aa-sdd L40 aa-sdd-source-prose.md#AppleScrollBar
  *
  * @author clayl (2026-10-31)
  */
@@ -85,12 +89,19 @@ import javax.swing.plaf.basic.BasicScrollPaneUI;
 public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 docs/specs/common/formal-plan.spec.md
 
     /**
-     * The {@code BAR_PX} constant is the wide bar thickness, in pixels.
+     * The {@code BAR_PX} constant is the factory wide bar thickness, in pixels.
      * The value is fifteen.
-     * A pointer on the bar fades the thickness toward this width.
-     * The hit strip for a parent-laid bar uses this same thickness.
+     * {@link #widePx()} starts at this width.
+     * A stored width replaces the live thickness. This constant stays fifteen.
      */
     public static final int BAR_PX = 15;
+
+    /**
+     * The {@code widePx} field is the live wide thickness, in pixels.
+     * It starts at {@link #BAR_PX}.
+     * {@link #setWidePx(int)} stores a new width for every bar.
+     */
+    private static int widePx = BAR_PX;
 
     /**
      * The {@code THIN_PX} constant is the thin bar thickness, in pixels.
@@ -162,7 +173,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
     private static final String MARK = "casserole.apple.scroll";
 
     private static final String STRIP = "casserole.apple.strip";
- // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+
     private static final String MOTION = "casserole.apple.motion"; // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
 
     private static final int INACTIVE = 215;
@@ -189,6 +200,84 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
      * Callers use {@link #install} or {@link #armStrip}.
      */
     private AppleScrollBar() {
+    }
+
+    /**
+     * The {@code widePx} method returns the live wide thickness, in pixels.
+     * The value starts at {@link #BAR_PX}.
+     * {@link #setWidePx(int)} replaces it.
+     *
+     * @return the live wide thickness
+     */
+    public static int widePx() {
+        return widePx;
+    }
+
+    /**
+     * The {@code setWidePx} method stores the live wide thickness.
+     * A value below 1 is stored as 1.
+     * The UI manager key {@code ScrollBar.width} receives the stored width.
+     * An Apple bar is laid out again and is not given a new UI.
+     * A stock bar installs the stored width.
+     *
+     * @param next the requested width, in pixels
+     */
+    public static void setWidePx(int next) {
+        if (next < 1) {
+            next = 1;
+        }
+        widePx = next;
+        UIManager.put("ScrollBar.width", Integer.valueOf(next));
+        Window[] windows = Window.getWindows();
+        for (int i = 0; i < windows.length; i++) {
+            refreshWide(windows[i], false);
+        }
+    }
+
+    /**
+     * The {@code refreshWide} method applies the live width to one component and its children.
+     * A null component returns immediately.
+     * A component whose client property {@code casserole.apple.scroll} is true is an Apple pane.
+     * A component whose client property {@code casserole.apple.strip} is true is an Apple bar.
+     * An Apple scroll pane or an Apple bar is validated again and repainted.
+     * An Apple component is not given a new UI.
+     * A stock scroll pane installs its UI again.
+     * A stock scroll bar installs its UI again.
+     * Each child is visited with the Apple flag of this component.
+     *
+     * @param c the component to refresh, or null
+     * @param underApple true when an ancestor is an Apple pane or an Apple bar
+     */
+    private static void refreshWide(Component c, boolean underApple) {
+        if (c == null) {
+            return;
+        }
+        boolean apple = underApple;
+        if (c instanceof JComponent) {
+            JComponent component = (JComponent) c;
+            if (Boolean.TRUE.equals(component.getClientProperty(MARK))
+                    || Boolean.TRUE.equals(component.getClientProperty(STRIP))) {
+                apple = true;
+            }
+        }
+        if (c instanceof JScrollPane || c instanceof JScrollBar) {
+            if (apple) {
+                c.revalidate();
+                c.repaint();
+            } else if (c instanceof JScrollPane) {
+                ((JScrollPane) c).updateUI();
+                c.revalidate();
+            } else {
+                ((JScrollBar) c).updateUI();
+                c.revalidate();
+            }
+        }
+        if (c instanceof Container) {
+            Component[] children = ((Container) c).getComponents();
+            for (int i = 0; i < children.length; i++) {
+                refreshWide(children[i], apple);
+            }
+        }
     }
 
     /**
@@ -247,8 +336,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         AppleMotion.watchStrip(host, bar);
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-    // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+    // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md FINESSE:f-85
     /**
      * The {@code AppleLayout} lays a scroll pane out so the bars float.
      * The viewport keeps the full inner area.
@@ -278,7 +367,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         public void layoutContainer(Container parent) {
             super.layoutContainer(parent);
             if (viewport == null) {
-                return;
+                return; // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
             }
             Rectangle vb = viewport.getBounds();
             absorb(vb, vsb, true);
@@ -335,13 +424,13 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * A null bar returns immediately.
          * An invisible bar is given bounds of zero on every side and then returns.
          *
-         * A vertical bar uses a thickness of {@link #BAR_PX}, limited to the viewport width.
+         * A vertical bar uses a thickness of {@link #widePx()}, limited to the viewport width.
          * A thickness below one pixel returns without changing the bar.
          * A left-to-right pane puts that bar on the right edge.
          * A right-to-left pane puts that bar on the left edge.
          * The vertical bar's height is the viewport height.
          *
-         * A horizontal bar uses a thickness of {@link #BAR_PX}, limited to the viewport height.
+         * A horizontal bar uses a thickness of {@link #widePx()}, limited to the viewport height.
          * A thickness below one pixel returns without changing the bar.
          * The bar sits on the bottom edge.
          * The {@code leftToRight} flag is ignored for a horizontal bar.
@@ -351,7 +440,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * @param vb The viewport rectangle after {@link #absorb}.
          * @param vertical True for the upright bar.
          * @param leftToRight True when the upright bar belongs on the right.
-         */ // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+         */
         private static void place(JScrollBar bar, Rectangle vb, boolean vertical, boolean leftToRight) {
             if (bar == null) {
                 return;
@@ -361,7 +450,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
                 return;
             }
             if (vertical) {
-                int thick = BAR_PX;
+                int thick = widePx();
                 if (thick > vb.width) {
                     thick = vb.width;
                 }
@@ -374,7 +463,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
                     bar.setBounds(vb.x, vb.y, thick, vb.height);
                 }
             } else {
-                int thick = BAR_PX;
+                int thick = widePx();
                 if (thick > vb.height) {
                     thick = vb.height;
                 }
@@ -423,7 +512,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         }
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
     /**
      * The {@code ApplePaneUi} installs the overlay layout and both bar painters.
      * {@link #installUI} replaces the layout, arms both bars, and starts the fade.
@@ -488,8 +577,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         }
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
     /**
      * The {@code AppleBarUi} paints one floating bar.
      * A press on the handle grabs that handle.
@@ -526,8 +615,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * A null component returns zero width and zero height.
          * A component whose client property {@code casserole.apple.strip} is not true returns zero width and zero height.
          *
-         * A horizontal bar with that property returns zero width and a height of {@link #BAR_PX}.
-         * Any other component with that property returns a width of {@link #BAR_PX} and zero height.
+         * A horizontal bar with that property returns zero width and a height of {@link #widePx()}.
+         * Any other component with that property returns a width of {@link #widePx()} and zero height.
          *
          * @param c The bar, or null.
          * @return The preferred size.
@@ -535,7 +624,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         @Override
         public Dimension getPreferredSize(JComponent c) {
             if (c != null && Boolean.TRUE.equals(c.getClientProperty(STRIP))) {
-                int thick = BAR_PX;
+                int thick = widePx();
                 if (c instanceof JScrollBar && ((JScrollBar) c).getOrientation() == JScrollBar.HORIZONTAL) {
                     return new Dimension(0, thick);
                 }
@@ -614,7 +703,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
             }
             Rectangle track = getTrackBounds();
             if (track == null) {
-                return; // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+                return;
             }
             int trackLen = vertical ? track.height : track.width;
             int span = thumbSpan(trackLen);
@@ -690,7 +779,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
              * Leaving the bar while the button is down does nothing.
              */
             return new TrackListener() {
-                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
                 @Override
                 public void mousePressed(MouseEvent e) {
                     onPress(e);
@@ -736,7 +825,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * A missing fade treats the pointer as outside and the eased amount as zero.
          *
          * The bar is live while the pointer is on it or the button is down.
-         * The thickness moves from {@link #THIN_PX} toward {@link #BAR_PX} by the eased live amount.
+         * The thin thickness is {@link #THIN_PX}, or the live width when that width is smaller.
+         * The thickness moves from that thin value toward {@link #widePx()} by the eased live amount.
          * A live handle is fully opaque.
          * A handle that is not live uses the eased inside amount times six tenths.
          * A live track uses seven tenths opacity.
@@ -750,7 +840,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * The upright test uses the bar orientation.
          * The left-to-right test uses the bar's component orientation.
          * Antialiasing is turned on for the copy of the graphics context.
-         * // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+         *
          * An upright left-to-right bar draws from the right edge inward.
          * An upright right-to-left bar draws from the left edge.
          * The track uses {@link #PLATE}.
@@ -771,7 +861,9 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
             boolean inside = motion != null && motion.insideTarget;
             float insideEased = motion == null ? 0f : motion.easedInside();
             boolean live = hot || pressed;
-            float thick = THIN_PX + (BAR_PX - THIN_PX) * eased(linear, live);
+            float wide = widePx();
+            float thin = Math.min(THIN_PX, wide);
+            float thick = thin + (wide - thin) * eased(linear, live);
             float handleOpacity = live ? 1f : insideEased * ACTIVE_HANDLE;
             float trackOpacity = 0f;
             if (live) {
@@ -1086,8 +1178,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         }
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
     /**
      * The {@code AppleMotion} fades the bars while the pointer is over one component.
      * A scroll pane shares one fade across both bars.
@@ -1127,7 +1219,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
              * Each event calls {@link #tick}.
              */
             this.timer = new Timer(16, new ActionListener() {
-                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     tick();
@@ -1185,9 +1277,9 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
              * Any other event calls {@link #setInside} with {@link AppleScrollBar#underPointer}.
              */
             host.addHierarchyListener(new HierarchyListener() {
-                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-                // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
-                // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+                // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md FINESSE:f-85
+                // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
                 @Override
                 public void hierarchyChanged(HierarchyEvent event) {
                     if (event == null) {
@@ -1355,7 +1447,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * Any other event is ignored.
          */
         ear = new AWTEventListener() {
-            // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
             @Override
             public void eventDispatched(AWTEvent event) {
                 if (event instanceof MouseEvent) {

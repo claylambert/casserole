@@ -277,6 +277,58 @@ final class GraphDoors {
     }
 
     /**
+     * The method opens the door on the session this login already holds.
+     * A null session leaves the door on a new session.
+     * A later update continues that session. A fresh walk still calls begin.
+     *
+     * @param engineWord The engine is the card's execution target.
+     * @param user The user is the open SSH name.
+     * @param thinking The flag is true when a thought ear is present.
+     * @param sink The sink hears a reasoning chunk. The value may be null.
+     * @param end The end closes the thinking block. The value may be null.
+     * @param options The options are the stored model options. The value may be null.
+     * @param llamaOptions The options are the stored llama fields. The value may be null.
+     * @param ollamaThink The think text is the level, the word true, or empty.
+     * @param session The session is that login's DSL window. The value may be null.
+     * @return The door for this walk.
+     */
+    static GraphDoor openSeated(String engineWord, String user, boolean thinking,
+            GrokLlmService.DeltaSink sink, Runnable end, GrokCallOptions options,
+            LlamaCppCallOptions llamaOptions, String ollamaThink, DslSession session) {
+        GraphDoor door = openSeated(engineWord, user, thinking, sink, end, options, llamaOptions, ollamaThink);
+        seat(door, session);
+        return door;
+    }
+
+    /**
+     * The method seats one session on the door this walk will use.
+     * A null session returns. A door that keeps no session returns.
+     *
+     * @param door The door sends the next ask.
+     * @param session The session is that login's DSL window. The value may be null.
+     */
+    private static void seat(GraphDoor door, DslSession session) {
+        if (session == null || door == null) {
+            return;
+        }
+        if (door instanceof GraphPoolDoor) {
+            ((GraphPoolDoor) door).seatSession(session);
+            return;
+        }
+        if (door instanceof GraphLlamaDoor) {
+            ((GraphLlamaDoor) door).seatSession(session);
+            return;
+        }
+        if (door instanceof GraphOllamaDoor) {
+            ((GraphOllamaDoor) door).seatSession(session);
+            return;
+        }
+        if (door instanceof GraphGrokDoor) {
+            ((GraphGrokDoor) door).seatSession(session);
+        }
+    }
+
+    /**
      * The method builds the pool chat on the first ask.
      * The engine has metrics off. The chat is one {@link PoolChatServer}.
      * A later call returns the same chat.

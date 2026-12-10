@@ -39,6 +39,7 @@ import org.apache.sshd.core.CoreModuleProperties;
  * {@link TerminalSession} moves that result onto the Swing event thread.
  * {@link #disconnect} does not open another session.
  * A remote close does not open another session either.
+ * // @aa-sdd L40 aa-sdd-source-prose.md#SshSessionController
  *
  * @author clayl (2026-08-24)
  */
@@ -57,10 +58,12 @@ public class SshSessionController {
     private final AtomicBoolean userDisconnect;
     private final Object workerLock;
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#SshSessionController
     /**
      * The {@code Listener} receives the results of one session.
-     * {@link #connect} calls {@link #onConnecting} on the caller thread.
-     * The other callbacks run on the worker thread.
+     * {@link #connect} calls {@link #onConnecting} on the worker thread named {@code ssh-client-connect}.
+     * The caller does not wait for that callback.
+     * The other callbacks run on a worker thread.
      */
     // @aa-sdd PK-278 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
     public interface Listener {
@@ -101,6 +104,7 @@ public class SshSessionController {
         void onError(String message);
     }
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#SshSessionController
     /**
      * The {@code ConnectRequest} is a snapshot of the connection fields taken when Connect or Reconnect is pressed.
      * The worker reads this snapshot.
@@ -239,6 +243,7 @@ public class SshSessionController {
     }
 
     private final Listener listener;
+    private Runnable doorPrelude;
 
     /**
      * The constructor stores the listener and starts in {@link SshConnectionState#DISCONNECTED}.
@@ -268,28 +273,89 @@ public class SshSessionController {
     /**
      * The method starts a connect on a worker thread.
      * The method returns at once when the state is not {@link SshConnectionState#DISCONNECTED}.
+     * A start that does not run drops an armed door write.
      * A start clears the user-disconnect flag.
-     * The method calls {@link Listener#onConnecting} on the caller thread.
+     * The worker runs an armed door write, then calls {@link Listener#onConnecting}, then opens the session.
+     * The caller does not wait for that callback.
      * The worker thread is named {@code ssh-client-connect}.
      *
      * @param request The request is the connection snapshot the worker uses.
      */
     public void connect(ConnectRequest request) {
         if (!state.compareAndSet(SshConnectionState.DISCONNECTED, SshConnectionState.CONNECTING)) {
+            doorPrelude = null;
             return;
         }
         userDisconnect.set(false);
-        listener.onConnecting();
+        final Runnable prelude = doorPrelude;
+        doorPrelude = null;
+        final Listener heard = listener;
         /**
-         * The runnable calls {@link #doConnect} for this request.
+         * The runnable writes the door, reports connecting, then opens the session.
          * The call runs on the thread named {@code ssh-client-connect}.
          */
         startWorker("ssh-client-connect", new Runnable() {
+            // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
             @Override
             public void run() {
-                doConnect(request);
+                if (prelude != null) {
+                    prelude.run();
+                }
+                handOff(heard, new Runnable() {
+                    // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
+                    @Override
+                    public void run() {
+                        doConnect(request);
+                    }
+                });
             }
         });
+    }
+
+    /**
+     * The method arms one door write for the next connect.
+     * The worker runs that write before it reports connecting.
+     * A connect that does not start drops the write.
+     * Reconnect does not read this write.
+     *
+     * @param prelude The prelude is the write. A null value clears a write that was already armed.
+     */
+    void armDoorSave(Runnable prelude) {
+        this.doorPrelude = prelude;
+    }
+
+    /**
+     * The method reports connecting and then runs the socket work.
+     * A null socket reports connecting and returns.
+     * The product worker passes the session open as the socket.
+     * A test passes null so this method does not open a socket.
+     *
+     * @param listener The listener receives the connecting report.
+     * @param socket The socket is the session open. Null skips that open.
+     */
+    static void handOff(Listener listener, Runnable socket) {
+        listener.onConnecting();
+        if (socket != null) {
+            socket.run();
+        }
+    }
+
+    /**
+     * The method starts the connect hop and returns.
+     * The thread is named {@code ssh-client-connect}.
+     * The thread reports connecting and does not open a socket.
+     */
+    void openConnect() {
+        final Listener heard = listener;
+        Thread thread = new Thread(new Runnable() {
+            // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
+            @Override
+            public void run() {
+                handOff(heard, null);
+            }
+        }, "ssh-client-connect");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /**
@@ -304,6 +370,7 @@ public class SshSessionController {
          * {@link Listener#onDisconnected} is called with null.
          */
         startWorker("ssh-client-disconnect", new Runnable() {
+            // @aa-sdd L40 aa-sdd-source-prose.md#SshSessionController
             @Override
             public void run() {
                 userDisconnect.set(true);
@@ -331,6 +398,7 @@ public class SshSessionController {
          * {@link Listener#onConnecting} runs on this worker before {@link #doConnect}.
          */
         startWorker("ssh-client-reconnect", new Runnable() {
+            // @aa-sdd L40 aa-sdd-source-prose.md#SshSessionController
             @Override
             public void run() {
                 userDisconnect.set(true);
@@ -442,6 +510,7 @@ public class SshSessionController {
              * {@link #handleRemoteClose} receives the close reason, which may be null.
              */
             channel.addChannelListener(new ChannelListener() {
+                // @aa-sdd L40 aa-sdd-source-prose.md#SshSessionController
                 @Override
                 public void channelClosed(Channel ch, Throwable reason) {
                     handleRemoteClose(reason);
@@ -696,6 +765,7 @@ public class SshSessionController {
          * Connect, disconnect, and reconnect share that lock.
          */
         Thread thread = new Thread(new Runnable() {
+            // @aa-sdd L40 aa-sdd-source-prose.md#SshSessionController
             @Override
             public void run() {
                 synchronized (workerLock) {

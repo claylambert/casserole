@@ -14,6 +14,8 @@
 //!
 //! A missing YAML file can be filled once from `.ssh-client.properties` in the home directory. That older file is left in place. The imported map is written to the YAML path. A missing YAML file with no legacy file is written once. That map holds every key this type reads. An existing YAML file is not rewritten to fill a gap.
 //!
+//! @aa-sdd L37 rust-aetheris-client.draft.001.md
+//! @aa-sdd L40 aa-sdd-source-prose.md#RustSshDoor
 //! @author clayl (2026-10-23)
 
 use std::fs;
@@ -28,12 +30,18 @@ const PASS_KEY: &str = "ui.connection.password";
 const REMEMBER_KEY: &str = "ui.connection.rememberPassword";
 const ACCOUNTS_KEY: &str = "accounts";
 const DIVIDER_KEY: &str = "ui.aetheris.inspector.divider";
+const GRAPH_DIVIDER_KEY: &str = "ui.graph.divider";
+const GRAPH_MODEL_KEY: &str = "ui.graph.model";
 const WRAP_KEY: &str = "ui.aetheris.inspector.wrap.columns";
 const LINE_CHARS_KEY: &str = "ui.aetheris.inspector.line.chars";
 const VIEW_ROWS_KEY: &str = "ui.aetheris.view.rows";
 const PRODUCT_TAB_KEY: &str = "ui.product.tab";
 const PRODUCT_TAB_SSH: &str = "ssh";
 const PRODUCT_TAB_AETHERIS: &str = "aetheris";
+const PRODUCT_TAB_GRAPH: &str = "graph";
+const GRAPH_VIEW_X_KEY: &str = "ui.graph.view.x";
+const GRAPH_VIEW_Y_KEY: &str = "ui.graph.view.y";
+const GRAPH_LAYOUT_KEY: &str = "ui.graph.layout";
 const PIN_BAR_KEY: &str = "ui.aetheris.pin.bar.open";
 const CHOOSER_X_KEY: &str = "ui.chooser.x";
 const CHOOSER_Y_KEY: &str = "ui.chooser.y";
@@ -67,6 +75,7 @@ const LINE_CHARS: u32 = 80;
 /// The value is 4. Swing `getAetherisViewRows` uses the same number.
 const VIEW_ROWS: u32 = 4;
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`DoorError`] enum is why a [`Door`] read or write stopped.
 /// The value carries no file body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +87,8 @@ pub enum DoorError {
     /// A [`Door`] with no path also returns this variant from `save`.
     Write,
 }
- // @aa-sdd PK-1150 docs/specs/common/formal-plan.spec.md
+
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `Account` struct is one stored user name and password.
 /// A row with an empty user name is skipped on read. The password may be empty.
 // @aa-sdd PK-988 docs/specs/rust/aetheris/aetheris-client/src/door.spec.md
@@ -88,7 +98,7 @@ struct Account {
     password: String,
 }
 
-/// @aa-sdd PK-1150 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1150 docs/specs/common/formal-plan.spec.md FINESSE:f-107
 /// The [`Door`] type is the SSH client settings store.
 /// It holds the host text, the port, the user name, the password, the remember flag, and the account rows. It also holds the YAML map so keys this type does not edit stay in the file.
 ///
@@ -134,6 +144,12 @@ impl Door {
     /// A value from `memory_only` has no path. That value does not read a file and does not write a file.
     pub fn has_file(&self) -> bool {
         self.path.is_some()
+    }
+
+    /// The `yaml_path` method returns the settings file path.
+    /// A door held only in memory returns none. The connect worker opens this path on its own thread.
+    pub(crate) fn yaml_path(&self) -> Option<PathBuf> {
+        self.path.clone()
     }
 
     /// The `load_home` method loads `ssh-client.yaml` from the home directory.
@@ -321,19 +337,33 @@ impl Door {
         Ok(())
     }
 
-    /// The `product_tab_is_aetheris` method reports the stored product tab.
-    /// It returns true only when the stored word is `aetheris` after trim. A missing key returns false, which is the SSH tab.
-    pub fn product_tab_is_aetheris(&self) -> bool {
-        text_of(self.map.get(PRODUCT_TAB_KEY))
-            .as_deref()
-            .is_some_and(|text| text.trim() == PRODUCT_TAB_AETHERIS)
+    /// The `product_tab` method returns the stored product word.
+    /// The word `aetheris` is returned only when that exact word is stored after trim.
+    /// The word `graph` is returned only when that exact word is stored after trim.
+    /// Every other value returns `ssh`. A missing key returns `ssh`.
+    pub fn product_tab(&self) -> &'static str {
+        match text_of(self.map.get(PRODUCT_TAB_KEY)).as_deref().map(str::trim) {
+            Some(PRODUCT_TAB_AETHERIS) => PRODUCT_TAB_AETHERIS,
+            Some(PRODUCT_TAB_GRAPH) => PRODUCT_TAB_GRAPH,
+            _ => PRODUCT_TAB_SSH,
+        }
     }
 
-    /// The `save_product_tab` method stores `ssh` or `aetheris`.
-    /// True stores `aetheris`. False stores `ssh`. The same stored text does not rewrite the file. Other keys stay. No path returns [`DoorError::Write`].
-    pub fn save_product_tab(&mut self, aetheris: bool) -> Result<(), DoorError> {
-        let text = if aetheris {
+    /// The `product_tab_is_aetheris` method reports the stored product tab.
+    /// It returns true only when [`Self::product_tab`] is `aetheris`.
+    pub fn product_tab_is_aetheris(&self) -> bool {
+        self.product_tab() == PRODUCT_TAB_AETHERIS
+    }
+
+    /// The `save_product_tab` method stores `ssh`, `graph`, or `aetheris`.
+    /// Only the exact word `aetheris` after trim is stored as `aetheris`.
+    /// Only the exact word `graph` after trim is stored as `graph`.
+    /// Every other value is stored as `ssh`. The same stored text does not rewrite the file. Other keys stay. No path returns [`DoorError::Write`].
+    pub fn save_product_tab(&mut self, word: &str) -> Result<(), DoorError> {
+        let text = if word.trim() == PRODUCT_TAB_AETHERIS {
             PRODUCT_TAB_AETHERIS
+        } else if word.trim() == PRODUCT_TAB_GRAPH {
+            PRODUCT_TAB_GRAPH
         } else {
             PRODUCT_TAB_SSH
         };
@@ -347,6 +377,78 @@ impl Door {
             return Err(DoorError::Write);
         }
         put_str(&mut self.map, PRODUCT_TAB_KEY, text);
+        let dumped = dump_map(&self.map).map_err(|_| DoorError::Write)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|_| DoorError::Write)?;
+        }
+        replace_file(&path, dumped.as_bytes()).map_err(|_| DoorError::Write)?;
+        Ok(())
+    }
+
+    /// The saved picture viewport. The keys are `ui.graph.view.x` and `ui.graph.view.y`.
+    /// A missing key is `0`. A value that is not an integer is `0`. A negative value is `0`. Zoom is not read.
+    pub fn graph_view(&self) -> (i32, i32) {
+        (
+            graph_view_px(text_of(self.map.get(GRAPH_VIEW_X_KEY)).as_deref()),
+            graph_view_px(text_of(self.map.get(GRAPH_VIEW_Y_KEY)).as_deref()),
+        )
+    }
+
+    /// Writes the picture viewport. A negative coordinate is stored as `0`.
+    /// The same pair does not rewrite the file. Other keys stay. Zoom is not written.
+    pub fn save_graph_view(&mut self, x: i32, y: i32) -> Result<(), DoorError> {
+        let sx = x.max(0);
+        let sy = y.max(0);
+        if self.graph_view() == (sx, sy)
+            && self.map.get(GRAPH_VIEW_X_KEY).is_some()
+            && self.map.get(GRAPH_VIEW_Y_KEY).is_some()
+        {
+            return Ok(());
+        }
+        let Some(path) = self.path.clone() else {
+            return Err(DoorError::Write);
+        };
+        if !self.writable {
+            return Err(DoorError::Write);
+        }
+        put_str(&mut self.map, GRAPH_VIEW_X_KEY, &sx.to_string());
+        put_str(&mut self.map, GRAPH_VIEW_Y_KEY, &sy.to_string());
+        let dumped = dump_map(&self.map).map_err(|_| DoorError::Write)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|_| DoorError::Write)?;
+        }
+        replace_file(&path, dumped.as_bytes()).map_err(|_| DoorError::Write)?;
+        Ok(())
+    }
+
+    /// The open graph layout. The key is `ui.graph.layout`. A missing or unknown word is `FORCE`.
+    pub fn graph_layout(&self) -> &'static str {
+        let word = text_of(self.map.get(GRAPH_LAYOUT_KEY)).unwrap_or_default();
+        let upper = word.trim().to_ascii_uppercase();
+        match upper.as_str() {
+            "LAYERED" => "LAYERED",
+            "RADIAL" => "RADIAL",
+            _ => "FORCE",
+        }
+    }
+
+    /// Writes the open graph layout. The same word does not rewrite the file. Other keys stay.
+    pub fn save_graph_layout(&mut self, word: &str) -> Result<(), DoorError> {
+        let stored = match word.trim().to_ascii_uppercase().as_str() {
+            "LAYERED" => "LAYERED",
+            "RADIAL" => "RADIAL",
+            _ => "FORCE",
+        };
+        if text_of(self.map.get(GRAPH_LAYOUT_KEY)).as_deref() == Some(stored) {
+            return Ok(());
+        }
+        let Some(path) = self.path.clone() else {
+            return Err(DoorError::Write);
+        };
+        if !self.writable {
+            return Err(DoorError::Write);
+        }
+        put_str(&mut self.map, GRAPH_LAYOUT_KEY, stored);
         let dumped = dump_map(&self.map).map_err(|_| DoorError::Write)?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|_| DoorError::Write)?;
@@ -679,6 +781,83 @@ impl Door {
         self.remember = remember;
     }
 
+    /// Missing `ui.graph.enabled` reads off. Only the word `true` is on.
+    pub fn graph_enabled(&self) -> bool {
+        text_of(self.map.get("ui.graph.enabled"))
+            .is_some_and(|word| word.trim().eq_ignore_ascii_case("true"))
+    }
+
+    /// Stores the flag. Other keys stay. The file is not written until `save`.
+    pub fn set_graph_enabled(&mut self, on: bool) {
+        put_str(&mut self.map, "ui.graph.enabled", if on { "true" } else { "false" });
+    }
+
+    /// The saved graph inspector share. The key is `ui.graph.divider`.
+    /// The number is a per-mille from 0 through 1000. An absent key returns `None`. A negative number returns `None`. A number above 1000 returns 1000.
+    pub fn graph_divider(&self) -> Option<u16> {
+        let text = text_of(self.map.get(GRAPH_DIVIDER_KEY))?;
+        let value: i32 = text.parse().ok()?;
+        if value < 0 {
+            return None;
+        }
+        if value > 1000 {
+            return Some(1000);
+        }
+        Some(value as u16)
+    }
+
+    /// Writes one per-mille for the graph inspector divider.
+    /// A value above 1000 is stored as 1000. The same value does not rewrite the file. Other keys stay.
+    pub fn save_graph_divider(&mut self, per_mille: u16) -> Result<(), DoorError> {
+        let value = u16::min(per_mille, 1000);
+        if self.graph_divider() == Some(value) {
+            return Ok(());
+        }
+        let Some(path) = self.path.clone() else {
+            return Err(DoorError::Write);
+        };
+        if !self.writable {
+            return Err(DoorError::Write);
+        }
+        put_str(&mut self.map, GRAPH_DIVIDER_KEY, &value.to_string());
+        let text = dump_map(&self.map).map_err(|_| DoorError::Write)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|_| DoorError::Write)?;
+        }
+        replace_file(&path, text.as_bytes()).map_err(|_| DoorError::Write)?;
+        Ok(())
+    }
+
+    /// The stored graph model seat. The key is `ui.graph.model`. An absent key returns `None`.
+    pub fn graph_model(&self) -> Option<String> {
+        let text = text_of(self.map.get(GRAPH_MODEL_KEY))?;
+        if text.trim().is_empty() {
+            None
+        } else {
+            Some(text)
+        }
+    }
+
+    /// Writes the graph model seat. The same text does not rewrite the file. Other keys stay.
+    pub fn save_graph_model(&mut self, wire: &str) -> Result<(), DoorError> {
+        if self.graph_model().as_deref() == Some(wire) {
+            return Ok(());
+        }
+        let Some(path) = self.path.clone() else {
+            return Err(DoorError::Write);
+        };
+        if !self.writable {
+            return Err(DoorError::Write);
+        }
+        put_str(&mut self.map, GRAPH_MODEL_KEY, wire);
+        let text = dump_map(&self.map).map_err(|_| DoorError::Write)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|_| DoorError::Write)?;
+        }
+        replace_file(&path, text.as_bytes()).map_err(|_| DoorError::Write)?;
+        Ok(())
+    }
+
     /// The `can_save` method reports whether `save` can write a file.
     /// The result is true only when the value is writable and has a path.
     pub fn can_save(&self) -> bool {
@@ -777,6 +956,7 @@ impl Door {
         seed_absent(&mut self.map, REMEMBER_KEY, "false");
         seed_absent(&mut self.map, MODE_KEY, "vt100");
         seed_absent(&mut self.map, DIVIDER_KEY, "-1");
+        seed_absent(&mut self.map, GRAPH_DIVIDER_KEY, "-1");
         seed_absent(&mut self.map, WRAP_KEY, "80");
         seed_absent(&mut self.map, LINE_CHARS_KEY, "80");
         seed_absent(&mut self.map, VIEW_ROWS_KEY, "4");
@@ -995,6 +1175,14 @@ fn touch_account(map: &mut Mapping, user: &str, password: &str, remember: bool) 
         rows.push(Value::Mapping(row));
     }
     map.insert(Value::String(ACCOUNTS_KEY.to_string()), Value::Sequence(rows));
+}
+
+/// A picture viewport coordinate. A missing or unreadable text is 0. A negative value is 0.
+fn graph_view_px(text: Option<&str>) -> i32 {
+    let Some(text) = text else {
+        return 0;
+    };
+    text.trim().parse::<i32>().unwrap_or(0).max(0)
 }
 
 /// The `parse_view_rows` function reads an open-card row count.
@@ -1320,6 +1508,58 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// A stored graph divider share is read back. The canvas key stays.
+    #[test]
+    fn the_graph_divider_is_read_back() {
+        let dir = scratch("graph-divider");
+        let yaml = dir.join("ssh-client.yaml");
+        let legacy = dir.join("legacy.properties");
+        fs::write(
+            &yaml,
+            "theme.extra: kept\nui.aetheris.inspector.divider: 250\nui.graph.divider: 400\n",
+        )
+        .unwrap();
+        let mut door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_divider(), Some(400));
+        assert_eq!(door.inspector_divider(), Some(250));
+        door.save_graph_divider(180).unwrap();
+        let again = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(again.graph_divider(), Some(180));
+        assert_eq!(again.inspector_divider(), Some(250));
+        let map = yaml_map(&fs::read_to_string(&yaml).unwrap());
+        assert_eq!(map.get("theme.extra").and_then(|v| v.as_str()), Some("kept"));
+        door.save_graph_divider(1800).unwrap();
+        assert_eq!(door.graph_divider(), Some(1000));
+        fs::write(&yaml, "ui.graph.divider: -3\n").unwrap();
+        let missing = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(missing.graph_divider(), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A stored graph model seat is read back. The divider key stays.
+    #[test]
+    fn the_graph_model_is_read_back() {
+        let dir = scratch("graph-model");
+        let yaml = dir.join("ssh-client.yaml");
+        let legacy = dir.join("legacy.properties");
+        fs::write(
+            &yaml,
+            "theme.extra: kept\nui.graph.divider: 400\nui.graph.model: \"e=pool\\nk=1\\n\"\n",
+        )
+        .unwrap();
+        let mut door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_model().as_deref(), Some("e=pool\nk=1\n"));
+        assert_eq!(door.graph_divider(), Some(400));
+        door.save_graph_model("e=grok/grok-4.3\nk=1\n").unwrap();
+        let mut again = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(again.graph_model().as_deref(), Some("e=grok/grok-4.3\nk=1\n"));
+        assert_eq!(again.graph_divider(), Some(400));
+        let map = yaml_map(&fs::read_to_string(&yaml).unwrap());
+        assert_eq!(map.get("theme.extra").and_then(|v| v.as_str()), Some("kept"));
+        again.save_graph_model("e=grok/grok-4.3\nk=1\n").unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     /// The `the_divider_per_mille_stays_with_the_other_keys` test stores the inspector divider.
     /// A stored 250 is read. Saving 720 writes the text `720` and keeps the other keys. Saving the same value does not rewrite the file. A value of 1500 is read back as 1000. A value of -3 is missing. A missing key is missing.
     #[test]
@@ -1334,6 +1574,7 @@ mod tests {
         .unwrap();
         let mut door = Door::open(&yaml, &legacy).unwrap();
         assert_eq!(door.inspector_divider(), Some(250));
+        assert_eq!(door.graph_divider(), None);
         door.save_inspector_divider(720).unwrap();
         let map = yaml_map(&fs::read_to_string(&yaml).unwrap());
         assert_eq!(
@@ -1530,7 +1771,8 @@ mod tests {
         .unwrap();
         let mut door = Door::open(&yaml, &legacy).unwrap();
         assert!(!door.product_tab_is_aetheris());
-        door.save_product_tab(true).unwrap();
+        assert_eq!(door.product_tab(), "ssh");
+        door.save_product_tab("aetheris").unwrap();
         let map = yaml_map(&fs::read_to_string(&yaml).unwrap());
         assert_eq!(map.get("ui.product.tab").and_then(|v| v.as_str()), Some("aetheris"));
         assert_eq!(map.get("theme.extra").and_then(|v| v.as_str()), Some("kept"));
@@ -1546,9 +1788,9 @@ mod tests {
         assert_eq!(door.wrap_columns(), 36);
         let mut door = door;
         let bytes = fs::read(&yaml).unwrap();
-        door.save_product_tab(true).unwrap();
+        door.save_product_tab("aetheris").unwrap();
         assert_eq!(fs::read(&yaml).unwrap(), bytes);
-        door.save_product_tab(false).unwrap();
+        door.save_product_tab("ssh").unwrap();
         let map = yaml_map(&fs::read_to_string(&yaml).unwrap());
         assert_eq!(map.get("ui.product.tab").and_then(|v| v.as_str()), Some("ssh"));
         assert_eq!(map.get("theme.extra").and_then(|v| v.as_str()), Some("kept"));
@@ -1570,8 +1812,87 @@ mod tests {
         assert!(door.product_tab_is_aetheris());
         let mut memory = Door::memory_only();
         assert!(!memory.product_tab_is_aetheris());
-        assert_eq!(memory.save_product_tab(true), Err(DoorError::Write));
+        assert_eq!(memory.save_product_tab("aetheris"), Err(DoorError::Write));
         assert!(!memory.product_tab_is_aetheris());
+        fs::write(&yaml, "ui.product.tab: graph\ntheme.extra: kept\n").unwrap();
+        let mut door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.product_tab(), "graph");
+        assert!(!door.product_tab_is_aetheris());
+        door.save_product_tab("graph").unwrap();
+        let bytes = fs::read(&yaml).unwrap();
+        door.save_product_tab(" graph ").unwrap();
+        assert_eq!(fs::read(&yaml).unwrap(), bytes);
+        door.save_product_tab("Graph").unwrap();
+        let door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.product_tab(), "ssh");
+        assert_eq!(
+            yaml_map(&fs::read_to_string(&yaml).unwrap())
+                .get("theme.extra")
+                .and_then(|v| v.as_str()),
+            Some("kept")
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The picture viewport stays with the other keys. Zoom is not a key this save writes.
+    #[test]
+    fn the_graph_view_stays_with_the_other_keys() {
+        let dir = scratch("graph-view");
+        let yaml = dir.join("ssh-client.yaml");
+        let legacy = dir.join("legacy.properties");
+        fs::write(
+            &yaml,
+            "theme.extra: kept\nui.product.tab: graph\nui.graph.zoom: 150\n",
+        )
+        .unwrap();
+        let mut door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_view(), (0, 0));
+        door.save_graph_view(180, -4).unwrap();
+        let map = yaml_map(&fs::read_to_string(&yaml).unwrap());
+        assert!(map.get("ui.graph.view.x").is_some());
+        assert!(map.get("ui.graph.view.y").is_some());
+        assert_eq!(map.get("ui.product.tab").and_then(|v| v.as_str()), Some("graph"));
+        assert_eq!(map.get("theme.extra").and_then(|v| v.as_str()), Some("kept"));
+        assert!(map.get("ui.graph.zoom").is_some());
+        let door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_view(), (180, 0));
+        assert_eq!(door.product_tab(), "graph");
+        let mut door = door;
+        let bytes = fs::read(&yaml).unwrap();
+        door.save_graph_view(180, 0).unwrap();
+        assert_eq!(fs::read(&yaml).unwrap(), bytes);
+        fs::write(&yaml, "ui.graph.view.x: nope\nui.graph.view.y: -9\n").unwrap();
+        let door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_view(), (0, 0));
+        let mut memory = Door::memory_only();
+        assert_eq!(memory.save_graph_view(3, 4), Err(DoorError::Write));
+        assert_eq!(memory.graph_view(), (0, 0));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The open layout stays with the viewport keys. An unknown word reads as FORCE.
+    #[test]
+    fn the_graph_layout_stays_with_the_view() {
+        let dir = scratch("graph-layout");
+        let yaml = dir.join("ssh-client.yaml");
+        let legacy = dir.join("legacy.properties");
+        fs::write(&yaml, "ui.graph.view.x: 12\nui.graph.view.y: 4\n").unwrap();
+        let mut door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_layout(), "FORCE");
+        door.save_graph_layout("layered").unwrap();
+        let door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_layout(), "LAYERED");
+        assert_eq!(door.graph_view(), (12, 4));
+        let mut door = door;
+        let bytes = fs::read(&yaml).unwrap();
+        door.save_graph_layout("LAYERED").unwrap();
+        assert_eq!(fs::read(&yaml).unwrap(), bytes);
+        fs::write(&yaml, "ui.graph.layout: sideways\n").unwrap();
+        let door = Door::open(&yaml, &legacy).unwrap();
+        assert_eq!(door.graph_layout(), "FORCE");
+        let mut memory = Door::memory_only();
+        assert_eq!(memory.save_graph_layout("RADIAL"), Err(DoorError::Write));
+        assert_eq!(memory.graph_layout(), "FORCE");
         let _ = fs::remove_dir_all(&dir);
     }
 

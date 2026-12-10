@@ -198,8 +198,12 @@ class GraphPickTest {
                 Graphics graphics = image.getGraphics();
                 picture.paint(graphics);
                 graphics.dispose();
-                assertTrue(wearsBlue(image, picture.spotX("warm"), picture.spotY("warm") - picture.height("warm") / 2 - 3));
-                assertTrue(wearsBlue(image, picture.spotX("fire"), picture.spotY("fire") - picture.height("fire") / 2 - 3));
+                assertTrue(wearsBlue(image,
+                        picture.screen(picture.spotX("warm")),
+                        picture.screen(picture.spotY("warm") - picture.height("warm") / 2 - 3)));
+                assertTrue(wearsBlue(image,
+                        picture.screen(picture.spotX("fire")),
+                        picture.screen(picture.spotY("fire") - picture.height("fire") / 2 - 3)));
                 assertEquals(100, picture.zoomPercent());
             }
         });
@@ -217,15 +221,15 @@ class GraphPickTest {
                 seatMeat(pane);
                 GraphPicture picture = pane.picture();
                 picture.setSize(900, 500);
-                release(picture, picture.spotX("warm"), picture.spotY("warm"), false);
-                release(picture, picture.spotX("fire"), picture.spotY("fire"), true);
+                release(picture, picture.screen(picture.spotX("warm")), picture.screen(picture.spotY("warm")), false);
+                release(picture, picture.screen(picture.spotX("fire")), picture.screen(picture.spotY("fire")), true);
                 assertEquals(List.of("warm", "fire"), pane.selectedWords());
-                release(picture, picture.spotX("warm"), picture.spotY("warm"), false);
+                release(picture, picture.screen(picture.spotX("warm")), picture.screen(picture.spotY("warm")), false);
                 assertEquals(List.of("warm"), pane.selectedWords());
                 assertFalse(pane.picked("fire"));
                 pane.showPage(10);
                 assertEquals(10, pane.page());
-                release(picture, picture.spotX("fire"), picture.spotY("fire"), true);
+                release(picture, picture.screen(picture.spotX("fire")), picture.screen(picture.spotY("fire")), true);
                 assertEquals(10, pane.page());
                 assertTrue(pane.picked("warm"));
                 assertTrue(pane.picked("fire"));

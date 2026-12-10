@@ -37,18 +37,41 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
     private final List<String[]> rounds = new ArrayList<String[]>();
     private String held = "";
     private String pending = "";
+    private String sent = "";
     private boolean warm;
+    private boolean flying;
+    /** Deep is the grammar until a walk selects Fast. A later door of this session keeps that choice. */
+    private boolean grammarSet = true;
+    private boolean fastGrammar;
 
     /**
      * The method opens a new session.
      * The next ask sends the preamble.
+     * The window this session holds is cleared.
      */
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    void begin() {
+    synchronized void begin() {
         held = "";
         pending = "";
+        sent = "";
         warm = false;
+        flying = false;
         rounds.clear();
+    }
+
+    /**
+     * The method keeps the grammar this session already chose.
+     * The first Fast after Deep opens a new session. Deep after Fast does the same.
+     * The same grammar leaves the hold. A new door does not clear it.
+     *
+     * @param fast The flag is true when this walk sends the fast preamble.
+     */
+    synchronized void useGrammar(boolean fast) {
+        if (grammarSet && fastGrammar != fast) {
+            begin();
+        }
+        fastGrammar = fast;
+        grammarSet = true;
     }
 
     /**
@@ -61,13 +84,18 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
      * @return The return value is the session text.
      */
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    String compose(String preamble, String ask) {
+    synchronized String compose(String preamble, String ask) {
         String grammar = preamble == null ? "" : preamble;
         pending = ask == null ? "" : ask;
+        String body;
         if (!warm) {
-            return grammar + "\n" + pending;
+            body = grammar + "\n" + pending;
+        } else {
+            body = held + pending;
         }
-        return held + pending;
+        sent = body;
+        flying = true;
+        return body;
     }
 
     /**
@@ -83,7 +111,7 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
      */
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
-    void land(String sent, String reply) {
+    synchronized void land(String sent, String reply) {
         String body = sent == null ? "" : sent;
         String answer = reply == null ? "" : reply;
         String block = "";
@@ -99,6 +127,24 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
         held = prefix + kept + block;
         rounds.add(new String[] {kept, answer});
         warm = true;
+        flying = false;
+        this.sent = "";
+    }
+
+    /**
+     * The method returns the DSL window this session is holding.
+     * An ask in flight returns the text that ask sent.
+     * A quiet session returns the text the last ask left.
+     * A new session returns an empty string.
+     * The shell chat and the canvas chat are not this window.
+     *
+     * @return The return value is that window. It may be empty.
+     */
+    synchronized String context() {
+        if (flying) {
+            return sent == null ? "" : sent;
+        }
+        return held == null ? "" : held;
     }
 
     /**
@@ -157,7 +203,7 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
      * @return The return value is a copy of those pairs.
      */
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    List<String[]> rounds() {
+    synchronized List<String[]> rounds() {
         return new ArrayList<String[]>(rounds);
     }
 }

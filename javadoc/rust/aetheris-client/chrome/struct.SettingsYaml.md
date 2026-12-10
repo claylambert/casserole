@@ -25,6 +25,8 @@ A version other than 1 stays unread and is not overwritten. Not a vault column.
 | bool | [`painted_borders`](#member-painted_borders) |  |
 | bool | [`debug_mood`](#member-debug_mood) | File, Settings. On paints the invitation in the inspector. Starts off. |
 | bool | [`tooltips`](#member-tooltips) | Hover tips. A missing key stays on. |
+| i32 | [`scroll_width`](#member-scroll_width) | Scrollbar thickness. A missing key stays at [`SCROLL_WIDTH`]. |
+| bool | [`scroll_set`](#member-scroll_set) | True when `scrollbar_width` was stored. A missing key stays false and the render omits the key. |
 | String | [`extras`](#member-extras) | Other top-level blocks, kept in the order they were read. |
 
 ## Method Summary
@@ -72,6 +74,26 @@ tooltips: bool
 
 Hover tips. A missing key stays on.
 
+### scroll_width
+
+<a id="member-scroll_width"></a>
+
+```rust
+scroll_width: i32
+```
+
+Scrollbar thickness. A missing key stays at [`SCROLL_WIDTH`](../chrome.md#constant-scroll_width).
+
+### scroll_set
+
+<a id="member-scroll_set"></a>
+
+```rust
+scroll_set: bool
+```
+
+True when `scrollbar_width` was stored. A missing key stays false and the render omits the key.
+
 ### extras
 
 <a id="member-extras"></a>
@@ -96,6 +118,7 @@ The function `fresh` builds a [`SettingsYaml`](struct.SettingsYaml.md) for a fil
 The blocked flag is false.
 Painted borders start off. The debug mood starts off.
 Tooltips start on.
+The scrollbar width starts at [`SCROLL_WIDTH`](../chrome.md#constant-scroll_width) and is not marked set.
 The extra text is empty.
 
 ### blocked
@@ -110,6 +133,7 @@ The function `blocked` builds a [`SettingsYaml`](struct.SettingsYaml.md) that mu
 The blocked flag is true.
 Painted borders start off. The debug mood starts off.
 Tooltips start on.
+The scrollbar width starts at [`SCROLL_WIDTH`](../chrome.md#constant-scroll_width) and is not marked set.
 The extra text is empty.
 
 ---

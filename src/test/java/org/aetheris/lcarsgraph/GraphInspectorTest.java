@@ -21,6 +21,8 @@ import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+
+import javax.swing.JComponent;
 import java.util.List;
 
 import javax.swing.JFrame;
@@ -122,8 +124,8 @@ class GraphInspectorTest {
                 Graphics graphics = image.getGraphics();
                 picture.paint(graphics);
                 graphics.dispose();
-                int cx = picture.spotX("home");
-                int top = picture.spotY("home") - picture.height("home") / 2 - 3;
+                int cx = picture.screen(picture.spotX("home"));
+                int top = picture.screen(picture.spotY("home") - picture.height("home") / 2 - 3);
                 assertTrue(wearsBlue(image, cx, top), Integer.toHexString(image.getRGB(cx, top)));
             }
         });
@@ -187,6 +189,39 @@ class GraphInspectorTest {
         }
     }
 
+    /**
+     * The pending strip wears the intent-label ground.
+     * The top of the fill is the label top. The bottom of the fill is the label bottom.
+     * A one-pixel rule sits above that strip.
+     */
+    @Test
+    void thePendingStripWearsTheIntentLabelGround() throws Exception {
+        final GraphPane pane = new GraphPane(new GraphModel("pending-ground"));
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.pendingUpdates(2);
+                JComponent row = pane.pendingRow();
+                row.setSize(180, 28);
+                BufferedImage image = new BufferedImage(180, 28, BufferedImage.TYPE_INT_RGB);
+                Graphics graphics = image.getGraphics();
+                row.paint(graphics);
+                graphics.dispose();
+                int top = image.getRGB(90, 0) & 0xFFFFFF;
+                int bottom = image.getRGB(90, 27) & 0xFFFFFF;
+                assertTrue(near(top, 0x994444), Integer.toHexString(top));
+                assertTrue(near(bottom, 0x662E2E), Integer.toHexString(bottom));
+            }
+        });
+    }
+
+    private static boolean near(int rgb, int want) {
+        int red = ((rgb >> 16) & 0xFF) - ((want >> 16) & 0xFF);
+        int green = ((rgb >> 8) & 0xFF) - ((want >> 8) & 0xFF);
+        int blue = (rgb & 0xFF) - (want & 0xFF);
+        return Math.abs(red) <= 12 && Math.abs(green) <= 12 && Math.abs(blue) <= 12;
+    }
+
     private static void assertSameParentFoot(GraphPane pane) {
         java.awt.Component row = pane.pendingRow();
         java.awt.Component parent = row.getParent();
@@ -229,6 +264,43 @@ class GraphInspectorTest {
         });
     }
 
+    /**
+     * A mood intent name paints sapphire.
+     * A derived intent name stays the ice ink.
+     * A disabled mood name stays grey.
+     * The selected row still wears the electric blue stroke.
+     */
+    @Test
+    void aMoodIntentNameIsSapphire() throws Exception {
+        GraphModel model = new GraphModel("inspector-mood");
+        model.addIntent("house");
+        model.seatMood(List.of("calm"), true, "calm");
+        model.addIntent("spent");
+        model.seatMood(List.of("calm", "quiet"), true, "calm quiet");
+        model.seatDisabled("quiet", true);
+        final GraphPane pane = new GraphPane(model);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.select("calm");
+                GraphInspector inspector = pane.inspector();
+                inspector.seatType(20);
+                inspector.setSize(240, 160);
+                BufferedImage image = new BufferedImage(240, 160, BufferedImage.TYPE_INT_RGB);
+                Graphics graphics = image.getGraphics();
+                inspector.paint(graphics);
+                graphics.dispose();
+                assertEquals(List.of("house", "calm", "spent", "quiet"), inspector.names());
+                assertTrue(brightInk(image, 8, 90, 10, 22), "house");
+                assertTrue(sapphireInk(image, 8, 90, 36, 48), "calm");
+                assertFalse(brightInk(image, 8, 90, 36, 48));
+                assertTrue(brightInk(image, 8, 90, 62, 74), "spent");
+                assertTrue(greyInk(image, 8, 90, 88, 100), "quiet");
+                assertTrue(wearsBlue(image, 120, 30), Integer.toHexString(image.getRGB(120, 30)));
+            }
+        });
+    }
+
     private static boolean brightInk(BufferedImage image, int x0, int x1, int y0, int y1) {
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
@@ -236,6 +308,21 @@ class GraphInspectorTest {
                 int red = (rgb >> 16) & 0xFF;
                 int blue = rgb & 0xFF;
                 if (red > 180 && blue > 200) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean sapphireInk(BufferedImage image, int x0, int x1, int y0, int y1) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int rgb = image.getRGB(x, y) & 0xFFFFFF;
+                int red = (rgb >> 16) & 0xFF;
+                int green = (rgb >> 8) & 0xFF;
+                int blue = rgb & 0xFF;
+                if (red < 140 && green > 90 && green < 180 && blue > 200 && blue > green) {
                     return true;
                 }
             }
@@ -312,9 +399,8 @@ class GraphInspectorTest {
     private static void assertCentered(GraphPane pane, String id) {
         JViewport port = (JViewport) pane.picture().getParent();
         assertTrue(port.getWidth() > 1 && port.getHeight() > 1);
-        int zoom = pane.picture().zoomPercent();
-        int zx = pane.picture().spotX(id) * zoom / 100;
-        int zy = pane.picture().spotY(id) * zoom / 100;
+        int zx = pane.picture().screen(pane.picture().spotX(id));
+        int zy = pane.picture().screen(pane.picture().spotY(id));
         assertEquals(port.getWidth() / 2, zx - port.getViewPosition().x);
         assertEquals(port.getHeight() / 2, zy - port.getViewPosition().y);
     }

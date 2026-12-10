@@ -44,6 +44,18 @@ public interface GraphDoor {
     }
 
     /**
+     * The method returns the DSL window this door is holding.
+     * A door that keeps no session returns an empty string.
+     * An ask in flight returns the text that ask sent.
+     * A quiet door returns the text the last ask left.
+     *
+     * @return The return value is that window. It may be empty.
+     */
+    default String context() {
+        return "";
+    }
+
+    /**
      * The method cuts the ask already in flight.
      * A door that keeps no call returns.
      * The desk does not wait for the cut.

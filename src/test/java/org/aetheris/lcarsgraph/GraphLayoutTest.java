@@ -19,7 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.EventQueue;
 import java.awt.FontMetrics;
+import java.awt.Point;
 import java.awt.event.MouseEvent;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import javax.swing.JFrame;
@@ -226,8 +228,8 @@ class GraphLayoutTest {
                 GraphPicture picture = pane.picture();
                 JScrollPane scroll = pane.canvasScroll();
                 JViewport port = scroll.getViewport();
-                int spotX = picture.spotX("house");
-                int spotY = picture.spotY("house");
+                int spotX = picture.screen(picture.spotX("house"));
+                int spotY = picture.screen(picture.spotY("house"));
                 int pointerX = spotX - port.getViewPosition().x;
                 int pointerY = spotY - port.getViewPosition().y;
                 long when = System.currentTimeMillis();
@@ -289,6 +291,37 @@ class GraphLayoutTest {
         assertTrue(after[0] >= after[4] && after[1] >= after[5],
                 "canvas misses the fresh paint " + after[0] + "x" + after[1]
                         + " paint " + after[4] + "x" + after[5]);
+    }
+
+    @Test
+    void aDragUpOffTheFrameKeepsTheNodeInView() {
+        GraphPane pane = new GraphPane(fixture());
+        pane.showPage(12);
+        dragUp(pane, false);
+    }
+
+    @Test
+    void aDragUpDuringAWalkKeepsTheNodeInView() throws Exception {
+        GraphPane pane = GraphDesk.pane("drag-up-walk", "conversation");
+        GraphModel model = pane.model();
+        model.addIntent("house");
+        model.addIntent("bird");
+        model.addIntent("lane");
+        model.relate("supports", "house", "bird");
+        model.relate("supports", "bird", "house");
+        model.takeWords("house", "home");
+        pane.showPage(12);
+        markPassing("drag-up-walk", true);
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    dragUp(pane, true);
+                }
+            });
+        } finally {
+            markPassing("drag-up-walk", false);
+        }
     }
 
     @Test
@@ -499,6 +532,69 @@ class GraphLayoutTest {
         return new MouseEvent(picture, id, when, 0, x, y, 1, false, MouseEvent.BUTTON1);
     }
 
+    /**
+     * The method drags house up past the frame.
+     * Each step is one pointer move. The node stays inside the viewport after every step and after the drop.
+     *
+     * @param pane The pane is the graph under test.
+     * @param walking True when a walk is painting and the event thread must still resize the scroll.
+     */
+    private static void dragUp(GraphPane pane, boolean walking) {
+        GraphPicture picture = pane.picture();
+        picture.getPreferredSize();
+        JScrollPane scroll = pane.canvasScroll();
+        scroll.setSize(320, 240);
+        scroll.doLayout();
+        JViewport port = scroll.getViewport();
+        assertTrue(port.getHeight() > 40, "port " + port.getHeight());
+        int screenX = picture.screen(picture.spotX("house"));
+        int screenY = picture.screen(picture.spotY("house"));
+        port.setViewPosition(new Point(Math.max(0, screenX - 80), Math.max(0, screenY - 40)));
+        int highBefore = picture.getPreferredSize().height;
+        int pointerX = screenX - port.getViewPosition().x;
+        int pointerY = screenY - port.getViewPosition().y;
+        long when = System.currentTimeMillis();
+        picture.dispatchEvent(pointerEvent(picture, MouseEvent.MOUSE_PRESSED, when,
+                pointerX + port.getViewPosition().x, pointerY + port.getViewPosition().y));
+        for (int i = 0; i < 24; i++) {
+            pointerY = pointerY - 28;
+            picture.dispatchEvent(pointerEvent(picture, MouseEvent.MOUSE_DRAGGED, when,
+                    pointerX + port.getViewPosition().x, pointerY + port.getViewPosition().y));
+            int screen = picture.screen(picture.spotY("house")) - port.getViewPosition().y;
+            assertTrue(screen >= 0 && screen < port.getHeight(),
+                    "step " + i + " walking " + walking + " screen " + screen
+                            + " view " + port.getViewPosition().y
+                            + " spot " + picture.spotY("house")
+                            + " high " + picture.getPreferredSize().height
+                            + " port " + port.getHeight());
+        }
+        picture.dispatchEvent(pointerEvent(picture, MouseEvent.MOUSE_RELEASED, when,
+                pointerX + port.getViewPosition().x, pointerY + port.getViewPosition().y));
+        int screen = picture.screen(picture.spotY("house")) - port.getViewPosition().y;
+        assertTrue(screen >= 0 && screen < port.getHeight(),
+                "drop screen " + screen + " view " + port.getViewPosition().y
+                        + " high " + picture.getPreferredSize().height);
+        assertTrue(picture.getPreferredSize().height >= highBefore,
+                "virtual height shrank " + highBefore + " -> " + picture.getPreferredSize().height);
+        int top = picture.screen(picture.spotY("house"));
+        assertTrue(top >= 0 && top < picture.getPreferredSize().height,
+                "node left the virtual space top " + top + " high " + picture.getPreferredSize().height);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void markPassing(String username, boolean on) throws Exception {
+        Field field = GraphDesk.class.getDeclaredField("PASSING");
+        field.setAccessible(true);
+        Map<String, Boolean> passing = (Map<String, Boolean>) field.get(null);
+        synchronized (passing) {
+            if (on) {
+                passing.put(username, Boolean.TRUE);
+            } else {
+                passing.remove(username);
+            }
+        }
+    }
+
     private static int[] paintedReach(GraphPane pane) {
         GraphPicture picture = pane.picture();
         picture.getPreferredSize();
@@ -527,7 +623,7 @@ class GraphLayoutTest {
                 }
             }
         }
-        return new int[] {right * zoom / 100, bottom * zoom / 100};
+        return new int[] {right * zoom / GraphPicture.ZOOM_BASIS, bottom * zoom / GraphPicture.ZOOM_BASIS};
     }
 
     private static int[] nodeEdge(GraphPicture picture, FontMetrics metrics, String id, boolean intent) {

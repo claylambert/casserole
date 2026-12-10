@@ -99,7 +99,7 @@ const SELECT_CELLS_V2: &str = "SELECT id, canvas_id, turn_index, parent_cell_id,
 const SEARCH_CELLS: &str = "SELECT id FROM cell WHERE canvas_id=?1 AND (user_clob LIKE ?2 \
      ESCAPE '\\' OR assistant_clob LIKE ?3 ESCAPE '\\')";
 
-/// @aa-sdd PK-1181 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md
+/// @aa-sdd PK-1181 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222
 /// The [`CellRow`] struct is one canvas cell.
 /// An ephemeral cell stores the row and writes both text payloads as null. `state` is the context word. `readable` is true when that word is a known token. `user_text` and `assistant_text` are empty when the row is ephemeral.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +123,7 @@ pub(crate) struct CellRow {
     pub created_ms: i64,
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`CanvasRow`] struct is one canvas and the cells that belong to it.
 /// `cell_order` is the comma-separated id list, split and trimmed. `cells` is filled after the canvas row is read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -135,7 +136,7 @@ pub(crate) struct CanvasRow {
     pub cells: Vec<CellRow>,
 }
 
-/// @aa-sdd PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md
+/// @aa-sdd PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222
 /// The [`Vault`] struct is the open file for one sanitized SSH user.
 /// The connection stays until this value drops. `_db` is held so the file stays open until that drop.
 pub(crate) struct Vault { // @aa-sdd PK-1164 docs/specs/java/org/aetheris/swing/swing.spec.md
@@ -536,6 +537,19 @@ impl Vault {
             }
             self.exec(MERGE_SCHEMA_VERSION, turso::params![2i64]).await?;
         }
+        let version = self.schema_version().await?;
+        if version >= 2 {
+            for sql in crate::graph::store::ddl() {
+                self.exec(sql, ()).await?;
+            }
+            if version < crate::graph::store::SCHEMA_STAMP {
+                self.exec(
+                    MERGE_SCHEMA_VERSION,
+                    turso::params![crate::graph::store::SCHEMA_STAMP],
+                )
+                .await?;
+            }
+        }
         Ok(())
     }
 
@@ -608,6 +622,286 @@ impl Vault {
         Ok(())
     }
 
+    /// Write the graph for one canvas. Children are deleted before the nodes.
+    /// The statements are one transaction. A failure rolls that transaction back.
+    pub(crate) async fn save_graph(
+        &self,
+        canvas_id: &str,
+        model: &crate::graph::model::GraphModel,
+        layout: &str,
+        seats: &[(String, i32, i32)],
+    ) -> Result<(), String> {
+        self.exec("BEGIN IMMEDIATE", ()).await?;
+        match self.insert_graph(canvas_id, model, layout, seats).await {
+            Ok(()) => match self.exec("COMMIT", ()).await {
+                Ok(_) => Ok(()),
+                Err(err) => {
+                    let _ = self.exec("ROLLBACK", ()).await;
+                    Err(err)
+                }
+            },
+            Err(err) => {
+                let _ = self.exec("ROLLBACK", ()).await;
+                Err(err)
+            }
+        }
+    }
+
+    /// Insert one canvas graph. The caller owns the transaction.
+    /// Seats for the layout being written come from `seats`. The other layouts stay.
+    async fn insert_graph(
+        &self,
+        canvas_id: &str,
+        model: &crate::graph::model::GraphModel,
+        layout: &str,
+        seats: &[(String, i32, i32)],
+    ) -> Result<(), String> {
+        let prior = self.layout_seats(canvas_id).await?;
+        self.clear_graph(canvas_id).await?;
+        for name in model.intent_ids() {
+            self.exec(
+                "INSERT INTO graph_node (canvas_id, name, mark, quiet, excluded, color) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                turso::params![
+                    canvas_id.to_string(),
+                    name.clone(),
+                    model.mark(&name).to_string(),
+                    flag(model.quiet(&name)),
+                    flag(model.excluded(&name)),
+                    empty_to_null(model.color(&name).unwrap_or("")),
+                ],
+            )
+            .await?;
+            if model.pinned(&name) {
+                self.insert_act(canvas_id, "pin", &name).await?;
+            }
+            if model.rejected(&name) {
+                self.insert_act(canvas_id, "reject", &name).await?;
+            }
+            if model.disabled(&name) {
+                self.insert_act(canvas_id, "disabled", &name).await?;
+            }
+        }
+        for (id, intent, surfaces) in model.referent_rows() {
+            self.exec(
+                "INSERT INTO graph_referent (canvas_id, referent_id, node_name) VALUES (?1, ?2, ?3)",
+                turso::params![canvas_id.to_string(), id.clone(), intent],
+            )
+            .await?;
+            for word in surfaces {
+                self.exec(
+                    "INSERT INTO graph_word (canvas_id, referent_id, word) VALUES (?1, ?2, ?3)",
+                    turso::params![canvas_id.to_string(), id.clone(), word],
+                )
+                .await?;
+            }
+        }
+        let mut seen_relation = Vec::new();
+        for (from, relation, to) in model.held_edges() {
+            if !model.has_intent(&from) || !model.has_intent(&to) {
+                continue;
+            }
+            let key = format!("{from}\n{relation}");
+            if !seen_relation.iter().any(|held| held == &key) {
+                self.exec(
+                    "INSERT INTO graph_relation (canvas_id, from_name, relation, set_ink) VALUES (?1, ?2, ?3, ?4)",
+                    turso::params![canvas_id.to_string(), from.clone(), relation.clone(), None::<String>],
+                )
+                .await?;
+                seen_relation.push(key);
+            }
+            self.exec(
+                "INSERT INTO graph_relation_end (canvas_id, from_name, relation, to_name) VALUES (?1, ?2, ?3, ?4)",
+                turso::params![canvas_id.to_string(), from, relation, to],
+            )
+            .await?;
+        }
+        for (intent, card, word) in model.evidence_rows() {
+            self.exec(
+                "INSERT INTO graph_evidence (canvas_id, node_name, cell_id, word) VALUES (?1, ?2, ?3, ?4)",
+                turso::params![canvas_id.to_string(), intent, card, word],
+            )
+            .await?;
+        }
+        for (intent, card) in model.carry_rows() {
+            self.exec(
+                "INSERT INTO graph_cell_feed (cell_id, node_name, canvas_id) VALUES (?1, ?2, ?3)",
+                turso::params![card, intent, canvas_id.to_string()],
+            )
+            .await?;
+        }
+        for (name, x, y) in seats {
+            if name.is_empty() {
+                continue;
+            }
+            self.exec(
+                "INSERT INTO graph_seat (canvas_id, layout, node_name, x, y) VALUES (?1, ?2, ?3, ?4, ?5)",
+                turso::params![canvas_id.to_string(), layout.to_string(), name.clone(), *x as i64, *y as i64],
+            )
+            .await?;
+        }
+        for (layout_name, name, x, y) in prior {
+            if layout_name.eq_ignore_ascii_case(layout) || !seat_still_shown(model, &name) {
+                continue;
+            }
+            self.exec(
+                "INSERT INTO graph_seat (canvas_id, layout, node_name, x, y) VALUES (?1, ?2, ?3, ?4, ?5)",
+                turso::params![canvas_id.to_string(), layout_name, name, x as i64, y as i64],
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    /// Read the graph for one canvas. An empty canvas returns an empty model.
+    pub(crate) async fn load_graph(
+        &self,
+        canvas_id: &str,
+    ) -> Result<(crate::graph::model::GraphModel, Vec<(String, String, i32, i32)>), String> {
+        let mut model = crate::graph::model::GraphModel::new("vault");
+        let nodes = self.graph_rows(
+            "SELECT name, mark, CAST(quiet AS TEXT), CAST(excluded AS TEXT), color FROM graph_node WHERE canvas_id=?1 ORDER BY name",
+            canvas_id,
+            5,
+        ).await?;
+        for row in &nodes {
+            let name = &row[0];
+            model.add_intent(name);
+            if row[1] == "inferred" || row[1] == "stated" {
+                model.set_mark(name, &row[1]);
+            }
+            let _ = model.set_quiet(name, row[2] == "1" || row[2].eq_ignore_ascii_case("true"));
+            if row[3] == "1" || row[3].eq_ignore_ascii_case("true") {
+                let _ = model.set_excluded(name, true);
+            }
+            if !row[4].is_empty() {
+                let _ = model.set_color(name, Some(row[4].clone()));
+            }
+        }
+        let words = self.graph_rows(
+            "SELECT referent_id, word FROM graph_word WHERE canvas_id=?1 ORDER BY referent_id, word",
+            canvas_id,
+            2,
+        ).await?;
+        let referents = self.graph_rows(
+            "SELECT referent_id, node_name FROM graph_referent WHERE canvas_id=?1 ORDER BY referent_id",
+            canvas_id,
+            2,
+        ).await?;
+        for referent in &referents {
+            let surfaces: Vec<&str> = words
+                .iter()
+                .filter(|row| row[0] == referent[0])
+                .map(|row| row[1].as_str())
+                .collect();
+            model.referent(&referent[0], &referent[1], &surfaces);
+        }
+        let ends = self.graph_rows(
+            "SELECT from_name, relation, to_name FROM graph_relation_end WHERE canvas_id=?1 ORDER BY to_name",
+            canvas_id,
+            3,
+        ).await?;
+        for end in &ends {
+            model.seat_edge(&end[0], &end[1], &end[2]);
+        }
+        let evidence = self.graph_rows(
+            "SELECT node_name, cell_id, word FROM graph_evidence WHERE canvas_id=?1",
+            canvas_id,
+            3,
+        ).await?;
+        for row in &evidence {
+            model.evidence(&row[0], &row[1], &row[2]);
+        }
+        let feeds = self.graph_rows(
+            "SELECT node_name, cell_id FROM graph_cell_feed WHERE canvas_id=?1",
+            canvas_id,
+            2,
+        ).await?;
+        for row in &feeds {
+            model.carry(&row[0], &row[1]);
+        }
+        let acts = self.graph_rows(
+            "SELECT act, node_name FROM graph_act WHERE canvas_id=?1",
+            canvas_id,
+            2,
+        ).await?;
+        for row in &acts {
+            if row[0] == "pin" {
+                let _ = model.set_pinned(&row[1], true);
+            } else if row[0] == "reject" {
+                let _ = model.set_rejected(&row[1], true);
+            } else if row[0] == "disabled" {
+                let _ = model.set_disabled(&row[1], true);
+            }
+        }
+        let seat_rows = self.layout_seats(canvas_id).await?;
+        Ok((model, seat_rows))
+    }
+
+    /// Delete one canvas graph. The cell rows stay.
+    pub(crate) async fn clear_graph(&self, canvas_id: &str) -> Result<(), String> {
+        for sql in [
+            "DELETE FROM graph_word WHERE canvas_id=?1",
+            "DELETE FROM graph_referent WHERE canvas_id=?1",
+            "DELETE FROM graph_relation_end WHERE canvas_id=?1",
+            "DELETE FROM graph_relation WHERE canvas_id=?1",
+            "DELETE FROM graph_evidence WHERE canvas_id=?1",
+            "DELETE FROM graph_act WHERE canvas_id=?1",
+            "DELETE FROM graph_cell_feed WHERE canvas_id=?1",
+            "DELETE FROM graph_seat WHERE canvas_id=?1",
+            "DELETE FROM graph_node WHERE canvas_id=?1",
+        ] {
+            self.exec(sql, turso::params![canvas_id.to_string()]).await?;
+        }
+        Ok(())
+    }
+
+    async fn insert_act(&self, canvas_id: &str, act: &str, name: &str) -> Result<(), String> {
+        self.exec(
+            "INSERT INTO graph_act (canvas_id, act, node_name, word, other_word) VALUES (?1, ?2, ?3, '', '')",
+            turso::params![canvas_id.to_string(), act.to_string(), name.to_string()],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn graph_rows(&self, sql: &str, canvas_id: &str, width: usize) -> Result<Vec<Vec<String>>, String> {
+        let mut rows = self
+            .conn
+            .query(sql, turso::params![canvas_id.to_string()])
+            .await
+            .map_err(|err| err.to_string())?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().await.map_err(|err| err.to_string())? {
+            let mut cells = Vec::with_capacity(width);
+            for index in 0..width {
+                cells.push(text_col(&row, index).unwrap_or_default());
+            }
+            out.push(cells);
+        }
+        Ok(out)
+    }
+
+    async fn layout_seats(&self, canvas_id: &str) -> Result<Vec<(String, String, i32, i32)>, String> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT layout, node_name, x, y FROM graph_seat WHERE canvas_id=?1",
+                turso::params![canvas_id.to_string()],
+            )
+            .await
+            .map_err(|err| err.to_string())?;
+        let mut seats = Vec::new();
+        while let Some(row) = rows.next().await.map_err(|err| err.to_string())? {
+            seats.push((
+                text_col(&row, 0).unwrap_or_default(),
+                text_col(&row, 1).unwrap_or_default(),
+                i64_col(&row, 2).unwrap_or(0) as i32,
+                i64_col(&row, 3).unwrap_or(0) as i32,
+            ));
+        }
+        Ok(seats)
+    }
+
     /// The `exec` method runs one statement.
     /// The returned number is the count from the driver. A driver error becomes the error string.
     async fn exec(&self, sql: &str, params: impl turso::params::IntoParams) -> Result<u64, String> {
@@ -616,6 +910,21 @@ impl Vault {
             .await
             .map_err(|err| err.to_string())
     }
+}
+
+/// A stored seat stays when the node is still painted. An intent and a meat word both count.
+fn seat_still_shown(model: &crate::graph::model::GraphModel, name: &str) -> bool {
+    if name.is_empty() {
+        return false;
+    }
+    if model.has_intent(name) {
+        return true;
+    }
+    model.intent_ids().iter().any(|id| {
+        model
+            .intent(id)
+            .is_some_and(|node| node.words.iter().any(|meat| meat.word == name))
+    })
 }
 
 /// The `cell_from_row` function builds a [`CellRow`] from one query row.
@@ -797,6 +1106,7 @@ fn mint_id() -> String {
 mod tests {
     use super::*;
 
+    /// @aa-sdd L37 rust-aetheris-client.draft.001.md
     /// The `DirGuard` struct deletes a temporary directory when it drops.
     /// The path is the directory, not the database file.
     struct DirGuard(PathBuf);
@@ -883,7 +1193,111 @@ mod tests {
         assert!(path.is_file());
         assert!(!guard.0.join("vault.mv.db").exists());
         assert!(!guard.0.join("vault").exists());
-        assert_eq!(again.schema_version().await.unwrap(), 2);
+        assert_eq!(again.schema_version().await.unwrap(), 4);
+    }
+
+    /// A graph written for one canvas comes back with its quiet mark.
+    /// A second save that cannot commit leaves that graph in the file.
+    #[tokio::test]
+    async fn a_failed_graph_save_keeps_the_last_rows() {
+        let (_guard, path) = scratch("rollback");
+        let vault = Vault::open(&path, "hannibal").await.unwrap();
+        let canvases = vault.load_or_create().await.unwrap();
+        let canvas = canvases[0].id.clone();
+        let mut model = crate::graph::model::GraphModel::new("vault");
+        model.add_intent("house");
+        assert!(model.set_quiet("house", true));
+        model.add_intent("bird");
+        assert!(model.set_excluded("bird", true));
+        assert!(model.add_edge("house", "supports", "bird"));
+        model.referent("ref-lane", "house", &["lane"]);
+        vault
+            .save_graph(
+                &canvas,
+                &model,
+                "FORCE",
+                &[
+                    ("house".to_string(), 10, 20),
+                    ("bird".to_string(), 30, 40),
+                    ("lane".to_string(), 50, 60),
+                ],
+            )
+            .await
+            .unwrap();
+        let mut bad = crate::graph::model::GraphModel::new("vault");
+        bad.add_intent("lane");
+        let err = vault
+            .save_graph(
+                &canvas,
+                &bad,
+                "FORCE",
+                &[("lane".to_string(), 1, 1), ("lane".to_string(), 2, 2)],
+            )
+            .await;
+        assert!(err.is_err());
+        drop(vault);
+
+        let again = Vault::open(&path, "hannibal").await.unwrap();
+        let (loaded, seats) = again.load_graph(&canvas).await.unwrap();
+        assert!(loaded.has_intent("house"));
+        assert!(loaded.has_intent("bird"));
+        assert!(!loaded.has_intent("lane") || loaded.tether("lane") == Some("house"));
+        assert!(loaded.quiet("house"));
+        assert!(loaded.excluded("bird"));
+        assert!(loaded.targets("house", "supports").iter().any(|name| name == "bird"));
+        assert_eq!(loaded.tether("lane"), Some("house"));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "house" && *x == 10 && *y == 20
+        }));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "bird" && *x == 30 && *y == 40
+        }));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "lane" && *x == 50 && *y == 60
+        }));
+    }
+
+    /// A later save of one layout leaves the other layout's seats.
+    #[tokio::test]
+    async fn a_second_layout_keeps_its_seats() {
+        let (_guard, path) = scratch("layouts");
+        let vault = Vault::open(&path, "hannibal").await.unwrap();
+        let canvases = vault.load_or_create().await.unwrap();
+        let canvas = canvases[0].id.clone();
+        let mut model = crate::graph::model::GraphModel::new("vault");
+        model.add_intent("house");
+        model.add_intent("bird");
+        vault
+            .save_graph(&canvas, &model, "FORCE", &[("house".to_string(), 10, 20), ("bird".to_string(), 30, 40)])
+            .await
+            .unwrap();
+        vault
+            .save_graph(
+                &canvas,
+                &model,
+                "LAYERED",
+                &[("house".to_string(), 70, 80), ("bird".to_string(), 90, 100)],
+            )
+            .await
+            .unwrap();
+        let (_loaded, seats) = vault.load_graph(&canvas).await.unwrap();
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "house" && *x == 10 && *y == 20
+        }));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "LAYERED" && name == "house" && *x == 70 && *y == 80
+        }));
+        vault
+            .save_graph(&canvas, &model, "FORCE", &[("house".to_string(), 11, 21), ("bird".to_string(), 30, 40)])
+            .await
+            .unwrap();
+        let (_loaded, seats) = vault.load_graph(&canvas).await.unwrap();
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "house" && *x == 11 && *y == 21
+        }));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "LAYERED" && name == "bird" && *x == 90 && *y == 100
+        }));
     }
 
     /// The `burner_stores_metadata_and_empty_payloads` test saves an ephemeral cell.
@@ -1004,7 +1418,7 @@ mod tests {
         drop(db);
 
         let vault = Vault::open(&path, "hannibal").await.unwrap();
-        assert_eq!(vault.schema_version().await.unwrap(), 2);
+        assert_eq!(vault.schema_version().await.unwrap(), 4);
         let canvases = vault.load_or_create().await.unwrap();
         let mut cell = canvases[0].cells[0].clone();
         cell.collapsed = true;

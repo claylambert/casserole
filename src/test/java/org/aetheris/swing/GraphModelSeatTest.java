@@ -246,6 +246,37 @@ class GraphModelSeatTest {
     }
 
     /**
+     * The last palette index stays with that user.
+     * A null index is unstored.
+     * Another user keeps a separate index.
+     */
+    @Test
+    void thePaletteIndexStaysWithTheUser() {
+        GraphModelSeat ada = GraphModelSeat.parse("grok/grok-4.7");
+        assertEquals(-1, ada.paletteAt());
+        assertFalse(ada.paletteHeld());
+        assertEquals("grok/grok-4.7", ada.yamlValue());
+        GraphModelSeat nulled = GraphModelSeat.parse(new Yaml().load(
+                "engine: grok/grok-4.7\ngraph_palette:\n"));
+        assertEquals(-1, nulled.paletteAt());
+        assertFalse(nulled.paletteHeld());
+        ada.keepPalette(7);
+        Object node = ada.yamlValue();
+        assertTrue(node instanceof Map);
+        GraphModelSeat again = GraphModelSeat.parse(new Yaml().load(new Yaml().dump(node)));
+        assertEquals(7, again.paletteAt());
+        assertTrue(again.paletteHeld());
+        assertEquals("grok/grok-4.7", again.engine());
+        assertFalse(again.kept());
+        GraphModelSeat bob = GraphModelSeat.parse("pool");
+        assertEquals(-1, bob.paletteAt());
+        bob.keepPalette(-1);
+        assertFalse(bob.paletteHeld());
+        bob.keepPalette(100);
+        assertFalse(bob.paletteHeld());
+    }
+
+    /**
      * The method stores one user's divider share.
      * Another user's seat stays a word.
      * A missing share stays unset.

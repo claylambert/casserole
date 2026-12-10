@@ -21,6 +21,7 @@ The enum `Plate` names which frame fills the window under the tab strip.
 | --- | --- | --- |
 | Ssh | [`Ssh`](#member-ssh) |  |
 | Aetheris | [`Aetheris`](#member-aetheris) |  |
+| Graph | [`Graph`](#member-graph) |  |
 
 ## Enum Constant Detail
 
@@ -38,6 +39,14 @@ Ssh
 
 ```rust
 Aetheris
+```
+
+### Graph
+
+<a id="member-graph"></a>
+
+```rust
+Graph
 ```
 
 ---

@@ -101,7 +101,10 @@ public final class GraphStore {
         if (model == null || canvasId == null) {
             throw new IllegalArgumentException("length");
         }
-        pour(model, capture(canvasId));
+        Shot shot = capture(canvasId);
+        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+        model.ignoreMood();
+        pour(model, shot);
     }
 
     /**

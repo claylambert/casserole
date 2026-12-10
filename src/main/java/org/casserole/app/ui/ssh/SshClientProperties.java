@@ -28,6 +28,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -90,6 +93,8 @@ public class SshClientProperties {
     public static final String PRODUCT_TAB_SSH = "ssh";
     public static final String PRODUCT_TAB_AETHERIS = "aetheris";
     public static final String PRODUCT_TAB_GRAPH = "graph";
+    public static final String UI_GRAPH_VIEW_X = "ui.graph.view.x";
+    public static final String UI_GRAPH_VIEW_Y = "ui.graph.view.y";
 
     public static final String UI_CONNECTION_HOST = "ui.connection.host";
     public static final String UI_CONNECTION_PORT = "ui.connection.port";
@@ -118,7 +123,6 @@ public class SshClientProperties {
     public static final String UI_TERMINAL_COLOR_FOREGROUND = "ui.terminal.color.foreground";
     public static final String UI_TERMINAL_COLOR_SELECTION_BACKGROUND = "ui.terminal.color.selection.background";
     public static final String UI_TERMINAL_COLOR_SELECTION_FOREGROUND = "ui.terminal.color.selection.foreground";
-    /** // @aa-sdd G-25 */
     public static final String UI_TERMINAL_COLOR_CURSOR = "ui.terminal.color.cursor";
     public static final String UI_TERMINAL_COLOR_CURSOR_INACTIVE = "ui.terminal.color.cursor.inactive";
     public static final String UI_COLOR_MENU_FOREGROUND = "ui.color.menu.foreground";
@@ -167,6 +171,20 @@ public class SshClientProperties {
     private final Properties properties;
     private final File file;
     private final List<SavedAccount> accounts;
+    /**
+     * The lane writes the properties file.
+     * A tab click stores the word and returns.
+     * This lane writes the file.
+     */
+    private static final ExecutorService PRODUCT_SAVE_LANE = Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        @Override
+        public Thread newThread(Runnable job) {
+            Thread thread = new Thread(job, "properties-save");
+            thread.setDaemon(true);
+            return thread;
+        }
+    });
 
     /**
      * The constructor creates an empty store pointed at the per-user YAML file.
@@ -1002,6 +1020,102 @@ public class SshClientProperties {
             word = PRODUCT_TAB_GRAPH;
         }
         setString(UI_PRODUCT_TAB, word);
+        save();
+    }
+
+    /**
+     * The method stores the product-tab word and returns.
+     * The properties file is written on the properties-save lane.
+     * The caller does not write the file.
+     * Only the exact word {@code aetheris} is stored as {@code aetheris}.
+     * Only the exact word {@code graph} is stored as {@code graph}.
+     * Every other value is stored as {@code ssh}.
+     *
+     * @param tab The tab is the product-tab word.
+     */
+    public void queueProductTab(String tab) {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        String word = PRODUCT_TAB_SSH;
+        if (PRODUCT_TAB_AETHERIS.equals(tab)) {
+            word = PRODUCT_TAB_AETHERIS;
+        } else if (PRODUCT_TAB_GRAPH.equals(tab)) {
+            word = PRODUCT_TAB_GRAPH;
+        }
+        synchronized (this) {
+            setString(UI_PRODUCT_TAB, word);
+        }
+        productSaveLane().execute(new Runnable() {
+            @Override
+            public void run() {
+                save();
+            }
+        });
+    }
+
+    /**
+     * The method returns the lane that writes the properties file.
+     * A tab click uses this lane.
+     * The caller does not write the file.
+     *
+     * @return The return value is that lane.
+     */
+    static Executor productSaveLane() {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        return PRODUCT_SAVE_LANE;
+    }
+
+    /**
+     * The method returns the stored picture viewport x.
+     * A missing key returns {@code 0}.
+     * A value that is not an integer returns {@code 0}.
+     * A negative value returns {@code 0}.
+     *
+     * @return The return value is that offset in pixels.
+     */
+    public int getGraphViewX() {
+        int value = getInt(UI_GRAPH_VIEW_X, 0);
+        if (value < 0) {
+            return 0;
+        }
+        return value;
+    }
+
+    /**
+     * The method returns the stored picture viewport y.
+     * A missing key returns {@code 0}.
+     * A value that is not an integer returns {@code 0}.
+     * A negative value returns {@code 0}.
+     *
+     * @return The return value is that offset in pixels.
+     */
+    public int getGraphViewY() {
+        int value = getInt(UI_GRAPH_VIEW_Y, 0);
+        if (value < 0) {
+            return 0;
+        }
+        return value;
+    }
+
+    /**
+     * The method stores the picture viewport and writes the file.
+     * A negative coordinate is stored as {@code 0}.
+     * The same pair does not rewrite the file.
+     * Zoom is left where it was.
+     *
+     * @param x The x value is the horizontal viewport offset.
+     * @param y The y value is the vertical viewport offset.
+     */
+    public void setGraphView(int x, int y) {
+        int sx = x < 0 ? 0 : x;
+        int sy = y < 0 ? 0 : y;
+        if (properties.containsKey(UI_GRAPH_VIEW_X)
+                && properties.containsKey(UI_GRAPH_VIEW_Y)
+                && sx == getGraphViewX()
+                && sy == getGraphViewY()) {
+            return;
+        }
+        setString(UI_GRAPH_VIEW_X, Integer.toString(sx));
+        setString(UI_GRAPH_VIEW_Y, Integer.toString(sy));
         save();
     }
 

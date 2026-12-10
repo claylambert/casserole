@@ -35,6 +35,7 @@ import javax.swing.SwingUtilities;
 
 import org.aetheris.config.AetherisYaml;
 import org.aetheris.vault.CellRecord;
+import org.roux.token.HeuristicTokenCounter;
 import org.aetheris.vault.CellState;
 import org.aetheris.vault.VaultStore;
 import org.junit.jupiter.api.Test;
@@ -1120,7 +1121,7 @@ class GraphVaultTest {
                             }
                         });
                         assertEquals(before, pane.picture().measureWalks());
-                        assertTrue(wide[0] >= 640);
+                        assertTrue(wide[0] >= 640 * pane.picture().zoomPercent() / GraphPicture.ZOOM_BASIS);
                         assertTrue(GraphDesk.passing("picture-walk"));
                         return passLine("turn-2", "porch", "lane");
                     }
@@ -1537,6 +1538,105 @@ class GraphVaultTest {
     }
 
     /**
+     * A graph load leaves the stored rows alone.
+     * The footer mood does not paint a new aim onto that graph.
+     * A stored pin stays.
+     */
+    // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+    @Test
+    void aGraphLoadIgnoresMood() throws Exception {
+        Connection connection = open("load-mood");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            seed.pin("house");
+            store.save(seed, "canvas-load-mood");
+            GraphDesk.hearMood("load-mood", true, "warm hearth");
+            GraphDesk.seat("load-mood", connection, "canvas-load-mood");
+            GraphPane pane = GraphDesk.pane("load-mood", "talk");
+            awaitModel("load-mood");
+            assertTrue(pane.model().hasIntent("house"));
+            assertTrue(pane.model().pinned("house"));
+            assertFalse(pane.model().hasIntent("warm"));
+            assertFalse(pane.model().hasIntent("hearth"));
+            assertFalse(pane.model().moodLive());
+            assertFalse(pane.model().disabled("house"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
+     * A quiet Load draws no mood intent.
+     * The graph and the inspector both omit those words.
+     * A live Load keeps the mood intent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
+    @Test
+    void aQuietLoadDrawsNoMoodIntent() throws Exception {
+        Connection connection = open("quiet-load");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-quiet-load");
+            GraphDesk.seat("quiet-load", connection, "canvas-quiet-load");
+            GraphPane pane = GraphDesk.pane("quiet-load", "talk");
+            awaitModel("quiet-load");
+            assertTrue(pane.model().hasIntent("house"));
+            GraphDesk.hearMood("quiet-load", false, "warm hearth");
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (pane.model().hasIntent("warm") && pane.model().hasIntent("hearth")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertTrue(pane.model().hasIntent("warm"));
+            assertTrue(pane.model().hasIntent("hearth"));
+            assertFalse(pane.model().moodLive());
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    return "";
+                }
+            };
+            GraphDesk.reload("quiet-load", new ArrayList<GraphTurn>(), door);
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("quiet-load") && !pane.model().hasIntent("warm")
+                        && !pane.model().hasIntent("house")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("quiet-load"));
+            assertFalse(pane.model().hasIntent("warm"));
+            assertFalse(pane.model().hasIntent("hearth"));
+            assertFalse(pane.model().hasIntent("house"));
+            assertFalse(pane.inspector().names().contains("warm"));
+            assertFalse(pane.inspector().names().contains("hearth"));
+            GraphDesk.hearMood("quiet-load", true, "warm hearth");
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (pane.model().moodLive() && pane.model().moodNew()) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertTrue(pane.model().moodLive());
+            assertTrue(pane.model().moodNew());
+            assertFalse(pane.model().hasIntent("warm"));
+            assertFalse(pane.model().hasIntent("hearth"));
+            assertFalse(pane.inspector().names().contains("warm"));
+            assertFalse(pane.inspector().names().contains("hearth"));
+        } finally {
+            connection.close();
+        }
+    }
+
+    /**
      * A quiet mood line stays excluded after Clear turns.
      * The next sealed turn still walks opening fresh.
      * The old aim is gone.
@@ -1850,6 +1950,145 @@ class GraphVaultTest {
             assertNull(lines.get(0));
         } finally {
             release.countDown();
+            connection.close();
+        }
+    }
+
+    /**
+     * A load publishes the window when each turn starts.
+     * An update publishes the continued window before that ask returns.
+     * Another login stays empty. The test does not open a socket.
+     */
+    @Test
+    void theWindowIsLiveWhenTheTurnStarts() throws Exception {
+        Connection connection = open("heat-live");
+        final CountDownLatch first = new CountDownLatch(1);
+        final CountDownLatch second = new CountDownLatch(1);
+        final CountDownLatch update = new CountDownLatch(1);
+        final CountDownLatch releaseFirst = new CountDownLatch(1);
+        final CountDownLatch releaseSecond = new CountDownLatch(1);
+        final CountDownLatch releaseUpdate = new CountDownLatch(1);
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-heat");
+            GraphDesk.seat("heat-live", connection, "canvas-heat");
+            final GraphPane pane = GraphDesk.pane("heat-live", "talk");
+            awaitModel("heat-live");
+            assertTrue(pane.model().hasIntent("house"));
+            final Object gate = new Object();
+            final String[] held = new String[] { "" };
+            final String[] sent = new String[] { "" };
+            final boolean[] flying = new boolean[] { false };
+            final int[] asks = new int[] { 0 };
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String brief) throws Exception {
+                    int at;
+                    synchronized (gate) {
+                        sent[0] = held[0] + (brief == null ? "" : brief);
+                        flying[0] = true;
+                        asks[0] = asks[0] + 1;
+                        at = asks[0];
+                    }
+                    if (at == 1) {
+                        first.countDown();
+                        releaseFirst.await(8L, TimeUnit.SECONDS);
+                    } else if (at == 2) {
+                        second.countDown();
+                        releaseSecond.await(8L, TimeUnit.SECONDS);
+                    } else {
+                        update.countDown();
+                        releaseUpdate.await(8L, TimeUnit.SECONDS);
+                    }
+                    String reply = at == 1
+                            ? passLine("turn-1", "shelter", "bird")
+                            : at == 2
+                                    ? passLine("turn-2", "porch", "lane")
+                                    : passLine("turn-3", "kettle", "steam");
+                    synchronized (gate) {
+                        held[0] = sent[0] + "assistant\n" + reply + "\n\n";
+                        flying[0] = false;
+                        sent[0] = "";
+                    }
+                    return reply;
+                }
+
+                @Override
+                public String context() {
+                    synchronized (gate) {
+                        return flying[0] ? sent[0] : held[0];
+                    }
+                }
+
+                @Override
+                public void begin() {
+                    synchronized (gate) {
+                        held[0] = "";
+                        sent[0] = "";
+                        flying[0] = false;
+                    }
+                }
+            };
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "porch light"));
+            turns.add(new GraphTurn("card-2", "turn-2", "harbor bell"));
+            GraphDesk.reload("heat-live", turns, door);
+            assertTrue(first.await(8L, TimeUnit.SECONDS));
+            String opening = GraphDesk.dslContext("heat-live");
+            assertEquals(door.context(), opening);
+            assertTrue(opening.contains("porch light"));
+            int openingCount = new HeuristicTokenCounter().count(opening);
+            assertTrue(openingCount > 1);
+            assertEquals("", GraphDesk.dslContext("heat-other"));
+            releaseFirst.countDown();
+            assertTrue(second.await(8L, TimeUnit.SECONDS));
+            String later = GraphDesk.dslContext("heat-live");
+            assertEquals(door.context(), later);
+            assertTrue(later.contains("harbor bell"));
+            assertTrue(later.contains("assistant\n"));
+            assertTrue(new HeuristicTokenCounter().count(later) > openingCount);
+            releaseSecond.countDown();
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("heat-live") && pane.model().hasIntent("porch")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("heat-live"));
+            assertTrue(pane.model().hasIntent("shelter"));
+            assertTrue(pane.model().hasIntent("porch"));
+            String quiet = GraphDesk.dslContext("heat-live");
+            assertTrue(quiet.contains("assistant\n"));
+            int quietCount = new HeuristicTokenCounter().count(quiet);
+            List<GraphTurn> sealed = new ArrayList<GraphTurn>();
+            sealed.add(new GraphTurn("card-1", "turn-1", "porch light"));
+            sealed.add(new GraphTurn("card-2", "turn-2", "harbor bell"));
+            sealed.add(new GraphTurn("card-3", "turn-3", "kettle steam"));
+            GraphDesk.fold("heat-live", sealed, door);
+            assertTrue(update.await(8L, TimeUnit.SECONDS));
+            String live = GraphDesk.dslContext("heat-live");
+            assertEquals(door.context(), live);
+            assertTrue(live.contains("kettle steam"));
+            assertTrue(live.contains("assistant\n"));
+            assertTrue(new HeuristicTokenCounter().count(live) > quietCount);
+            assertEquals("", GraphDesk.dslContext("heat-other"));
+            releaseUpdate.countDown();
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing("heat-live") && pane.model().hasIntent("kettle")) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing("heat-live"));
+            assertTrue(pane.model().hasIntent("kettle"));
+        } finally {
+            releaseFirst.countDown();
+            releaseSecond.countDown();
+            releaseUpdate.countDown();
             connection.close();
         }
     }

@@ -20,6 +20,7 @@ The word written under `ui.product.tab`.
 | --- | --- | --- |
 | Ssh | [`Ssh`](#member-ssh) |  |
 | Aetheris | [`Aetheris`](#member-aetheris) |  |
+| Graph | [`Graph`](#member-graph) |  |
 
 ## Enum Constant Detail
 
@@ -37,6 +38,14 @@ Ssh
 
 ```rust
 Aetheris
+```
+
+### Graph
+
+<a id="member-graph"></a>
+
+```rust
+Graph
 ```
 
 ---

@@ -19,6 +19,8 @@ The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crat
 | --- | --- | --- |
 | module | [`amwp`](amwp.md) | The module encodes and decodes AMWP frames for the VT100 client. |
 | module | [`chrome`](chrome.md) | The module is the client window. |
+| module | [`lane`](lane.md) | The module names the paint thread. |
+| module | [`connect_lane`](connect_lane.md) | The module writes the door and starts the session off the paint thread. |
 | module | [`edit`](edit.md) | The module keeps an undo stack in memory for one editor. |
 | module | [`heatbar`](heatbar.md) | The module paints the composer token bar. |
 | module | [`llama`](llama.md) | The module holds the llama-openapi seats. The paint stays in `chrome`. |
@@ -26,7 +28,9 @@ The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crat
 | module | [`model`](model.md) | The module stores Model Config for one cell and the same dialog for the console. |
 | module | [`mood`](mood.md) | The module builds the mood invitation and chooses which turn carries it. |
 | module | [`session`](session.md) | The module runs one SSH session. |
-| module | [`vault`](vault.md) | The module stores one local vault for one SSH user. |
+| module | [`graph`](graph.md) | The module stores one local vault for one SSH user. |
+| module | [`vault`](vault.md) |  |
+| module | [`vault_lane`](vault_lane.md) | The module owns the vault runtime off the paint thread. |
 
 ## Constant Summary
 

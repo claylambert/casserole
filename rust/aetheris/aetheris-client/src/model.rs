@@ -8,11 +8,10 @@
 // and the MIT License permission notice in all copies or substantial portions
 // of the software, including modifications.
 
-//! The module stores Model Config for one cell and the same dialog for the console.
+//! The module stores Model Config for one cell, the console, and the graph.
 //!
 //! Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The document is `aetheris-grok.yaml` under `.casserole` in the home directory. A test passes its own path. This module does not open a socket. This module does not call the Grok API.
 //!
-//! @aa-sdd G-12 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-27)
 
 use std::path::{Path, PathBuf};
@@ -25,6 +24,17 @@ pub const GROK_FILE: &str = "aetheris-grok.yaml";
 /// The `CONSOLE_CELL` constant is the cell id of the console dialog.
 /// The text is the all-zero UUID.
 pub const CONSOLE_CELL: &str = "00000000-0000-0000-0000-000000000000";
+/// The `GRAPH_CELL` constant is the cell id of the graph model dialog.
+/// Java calls this `GRAPH_CELL`. It is not a notebook card.
+pub const GRAPH_CELL: &str = "11111111-1111-4111-8111-111111111111";
+
+/// The `graph_cell` function returns the sixteen bytes of [`GRAPH_CELL`].
+pub fn graph_cell() -> [u8; 16] {
+    [
+        0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x41, 0x11, 0x81, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+        0x11,
+    ]
+}
 /// The `OSC_HOLD_CAP` constant is the longest unfinished select-model sequence that stays buffered.
 /// The value is 256 bytes. A longer unfinished sequence is painted.
 pub const OSC_HOLD_CAP: usize = 256;
@@ -47,7 +57,12 @@ pub const TEMPERATURE_TIP: &str = "Temperature on the cell call. The factory val
 pub const MAX_TOKENS_TIP: &str = "max_completion_tokens on the cell call. The factory value is 128000. The probe uses 16 and does not use this number.";
 pub const GROK_THINK_TIP: &str = "The checkbox is on or off for this cell. It leaves reasoning_effort on the call.";
 pub const POOL_SENTENCE: &str = "This cell chats on the Heavy pool, with no API key, no model id, no effort, and no temperature.";
+/// The sentence on the graph pool card. Java paints this line above the effort pull-down.
+pub const GRAPH_POOL_SENTENCE: &str =
+    "This cell chats on the Heavy pool, with no API key, no model id, and no temperature.";
 pub const POOL_THINK_TIP: &str = "The text sits on the footer strip. It stays between sessions. It is not stored on the turn. Clear wipes the log.";
+/// The hover text on the graph pool effort pull-down.
+pub const POOL_EFFORT_TIP: &str = "The level sent as reasoning_effort. The words are low, medium, high, and xhigh. High is the factory word.";
 pub const RAW_CONSOLE: &str = "raw console has no modal";
 pub const SETTINGS_WORD: &str = "settings";
 pub const NO_MODEL: &str = "no-model";
@@ -107,6 +122,15 @@ pub fn normalize_effort(model: &str, value: &str) -> String {
         value.to_string()
     } else {
         effort_start(model).to_string()
+    }
+}
+
+/// The `pool_level` function keeps one of the four pool effort words.
+/// Any other word, including a blank word, becomes `high`.
+pub fn pool_level(word: &str) -> String {
+    match word.trim() {
+        "low" | "medium" | "high" | "xhigh" => word.trim().to_string(),
+        _ => "high".to_string(),
     }
 }
 
@@ -201,6 +225,15 @@ pub fn model_after_slash(target: &str) -> String {
         Some(i) if i + 1 < target.len() => target[i + 1..].trim().to_string(),
         _ => String::new(),
     }
+}
+
+/// The `grok_id` function returns the Grok model id.
+/// A family other than grok returns an empty string. A grok word with no slash tail returns an empty string.
+pub fn grok_id(target: &str) -> String {
+    if provider_id(target) != "grok" {
+        return String::new();
+    }
+    model_after_slash(target)
 }
 
 /// The `short_model_name` function returns the label under the bar.
@@ -402,6 +435,331 @@ impl GrokEntry {
         next.reasoning_effort = normalize_effort(&next.model, &next.reasoning_effort);
         next
     }
+}
+
+/// The [`GraphSeat`] struct is the graph model and the options chosen with it.
+/// Java stores this on the think file for the open user. This client stores one seat on the door.
+/// An empty engine reads as `pool`. A kept seat also holds the family options.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GraphSeat {
+    engine: String,
+    kept: bool,
+    effort: String,
+    send_effort: bool,
+    stream: bool,
+    burner: bool,
+    temperature: f64,
+    max_tokens: i32,
+    grok_on: bool,
+    ollama_on: bool,
+    ollama_level: String,
+    pool_on: bool,
+    llama_temp_present: bool,
+    llama_temperature: f64,
+    llama_max_present: bool,
+    llama_max_tokens: i32,
+}
+
+impl Default for GraphSeat {
+    fn default() -> Self {
+        Self {
+            engine: String::new(),
+            kept: false,
+            effort: "high".to_string(),
+            send_effort: true,
+            stream: false,
+            burner: false,
+            temperature: 1.0,
+            max_tokens: 128000,
+            grok_on: false,
+            ollama_on: false,
+            ollama_level: String::new(),
+            pool_on: false,
+            llama_temp_present: false,
+            llama_temperature: 0.0,
+            llama_max_present: false,
+            llama_max_tokens: 0,
+        }
+    }
+}
+
+impl GraphSeat {
+    /// The stored engine word. Empty means the operator has not chosen one.
+    pub fn engine(&self) -> &str {
+        self.engine.trim()
+    }
+
+    /// The engine the dialog shows. An empty word is `pool`.
+    pub fn engine_word(&self) -> String {
+        let word = self.engine.trim();
+        if word.is_empty() {
+            "pool".to_string()
+        } else {
+            word.to_string()
+        }
+    }
+
+    pub fn kept(&self) -> bool {
+        self.kept
+    }
+
+    pub fn effort(&self) -> &str {
+        &self.effort
+    }
+
+    pub fn stream(&self) -> bool {
+        self.stream
+    }
+
+    pub fn grok_on(&self) -> bool {
+        self.grok_on
+    }
+
+    pub fn ollama_on(&self) -> bool {
+        self.ollama_on
+    }
+
+    pub fn pool_on(&self) -> bool {
+        self.pool_on
+    }
+
+    pub fn llama_temperature(&self) -> Option<f64> {
+        if self.llama_temp_present {
+            Some(self.llama_temperature)
+        } else {
+            None
+        }
+    }
+
+    pub fn llama_max_tokens(&self) -> Option<i32> {
+        if self.llama_max_present {
+            Some(self.llama_max_tokens)
+        } else {
+            None
+        }
+    }
+
+    /// Stores `word` only when the engine is still empty.
+    fn arm(&mut self, word: &str) {
+        if !self.engine.trim().is_empty() {
+            return;
+        }
+        let word = word.trim();
+        if word.is_empty() {
+            return;
+        }
+        self.engine = word.to_string();
+    }
+
+    /// Stores `word`. An empty word is not a definition.
+    fn keep_model(&mut self, word: &str) -> bool {
+        let kept = word.trim();
+        if kept.is_empty() {
+            return false;
+        }
+        self.engine = kept.to_string();
+        true
+    }
+
+    fn keep_grok(
+        &mut self,
+        model_id: &str,
+        effort_word: &str,
+        send: bool,
+        stream_on: bool,
+        burner_on: bool,
+        temp: f64,
+        max: i32,
+        thinking: bool,
+    ) {
+        self.effort = normalize_effort(model_id, effort_word);
+        self.send_effort = send;
+        self.stream = stream_on;
+        self.burner = burner_on;
+        self.temperature = temp;
+        if max >= 1 {
+            self.max_tokens = max;
+        }
+        self.grok_on = thinking;
+        self.kept = true;
+    }
+
+    fn keep_ollama(&mut self, on: bool, level: &str) {
+        self.ollama_on = on;
+        self.ollama_level = level.trim().to_string();
+        self.kept = true;
+    }
+
+    fn keep_pool(&mut self, on: bool, level: &str) {
+        self.pool_on = on;
+        self.effort = pool_level(level);
+        self.kept = true;
+    }
+
+    fn keep_llama(&mut self, temp_present: bool, temp: f64, max_present: bool, max: i32) {
+        self.llama_temp_present = temp_present;
+        self.llama_temperature = temp;
+        self.llama_max_present = max_present;
+        self.llama_max_tokens = max;
+        self.kept = true;
+    }
+
+    /// The Grok row the graph modal shows. A seat that has not kept options returns none.
+    fn grok_entry(&self) -> Option<GrokEntry> {
+        if !self.kept {
+            return None;
+        }
+        let id = if provider_id(&self.engine) == "grok" {
+            model_after_slash(&self.engine)
+        } else {
+            String::new()
+        };
+        let mut entry = GrokEntry::blank(&id);
+        entry.reasoning_effort = self.effort.clone();
+        entry.send_reasoning_effort = self.send_effort;
+        entry.stream = self.stream;
+        entry.burner_cloud = self.burner;
+        entry.temperature = self.temperature;
+        entry.max_completion_tokens = self.max_tokens;
+        Some(entry)
+    }
+
+    /// One door string. The reader is [`GraphSeat::parse`].
+    pub fn wire(&self) -> String {
+        let mut body = String::new();
+        push_seat(&mut body, "e", &esc_seat(&self.engine));
+        push_seat(&mut body, "k", if self.kept { "1" } else { "0" });
+        push_seat(&mut body, "ef", &esc_seat(&self.effort));
+        push_seat(&mut body, "send", if self.send_effort { "1" } else { "0" });
+        push_seat(&mut body, "st", if self.stream { "1" } else { "0" });
+        push_seat(&mut body, "b", if self.burner { "1" } else { "0" });
+        push_seat(&mut body, "t", &format!("{}", self.temperature));
+        push_seat(&mut body, "m", &self.max_tokens.to_string());
+        push_seat(&mut body, "g", if self.grok_on { "1" } else { "0" });
+        push_seat(&mut body, "o", if self.ollama_on { "1" } else { "0" });
+        push_seat(&mut body, "ol", &esc_seat(&self.ollama_level));
+        push_seat(&mut body, "p", if self.pool_on { "1" } else { "0" });
+        if self.llama_temp_present {
+            push_seat(&mut body, "lt", &format!("{}", self.llama_temperature));
+        } else {
+            push_seat(&mut body, "lt", "-");
+        }
+        if self.llama_max_present {
+            push_seat(&mut body, "lm", &self.llama_max_tokens.to_string());
+        } else {
+            push_seat(&mut body, "lm", "-");
+        }
+        body
+    }
+
+    /// Reads one door string. An empty string returns none.
+    pub fn parse(text: &str) -> Option<Self> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        let mut seat = Self::default();
+        let mut saw = false;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            saw = true;
+            let value = unesc_seat(value);
+            match key.trim() {
+                "e" => seat.engine = value,
+                "k" => seat.kept = value == "1" || value == "true",
+                "ef" => {
+                    if !value.is_empty() {
+                        seat.effort = value;
+                    }
+                }
+                "send" => seat.send_effort = value != "0" && value != "false",
+                "st" => seat.stream = value == "1" || value == "true",
+                "b" => seat.burner = value == "1" || value == "true",
+                "t" => {
+                    if let Ok(n) = value.parse::<f64>() {
+                        if n.is_finite() {
+                            seat.temperature = n;
+                        }
+                    }
+                }
+                "m" => {
+                    if let Ok(n) = value.parse::<i32>() {
+                        if n >= 1 {
+                            seat.max_tokens = n;
+                        }
+                    }
+                }
+                "g" => seat.grok_on = value == "1" || value == "true",
+                "o" => seat.ollama_on = value == "1" || value == "true",
+                "ol" => seat.ollama_level = value,
+                "p" => seat.pool_on = value == "1" || value == "true",
+                "lt" => {
+                    if value == "-" || value.is_empty() {
+                        seat.llama_temp_present = false;
+                    } else if let Ok(n) = value.parse::<f64>() {
+                        if n.is_finite() {
+                            seat.llama_temp_present = true;
+                            seat.llama_temperature = n;
+                        }
+                    }
+                }
+                "lm" => {
+                    if value == "-" || value.is_empty() {
+                        seat.llama_max_present = false;
+                    } else if let Ok(n) = value.parse::<i32>() {
+                        seat.llama_max_present = true;
+                        seat.llama_max_tokens = n;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if saw { Some(seat) } else { None }
+    }
+}
+
+fn push_seat(body: &mut String, key: &str, value: &str) {
+    body.push_str(key);
+    body.push('=');
+    body.push_str(value);
+    body.push('\n');
+}
+
+fn esc_seat(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => {}
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn unesc_seat(text: &str) -> String {
+    let mut out = String::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('\\') => out.push('\\'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// @aa-sdd L37 rust-aetheris-client.draft.001.md
@@ -1091,10 +1449,12 @@ impl ModelEffect {
 }
 
 /// The [`ModelSession`] struct is the one model dialog.
-/// Close leaves the cell as last written. `open` means the dialog is showing. `console` means this is the console dialog. `dismissed` blocks a later shell open. `cell` and `cell_key` name the cell. `family` is the selected family.
+/// Close leaves the cell as last written. `open` means the dialog is showing. `console` means this is the console dialog. `graph` means this is the graph dialog. `dismissed` blocks a later shell open. `cell` and `cell_key` name the cell. `family` is the selected family.
 pub struct ModelSession {
     pub open: bool,
     pub console: bool,
+    /// True while the dialog belongs to the graph MODEL button. A notebook card is not written.
+    pub graph: bool,
     pub dismissed: bool,
     pub cell: [u8; 16],
     pub cell_key: String,
@@ -1121,6 +1481,8 @@ pub struct ModelSession {
     pub max_tokens: String,
     pub grok_think: bool,
     pub pool_think: bool,
+    /// Pool effort word on the graph card. The factory word is `high`.
+    pub pool_effort: String,
     /// The llama model id. Blank means the family word with no id.
     pub llama_id: String,
     /// Catalog rows for llama-openapi. The stored id stays when a typed id is absent from the reply.
@@ -1141,6 +1503,8 @@ pub struct ModelSession {
     console_grok_think: String,
     console_pool_on: bool,
     console_llama: String,
+    graph_seat: GraphSeat,
+    graph_dirty: bool,
 }
 
 impl ModelSession {
@@ -1150,6 +1514,7 @@ impl ModelSession {
         Self {
             open: false,
             console: false,
+            graph: false,
             dismissed: false,
             cell: [0u8; 16],
             cell_key: String::new(),
@@ -1174,6 +1539,7 @@ impl ModelSession {
             max_tokens: "128000".to_string(),
             grok_think: false,
             pool_think: false,
+            pool_effort: "high".to_string(),
             llama_id: String::new(),
             llama_tags: Vec::new(),
             llama_temperature: String::new(),
@@ -1186,7 +1552,45 @@ impl ModelSession {
             console_grok_think: String::new(),
             console_pool_on: false,
             console_llama: String::new(),
+            graph_seat: GraphSeat::default(),
+            graph_dirty: false,
         }
+    }
+
+    /// Stores the seat read from the door. An open dialog keeps the seat it already has.
+    pub fn recall_graph(&mut self, seat: GraphSeat) {
+        if self.open {
+            return;
+        }
+        self.graph_seat = seat;
+        self.graph_dirty = false;
+    }
+
+    /// The graph seat. The dialog and the door share this value.
+    pub fn graph_seat(&self) -> &GraphSeat {
+        &self.graph_seat
+    }
+
+    /// The door string when a graph choice changed the seat. `None` means nothing new.
+    pub fn graph_wire_if_dirty(&self) -> Option<String> {
+        if self.graph_dirty {
+            Some(self.graph_seat.wire())
+        } else {
+            None
+        }
+    }
+
+    /// The door write landed. A later choice can ask again.
+    pub fn clear_graph_dirty(&mut self) {
+        self.graph_dirty = false;
+    }
+
+    /// The think snap a graph show reply reads. The level is the one stored on the seat.
+    pub fn graph_show_think(&self) -> ThinkSnap {
+        let mut think = ThinkSnap::off();
+        think.ollama_on = self.graph_seat.ollama_on;
+        think.ollama_level = self.graph_seat.ollama_level.clone();
+        think
     }
 
     /// The `family_label` method returns the visible family name.
@@ -1308,6 +1712,7 @@ impl ModelSession {
             return ModelEffect::quiet();
         }
         self.console = false;
+        self.graph = false;
         self.cell = cell;
         self.cell_key = key.to_string();
         self.show_id.clear();
@@ -1464,6 +1869,7 @@ impl ModelSession {
             return ModelEffect::quiet();
         }
         self.console = true;
+        self.graph = false;
         self.cell = [0u8; 16];
         self.cell_key = CONSOLE_CELL.to_string();
         self.show_id.clear();
@@ -1509,6 +1915,7 @@ impl ModelSession {
     pub fn close(&mut self) {
         self.open = false;
         self.console = false;
+        self.graph = false;
         self.cell = [0u8; 16];
         self.cell_key.clear();
         self.family = None;
@@ -1520,6 +1927,73 @@ impl ModelSession {
     pub fn dismiss(&mut self) {
         self.dismissed = true;
         self.close();
+    }
+
+    /// The `open_graph` method opens Model Config for the graph.
+    /// An open dialog returns a quiet effect. The family comes from the stored engine. An empty engine is Pool.
+    /// Ollama asks for tags and a show. Grok asks for the catalog. llama-openapi asks for its catalog. Pool asks for nothing.
+    /// A notebook card is not written.
+    pub fn open_graph(&mut self) -> ModelEffect {
+        if self.open {
+            return ModelEffect::quiet();
+        }
+        self.graph = true;
+        self.console = false;
+        self.cell = graph_cell();
+        self.cell_key = GRAPH_CELL.to_string();
+        self.show_id.clear();
+        self.ollama_levels.clear();
+        self.ollama_level = None;
+        let shown = self.graph_seat.engine_word();
+        let provider = provider_id(&shown);
+        let seed_id = model_after_slash(&shown);
+        self.seat_family(&provider);
+        self.ollama_id = seed_id.clone();
+        let kept = self.graph_seat.kept;
+        self.ollama_think = kept && self.graph_seat.ollama_on;
+        self.ollama_level = if kept && !self.graph_seat.ollama_level.is_empty() {
+            Some(self.graph_seat.ollama_level.clone())
+        } else {
+            None
+        };
+        self.pool_think = kept && self.graph_seat.pool_on;
+        self.pool_effort = pool_level(if kept { self.graph_seat.effort.as_str() } else { "high" });
+        if provider == "llama-openapi" {
+            self.llama_id = seed_id.clone();
+        } else {
+            self.llama_id.clear();
+        }
+        if kept && self.graph_seat.llama_temp_present {
+            self.llama_temperature = number_text(self.graph_seat.llama_temperature);
+        } else {
+            self.llama_temperature.clear();
+        }
+        if kept && self.graph_seat.llama_max_present {
+            self.llama_cap = self.graph_seat.llama_max_tokens.to_string();
+        } else {
+            self.llama_cap.clear();
+        }
+        let entry = self.graph_seat.grok_entry();
+        self.load_grok(entry.as_ref(), kept && self.graph_seat.grok_on);
+        self.remember_graph_grok_id();
+        self.open = true;
+        let mut effect = ModelEffect::quiet();
+        if self.family == Some(Family::Ollama) {
+            self.show_id = self.ollama_id.clone();
+            effect.wires.push(ModelWire::Tags { cell: self.cell });
+            effect.wires.push(ModelWire::Show {
+                cell: self.cell,
+                id: self.ollama_id.clone(),
+            });
+        }
+        if self.family == Some(Family::Grok) {
+            effect.wires.push(ModelWire::GrokModels { cell: self.cell });
+        }
+        if self.family == Some(Family::Llama) {
+            self.load_graph_llama();
+            effect.wires.push(ModelWire::LlamaModels { cell: self.cell });
+        }
+        effect
     }
 
     /// The `choose_family` method selects a family and writes the matching target.
@@ -1539,6 +2013,9 @@ impl ModelSession {
         }
         self.family = Some(family);
         self.clear_list_miss();
+        if self.graph {
+            return self.choose_graph_family(family);
+        }
         if self.console {
             return self.choose_console_family(family, doc);
         }
@@ -1614,6 +2091,225 @@ impl ModelSession {
         effect
     }
 
+    /// The `choose_graph_family` method selects a family on the graph dialog.
+    /// Pool stores `pool` at once. Grok stores `grok` or `grok/` plus the stored Grok id. It does not copy another family's id.
+    /// Ollama stores `ollama/` plus an id only when the seat is already Ollama and that id is not empty.
+    /// llama-openapi stores an id only when the llama field is not empty. That choice does not ask for the catalog.
+    fn choose_graph_family(&mut self, family: Family) -> ModelEffect {
+        let mut wires = Vec::new();
+        match family {
+            Family::Ollama => {
+                let raw = self.graph_seat.engine.clone();
+                let id = if provider_id(&raw) == "ollama" {
+                    model_after_slash(&raw)
+                } else {
+                    String::new()
+                };
+                if !id.is_empty() {
+                    self.ollama_id = id.clone();
+                    self.graph_seat.keep_model(&format!("ollama/{id}"));
+                    self.graph_dirty = true;
+                }
+                wires.push(ModelWire::Tags { cell: self.cell });
+            }
+            Family::Grok => {
+                let id = grok_id(self.graph_seat.engine());
+                if id.is_empty() {
+                    self.graph_seat.keep_model("grok");
+                } else {
+                    self.graph_seat.keep_model(&format!("grok/{id}"));
+                }
+                self.graph_dirty = true;
+                let entry = self.graph_seat.grok_entry();
+                let on = self.graph_seat.kept && self.graph_seat.grok_on;
+                self.load_grok(entry.as_ref(), on);
+                self.remember_graph_grok_id();
+                wires.push(ModelWire::GrokModels { cell: self.cell });
+            }
+            Family::Pool => {
+                self.graph_seat.keep_model("pool");
+                let on = self.pool_think;
+                let level = pool_level(&self.pool_effort);
+                self.pool_effort = level.clone();
+                self.graph_seat.keep_pool(on, &level);
+                self.graph_dirty = true;
+            }
+            Family::Llama => {
+                let id = self.llama_id.trim().to_string();
+                if !id.is_empty() {
+                    self.graph_seat.keep_model(&format!("llama-openapi/{id}"));
+                    self.graph_dirty = true;
+                }
+                self.load_graph_llama();
+            }
+        }
+        ModelEffect {
+            target: None,
+            think: None,
+            wires,
+            status: None,
+        }
+    }
+
+    /// Fills the llama fields from the graph seat. A missing temperature or cap stays blank.
+    fn remember_graph_grok_id(&mut self) {
+        let empty = self.grok_model.as_ref().is_none_or(|id| id.trim().is_empty());
+        if !empty {
+            return;
+        }
+        let id = grok_id(self.graph_seat.engine());
+        if !id.is_empty() {
+            self.grok_model = Some(id);
+        }
+    }
+
+    fn load_graph_llama(&mut self) {
+        let engine = self.graph_seat.engine().to_string();
+        if provider_id(&engine) == "llama-openapi" {
+            self.llama_id = model_after_slash(&engine);
+        } else {
+            self.llama_id.clear();
+        }
+        if self.graph_seat.llama_temp_present {
+            self.llama_temperature = number_text(self.graph_seat.llama_temperature);
+        } else {
+            self.llama_temperature.clear();
+        }
+        if self.graph_seat.llama_max_present {
+            self.llama_cap = self.graph_seat.llama_max_tokens.to_string();
+        } else {
+            self.llama_cap.clear();
+        }
+    }
+
+    /// Stores the llama temperature and cap on the graph seat.
+    /// A blank field clears that present flag. A bad number returns `settings` and leaves the seat.
+    /// An empty engine is armed as `llama-openapi` or `llama-openapi/` plus the id.
+    fn store_graph_llama(&mut self) -> ModelEffect {
+        let temp_text = self.llama_temperature.trim().to_string();
+        let (temp_present, temp) = if temp_text.is_empty() {
+            (false, 0.0)
+        } else {
+            let Ok(n) = temp_text.parse::<f64>() else {
+                return ModelEffect {
+                    target: None,
+                    think: None,
+                    wires: Vec::new(),
+                    status: Some(SETTINGS_WORD),
+                };
+            };
+            if !n.is_finite() {
+                return ModelEffect {
+                    target: None,
+                    think: None,
+                    wires: Vec::new(),
+                    status: Some(SETTINGS_WORD),
+                };
+            }
+            (true, n)
+        };
+        let max_text = self.llama_cap.trim().to_string();
+        let (max_present, max) = if max_text.is_empty() {
+            (false, 0)
+        } else {
+            let Ok(n) = max_text.parse::<i32>() else {
+                return ModelEffect {
+                    target: None,
+                    think: None,
+                    wires: Vec::new(),
+                    status: Some(SETTINGS_WORD),
+                };
+            };
+            if n < 1 {
+                return ModelEffect {
+                    target: None,
+                    think: None,
+                    wires: Vec::new(),
+                    status: Some(SETTINGS_WORD),
+                };
+            }
+            (true, n)
+        };
+        let id = self.llama_id.trim().to_string();
+        let word = if id.is_empty() {
+            "llama-openapi".to_string()
+        } else {
+            format!("llama-openapi/{id}")
+        };
+        self.graph_seat.arm(&word);
+        self.graph_seat.keep_llama(temp_present, temp, max_present, max);
+        if temp_present {
+            self.llama_temperature = number_text(temp);
+        }
+        if max_present {
+            self.llama_cap = max.to_string();
+        }
+        self.graph_dirty = true;
+        ModelEffect::quiet()
+    }
+
+    /// Stores the open graph Grok controls on the seat.
+    /// A bad temperature or a bad cap returns `settings` and leaves the seat.
+    /// A chosen model id becomes `grok/` plus that id. An empty id arms `grok` only when the engine is empty.
+    fn keep_graph_grok(&mut self) -> ModelEffect {
+        let mut model_id = self.grok_model.clone().unwrap_or_default();
+        model_id = model_id.trim().to_string();
+        if model_id.is_empty() {
+            model_id = grok_id(self.graph_seat.engine());
+        }
+        let effort = if self.grok_effort.trim().is_empty() {
+            self.graph_seat.effort.clone()
+        } else {
+            self.grok_effort.clone()
+        };
+        let temp_text = self.temperature.trim().to_string();
+        let temp = if temp_text.is_empty() {
+            self.graph_seat.temperature
+        } else {
+            match temp_text.parse::<f64>() {
+                Ok(n) if n.is_finite() => n,
+                _ => {
+                    return ModelEffect {
+                        target: None,
+                        think: None,
+                        wires: Vec::new(),
+                        status: Some(SETTINGS_WORD),
+                    };
+                }
+            }
+        };
+        let max_text = self.max_tokens.trim().to_string();
+        let max = if max_text.is_empty() {
+            self.graph_seat.max_tokens
+        } else {
+            match max_text.parse::<i32>() {
+                Ok(n) if n >= 1 => n,
+                _ => {
+                    return ModelEffect {
+                        target: None,
+                        think: None,
+                        wires: Vec::new(),
+                        status: Some(SETTINGS_WORD),
+                    };
+                }
+            }
+        };
+        if model_id.is_empty() {
+            self.graph_seat.arm("grok");
+        } else {
+            self.graph_seat.keep_model(&format!("grok/{model_id}"));
+        }
+        let send = self.send_effort;
+        let stream = self.stream;
+        let burner = self.burner_cloud;
+        let thinking = self.grok_think;
+        self.graph_seat
+            .keep_grok(&model_id, &effort, send, stream, burner, temp, max, thinking);
+        self.grok_effort = self.graph_seat.effort.clone();
+        self.graph_dirty = true;
+        ModelEffect::quiet()
+    }
+
     /// The `choose_console_family` method selects a family on the console dialog.
     /// Grok loads a console entry from the document when the current one is empty. The effect is a shell set. Ollama inserts tags and show ahead of that set. Grok inserts a language-model request ahead of that set.
     fn choose_console_family(&mut self, family: Family, doc: &GrokDoc) -> ModelEffect {
@@ -1651,6 +2347,14 @@ impl ModelSession {
         self.fill_grok_effort(model, &self.grok_effort.clone());
         self.send_effort = sends_effort(model);
         self.effort_enabled = self.send_effort;
+        if self.graph {
+            let id = model.trim();
+            if !id.is_empty() {
+                self.graph_seat.keep_model(&format!("grok/{id}"));
+                self.graph_dirty = true;
+            }
+            return self.keep_graph_grok();
+        }
         if self.console {
             return self.shell_effect();
         }
@@ -1699,6 +2403,9 @@ impl ModelSession {
     /// A console dialog returns a shell set. Any other dialog returns the snap with `grok_on` set.
     pub fn set_grok_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect {
         self.grok_think = on;
+        if self.graph {
+            return self.keep_graph_grok();
+        }
         if on && self.family == Some(Family::Grok) {
             self.stream = true;
         }
@@ -1720,6 +2427,13 @@ impl ModelSession {
     /// A console dialog returns a shell set. Any other dialog returns the snap with `pool_on` set.
     pub fn set_pool_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect {
         self.pool_think = on;
+        if self.graph {
+            let effort = self.graph_seat.effort.clone();
+            self.graph_seat.arm("pool");
+            self.graph_seat.keep_pool(on, &effort);
+            self.graph_dirty = true;
+            return ModelEffect::quiet();
+        }
         if self.console {
             self.console_pool_on = on;
             return self.shell_effect();
@@ -1734,10 +2448,27 @@ impl ModelSession {
         }
     }
 
+    /// The `set_pool_effort` method stores the pool effort word.
+    /// A graph dialog arms `pool` when the engine is empty and keeps the word. A word outside the four levels is `high`.
+    pub fn set_pool_effort(&mut self, level: &str, _think: &ThinkSnap) -> ModelEffect {
+        let level = pool_level(level);
+        self.pool_effort = level.clone();
+        if self.graph {
+            self.graph_seat.arm("pool");
+            self.graph_seat.keep_pool(self.pool_think, &level);
+            self.graph_dirty = true;
+        }
+        ModelEffect::quiet()
+    }
+
     /// The `set_temperature` method stores a temperature.
     /// A console dialog checks the text through the shell body. A value that is not a finite float returns the status word `settings`. A good value is written on the cell and the effect is quiet.
     pub fn set_temperature(&mut self, text: &str, doc: &mut GrokDoc) -> ModelEffect {
         let text = text.trim();
+        if self.graph {
+            self.temperature = text.to_string();
+            return self.keep_graph_grok();
+        }
         if self.console {
             return self.shell_effect_checked(text, &self.max_tokens.clone());
         }
@@ -1768,6 +2499,10 @@ impl ModelSession {
     /// A console dialog checks the text through the shell body. A value that is not an integer of at least 1 returns the status word `settings`. A good value is written on the cell and the effect is quiet.
     pub fn set_max_tokens(&mut self, text: &str, doc: &mut GrokDoc) -> ModelEffect {
         let text = text.trim();
+        if self.graph {
+            self.max_tokens = text.to_string();
+            return self.keep_graph_grok();
+        }
         if self.console {
             return self.shell_effect_checked(&self.temperature.clone(), text);
         }
@@ -1804,6 +2539,10 @@ impl ModelSession {
     /// The `type_ollama` method updates the Ollama label on each character.
     /// Show waits for focus loss. A cell dialog whose family is not Ollama returns a quiet effect. A console dialog stores the id and returns a quiet effect. A shut dialog does the same. An open cell dialog returns `ollama/` plus the id, or an empty target when the id is empty.
     pub fn type_ollama(&mut self, id: &str, think: &ThinkSnap) -> ModelEffect {
+        if self.graph {
+            self.ollama_id = id.trim().to_string();
+            return ModelEffect::quiet();
+        }
         if !self.console && !self.ollama_pane_owns_cell() {
             return ModelEffect::quiet();
         }
@@ -1831,6 +2570,18 @@ impl ModelSession {
     /// A shut dialog returns a quiet effect. A cell dialog whose family is not Ollama returns a quiet effect. `ask_show` queues a show request.
     pub fn commit_ollama(&mut self, ask_show: bool, think: &ThinkSnap) -> ModelEffect {
         if !self.open {
+            return ModelEffect::quiet();
+        }
+        if self.graph {
+            let id = self.ollama_id.trim().to_string();
+            self.ollama_id = id.clone();
+            if id.is_empty() {
+                return ModelEffect::quiet();
+            }
+            self.graph_seat.keep_model(&format!("ollama/{id}"));
+            let level = self.ollama_level.clone().unwrap_or_default();
+            self.graph_seat.keep_ollama(self.ollama_think, &level);
+            self.graph_dirty = true;
             return ModelEffect::quiet();
         }
         if !self.console && !self.ollama_pane_owns_cell() {
@@ -1863,6 +2614,20 @@ impl ModelSession {
     /// The `set_ollama_think` method stores the Ollama think checkbox.
     /// Turning it off clears the level list. A console dialog may queue a show when the box is on and the id is not empty. A shut cell dialog returns a quiet effect.
     pub fn set_ollama_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect {
+        if self.graph {
+            self.ollama_think = on;
+            let level = self.ollama_level.clone().unwrap_or_default();
+            let id = self.ollama_id.trim();
+            let word = if id.is_empty() {
+                "ollama".to_string()
+            } else {
+                format!("ollama/{id}")
+            };
+            self.graph_seat.arm(&word);
+            self.graph_seat.keep_ollama(on, &level);
+            self.graph_dirty = true;
+            return ModelEffect::quiet();
+        }
         if !self.console && !self.ollama_pane_owns_cell() {
             return ModelEffect::quiet();
         }
@@ -1909,6 +2674,19 @@ impl ModelSession {
     /// The `set_ollama_level` method stores one Ollama effort word.
     /// An empty word returns a quiet effect. The words `true` and `false` return a quiet effect. A console dialog returns a shell set.
     pub fn set_ollama_level(&mut self, level: &str, think: &ThinkSnap) -> ModelEffect {
+        if self.graph {
+            self.ollama_level = Some(level.to_string());
+            let id = self.ollama_id.trim();
+            let word = if id.is_empty() {
+                "ollama".to_string()
+            } else {
+                format!("ollama/{id}")
+            };
+            self.graph_seat.arm(&word);
+            self.graph_seat.keep_ollama(self.ollama_think, level);
+            self.graph_dirty = true;
+            return ModelEffect::quiet();
+        }
         if level.is_empty() || level == "true" || level == "false" {
             return ModelEffect::quiet();
         }
@@ -1937,6 +2715,10 @@ impl ModelSession {
     /// The `type_llama` method updates the llama id on each character.
     /// A cell dialog whose family is not Llama returns a quiet effect. A console dialog stores the id. An open cell returns `llama-openapi/` plus the id, or the word `llama-openapi` when the id is empty.
     pub fn type_llama(&mut self, id: &str, think: &ThinkSnap) -> ModelEffect {
+        if self.graph {
+            self.llama_id = id.trim().to_string();
+            return ModelEffect::quiet();
+        }
         if !self.console && !self.llama_pane_owns_cell() {
             return ModelEffect::quiet();
         }
@@ -1971,6 +2753,14 @@ impl ModelSession {
         }
         let id = self.llama_id.trim().to_string();
         self.llama_id = id.clone();
+        if self.graph {
+            if id.is_empty() {
+                return ModelEffect::quiet();
+            }
+            self.graph_seat.keep_model(&format!("llama-openapi/{id}"));
+            self.graph_dirty = true;
+            return self.store_graph_llama();
+        }
         if self.console {
             self.console_llama = id;
             return self.shell_effect();
@@ -1993,6 +2783,10 @@ impl ModelSession {
     /// The `set_llama_temperature` method stores the llama temperature text.
     /// A blank field is stored blank and leaves temperature off the body. A value that is not a finite float returns the status word `settings`.
     pub fn set_llama_temperature(&mut self, text: &str, think: &ThinkSnap) -> ModelEffect {
+        if self.graph {
+            self.llama_temperature = text.trim().to_string();
+            return self.store_graph_llama();
+        }
         if !self.console && !self.llama_pane_owns_cell() {
             return ModelEffect::quiet();
         }
@@ -2034,6 +2828,10 @@ impl ModelSession {
     /// The `set_llama_cap` method stores the llama completion cap.
     /// A blank field is stored blank and leaves max_tokens off the body. A value that is not an integer of at least 1 returns the status word `settings`.
     pub fn set_llama_cap(&mut self, text: &str, think: &ThinkSnap) -> ModelEffect {
+        if self.graph {
+            self.llama_cap = text.trim().to_string();
+            return self.store_graph_llama();
+        }
         if !self.console && !self.llama_pane_owns_cell() {
             return ModelEffect::quiet();
         }
@@ -2220,6 +3018,9 @@ impl ModelSession {
     /// The `touch_grok` method saves the Grok controls.
     /// A console dialog returns a shell set. A shut dialog returns a quiet effect. An open cell dialog writes the document and returns a quiet effect.
     fn touch_grok(&mut self, doc: &mut GrokDoc) -> ModelEffect {
+        if self.graph {
+            return self.keep_graph_grok();
+        }
         if self.console {
             return self.shell_effect();
         }
@@ -2233,7 +3034,7 @@ impl ModelSession {
     /// The `write_grok` method writes the dialog's Grok controls onto the cell.
     /// An empty cell key returns. A console dialog returns. The standing row is not forced.
     fn write_grok(&mut self, doc: &mut GrokDoc) {
-        if self.cell_key.is_empty() || self.console {
+        if self.cell_key.is_empty() || self.console || self.graph {
             return;
         }
         let mut entry = doc.entry(&self.cell_key).unwrap_or_else(|| GrokEntry::blank(""));
@@ -3403,5 +4204,188 @@ mod tests {
         assert!(kept.console_thought_open());
         assert_eq!(kept.console_think, "high");
         assert_eq!(kept.console_thought_tag(), "qwen3.5:9b");
+    }
+
+    fn graph_open() -> ModelSession {
+        let mut session = ModelSession::shut();
+        let effect = session.open_graph();
+        assert!(effect.target.is_none());
+        assert!(effect.think.is_none());
+        assert!(session.open);
+        assert!(session.graph);
+        assert!(!session.console);
+        assert_eq!(session.cell_key, GRAPH_CELL);
+        assert_eq!(crate::amwp::cell_text(&session.cell), GRAPH_CELL);
+        session
+    }
+
+    /// An empty seat opens on Pool and does not ask a host. The engine stays empty until a choice.
+    #[test]
+    fn an_empty_graph_door_opens_on_pool() {
+        let session = graph_open();
+        assert_eq!(session.family, Some(Family::Pool));
+        assert!(session.graph_seat.engine().is_empty());
+        assert_eq!(session.graph_seat.engine_word(), "pool");
+        assert!(session.graph_wire_if_dirty().is_none());
+    }
+
+    /// Choosing Pool stores the bare word. A later Grok choice does not keep that word as an id.
+    #[test]
+    fn the_graph_families_store_their_own_words() {
+        let mut session = graph_open();
+        let mut doc = GrokDoc::memory();
+        session.pool_think = true;
+        session.pool_effort = "nope".to_string();
+        let pool = session.choose_family(Family::Pool, "grok/grok-4.3", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        assert!(pool.target.is_none());
+        assert!(pool.wires.is_empty());
+        assert_eq!(session.graph_seat.engine(), "pool");
+        assert!(session.graph_seat.kept());
+        assert!(session.graph_seat.pool_on());
+        assert_eq!(session.graph_seat.effort(), "high");
+
+        let grok = session.choose_family(Family::Grok, "", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        assert_eq!(session.graph_seat.engine(), "grok");
+        assert_eq!(grok.wires, vec![ModelWire::GrokModels { cell: graph_cell() }]);
+        assert!(doc.entry(GRAPH_CELL).is_none());
+
+        session.graph_seat.keep_model("grok/grok-4.3");
+        let again = session.choose_family(Family::Grok, "", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        assert_eq!(session.graph_seat.engine(), "grok/grok-4.3");
+        assert_eq!(again.wires.len(), 1);
+
+        let ollama = session.choose_family(Family::Ollama, "", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        assert_eq!(session.graph_seat.engine(), "grok/grok-4.3");
+        assert_eq!(ollama.wires, vec![ModelWire::Tags { cell: graph_cell() }]);
+        assert!(!ollama.wires.iter().any(|wire| matches!(wire, ModelWire::Show { .. })));
+
+        session.graph_seat.keep_model("ollama/qwen");
+        let back = session.choose_family(Family::Ollama, "", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        assert_eq!(session.graph_seat.engine(), "ollama/qwen");
+        assert_eq!(session.ollama_id, "qwen");
+        assert_eq!(back.wires.len(), 1);
+    }
+
+    /// A typed Ollama id stores ollama/ plus that id. An empty id does not rewrite. Thinking arms only an empty engine.
+    #[test]
+    fn a_graph_ollama_id_is_committed_and_think_arms_an_empty_engine() {
+        let mut session = graph_open();
+        let typed = session.type_ollama("mistral", &ThinkSnap::off());
+        assert!(typed.target.is_none());
+        assert_eq!(session.graph_seat.engine(), "");
+        let committed = session.commit_ollama(true, &ThinkSnap::off());
+        assert!(committed.wires.is_empty());
+        assert_eq!(session.graph_seat.engine(), "ollama/mistral");
+        session.ollama_id.clear();
+        let held = session.graph_seat.engine().to_string();
+        let skipped = session.commit_ollama(true, &ThinkSnap::off());
+        assert!(skipped.wires.is_empty());
+        assert_eq!(session.graph_seat.engine(), held);
+
+        let mut fresh = graph_open();
+        fresh.set_ollama_think(true, &ThinkSnap::off());
+        assert_eq!(fresh.graph_seat.engine(), "ollama");
+        assert!(fresh.graph_seat.ollama_on());
+        fresh.graph_seat.keep_model("grok/grok-4.3");
+        fresh.set_ollama_think(false, &ThinkSnap::off());
+        assert_eq!(fresh.graph_seat.engine(), "grok/grok-4.3");
+        assert!(!fresh.graph_seat.ollama_on());
+    }
+
+    /// A Grok row stores grok/ plus that id. A bad temperature does not replace the seat.
+    #[test]
+    fn a_graph_grok_row_stores_options_and_a_bad_temperature_does_not() {
+        let mut session = graph_open();
+        let mut doc = GrokDoc::memory();
+        session.choose_family(Family::Grok, "", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        let picked = session.pick_grok_model("grok-4.7", &mut doc);
+        assert!(picked.target.is_none());
+        assert!(picked.status.is_none());
+        assert_eq!(session.graph_seat.engine(), "grok/grok-4.7");
+        assert!(session.graph_seat.kept());
+        assert!(doc.entry(GRAPH_CELL).is_none());
+        session.set_grok_effort("low", &mut doc);
+        assert_eq!(session.graph_seat.effort(), "low");
+        let before = session.graph_seat.wire();
+        let bad = session.set_temperature("nope", &mut doc);
+        assert_eq!(bad.status, Some(SETTINGS_WORD));
+        assert_eq!(session.graph_seat.wire(), before);
+        session.temperature = "1".to_string();
+        session.set_grok_think(true, &ThinkSnap::off());
+        assert!(session.graph_seat.grok_on());
+        assert!(!session.graph_seat.stream());
+    }
+
+    /// llama-openapi stores a committed id and does not ask on the family change. Opening on that engine does ask.
+    #[test]
+    fn a_graph_llama_id_is_committed_without_a_family_ask() {
+        let mut session = graph_open();
+        let mut doc = GrokDoc::memory();
+        let family = session.choose_family(Family::Llama, "", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        assert!(family.wires.is_empty());
+        assert_eq!(session.graph_seat.engine(), "");
+        let typed = session.type_llama("Falcon", &ThinkSnap::off());
+        assert!(typed.target.is_none());
+        assert_eq!(session.graph_seat.engine(), "");
+        let committed = session.commit_llama(&ThinkSnap::off());
+        assert!(committed.status.is_none());
+        assert_eq!(session.graph_seat.engine(), "llama-openapi/Falcon");
+        let bad = session.set_llama_temperature("nope", &ThinkSnap::off());
+        assert_eq!(bad.status, Some(SETTINGS_WORD));
+        assert!(session.graph_seat.llama_temperature().is_none());
+        session.llama_temperature = "0.2".to_string();
+        session.llama_cap = "64".to_string();
+        let stored = session.set_llama_cap("64", &ThinkSnap::off());
+        assert!(stored.status.is_none());
+        assert_eq!(session.graph_seat.llama_temperature(), Some(0.2));
+        assert_eq!(session.graph_seat.llama_max_tokens(), Some(64));
+
+        session.close();
+        let effect = session.open_graph();
+        assert_eq!(session.family, Some(Family::Llama));
+        assert_eq!(session.llama_id, "Falcon");
+        assert!(effect.wires.iter().any(|wire| matches!(wire, ModelWire::LlamaModels { .. })));
+        assert!(!effect.wires.iter().any(|wire| matches!(wire, ModelWire::Tags { .. })));
+    }
+
+    /// Opening on Ollama asks for tags and a show. Opening on Grok asks for the catalog.
+    #[test]
+    fn a_graph_open_asks_for_the_family_list() {
+        let mut ollama = ModelSession::shut();
+        ollama.graph_seat.keep_model("ollama/qwen");
+        let effect = ollama.open_graph();
+        assert_eq!(ollama.family, Some(Family::Ollama));
+        assert_eq!(ollama.ollama_id, "qwen");
+        assert_eq!(
+            effect.wires,
+            vec![
+                ModelWire::Tags { cell: graph_cell() },
+                ModelWire::Show {
+                    cell: graph_cell(),
+                    id: "qwen".to_string(),
+                },
+            ]
+        );
+        ollama.close();
+        ollama.graph_seat.keep_model("grok/grok-4.3");
+        let effect = ollama.open_graph();
+        assert_eq!(ollama.family, Some(Family::Grok));
+        assert_eq!(ollama.grok_model.as_deref(), Some("grok-4.3"));
+        assert_eq!(effect.wires, vec![ModelWire::GrokModels { cell: graph_cell() }]);
+    }
+
+    /// The door string reads back the same seat.
+    #[test]
+    fn the_graph_seat_wire_round_trips() {
+        let mut session = graph_open();
+        let mut doc = GrokDoc::memory();
+        session.choose_family(Family::Pool, "", &ThinkSnap::off(), &mut doc, &[], 0, &[]);
+        session.set_pool_effort("xhigh", &ThinkSnap::off());
+        let wire = session.graph_wire_if_dirty().expect("dirty");
+        let again = GraphSeat::parse(&wire).expect("seat");
+        assert_eq!(again.engine(), "pool");
+        assert_eq!(again.effort(), "xhigh");
+        assert!(again.kept());
+        assert_eq!(again.wire(), wire);
     }
 }

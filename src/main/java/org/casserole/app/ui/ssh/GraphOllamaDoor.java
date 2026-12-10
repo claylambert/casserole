@@ -83,7 +83,7 @@ final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs
     private final GrokLlmService.DeltaSink sink;
     private final Runnable end;
     private final Wire wire;
-    private final DslSession session = new DslSession();
+    private DslSession session = new DslSession();
     private final GrokLlmService.HttpSlot slot = new GrokLlmService.HttpSlot();
     private boolean fast;
     private String user = "";
@@ -108,6 +108,19 @@ final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs
         this.end = end;
         this.think = think == null ? "" : think;
         this.wire = wire == null ? new ServiceWire() : wire;
+    }
+
+    /**
+     * The method keeps the session this login already holds.
+     * A null session leaves the door's own session.
+     * A later update of that login continues the hold. A fresh walk still calls {@link #begin}.
+     *
+     * @param held The session is that login's DSL window. The value may be null.
+     */
+    void seatSession(DslSession held) {
+        if (held != null) {
+            session = held;
+        }
     }
 
     /**
@@ -202,6 +215,18 @@ final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs
     }
 
     /**
+     * The method returns the DSL window this door is holding.
+     * An ask in flight returns the text that ask sent.
+     * A quiet door returns the text the last ask left.
+     *
+     * @return The return value is that window. It may be empty.
+     */
+    @Override
+    public String context() {
+        return session.context();
+    }
+
+    /**
      * The method selects the preamble for this walk.
      * A change opens a new session so the other grammar is not appended.
      *
@@ -210,9 +235,7 @@ final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs
     // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     @Override
     public void fast(boolean on) {
-        if (on != fast) {
-            session.begin();
-        }
+        session.useGrammar(on);
         fast = on;
     }
 

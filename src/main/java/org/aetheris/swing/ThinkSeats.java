@@ -430,6 +430,7 @@ final class ThinkSeats {
      * The method writes one user's panes.
      * A blocked file is left alone.
      * An empty pane is omitted, so a clear drops that scope and leaves the others.
+     * A pane the user closed is written with {@code shut}, even when the text is empty.
      *
      * @param user the sanitized user
      */
@@ -456,15 +457,23 @@ final class ThinkSeats {
                 continue;
             }
             ThinkPane one = entry.getValue();
-            if (one == null || one.text == null || one.text.length() == 0) {
+            if (one == null) {
+                continue;
+            }
+            String body = one.text == null ? "" : one.text;
+            // A shut scope stays in the file so the next open keeps the pane closed.
+            if (body.length() == 0 && !one.shut) {
                 continue;
             }
             String scopeToken = entry.getKey().substring(prefix.length());
             LinkedHashMap<String, Object> row = new LinkedHashMap<String, Object>();
             row.put("scope", scopeToken);
-            row.put("text", one.text);
+            row.put("text", body);
             row.put("cell", one.cell == null ? "" : one.cell);
             row.put("model", one.word == null ? "" : one.word);
+            if (one.shut) {
+                row.put("shut", Boolean.TRUE);
+            }
             rows.add(row);
         }
         LinkedHashMap<String, Object> root = new LinkedHashMap<String, Object>();
@@ -540,6 +549,7 @@ final class ThinkSeats {
                     one.text = text(row.get("text"));
                     one.cell = text(row.get("cell"));
                     one.word = text(row.get("model"));
+                    one.shut = flag(row.get("shut"));
                     one.live = false;
                     String mapKey = user + SEP + scopeToken;
                     panes.put(mapKey, one);
@@ -597,6 +607,26 @@ final class ThinkSeats {
             return "";
         }
         return String.valueOf(value);
+    }
+
+    /**
+     * The method reads a yaml flag.
+     * A boolean true is true.
+     * The words {@code true} and {@code yes}, and the digit {@code 1}, are true.
+     * Any other value is false.
+     *
+     * @param value the yaml value
+     * @return true when the flag is on
+     */
+    private static boolean flag(Object value) {
+        if (value instanceof Boolean) {
+            return ((Boolean) value).booleanValue();
+        }
+        if (value == null) {
+            return false;
+        }
+        String word = String.valueOf(value).trim();
+        return "true".equalsIgnoreCase(word) || "yes".equalsIgnoreCase(word) || "1".equals(word);
     }
 
     /**

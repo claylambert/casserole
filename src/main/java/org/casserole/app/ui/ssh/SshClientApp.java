@@ -25,6 +25,7 @@ import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -74,10 +75,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import java.awt.Container;
 
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
 import javax.swing.ImageIcon;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
@@ -103,6 +106,7 @@ import javax.swing.event.ChangeListener;
 import org.yaml.snakeyaml.Yaml;
 
 import org.aetheris.config.AetherisYaml;
+import org.casserole.chat.ReasonSpinner;
 import org.casserole.llm.GrokCallOptions;
 import org.casserole.llm.GrokLlmService;
 import org.casserole.llm.LlamaCppCallOptions;
@@ -112,6 +116,7 @@ import org.casserole.ssh.shell.ChatShell;
 import org.aetheris.lcarsgraph.GraphDesk;
 import org.aetheris.lcarsgraph.GraphDoor;
 import org.aetheris.lcarsgraph.GraphPane;
+import org.aetheris.lcarsgraph.GraphPicture;
 import org.aetheris.swing.AetherisNotebookPanel;
 import org.aetheris.swing.AetherisWorker;
 import org.aetheris.swing.ThinkPaneManager;
@@ -144,7 +149,6 @@ import com.jediterm.core.util.TermSize;
 // @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md FINESSE:f-173
 // @aa-sdd PK-1100 docs/specs/common/formal-plan.spec.md FINESSE:f-179
 // @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md FINESSE:f-185
-// @aa-sdd GK-0810 aetheris-stage-2-finessing.001.md FINESSE:f-222
 // @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md FINESSE:f-37
 // @aa-sdd PK-1050 docs/specs/common/formal-plan.spec.md FINESSE:f-42
 // @aa-sdd PK-1049 docs/specs/common/formal-plan.spec.md FINESSE:f-43
@@ -307,6 +311,12 @@ public class SshClientApp extends JFrame
     private OllamaTokenDip composerDip;
     private Timer composerHeatTimer;
     /**
+     * The DSL session for one graph login.
+     * A load and a later update of that login keep this session.
+     * A fresh walk calls begin and clears the hold. Another login keeps its own session.
+     */
+    private final Map<String, DslSession> graphSessions = new HashMap<String, DslSession>();
+    /**
      * The {@code sshEdits} queue counts SSH token edits off the Swing thread.
      * The keyboard path only posts an edit.
      */
@@ -354,6 +364,58 @@ public class SshClientApp extends JFrame
      */
     private boolean restoreAetheris;
     /**
+     * The {@code restoreGraph} flag asks the next successful connection to select the Graph tab.
+     * The window stays on SSH until the picture is posted.
+     */
+    private boolean restoreGraph;
+    /**
+     * The {@code graphEpoch} count drops a graph load armed before a disconnect.
+     * A clear of the graph tab moves the count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+    private int graphEpoch;
+    /**
+     * The word on the startup graph spinner.
+     * The rendering spinner keeps its own word.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    static final String STARTUP_LOAD_WORD = "Loading";
+    /**
+     * True after the first startup graph read is posted.
+     */
+    private boolean startupLoadBegun;
+    /**
+     * True after that pane is on the graph tab.
+     */
+    private boolean startupPaneReady;
+    /**
+     * True after that vault read has gone quiet.
+     */
+    private boolean startupReadReady;
+    /**
+     * True after the first startup load has finished or was dropped.
+     * A later load does not show {@link #STARTUP_LOAD_WORD}.
+     */
+    private boolean startupLoadSpent;
+    /**
+     * The millisecond the first startup load began.
+     */
+    private long startupLoadAt;
+    /**
+     * The spinner for that first load. Null before the graph tab shows it.
+     */
+    private ReasonSpinner startupLoading;
+    /**
+     * The last picture viewport. Exit writes it. A session that never showed the graph does not.
+     */
+    private int graphViewX;
+    private int graphViewY;
+    private boolean graphViewKnown;
+    /**
+     * True after the saved viewport has been handed to the graph pane.
+     */
+    private boolean graphViewHeld;
+    /**
      * The {@code leaving} flag is true after a close has started.
      * A later close does not start a second leave.
      */
@@ -385,6 +447,8 @@ public class SshClientApp extends JFrame
      * Any other open uses {@link #seatOpeningFrame}.
      * A saved maximized flag sets both maximize bits.
      * A stored Aetheris product tab sets {@code restoreAetheris}.
+     * A stored Graph product tab sets {@code restoreGraph} when Enable Graph is on.
+     * The selected tab stays SSH until a connection lands.
      *
      * @param properties The persistence store.
      * @param theme The dark painter.
@@ -426,10 +490,11 @@ public class SshClientApp extends JFrame
         /**
          * The listener stores the product tab and repaints the status.
          * A suppressed write skips the store and clears nothing.
-         * Any other change clears {@code restoreAetheris}.
+         * Any other change clears {@code restoreAetheris} and {@code restoreGraph}.
          * Index {@code 1} stores the Aetheris product tab.
          * Index {@code 2} stores the Graph product tab.
-         * Index {@code 2} also seats this login's graph.
+         * Index {@code 2} arms this login's graph load.
+         * The load does not run on this turn.
          * An empty canvas is checked then. This seat does not ask.
          * Any other index stores the SSH product tab.
          * {@link FoldingPanel#syncPlates} runs when the folding panel exists.
@@ -442,15 +507,18 @@ public class SshClientApp extends JFrame
             public void stateChanged(ChangeEvent e) {
                 if (!suppressProductTabWrite) {
                     restoreAetheris = false;
-                    properties.setProductTab(productWord(productTabs.getSelectedIndex()));
+                    restoreGraph = false;
+                    properties.queueProductTab(productWord(productTabs.getSelectedIndex()));
                 }
                 paintFrameStatus();
                 if (foldingPanel != null) {
                     foldingPanel.syncPlates();
                 }
-                // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
-                if (productTabs.getSelectedIndex() == 2) {
-                    seatGraph();
+                // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+                showStartupLoad();
+                // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+                if (!suppressProductTabWrite && productTabs.getSelectedIndex() == 2) {
+                    armGraphLoad();
                 }
             }
         });
@@ -467,7 +535,7 @@ public class SshClientApp extends JFrame
             // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md FINESSE:f-7
             @Override
             public void mousePressed(MouseEvent e) {
-                if (suppressProductTabWrite || !restoreAetheris) {
+                if (suppressProductTabWrite || (!restoreAetheris && !restoreGraph)) {
                     return;
                 }
                 int index = productTabs.indexAtLocation(e.getX(), e.getY());
@@ -475,7 +543,8 @@ public class SshClientApp extends JFrame
                     return;
                 }
                 restoreAetheris = false;
-                properties.setProductTab(SshClientProperties.PRODUCT_TAB_SSH);
+                restoreGraph = false;
+                properties.queueProductTab(SshClientProperties.PRODUCT_TAB_SSH);
             }
         });
         /**
@@ -495,9 +564,10 @@ public class SshClientApp extends JFrame
                 if (suppressProductTabWrite) {
                     return;
                 }
-                if (index == 0 && restoreAetheris) {
+                if (index == 0 && (restoreAetheris || restoreGraph)) {
                     restoreAetheris = false;
-                    properties.setProductTab(SshClientProperties.PRODUCT_TAB_SSH);
+                    restoreGraph = false;
+                    properties.queueProductTab(SshClientProperties.PRODUCT_TAB_SSH);
                 }
                 if (index < 0 || productTabs.getTabCount() <= index) {
                     return;
@@ -620,7 +690,6 @@ public class SshClientApp extends JFrame
             @Override
             public void componentResized(ComponentEvent e) {
                 resizeSaveTimer.restart();
-                // @aa-sdd G-27 aetheris-stages-1-3.finalize.md
                 foldingPanel.noteSpan(getWidth(), getHeight());
             }
 
@@ -670,15 +739,9 @@ public class SshClientApp extends JFrame
         installPasteInterceptor();
         installPaneClickTracker();
         selectSession(this.focused);
-        if (SshClientProperties.PRODUCT_TAB_AETHERIS.equals(properties.getProductTab())) {
-            restoreAetheris = true;
-        } else if (SshClientProperties.PRODUCT_TAB_GRAPH.equals(properties.getProductTab())
-                && properties.isGraphEnabled()) {
-            suppressProductTabWrite = true;
-            productTabs.setSelectedIndex(2);
-            suppressProductTabWrite = false;
-            foldingPanel.syncPlates();
-        }
+        ProductOpen opened = openProductTab(properties.getProductTab(), properties.isGraphEnabled());
+        restoreAetheris = opened.restoreAetheris;
+        restoreGraph = opened.restoreGraph;
     }
 
     /**
@@ -780,6 +843,15 @@ public class SshClientApp extends JFrame
             session.getController().reconnect(request);
             return;
         }
+        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
+        session.getController().armDoorSave(new Runnable() {
+            @Override
+            public void run() {
+                if (properties != null) {
+                    properties.save();
+                }
+            }
+        });
         session.getController().connect(request);
     }
 
@@ -801,7 +873,8 @@ public class SshClientApp extends JFrame
     /**
      * The method stores Enable Graph and opens or greys the graph tab.
      * Off selects SSH when Graph is the selected tab, then stops a walk in flight.
-     * On pours a saved graph. This path does not ask.
+     * On arms a saved graph load. This path does not ask.
+     * The load does not run on this turn.
      *
      * @param on The flag is true when the graph tab is open.
      */
@@ -817,6 +890,13 @@ public class SshClientApp extends JFrame
             productTabs.setSelectedIndex(0);
             suppressProductTabWrite = false;
             properties.setProductTab(SshClientProperties.PRODUCT_TAB_SSH);
+            restoreGraph = false;
+        } else if (!on) {
+            restoreGraph = false;
+        } else if (restoreGraph || SshClientProperties.PRODUCT_TAB_GRAPH.equals(properties.getProductTab())) {
+            if (productTabs.getSelectedIndex() != 2) {
+                restoreGraph = true;
+            }
         }
         properties.save();
         if (productTabs.getTabCount() > 2) {
@@ -826,7 +906,8 @@ public class SshClientApp extends JFrame
             GraphDesk.halt(liveUserName(focused));
             return;
         }
-        seatGraph();
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        armGraphLoad();
     }
 
     /**
@@ -1348,7 +1429,6 @@ public class SshClientApp extends JFrame
      * A missing second file returns immediately.
      * The image list holds the master, a 32-pixel copy, and a 16-pixel copy.
      *
-     * // @aa-sdd G-26 aetheris-stages-1-3.finalize.md
      */
     private void applyWindowIcon() {
         URL url = SshClientApp.class.getResource("/icons/aetheris.jpg");
@@ -1628,6 +1708,7 @@ public class SshClientApp extends JFrame
      * The {@code sessionConnecting} method marks a pane as connecting.
      * A pane that is not focused only refreshes the Aetheris user list.
      * The focused pane is selected.
+     * A connecting pass does not seat the graph.
      * The link word becomes {@code Connecting}.
      * The status line and the focused user are refreshed.
      *
@@ -1657,6 +1738,7 @@ public class SshClientApp extends JFrame
      * The remote server and the port are remembered.
      * The terminal takes focus.
      * The Aetheris tab is refreshed and may be restored.
+     * The Graph tab is not selected on this turn.
      * The focused user and the Aetheris user list are refreshed.
      *
      * @param session The pane that connected.
@@ -1682,7 +1764,7 @@ public class SshClientApp extends JFrame
         rememberConnected(host, port);
         session.getPanel().requestTerminalFocus();
         refreshAetherisTab();
-        maybeRestoreAetherisTab();
+        maybeRestoreProductTab();
         refreshFocusedUser();
         refreshAetherisUsers();
     }
@@ -1835,7 +1917,9 @@ public class SshClientApp extends JFrame
      * The Aetheris tab uses the stored Aetheris line.
      * A missing stored line uses the notebook strip.
      * The SSH tab joins the west link text, the mood gate, and the facts.
-     * The Graph tab uses that same join.
+     * The Graph tab calls {@link Vt100StatusLine#graphStrip}.
+     * That strip leaves the estimate off.
+     * The heatbar paints that count.
      * The facts use the mode property value, the shell air word, and the model for that tab.
      * The Graph tab's model is {@link AetherisNotebookPanel#graphEngine}.
      * The SSH tab's model is the focused pane.
@@ -1870,7 +1954,9 @@ public class SshClientApp extends JFrame
                 AetherisNotebookPanel.shownEngine(picked));
         String west = Vt100StatusLine.west(linkWord, linkHost, linkPort);
         boolean moodGate = aetherisPanel.sshMoodLineFor(focusedVaultUser()) != null;
-        String joined = Vt100StatusLine.join(west, moodGate, facts);
+        String joined = productTabs.getSelectedIndex() == 2
+                ? Vt100StatusLine.graphStrip(west, moodGate, facts)
+                : Vt100StatusLine.join(west, moodGate, facts);
         statusLabel.setText(joined);
         feedComposerHeat();
     }
@@ -1879,6 +1965,10 @@ public class SshClientApp extends JFrame
      * The {@code feedComposerHeat} method paints the token estimate.
      * A missing bar, notebook, or tab strip returns immediately.
      * The Aetheris tab uses the notebook ring count and the ring window.
+     * The Graph tab uses the DSL window for the focused login.
+     * That count is the graph conversation for that login. Another login keeps its own window.
+     * A turn that is starting is that window before the ask returns. The tick reads it while the walk runs.
+     * The budget is {@link AetherisNotebookPanel#heatBudget} for that login's graph model.
      *
      * The SSH tab uses {@link #focusedLiveCount}.
      * The budget is {@link AetherisNotebookPanel#heatBudget} for the model already selected on this pane.
@@ -1894,7 +1984,13 @@ public class SshClientApp extends JFrame
         }
         int guess;
         int budget;
-        if (ToolsThinking.front(productTabs.getSelectedIndex()) == ToolsThinking.Plate.AETHERIS) {
+        int index = productTabs.getSelectedIndex();
+        if (index == 2) {
+            String login = liveUserName(focused);
+            String context = GraphDesk.dslContext(login);
+            guess = new HeuristicTokenCounter().count(context);
+            budget = aetherisPanel.heatBudget(aetherisPanel.graphEngine(focusedVaultUser()));
+        } else if (ToolsThinking.front(index) == ToolsThinking.Plate.AETHERIS) {
             guess = aetherisPanel.tokenRingUsed();
             budget = aetherisPanel.tokenRingWindow();
         } else {
@@ -2553,9 +2649,12 @@ public class SshClientApp extends JFrame
      * A null body sends nothing.
      * The body is written as UTF-8 on channel A.
      * A successful write stores the wanted line and marks the mood as told.
+     * The wanted line is stored before the write, and the mood is marked told.
+     * The write runs on the amwp-mood thread.
+     * The caller does not take the SSH write lock.
      * A null wanted line is stored as an empty string.
-     * A write failure is ignored.
-     * The status line is repainted after the loop.
+     * A write failure clears the told mark on a later event.
+     * The status line is repainted before the write is posted.
      *
      * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-175 FINESSE:f-176
      */
@@ -2564,12 +2663,13 @@ public class SshClientApp extends JFrame
         if (aetherisPanel == null) {
             return;
         }
+        final ArrayList<Runnable> writes = new ArrayList<Runnable>();
         for (int i = 0; i < sessions.size(); i++) {
-            TerminalSession session = sessions.get(i);
+            final TerminalSession session = sessions.get(i);
             if (session.getState() != SshConnectionState.CONNECTED) {
                 continue;
             }
-            SshTtyConnector connector = session.getLiveConnector();
+            final SshTtyConnector connector = session.getLiveConnector();
             if (connector == null || !connector.isAmwp()) {
                 continue;
             }
@@ -2583,19 +2683,66 @@ public class SshClientApp extends JFrame
             if (body == null) {
                 continue;
             }
+            final byte[] payload;
             try {
                 byte[] utf = body.getBytes(StandardCharsets.UTF_8);
-                byte[] payload = AmwpCodec.scopeAPayload(0, 1, null, utf);
-                connector.writeAmwp(AmwpConstants.CHANNEL_A, AmwpConstants.TYPE_DATA, payload);
-                session.setMoodHeld(want == null ? "" : want);
-                session.setMoodTold(true);
+                payload = AmwpCodec.scopeAPayload(0, 1, null, utf);
             } catch (Exception ignored) {
-                // the next beat sends the frame again
+                continue;
             }
+            final String held = want == null ? "" : want;
+            session.setMoodHeld(held);
+            session.setMoodTold(true);
+            writes.add(new Runnable() {
+                // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+                @Override
+                public void run() {
+                    try {
+                        connector.writeAmwp(AmwpConstants.CHANNEL_A, AmwpConstants.TYPE_DATA, payload);
+                    } catch (Exception ignored) {
+                        SwingUtilities.invokeLater(new Runnable() {
+                            @Override
+                            public void run() {
+                                session.setMoodTold(false);
+                            }
+                        });
+                    }
+                }
+            });
         }
         // The strip follows the seat. The switch off clears SSH mood. The checkbox only makes it available.
         // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
         paintFrameStatus();
+        if (writes.isEmpty()) {
+            return;
+        }
+        postMoodWrite(new Runnable() {
+            @Override
+            public void run() {
+                for (int w = 0; w < writes.size(); w++) {
+                    writes.get(w).run();
+                }
+            }
+        });
+    }
+
+    /**
+     * The method posts one mood write off the caller.
+     * The thread is named {@code amwp-mood}.
+     * The thread is a daemon.
+     * A null write returns and starts nothing.
+     * The caller does not wait.
+     *
+     * @param write The write sends the frames.
+     */
+    static void postMoodWrite(Runnable write) {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        if (write == null) {
+            return;
+        }
+        Thread thread = new Thread(write, "amwp-mood");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /**
@@ -2780,15 +2927,11 @@ public class SshClientApp extends JFrame
     }
 
     /**
-     * The {@code seatGraphCanvas} method loads the focused canvas before the graph is drawn.
+     * The {@code seatGraphCanvas} method posts the graph build and returns.
+     * This turn does not build the pane and does not borrow the vault.
      * A null canvas id reads the canvas the notebook has focused.
      * A missing username clears the tab and does not mint a model.
      * Enable Graph off returns and leaves the graph tab grey.
-     * A vault that is still another login does not borrow and does not seat.
-     * The pane for this login is still the one on the tab.
-     * A seated canvas pours saved rows. This seat does not ask.
-     * An empty canvas is born for the first sealed turn.
-     * The notebook is the one listener on that login's model.
      *
      * @param canvasId The canvas id, or null to read the focused canvas.
      */
@@ -2808,13 +2951,23 @@ public class SshClientApp extends JFrame
         }
         String username = liveUserName(focused);
         if (username == null || username.isEmpty()) {
+            // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+            graphEpoch = graphEpoch + 1;
             if (graphHost.getComponentCount() > 0) {
+                Component child = graphHost.getComponent(0);
+                if (child instanceof GraphPane) {
+                    noteGraphView((GraphPane) child);
+                }
                 graphHost.removeAll();
                 graphHost.revalidate();
                 graphHost.repaint();
             }
             if (foldingPanel != null) {
                 foldingPanel.seatRendering(null);
+            }
+            // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+            if (startupLoadBegun && !startupLoadSpent) {
+                finishStartupLoad();
             }
             return;
         }
@@ -2823,6 +2976,29 @@ public class SshClientApp extends JFrame
             canvas = aetherisPanel.focusedCanvasId();
         }
         final String focusedCanvas = canvas;
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
+        // The event thread does not build the pane. The graph-load thread builds it.
+        postGraphRead(new Runnable() {
+            @Override
+            public void run() {
+                startGraphRead(focusedCanvas);
+            }
+        });
+    }
+
+    /**
+     * The method builds one graph pane off the event thread.
+     * The model is the cache. This method does not paint the field.
+     * A missing username returns nothing.
+     *
+     * @param username The login that owns the graph.
+     * @return The pane, or null when the username is missing.
+     */
+    private GraphPane assembleGraph(String username) {
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
+        if (username == null || username.isEmpty()) {
+            return null;
+        }
         String conversation = sessionVaultUser(focused);
         GraphPane pane = GraphDesk.pane(username, conversation);
         if (pane != null && pane.model() != null && aetherisPanel != null) {
@@ -2867,7 +3043,28 @@ public class SshClientApp extends JFrame
                     }
                 }
             });
+            pane.hearTurns(new GraphPicture.TurnRoll() {
+                @Override
+                public java.util.List<GraphPicture.TurnRow> rows() {
+                    if (aetherisPanel == null) {
+                        return java.util.List.of();
+                    }
+                    return aetherisPanel.graphTurnRows();
+                }
+            });
             pane.showFast(aetherisPanel.graphFast());
+            pane.hearPalette(new Runnable() {
+                @Override
+                public void run() {
+                    if (aetherisPanel != null) {
+                        aetherisPanel.keepGraphPalette(pane.paletteAt());
+                    }
+                }
+            });
+            int storedPalette = aetherisPanel.graphPalette();
+            if (storedPalette >= 0) {
+                pane.showPalette(storedPalette);
+            }
             // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
             pane.hearDivider(new Runnable() {
                 @Override
@@ -2886,7 +3083,18 @@ public class SshClientApp extends JFrame
             if (dividerShare >= 0) {
                 pane.showDivider(dividerShare);
             }
-            pane.foot(aetherisPanel.graphBand(conversation));
+            // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
+            // The graph-load thread does not build the thinking pane. The event thread does.
+            final String vaultName = conversation;
+            pane.seatFoot(new Supplier<JComponent>() {
+                @Override
+                public JComponent get() {
+                    if (aetherisPanel == null) {
+                        return null;
+                    }
+                    return aetherisPanel.graphBand(vaultName);
+                }
+            });
         }
         if (pane != null && connectionPanel != null) {
             pane.typeSize(connectionPanel.getFontSize());
@@ -2901,35 +3109,283 @@ public class SshClientApp extends JFrame
             // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
             theme.applyComboBox(pane.userCombo());
         }
-        if (pane != null && foldingPanel != null) {
-            foldingPanel.seatRendering(pane.renderingCluster());
-        }
-        String openVault = aetherisPanel == null ? "" : aetherisPanel.openUsername();
-        boolean vaultReady = openVault != null && openVault.length() > 0
-                && openVault.equals(aetherisPanel.vaultName(username));
-        // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
-        if (vaultReady && focusedCanvas != null && !focusedCanvas.isEmpty()) {
-            // @aa-sdd L40 aetheris-plan-f-306.001.md FINESSE:f-306
-            GraphDesk.hold(username);
-            GraphDesk.vault(username, new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        Connection connection = aetherisPanel.borrowVault();
-                        GraphDesk.seat(username, connection, focusedCanvas);
-                    } catch (SQLException ex) {
-                        GraphDesk.seat(username, null, focusedCanvas);
-                    }
-                }
-            });
-        }
-        if (pane == null || pane.getParent() == graphHost) {
+        return pane;
+    }
+
+    /**
+     * The method puts a built pane on the graph tab.
+     * The pane is already built. This turn does not read the vault and does not paint the field.
+     *
+     * @param pane The pane the graph-load thread built.
+     */
+    private void installGraph(GraphPane pane) {
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
+        if (pane == null || graphHost == null) {
             return;
+        }
+        if (pane.getParent() == graphHost) {
+            // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+            markStartupPane();
+            return;
+        }
+        if (!pane.picture().reachPosted()) {
+            pane.picture().holdShell();
+        }
+        restoreGraphView(pane);
+        if (foldingPanel != null) {
+            foldingPanel.seatRendering(pane.renderingCluster());
         }
         graphHost.removeAll();
         graphHost.add(pane, BorderLayout.CENTER);
         graphHost.revalidate();
         graphHost.repaint();
+        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+        markStartupPane();
+    }
+
+    /**
+     * The method starts the graph build and returns.
+     * A missing host returns.
+     * Enable Graph off returns.
+     * A missing username returns.
+     * A vault that is still another login returns.
+     * An empty canvas returns.
+     * The build runs on {@code graph-load}.
+     * That thread builds the pane, then the vault lane reads into memory.
+     * The event thread only installs the pane.
+     * The first startup load shows Loading on the graph tab.
+     * That word stays until the pane is installed and the vault read has finished.
+     * A later load does not show that word.
+     *
+     * @param canvasId The canvas id, or null to read the focused canvas.
+     */
+    private void startGraphRead(String canvasId) {
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
+        if (graphHost == null || properties == null || !properties.isGraphEnabled()) {
+            return;
+        }
+        String username = liveUserName(focused);
+        if (username == null || username.isEmpty() || aetherisPanel == null) {
+            return;
+        }
+        String canvas = canvasId;
+        if (canvas == null || canvas.isEmpty()) {
+            canvas = aetherisPanel.focusedCanvasId();
+        }
+        if (canvas == null || canvas.isEmpty()) {
+            return;
+        }
+        String openVault = aetherisPanel.openUsername();
+        boolean vaultReady = openVault != null && openVault.length() > 0
+                && openVault.equals(aetherisPanel.vaultName(username));
+        if (!vaultReady) {
+            return;
+        }
+        final String loadUser = username;
+        final String loadCanvas = canvas;
+        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+        final boolean watchStartup = !startupLoadSpent && !startupLoadBegun;
+        if (watchStartup) {
+            startupLoadBegun = true;
+            startupLoadAt = System.currentTimeMillis();
+        }
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        openGraphLoad(new Runnable() {
+            @Override
+            public void run() {
+                final GraphPane built = assembleGraph(loadUser);
+                if (built != null) {
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            installGraph(built);
+                        }
+                    });
+                }
+                // @aa-sdd L40 aetheris-plan-f-306.001.md FINESSE:f-306
+                GraphDesk.hold(loadUser);
+                GraphDesk.vault(loadUser, new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Connection connection = aetherisPanel.borrowVault();
+                            GraphDesk.seat(loadUser, connection, loadCanvas);
+                        } catch (SQLException ex) {
+                            GraphDesk.seat(loadUser, null, loadCanvas);
+                        }
+                        if (!watchStartup) {
+                            return;
+                        }
+                        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+                        GraphDesk.whenThisSeatQuiets(loadUser, new Runnable() {
+                            @Override
+                            public void run() {
+                                markStartupRead();
+                            }
+                        });
+                    }
+                });
+            }
+        });
+        if (watchStartup) {
+            showStartupLoad();
+        }
+    }
+
+    /**
+     * The method names the spinner word for the first startup graph load.
+     * Index {@code 2} is the graph tab.
+     * A load that has not begun returns null.
+     * A startup that has finished returns null.
+     * A tab that is not the graph tab returns null.
+     * A pane that is installed and a vault read that has finished return null.
+     * Any other startup graph tab returns {@link #STARTUP_LOAD_WORD}.
+     *
+     * @param tab The selected product-tab index.
+     * @param begun True after the first startup read is posted.
+     * @param paneReady True after that pane is on the graph tab.
+     * @param readReady True after that vault read has gone quiet.
+     * @param spent True after that startup has finished or was dropped.
+     * @return The word Loading, or null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    static String startupLoadWord(int tab, boolean begun, boolean paneReady, boolean readReady, boolean spent) {
+        if (spent || !begun || tab != 2 || (paneReady && readReady)) {
+            return null;
+        }
+        return STARTUP_LOAD_WORD;
+    }
+
+    /**
+     * The method seats Loading on the graph tab while the first load is open.
+     * Another tab clears that seat.
+     * A finished load returns the rendering spinner to the seat.
+     * A load that has not begun returns.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    private void showStartupLoad() {
+        if (!startupLoadBegun || startupLoadSpent) {
+            return;
+        }
+        if (startupPaneReady && startupReadReady) {
+            finishStartupLoad();
+            return;
+        }
+        int tab = productTabs == null ? -1 : productTabs.getSelectedIndex();
+        if (startupLoadWord(tab, startupLoadBegun, startupPaneReady, startupReadReady, startupLoadSpent) == null) {
+            if (foldingPanel != null) {
+                foldingPanel.seatStartup(null);
+            }
+            return;
+        }
+        if (startupLoading == null) {
+            startupLoading = new ReasonSpinner(STARTUP_LOAD_WORD);
+        }
+        if (!startupLoading.isVisible()) {
+            startupLoading.startAt(startupLoadAt);
+        }
+        if (foldingPanel != null) {
+            foldingPanel.seatStartup(startupLoading);
+        }
+    }
+
+    /**
+     * The method records that the startup pane is on the graph tab.
+     * A startup that has not begun returns.
+     * A startup that has finished returns.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    private void markStartupPane() {
+        if (!startupLoadBegun || startupLoadSpent) {
+            return;
+        }
+        startupPaneReady = true;
+        showStartupLoad();
+    }
+
+    /**
+     * The method records that the startup vault read has gone quiet.
+     * A startup that has not begun returns.
+     * A startup that has finished returns.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    private void markStartupRead() {
+        if (!startupLoadBegun || startupLoadSpent) {
+            return;
+        }
+        startupReadReady = true;
+        showStartupLoad();
+    }
+
+    /**
+     * The method stops the startup spinner.
+     * The rendering spinner returns to the graph seat.
+     * A later load does not start this spinner.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    private void finishStartupLoad() {
+        if (startupLoadSpent) {
+            return;
+        }
+        startupLoadSpent = true;
+        if (startupLoading != null) {
+            startupLoading.stopSpin();
+        }
+        if (foldingPanel != null) {
+            foldingPanel.seatStartup(null);
+        }
+    }
+
+    /**
+     * The method remembers the picture viewport from a seated graph.
+     * A later exit writes that point. Zoom is left on the picture.
+     *
+     * @param pane The pane is the graph that was showing.
+     */
+    private void noteGraphView(GraphPane pane) {
+        if (pane == null) {
+            return;
+        }
+        Point at = pane.viewPosition();
+        graphViewX = at.x;
+        graphViewY = at.y;
+        graphViewKnown = true;
+    }
+
+    /**
+     * The method hands the stored viewport to the graph once.
+     * A second seat in this session keeps the picture where the user left it.
+     * Zoom is not read and not written.
+     *
+     * @param pane The pane is the graph being shown.
+     */
+    private void restoreGraphView(GraphPane pane) {
+        if (graphViewHeld || properties == null || pane == null) {
+            return;
+        }
+        graphViewHeld = true;
+        pane.holdView(properties.getGraphViewX(), properties.getGraphViewY());
+    }
+
+    /**
+     * The method writes the picture viewport.
+     * A graph that is still on the tab is read first.
+     * A session that never showed the graph writes nothing.
+     */
+    private void persistGraphView() {
+        if (properties == null) {
+            return;
+        }
+        if (graphHost != null && graphHost.getComponentCount() > 0) {
+            Component child = graphHost.getComponent(0);
+            if (child instanceof GraphPane) {
+                noteGraphView((GraphPane) child);
+            }
+        }
+        if (!graphViewKnown) {
+            return;
+        }
+        properties.setGraphView(graphViewX, graphViewY);
     }
 
     /**
@@ -2958,6 +3414,7 @@ public class SshClientApp extends JFrame
         // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
         String ollamaThink = aetherisPanel == null ? "" : aetherisPanel.graphOllamaThink(user);
         final String ear = login;
+        DslSession session = graphSession(login);
         if (thinking) {
             return GraphDoors.openSeated(engine, user, true, new GrokLlmService.DeltaSink() {
                 @Override
@@ -2974,9 +3431,31 @@ public class SshClientApp extends JFrame
                         aetherisPanel.graphThoughtEnd(ear);
                     }
                 }
-            }, options, llama, ollamaThink);
+            }, options, llama, ollamaThink, session);
         }
-        return GraphDoors.openSeated(engine, user, false, null, null, options, llama, ollamaThink);
+        return GraphDoors.openSeated(engine, user, false, null, null, options, llama, ollamaThink, session);
+    }
+
+    /**
+     * The method returns the DSL session this graph login already holds.
+     * The first walk for that login opens the session.
+     * A missing login returns a session that is not stored.
+     *
+     * @param login The login that owns the graph. The value may be empty.
+     * @return The session for that login.
+     */
+    private DslSession graphSession(String login) {
+        if (login == null || login.length() == 0) {
+            return new DslSession();
+        }
+        synchronized (graphSessions) {
+            DslSession session = graphSessions.get(login);
+            if (session == null) {
+                session = new DslSession();
+                graphSessions.put(login, session);
+            }
+            return session;
+        }
     }
 
     /**
@@ -3003,12 +3482,14 @@ public class SshClientApp extends JFrame
 
     /**
      * The {@code graphCanvas} method loads the graph for the canvas that just gained focus.
+     * The load is armed off this turn.
      *
      * @param canvasId The canvas id the vault already stores.
      */
     @Override
     public void graphCanvas(String canvasId) {
-        seatGraphCanvas(canvasId);
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        armGraphLoad(canvasId);
     }
 
     /**
@@ -3060,6 +3541,28 @@ public class SshClientApp extends JFrame
         }
         // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
         GraphDesk.seal(username, aetherisPanel.graphTurns(), graphDoor(username));
+    }
+
+    /**
+     * The method asks once when the mood tokens changed.
+     * Enable Graph off returns and does not ask.
+     * A vault that is not this login returns and does not ask.
+     * The model seat already happened. This call does not reload the graph.
+     */
+    @Override
+    public void graphMood() {
+        if (aetherisPanel == null || properties == null || !properties.isGraphEnabled()) {
+            return;
+        }
+        String username = liveUserName(focused);
+        if (username == null || username.isEmpty()) {
+            return;
+        }
+        String open = aetherisPanel.openUsername();
+        if (open == null || !open.equals(aetherisPanel.vaultName(username))) {
+            return;
+        }
+        GraphDesk.mapMood(username, aetherisPanel.graphTurns(), graphDoor(username));
     }
 
     /**
@@ -3173,28 +3676,18 @@ public class SshClientApp extends JFrame
     /**
      * The method stores the client and then ends the process.
      * The frame read runs on the event thread.
+     * That read is {@link #captureForLeave}.
      * The vault close, the pool release, and the worker wait run on this thread.
      * Each live connector closes on this thread.
      * The widgets and the frame close on the event thread.
+     * That close is {@link #finishLeave}.
+     * Both methods are already loaded with this class.
      * {@code System.exit} is called with zero.
      */
     private void persistAndLeave() {
         final java.util.ArrayList<TerminalSession> held = new java.util.ArrayList<TerminalSession>();
         try {
-            SwingUtilities.invokeAndWait(new Runnable() {
-                @Override
-                public void run() {
-                    suppressProductTabWrite = true;
-                    if (!restoreAetheris) {
-                        properties.setProductTab(productWord(productTabs.getSelectedIndex()));
-                    }
-                    restoreAetheris = false;
-                    saveFrameState();
-                    connectionPanel.persistConnectionFields();
-                    aetherisPanel.closeVault();
-                    held.addAll(sessions);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> captureForLeave(held));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } catch (java.lang.reflect.InvocationTargetException ex) {
@@ -3218,22 +3711,50 @@ public class SshClientApp extends JFrame
             }
         }
         try {
-            SwingUtilities.invokeAndWait(new Runnable() {
-                @Override
-                public void run() {
-                    for (int i = 0; i < held.size(); i++) {
-                        releaseSessionThought(held.get(i));
-                        held.get(i).dispose();
-                    }
-                    dispose();
-                    System.exit(0);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> finishLeave(held));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } catch (java.lang.reflect.InvocationTargetException ex) {
             System.exit(0);
         }
+    }
+
+    /**
+     * The method reads the frame on the event thread.
+     * The product tab, the graph view, and the frame seat are stored.
+     * The vault closes.
+     * Each live session is copied into {@code held}.
+     *
+     * @param held the sessions that still need a close
+     */
+    private void captureForLeave(java.util.ArrayList<TerminalSession> held) {
+        suppressProductTabWrite = true;
+        if (!restoreAetheris && !restoreGraph) {
+            properties.setProductTab(productWord(productTabs.getSelectedIndex()));
+        }
+        restoreAetheris = false;
+        restoreGraph = false;
+        persistGraphView();
+        saveFrameState();
+        connectionPanel.persistConnectionFields();
+        aetherisPanel.closeVault();
+        held.addAll(sessions);
+    }
+
+    /**
+     * The method closes the widgets and the frame on the event thread.
+     * Each held session releases its thought and then disposes.
+     * {@code System.exit} is called with zero.
+     *
+     * @param held the sessions copied by {@link #captureForLeave}
+     */
+    private void finishLeave(java.util.ArrayList<TerminalSession> held) {
+        for (int i = 0; i < held.size(); i++) {
+            releaseSessionThought(held.get(i));
+            held.get(i).dispose();
+        }
+        dispose();
+        System.exit(0);
     }
 
     /**
@@ -3262,6 +3783,8 @@ public class SshClientApp extends JFrame
      * A connected pane remembers that link.
      * A switch onto a connected pane applies {@link FoldingPanel.Beat#CONNECTED}.
      * A connecting pane sets the link word to {@code Connecting}.
+     * A connecting pane does not seat the graph.
+     * A connected pane arms the graph load and does not seat the graph.
      * Any other state sets the status to disconnected and applies {@link FoldingPanel.Beat#DISCONNECTED}.
      * The focused user, the Aetheris users, and the pane outline are refreshed.
      * A connected pane asks the notebook for session tokens.
@@ -3316,8 +3839,154 @@ public class SshClientApp extends JFrame
             aetherisPanel.requestSessionTokens();
             askPaneEngine(session);
         }
-        seatGraph();
+        if (seatsOnThisPass(session.getState())) {
+            seatGraph();
+        }
+        // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
+        // A connected pass does not build the pane and does not start the read.
         seatFocusedThink();
+    }
+
+    /**
+     * The method reports whether this pass seats the graph.
+     * A connecting pass does not seat the graph.
+     * A connected pass does not seat the graph and does not arm the load.
+     * The vault-shown event arms the tab after the open returns.
+     * A disconnected pass seats the graph. That seat clears the tab.
+     *
+     * @param state The state is the pane state on this pass.
+     * @return The return value is true only while the pane is disconnected.
+     */
+    static boolean seatsOnThisPass(SshConnectionState state) {
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        return state == SshConnectionState.DISCONNECTED;
+    }
+
+    /**
+     * The method arms the graph tab off this turn.
+     * Enable Graph off returns.
+     * A missing graph host returns.
+     * An empty live username returns.
+     * The later turn posts the build and returns.
+     * That turn does not build the pane.
+     * That turn does not run during the handshake.
+     */
+    private void armGraphLoad() {
+        armGraphLoad(null);
+    }
+
+    /**
+     * The method arms one graph load for one canvas.
+     * A null canvas id reads the canvas the notebook has focused.
+     * The caller returns after the later turn is scheduled.
+     * A disconnect before that turn drops the load.
+     * The Graph tab is selected after the picture is posted.
+     *
+     * @param canvasId The canvas id, or null to read the focused canvas.
+     */
+    private void armGraphLoad(final String canvasId) {
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        if (graphHost == null || properties == null || !properties.isGraphEnabled()) {
+            return;
+        }
+        final String username = liveUserName(focused);
+        if (username == null || username.isEmpty()) {
+            return;
+        }
+        final int token = graphEpoch;
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                if (token != graphEpoch) {
+                    return;
+                }
+                String live = liveUserName(focused);
+                if (live == null || !live.equals(username)) {
+                    return;
+                }
+                if (restoreGraph) {
+                    GraphDesk.afterNextPost(username, new Runnable() {
+                        @Override
+                        public void run() {
+                            if (token != graphEpoch || !restoreGraph) {
+                                return;
+                            }
+                            revealArmedGraph();
+                        }
+                    });
+                }
+                seatGraphCanvas(canvasId);
+            }
+        });
+    }
+
+    /**
+     * The method posts the graph read for a later event-thread turn.
+     * The shell turn returns first.
+     * A click already queued runs before the read starts.
+     * A null read returns and posts nothing.
+     *
+     * @param read The read starts {@code graph-load} and returns.
+     */
+    static void postGraphRead(final Runnable read) {
+        // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
+        if (read == null) {
+            return;
+        }
+        SwingUtilities.invokeLater(read);
+    }
+
+    /**
+     * The method starts one graph load and returns.
+     * The worker is named {@code graph-load}.
+     * A null load returns and starts nothing.
+     * The caller does not wait.
+     *
+     * @param load The load borrows the vault and seats the canvas.
+     */
+    static void openGraphLoad(Runnable load) {
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        if (load == null) {
+            return;
+        }
+        Thread worker = new Thread(load, "graph-load");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /**
+     * The method reports whether Graph waits for the posted picture.
+     * Index {@code 2} waits.
+     * Any other index is selected on the handshake turn.
+     *
+     * @param tabIndex The tab the stored product word chose.
+     * @return The return value is true when the tab is Graph.
+     */
+    static boolean graphSelectWaits(int tabIndex) {
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        return tabIndex == 2;
+    }
+
+    /**
+     * The method selects the Graph tab after the picture is posted.
+     * A missing tab returns.
+     * A disabled tab returns.
+     * A tab that is already selected returns.
+     * The select does not store the product tab.
+     * This turn does not read the vault and does not place the picture.
+     */
+    private void revealArmedGraph() {
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        if (productTabs == null || productTabs.getTabCount() < 3 || !productTabs.isEnabledAt(2)) {
+            return;
+        }
+        restoreGraph = false;
+        if (productTabs.getSelectedIndex() == 2) {
+            return;
+        }
+        suppressProductTabWrite = true;
+        productTabs.setSelectedIndex(2);
+        suppressProductTabWrite = false;
     }
 
     /**
@@ -4101,7 +4770,8 @@ public class SshClientApp extends JFrame
         }
         aetherisPanel.applyPending(username);
         aetherisPanel.showRunFor(username);
-        seatGraph();
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        armGraphLoad();
         paintFrameStatus();
     }
 
@@ -4510,7 +5180,6 @@ public class SshClientApp extends JFrame
      * That switch does not store the product tab.
      * The folded buttons are refreshed when the folding panel exists.
      *
-     * // @aa-sdd G-17 aetheris-stages-1-3.finalize.md
      */
     private void refreshAetherisTab() {
         SshTtyConnector connector = focusedAmwpConnector();
@@ -4529,30 +5198,106 @@ public class SshClientApp extends JFrame
     }
 
     /**
-     * The {@code maybeRestoreAetherisTab} method selects Aetheris after a requested return.
-     * A false restore flag returns immediately.
-     * A missing second tab returns immediately.
-     * A disabled Aetheris tab returns immediately.
-     * The restore flag is then cleared.
-     * A tab that is already selected returns immediately.
-     * The select does not store the product tab.
-     * The notebook scrolls to the newest turn.
+     * The open seat for a stored product word.
+     * The index is SSH while the connection is still ahead.
+     * A stored Aetheris word arms the Aetheris return.
+     * A stored Graph word arms the Graph return when Enable Graph is on.
      */
-    private void maybeRestoreAetherisTab() {
-        if (!restoreAetheris) {
+    static final class ProductOpen {
+        /** The tab index. SSH is 0. */
+        final int index;
+        /** True when Connect should select Aetheris. */
+        final boolean restoreAetheris;
+        /** True when Connect should select Graph. */
+        final boolean restoreGraph;
+
+        private ProductOpen(int index, boolean restoreAetheris, boolean restoreGraph) {
+            this.index = index;
+            this.restoreAetheris = restoreAetheris;
+            this.restoreGraph = restoreGraph;
+        }
+    }
+
+    /**
+     * The {@code openProductTab} method chooses the tab shown before Connect.
+     * The index is SSH.
+     * A stored Aetheris word arms the Aetheris return.
+     * A stored Graph word arms the Graph return when Enable Graph is on.
+     * Enable Graph off leaves a stored Graph word in place and does not arm the return.
+     *
+     * @param stored The word under {@code ui.product.tab}.
+     * @param graphOn True when Enable Graph is on.
+     * @return The open seat.
+     */
+    static ProductOpen openProductTab(String stored, boolean graphOn) {
+        boolean aetheris = SshClientProperties.PRODUCT_TAB_AETHERIS.equals(stored);
+        boolean graph = SshClientProperties.PRODUCT_TAB_GRAPH.equals(stored) && graphOn;
+        return new ProductOpen(0, aetheris, graph);
+    }
+
+    /**
+     * The {@code connectedProductIndex} method chooses the tab after Connect.
+     * An armed Aetheris return selects Aetheris when that tab is enabled.
+     * An armed Graph return selects Graph when that tab is enabled.
+     * Aetheris wins when both returns are armed.
+     * Any other call keeps the current index.
+     *
+     * @param current The tab showing now.
+     * @param restoreAetheris True when Aetheris is waiting.
+     * @param restoreGraph True when Graph is waiting.
+     * @param aetherisOn True when the Aetheris tab is enabled.
+     * @param graphOn True when the Graph tab is enabled.
+     * @return The tab index to show.
+     */
+    static int connectedProductIndex(
+            int current,
+            boolean restoreAetheris,
+            boolean restoreGraph,
+            boolean aetherisOn,
+            boolean graphOn) {
+        if (restoreAetheris && aetherisOn) {
+            return 1;
+        }
+        if (restoreGraph && graphOn) {
+            return 2;
+        }
+        return current;
+    }
+
+    /**
+     * The {@code maybeRestoreProductTab} method selects the stored tab after Connect.
+     * A false restore flag leaves the current tab.
+     * A disabled tab leaves its flag armed.
+     * An enabled Aetheris tab clears its flag and selects Aetheris.
+     * An enabled Graph tab leaves the Graph flag armed.
+     * The picture post selects Graph.
+     * The select does not store the product tab.
+     * A select of Aetheris scrolls the notebook to the newest turn.
+     */
+    private void maybeRestoreProductTab() {
+        int current = productTabs.getSelectedIndex();
+        boolean aetherisOn = productTabs.getTabCount() > 1 && productTabs.isEnabledAt(1);
+        boolean graphOn = productTabs.getTabCount() > 2 && productTabs.isEnabledAt(2);
+        int next = connectedProductIndex(current, restoreAetheris, restoreGraph, aetherisOn, graphOn);
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        if (graphSelectWaits(next)) {
             return;
         }
-        if (productTabs.getTabCount() < 2 || !productTabs.isEnabledAt(1)) {
-            return;
+        if (restoreAetheris && aetherisOn) {
+            restoreAetheris = false;
         }
-        restoreAetheris = false;
-        if (productTabs.getSelectedIndex() == 1) {
+        if (restoreGraph && graphOn) {
+            restoreGraph = false;
+        }
+        if (next == current) {
             return;
         }
         suppressProductTabWrite = true;
-        productTabs.setSelectedIndex(1);
+        productTabs.setSelectedIndex(next);
         suppressProductTabWrite = false;
-        aetherisPanel.landOnNewest();
+        if (next == 1) {
+            aetherisPanel.landOnNewest();
+        }
     }
 
     /**
@@ -4714,6 +5459,8 @@ public class SshClientApp extends JFrame
      * The {@code openTokenCalc} method opens the token window for the selected tab.
      * A missing notebook returns immediately.
      * The Aetheris tab reveals the notebook token window.
+     * The Graph tab reveals the DSL window for the focused login and opens on that login's graph model.
+     * While that window is open, each turn that starts replaces the count with the window that turn is reading.
      * A held Roux tally reveals the stored character count and block count.
      * Any other SSH pane reveals the session-text length and the non-blank row count.
      * A llama-openapi word opens on the stored pane count.
@@ -4724,6 +5471,24 @@ public class SshClientApp extends JFrame
     private void openTokenCalc() {
         int index = productTabs == null ? 0 : productTabs.getSelectedIndex();
         if (aetherisPanel == null) {
+            return;
+        }
+        if (index == 2) {
+            final String login = liveUserName(focused);
+            aetherisPanel.revealGraphTokenWindow(
+                    aetherisPanel.graphEngine(focusedVaultUser()),
+                    new AetherisNotebookPanel.TokenPulse() {
+                        @Override
+                        public int[] read() {
+                            String context = GraphDesk.dslContext(login);
+                            int chars = context == null ? 0 : context.length();
+                            return new int[] {
+                                new HeuristicTokenCounter().count(context),
+                                chars,
+                                sessionMemoryBlocks(context)
+                            };
+                        }
+                    });
             return;
         }
         if (ToolsThinking.front(index) == ToolsThinking.Plate.AETHERIS) {
@@ -4748,11 +5513,19 @@ public class SshClientApp extends JFrame
      * The {@code revealFocusedThinking} method shows thinking on the selected tab.
      * The Aetheris tab asks the notebook.
      * A missing notebook on that tab returns immediately.
+     * The Graph tab asks that user's graph pane.
+     * A quiet graph checkbox returns without opening the SSH pane.
      * The SSH tab asks the focused panel.
      * A missing pane or panel returns immediately.
      */
     private void revealFocusedThinking() {
         int index = productTabs == null ? 0 : productTabs.getSelectedIndex();
+        if (index == 2) {
+            if (aetherisPanel != null) {
+                aetherisPanel.revealGraphThinking(sessionVaultUser(focused));
+            }
+            return;
+        }
         if (ToolsThinking.front(index) == ToolsThinking.Plate.AETHERIS) {
             if (aetherisPanel != null) {
                 aetherisPanel.revealThinking();

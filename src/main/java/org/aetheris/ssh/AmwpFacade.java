@@ -74,7 +74,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
 // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
-// @aa-sdd GK-0163 aetheris-stage-2-finessing.001.md FINESSE:f-222
 // @aa-sdd PK-1184 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-23
 // @aa-sdd PK-53 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-24
 // @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md FINESSE:f-25
@@ -95,7 +94,6 @@ import org.springframework.stereotype.Component;
  * A caller sends one console turn through {@link #completeTurn}.
  * A tool frame is refused.
  * // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
- * // @aa-sdd G-08 G-09 G-10 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-09-02)
  */
@@ -278,7 +276,6 @@ public class AmwpFacade {
     /**
      * The {@code banthaRegion} method builds the Bantha region id.
      * The id is the user name, a dot, and {@code aetheris}.
-     * // @aa-sdd G-08 aetheris-stages-1-3.finalize.md
      *
      * @param user The user is the sanitized user name.
      * @return The return value is {@code user.aetheris}.
@@ -293,7 +290,6 @@ public class AmwpFacade {
      * {@link RegionOwner#sanitize} prepares the user name.
      * An {@link IllegalArgumentException} returns {@link OpenResult#refused} with {@code invalid username}.
      * Any other user opens {@link #banthaRegion} through {@link RouxChatMemory#openRam}.
-     * // @aa-sdd G-08 aetheris-stages-1-3.finalize.md
      *
      * @param user The user is the SSH user.
      * @return The return value is the open result.
@@ -2094,6 +2090,9 @@ public class AmwpFacade {
      * Frames leave through {@link PoolSink}.
      * This method does not send a second frame.
      * Think is on only when the think string equals {@code true}.
+     * A boot of {@code dsl} or {@code dsl-deep} uses {@link PoolChat.Seat#DSL}.
+     * That seat sends the user text with no role line and an empty rules string.
+     * Any other boot uses {@link PoolChat.Seat#CANVAS} and the role transcript.
      * {@link PoolChat.TooLarge} returns because the sink already reported the cell.
      * An interrupt cancels the user and restores the interrupt flag.
      * Another exception returns when the sink already sent a frame.
@@ -2119,13 +2118,15 @@ public class AmwpFacade {
         if (req != null && req.poolBoot != null) {
             boot = req.poolBoot;
         }
+        PoolChat.Seat seat = poolSeat(boot);
+        String prompt = seat == PoolChat.Seat.DSL ? dslBody(messages) : poolPromptText(messages);
+        String rules = seat == PoolChat.Seat.DSL ? "" : ChatSession.porchRules(messages);
         try {
-            poolChat.prompt(user, PoolChat.Seat.CANVAS, poolPromptText(messages), boot, thinkOn,
-                    ChatSession.porchRules(messages), poolEffortWord(req), sink);
+            poolChat.prompt(user, seat, prompt, boot, thinkOn, rules, poolEffortWord(req), sink);
         } catch (PoolChat.TooLarge ex) {
             return;
         } catch (InterruptedException ex) {
-            poolChat.cancel(user, PoolChat.Seat.CANVAS);
+            poolChat.cancel(user, seat);
             Thread.currentThread().interrupt();
         } catch (Exception ex) {
             if (sink.sent() || !stillMine(cellKey, token)) {
@@ -2135,6 +2136,57 @@ public class AmwpFacade {
             String detail = ex.getClass().getSimpleName();
             replyReason(replyTo, cellId, reason, capPool(reason, detail));
         }
+    }
+
+    /**
+     * The {@code poolSeat} method names the pool child for one boot id.
+     * {@code dsl} and {@code dsl-deep} use the DSL child.
+     * A null boot uses the canvas child.
+     * Any other boot uses the canvas child.
+     *
+     * @param boot The boot is the execute pool boot, or null.
+     * @return The return value is that seat.
+     */
+    static PoolChat.Seat poolSeat(String boot) {
+        if ("dsl".equals(boot) || "dsl-deep".equals(boot)) {
+            return PoolChat.Seat.DSL;
+        }
+        return PoolChat.Seat.CANVAS;
+    }
+
+    /**
+     * The {@code dslBody} method returns the user text of a DSL ask.
+     * A null list returns empty.
+     * A null message is skipped.
+     * A system message is skipped.
+     * An assistant message is skipped.
+     * Each kept user text is appended.
+     * A later user text follows a newline.
+     * A null user text is skipped.
+     *
+     * @param messages The messages are the Spring messages.
+     * @return The return value is the DSL prompt.
+     */
+    static String dslBody(List<Message> messages) {
+        StringBuilder sb = new StringBuilder();
+        if (messages == null) {
+            return "";
+        }
+        for (int i = 0; i < messages.size(); i++) {
+            Message message = messages.get(i);
+            if (!(message instanceof UserMessage)) {
+                continue;
+            }
+            String text = message.getText();
+            if (text == null || text.length() == 0) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append('\n');
+            }
+            sb.append(text);
+        }
+        return sb.toString();
     }
 
     /**

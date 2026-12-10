@@ -56,6 +56,7 @@ Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The
 | --- | --- | --- |
 | fn | [`sanitize_user`](#function-sanitize_user) | The `sanitize_user` function returns a path-safe folder name. |
 | fn | [`vault_file`](#function-vault_file) | The `vault_file` function returns `home/.aetheris/{user}/aetheris.db`. |
+| fn | [`seat_still_shown`](#function-seat_still_shown) | A stored seat stays when the node is still painted. An intent and a meat word both count. |
 | fn | [`cell_from_row`](#function-cell_from_row) | The `cell_from_row` function builds a [`CellRow`] from one query row. |
 | fn | [`known_token`](#function-known_token) | The `known_token` function reports whether a context word is recognized. |
 | fn | [`from_token`](#function-from_token) | The `from_token` function maps a stored context word to the word this crate keeps. |
@@ -344,6 +345,16 @@ pub(crate) fn vault_file(home: &Path, username: &str) -> PathBuf
 
 The `vault_file` function returns `home/.aetheris/{user}/aetheris.db`.
 The user folder is `sanitize_user` of `username`. The Java H2 file stays in `vault/`.
+
+### seat_still_shown
+
+<a id="function-seat_still_shown"></a>
+
+```rust
+fn seat_still_shown(model: &crate::graph::model::GraphModel, name: &str) -> bool
+```
+
+A stored seat stays when the node is still painted. An intent and a meat word both count.
 
 ### cell_from_row
 

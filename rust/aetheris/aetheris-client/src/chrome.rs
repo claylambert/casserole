@@ -22,7 +22,7 @@
 //!
 //! The Aetheris tab stays disabled until the multiplexed channel answers. The session calls that channel the mux. The plate holds one canvas tab. That tab is labeled `Canvas`. The init body places `air-gap` and `num-ctx` on one line above the inspector. The cards start at the top of the canvas. New appends the next card. Each card has one letter. The letter is `I`, `E`, `P`, or `O`. A later Run keeps an earlier card by that letter. Clear leaves one empty Included card. Clear leaves the `air-gap` word and the `num-ctx` word. Run on the focused card sends that prompt unless the letter is `E`.
 //!
-//! The inspector sits beside the cards. The inspector shows that same set of cards. The newest block is first. The inspector shows an estimated token count. The inspector does not send. The focused Included reply paints on that pane when the reply is in hand. The send keeps the focused prompt. A letter click keeps that card. A prompt takes the pane when the prompt is clicked. A prompt takes the pane when the prompt gains the keyboard. A prompt that already holds the keyboard does not take the pane back.
+//! The inspector sits beside the cards. The inspector shows that same set of cards. The newest block is first. The inspector shows an estimated token count. The inspector does not send. The focused Included reply paints on that pane when the reply is in hand. The send keeps the focused prompt. A letter click keeps that card. A prompt takes the pane when the prompt is clicked. A prompt takes the pane when the prompt gains the keyboard. A prompt that already holds the keyboard does not take the pane back. Clear Turns zeros the showing login's graph for that canvas. The model is vacated. The vault rows for that canvas go. A walk already in flight does not paint. The next sealed turn opens fresh.
 //!
 //! A redraw paints the keys already in hand. A redraw then commits a paint budget. The budget paints canvas pieces first. The budget then paints one terminal chunk. The rest stays queued.
 //!
@@ -33,6 +33,18 @@
 //! The bar between the canvas and the inspector moves for this session. The share is the position of that bar. The share comes back the next time the window opens. An arrow hides one pane. The other arrow brings that pane back. The marks are filled buttons. A triangle sits in each button. The buttons stay on the bar. `P` sits on that bar while the pin bar is folded. `P` moves with the bar. The inspector column is closed when the bar is collapsed to the right. The inspector folds a line after the shell's column count. The shell is the saved layout for this window.
 //!
 //! A saved Aetheris tab waits for Connect. That tab then takes the plate. That tab lands on the newest card. A disconnect while Aetheris is showing stores the word `aetheris`. That disconnect arms the same wait. The next connect returns to Aetheris. A close on SSH stores `ssh`. A close on Aetheris stores `aetheris`. A close while that wait is still armed leaves the stored word alone.
+//!
+//! The window opens on SSH. A stored `graph` word waits for Connect when Enable Graph is on, and that connect then selects Graph. A disconnect while Graph is showing stores the word `graph` and keeps the Graph plate. A close on Graph stores `graph`. Enable Graph off opens on SSH and leaves a stored `graph` word until a later choice writes another word. Exit stores the picture viewport as `ui.graph.view.x` and `ui.graph.view.y`. The next Graph visit returns to that position. The zoom dial stays on the session. A moved node is stored on the open layout. The next open returns that layout and those seats. Reset Layout and Load lay the nodes again.
+//!
+//! A change to the mood tokens seats those words on the graph. The signal is one intent mapping check against the turns still in the window. The check is not a reload. A passing reply may change a relation. Turning the mood off excludes those words. The glyphs paint dark gray.
+//!
+//! Fast sends the fast preamble. Deep sends the deep preamble. A change of that switch opens a new session. The fast boot is dsl. The deep boot is dsl-deep.
+//!
+//! A drag moves the node on the screen. The scroll does not take that move back. The virtual canvas grows when the node reaches the edge of the view.
+//!
+//! Reset Layout centers the graph in the view. A node that sits off that view stays on the canvas. A drag of the canvas brings that node in.
+//!
+//! The pending updates strip wears the INTENT SHAPE GRAPH ground. The fill runs from `#994444` at the top to `#662E2E` at the bottom. A one-pixel `#828790` rule sits above that fill.
 //!
 //! A restored close stores the size. A restored close stores the position. The next open places that rectangle. A maximized close keeps the last restored rectangle. A maximized close opens maximized. A missing maximized key stays maximized. The window opens maximized.
 //!
@@ -634,6 +646,12 @@ const SETTINGS_TIPS: &str = "tooltips enabled";
 const SETTINGS_TIPS_TIP: &str = "Hover tips. On is how the window works now. Off shows none.";
 /// `SETTINGS_OK_TIP` is the hover text on the OK button in Settings. OK closes Settings. The switch stays as set.
 const SETTINGS_OK_TIP: &str = "Close Settings. The switch stays.";
+/// `SETTINGS_SCROLL` is the label on the scrollbar-width incrementor. The Settings window shows that row.
+const SETTINGS_SCROLL: &str = "Scrollbar width";
+/// `SETTINGS_SCROLL_TIP` is the hover text on the scrollbar-width incrementor. Plus and minus apply at once. A typed number applies when it is a whole number of at least 1. Every scrollbar uses that width. The width is saved for the next open.
+const SETTINGS_SCROLL_TIP: &str = "The width of every scrollbar. Plus and minus apply at once. A typed number applies when it is a whole number of at least 1. Every scrollbar uses that width. The width is saved for the next open.";
+/// `SCROLL_WIDTH` is the present wide bar, in points. A missing `scrollbar_width` key keeps this width. The smallest width is 1.
+const SCROLL_WIDTH: i32 = 10;
 /// `TOOLS_MENU_TIP` is the hover text on the Tools menu. The menu holds Show Thinking. Show Thinking reveals the plate in front.
 const TOOLS_MENU_TIP: &str = "Tools. Show Thinking reveals the plate in front.";
 /// `SHOW_THINKING_TIP` is the hover text on Show Thinking in the Tools menu. The item shows the thinking pane. That pane is on the plate in front.
@@ -1267,6 +1285,8 @@ struct ThinkChrome {
     height: f32,
     /// Notebook rise. `0` starts on the buttons. `-1` is settled at full height.
     slide: f32,
+    /// The user closed this pane. A later thought clears it. Show Thinking leaves it.
+    shut: bool,
 }
 
 impl ThinkChrome {
@@ -1278,6 +1298,7 @@ impl ThinkChrome {
             open: false,
             height: 0.0,
             slide: -1.0,
+            shut: false,
         }
     }
 }
@@ -1319,6 +1340,8 @@ struct KeptThink {
     text: String,
     cell: String,
     model: String,
+    /// The user closed this scope. A canvas row leaves this false.
+    shut: bool,
 }
 
 /// The struct `ThinkPaneManager` is the one store of thinking panes.
@@ -1362,6 +1385,13 @@ impl ThinkPaneManager {
         format!("{user}\u{1}s:{surface_id}")
     }
 
+    /// The function `graph_key` joins a user and a graph engine.
+    /// `user` is the sanitized user. `engine` is the DSL engine word.
+    /// The separator is U+0001. The scope is [`graph_think_scope`].
+    fn graph_key(user: &str, engine: &str) -> String {
+        format!("{user}\u{1}{}", graph_think_scope(engine))
+    }
+
     /// The function `contains` reports whether `key` has a seat.
     fn contains(&self, key: &str) -> bool {
         self.seats.contains_key(key)
@@ -1392,6 +1422,12 @@ impl ThinkPaneManager {
     /// A key that already has a seat keeps that seat.
     fn insert_canvas(&mut self, key: &str, log: ThinkLog, chrome: ThinkChrome) {
         self.seats.entry(key.to_string()).or_insert(ThinkSeat { log, chrome });
+    }
+
+    /// The function `plant` stores `log` and `chrome` at `key`.
+    /// A key that already has a seat takes the new log and the new chrome.
+    fn plant(&mut self, key: &str, log: ThinkLog, chrome: ThinkChrome) {
+        self.seats.insert(key.to_string(), ThinkSeat { log, chrome });
     }
 
     /// The function `rekey` moves a seat from `from` to `to`.
@@ -1539,6 +1575,7 @@ impl ThinkPaneManager {
                 let text = yaml_owned(yaml_key(map, "text"));
                 let cell = yaml_owned(yaml_key(map, "cell"));
                 let model = yaml_owned(yaml_key(map, "model"));
+                let shut = yaml_bool(yaml_key(map, "shut"));
                 if scope.starts_with("k:") {
                     let key = format!("{user}\u{1}{scope}");
                     if text.is_empty() || self.contains(&key) {
@@ -1551,12 +1588,31 @@ impl ThinkPaneManager {
                     let mut chrome = ThinkChrome::new();
                     seat_think_home(&log, &mut chrome, yaml);
                     self.insert_canvas(&key, log, chrome);
+                } else if scope.starts_with("d:") {
+                    let key = format!("{user}\u{1}{scope}");
+                    if self.contains(&key) || (text.is_empty() && !shut) {
+                        continue;
+                    }
+                    let mut log = ThinkLog::new();
+                    if !text.is_empty() {
+                        log.blocks = parse_think_log(&text);
+                    }
+                    log.live = false;
+                    log.cell = parse_cell_text(&cell).unwrap_or([0u8; 16]);
+                    let mut chrome = ThinkChrome::new();
+                    if let Some(height) = yaml.height {
+                        chrome.height = height as f32;
+                    }
+                    chrome.shut = shut;
+                    chrome.open = !log.blocks.is_empty() && !shut;
+                    self.insert_canvas(&key, log, chrome);
                 } else if !text.is_empty() {
                     kept.push(KeptThink {
                         scope,
                         text,
                         cell,
                         model,
+                        shut: false,
                     });
                 }
             }
@@ -1565,11 +1621,11 @@ impl ThinkPaneManager {
         self.loaded.insert(user.to_string());
     }
 
-    /// The function `store_user` writes one user's canvas seats.
+    /// The function `store_user` writes one user's canvas seats and graph seats.
     /// `user` is that user. `home` is the home directory.
     /// A name that is not a safe file name writes nothing. A blocked file writes nothing.
     /// A user whose file was not read writes nothing, so a missing read does not wipe the file.
-    /// An empty log is omitted. Scopes that are not canvas seats stay. An SSH seat is not written.
+    /// An empty log is omitted unless that graph scope is shut. Scopes that are not canvas or graph seats stay. An SSH seat is not written.
     fn store_user(&self, user: &str, home: &std::path::Path) {
         if !user_think_ok(user) || self.blocked.contains(user) || !self.loaded.contains(user) {
             return;
@@ -1588,28 +1644,42 @@ impl ThinkPaneManager {
         keys.sort();
         for key in keys {
             let scope = &key[prefix.len()..];
-            if !scope.starts_with("k:") {
+            if !scope.starts_with("k:") && !scope.starts_with("d:") {
                 continue;
             }
             let Some(seat) = self.seats.get(&key) else {
                 continue;
             };
             let text = think_log_text(&seat.log.blocks);
-            if text.is_empty() {
-                continue;
-            }
             let model = seat
                 .log
                 .blocks
                 .last()
                 .map(|block| think_word_of_tag(&block.tag))
                 .unwrap_or_default();
-            rows.push(KeptThink {
-                scope: scope.to_string(),
-                text,
-                cell: crate::amwp::cell_text(&seat.log.cell),
-                model,
-            });
+            if scope.starts_with("k:") {
+                if text.is_empty() {
+                    continue;
+                }
+                rows.push(KeptThink {
+                    scope: scope.to_string(),
+                    text,
+                    cell: crate::amwp::cell_text(&seat.log.cell),
+                    model,
+                    shut: false,
+                });
+            } else if scope.starts_with("d:") {
+                if text.is_empty() && !seat.chrome.shut {
+                    continue;
+                }
+                rows.push(KeptThink {
+                    scope: scope.to_string(),
+                    text,
+                    cell: crate::amwp::cell_text(&seat.log.cell),
+                    model,
+                    shut: seat.chrome.shut,
+                });
+            }
         }
         let _ = write_user_think(&user_think_path(home, user), &rows);
     }
@@ -1722,7 +1792,77 @@ fn seat_vt_chrome(open: bool, slide: f32, folded: bool, height: f32) -> ThinkChr
         open,
         height,
         slide,
+        shut: false,
     }
+}
+
+/// The function `graph_think_scope` returns the scope token for one graph walk.
+/// `engine` is the DSL engine word. An empty word uses `grok/grok-4.7`.
+/// The token is `d:` plus that word.
+fn graph_think_scope(engine: &str) -> String {
+    let word = engine.trim();
+    let word = if word.is_empty() {
+        "grok/grok-4.7"
+    } else {
+        word
+    };
+    format!("d:{word}")
+}
+
+/// The function `seat_graph_think` applies the graph thinking birth.
+/// `thinks` is the Thinking checkbox. `seen` is true after this stretch has been seated.
+/// `has_log` is true when the log has text. `shut` is the stored close.
+/// `open`, `folded`, and `slide` are the pane as it stands.
+/// The result is open, folded, slide, and seen.
+/// A quiet checkbox hides the pane and clears seen.
+/// A pane the user already opened this session stays open.
+/// A stored log opens when the user did not close it.
+/// A closed mark stays shut until a later thought.
+fn seat_graph_think(
+    thinks: bool,
+    seen: bool,
+    has_log: bool,
+    shut: bool,
+    open: bool,
+    folded: bool,
+    slide: f32,
+) -> (bool, bool, f32, bool) {
+    if !thinks {
+        return (false, folded, slide, false);
+    }
+    if !seen {
+        if open {
+            return (open, folded, slide, true);
+        }
+        if has_log && !shut {
+            return (true, false, 0.0, true);
+        }
+        return (false, folded, slide, true);
+    }
+    (open, folded, slide, true)
+}
+
+/// The function `close_graph_think` hides the graph thinking pane and stores the close.
+/// `chrome` is the pane. The log is not an argument, so the log stays.
+fn close_graph_think(chrome: &mut ThinkChrome) {
+    close_think(chrome);
+    chrome.shut = true;
+}
+
+/// The function `open_graph_think` opens the graph thinking pane for a new thought.
+/// `chrome` is the pane. The close mark clears. A fold stays folded.
+fn open_graph_think(chrome: &mut ThinkChrome) {
+    reveal_think(chrome);
+    chrome.shut = false;
+}
+
+/// The function `show_graph_think` opens the graph thinking pane from Show Thinking.
+/// `chrome` is the pane. The close mark stays. A fold opens. The log stays.
+fn show_graph_think(chrome: &mut ThinkChrome) {
+    let (open, slide, folded) = show_thinking(chrome.open, chrome.slide);
+    chrome.open = open;
+    chrome.slide = slide;
+    chrome.folded = folded;
 }
 
 /// The function `keep_vt_session` copies one session strip back out of [`ThinkChrome`].
@@ -1950,6 +2090,21 @@ fn user_file_version(value: Option<&serde_yaml::Value>) -> bool {
     }
 }
 
+/// The function `yaml_bool` reads one yaml flag.
+/// `value` is that field. A boolean true is true. The words `true` and `yes`, and the digit `1`, are true.
+/// A missing field is false. Any other value is false.
+fn yaml_bool(value: Option<&serde_yaml::Value>) -> bool {
+    match value {
+        Some(serde_yaml::Value::Bool(on)) => *on,
+        Some(serde_yaml::Value::String(text)) => {
+            let word = text.trim();
+            word.eq_ignore_ascii_case("true") || word.eq_ignore_ascii_case("yes") || word == "1"
+        }
+        Some(serde_yaml::Value::Number(number)) => number.as_i64() == Some(1),
+        _ => false,
+    }
+}
+
 /// The function `yaml_owned` copies one yaml value as text.
 /// `value` is that field. A missing field is empty. A string is that string. Any other value is its display text.
 fn yaml_owned(value: Option<&serde_yaml::Value>) -> String {
@@ -1992,6 +2147,12 @@ fn write_user_think(path: &std::path::Path, rows: &[KeptThink]) -> bool {
             serde_yaml::Value::String("model".to_string()),
             serde_yaml::Value::String(row.model.clone()),
         );
+        if row.shut {
+            map.insert(
+                serde_yaml::Value::String("shut".to_string()),
+                serde_yaml::Value::Bool(true),
+            );
+        }
         panes.push(serde_yaml::Value::Mapping(map));
     }
     let mut root = serde_yaml::Mapping::new();
@@ -2293,6 +2454,310 @@ fn write_think_yaml(path: &std::path::Path, yaml: &ThinkYaml) -> bool {
         }
     }
     std::fs::write(path, render_think_yaml(yaml).as_bytes()).is_ok()
+}
+
+/// The function `split_top_blocks` splits think-file extras into top-level blocks.
+/// `text` is that extras text. A top-level line does not start with a space or a tab.
+/// Each block keeps the characters that were read, including a trailing newline.
+/// Empty text returns no blocks.
+fn split_top_blocks(text: &str) -> Vec<String> {
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let mut blocks = Vec::new();
+    let mut start = 0usize;
+    let mut line_start = 0usize;
+    let mut seen_top = false;
+    let bytes = text.as_bytes();
+    let mut index = 0usize;
+    while index < bytes.len() {
+        if bytes[index] == b'\n' {
+            let mut line = &text[line_start..index];
+            if let Some(stripped) = line.strip_suffix('\r') {
+                line = stripped;
+            }
+            let top = !line.is_empty() && !line.starts_with(' ') && !line.starts_with('\t');
+            if top && seen_top {
+                blocks.push(text[start..line_start].to_string());
+                start = line_start;
+            }
+            if top {
+                seen_top = true;
+            }
+            index += 1;
+            line_start = index;
+        } else {
+            index += 1;
+        }
+    }
+    if line_start < text.len() {
+        let line = &text[line_start..];
+        let top = !line.is_empty() && !line.starts_with(' ') && !line.starts_with('\t');
+        if top && seen_top {
+            blocks.push(text[start..line_start].to_string());
+            start = line_start;
+        }
+    }
+    if start < text.len() {
+        blocks.push(text[start..].to_string());
+    }
+    blocks
+}
+
+/// The function `block_key` reads the first key in one top-level block.
+/// `block` is that text. Blank lines are skipped. A line that is not a key returns nothing.
+fn block_key(block: &str) -> Option<&str> {
+    for line in block.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.trim().is_empty() {
+            continue;
+        }
+        return split_yaml_key(line).map(|(key, _)| key);
+    }
+    None
+}
+
+/// The function `stored_fast_value` reads one stored Fast flag.
+/// `raw` is the `graph_fast` field. Null is unstored. An empty string is unstored.
+/// A boolean is that boolean. The words `true` and `yes`, and the digit `1`, are on.
+/// Any other stored value is off.
+fn stored_fast_value(raw: &serde_yaml::Value) -> Option<bool> {
+    match raw {
+        serde_yaml::Value::Null => None,
+        serde_yaml::Value::Bool(on) => Some(*on),
+        serde_yaml::Value::String(text) => {
+            let word = text.trim();
+            if word.is_empty() {
+                None
+            } else {
+                Some(think_flag(word))
+            }
+        }
+        serde_yaml::Value::Number(number) => Some(number.as_i64() == Some(1)),
+        _ => Some(false),
+    }
+}
+
+/// The function `graph_models_users` reads the `graph_models` map from one block.
+/// `block` is that top-level block. Empty text is an empty map.
+/// A value that is not a user map returns nothing, so the block is left alone.
+fn graph_models_users(block: &str) -> Option<serde_yaml::Mapping> {
+    if block.trim().is_empty() {
+        return Some(serde_yaml::Mapping::new());
+    }
+    let value: serde_yaml::Value = serde_yaml::from_str(block).ok()?;
+    let serde_yaml::Value::Mapping(map) = value else {
+        return None;
+    };
+    match map.get(serde_yaml::Value::String("graph_models".to_string())) {
+        Some(serde_yaml::Value::Mapping(users)) => Some(users.clone()),
+        Some(serde_yaml::Value::Null) | None => Some(serde_yaml::Mapping::new()),
+        Some(_) => None,
+    }
+}
+
+/// The function `render_models_block` writes one `graph_models` block.
+/// `users` is that map. The text ends with a newline. A failed write returns nothing.
+fn render_models_block(users: &serde_yaml::Mapping) -> Option<String> {
+    let mut root = serde_yaml::Mapping::new();
+    root.insert(
+        serde_yaml::Value::String("graph_models".to_string()),
+        serde_yaml::Value::Mapping(users.clone()),
+    );
+    let text = serde_yaml::to_string(&serde_yaml::Value::Mapping(root)).ok()?;
+    let text = text
+        .strip_prefix("---\n")
+        .or_else(|| text.strip_prefix("---\r\n"))
+        .unwrap_or(&text);
+    let mut out = text.to_string();
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    Some(out)
+}
+
+/// The function `seat_from_model_value` turns one user entry into a seat map.
+/// `entry` is that value. A map stays a map. A word becomes a map whose engine is that word.
+/// Null becomes an empty map. The Fast flag is not added here.
+fn seat_from_model_value(entry: &serde_yaml::Value) -> serde_yaml::Mapping {
+    match entry {
+        serde_yaml::Value::Mapping(seat) => seat.clone(),
+        serde_yaml::Value::String(word) => {
+            let mut seat = serde_yaml::Mapping::new();
+            let engine = word.trim();
+            if !engine.is_empty() {
+                seat.insert(
+                    serde_yaml::Value::String("engine".to_string()),
+                    serde_yaml::Value::String(engine.to_string()),
+                );
+            }
+            seat
+        }
+        serde_yaml::Value::Null => serde_yaml::Mapping::new(),
+        other => {
+            let mut seat = serde_yaml::Mapping::new();
+            let word = yaml_owned(Some(other));
+            if !word.is_empty() && word != "~" {
+                seat.insert(
+                    serde_yaml::Value::String("engine".to_string()),
+                    serde_yaml::Value::String(word),
+                );
+            }
+            seat
+        }
+    }
+}
+
+/// The function `arm_empty_engine` stores `pool` when a seat has no engine word.
+/// `seat` is that map. A seat that already names an engine keeps that word.
+fn arm_empty_engine(seat: &mut serde_yaml::Mapping) {
+    let key = serde_yaml::Value::String("engine".to_string());
+    let empty = match seat.get(&key) {
+        None | Some(serde_yaml::Value::Null) => true,
+        Some(serde_yaml::Value::String(word)) => word.trim().is_empty(),
+        Some(_) => false,
+    };
+    if empty {
+        seat.insert(key, serde_yaml::Value::String("pool".to_string()));
+    }
+}
+
+/// The function `graph_fast_of` reads one user's stored Fast flag from the shared think file.
+/// `yaml` is that record. `user` is the login. An empty login is unstored. A blocked file is unstored.
+/// A missing user is unstored. A missing key is unstored. A null key is unstored.
+/// A stored flag is that user's choice.
+fn graph_fast_of(yaml: &ThinkYaml, user: &str) -> Option<bool> {
+    if user.is_empty() || yaml.blocked {
+        return None;
+    }
+    let blocks = split_top_blocks(&yaml.extras);
+    let block = blocks.iter().find(|one| block_key(one) == Some("graph_models"))?;
+    let users = graph_models_users(block)?;
+    let entry = users.get(serde_yaml::Value::String(user.to_string()))?;
+    let serde_yaml::Value::Mapping(seat) = entry else {
+        return None;
+    };
+    let raw = seat.get(serde_yaml::Value::String("graph_fast".to_string()))?;
+    stored_fast_value(raw)
+}
+
+/// The function `graph_palette_of` reads one user's last palette index from the shared think file.
+/// `yaml` is that record. `user` is the login. An empty login is unstored. A blocked file is unstored.
+/// A missing user is unstored. A missing key is unstored. A null key is unstored.
+/// A stored index is from 0 through 99.
+fn graph_palette_of(yaml: &ThinkYaml, user: &str) -> Option<i32> {
+    if user.is_empty() || yaml.blocked {
+        return None;
+    }
+    let blocks = split_top_blocks(&yaml.extras);
+    let block = blocks.iter().find(|one| block_key(one) == Some("graph_models"))?;
+    let users = graph_models_users(block)?;
+    let entry = users.get(serde_yaml::Value::String(user.to_string()))?;
+    let serde_yaml::Value::Mapping(seat) = entry else {
+        return None;
+    };
+    let raw = seat.get(serde_yaml::Value::String("graph_palette".to_string()))?;
+    let serde_yaml::Value::Number(number) = raw else {
+        return None;
+    };
+    let at = number.as_i64()?;
+    if (0..100).contains(&at) {
+        Some(at as i32)
+    } else {
+        None
+    }
+}
+
+/// The function `note_graph_fast` stores one user's Fast flag beside that user's engine.
+/// `yaml` is the shared think record. `user` is the login. `on` is the flag.
+/// An empty login stores nothing. A blocked file stores nothing.
+/// A missing seat is armed with `pool`. A word seat keeps that engine word.
+/// A map keeps its other keys. Other top-level blocks stay as they were read.
+/// The function returns true when the extras text changed.
+fn note_graph_fast(yaml: &mut ThinkYaml, user: &str, on: bool) -> bool {
+    if user.is_empty() || yaml.blocked {
+        return false;
+    }
+    let mut blocks = split_top_blocks(&yaml.extras);
+    let found = blocks.iter().position(|one| block_key(one) == Some("graph_models"));
+    let current = found.map(|index| blocks[index].clone()).unwrap_or_default();
+    let Some(mut users) = graph_models_users(&current) else {
+        return false;
+    };
+    let key = serde_yaml::Value::String(user.to_string());
+    let mut seat = match users.get(&key) {
+        Some(entry) => seat_from_model_value(entry),
+        None => serde_yaml::Mapping::new(),
+    };
+    arm_empty_engine(&mut seat);
+    seat.insert(
+        serde_yaml::Value::String("graph_fast".to_string()),
+        serde_yaml::Value::Bool(on),
+    );
+    users.insert(key, serde_yaml::Value::Mapping(seat));
+    let Some(rendered) = render_models_block(&users) else {
+        return false;
+    };
+    if let Some(index) = found {
+        if blocks[index] == rendered {
+            return false;
+        }
+        blocks[index] = rendered;
+    } else {
+        blocks.push(rendered);
+    }
+    let extras = blocks.concat();
+    if yaml.extras == extras {
+        return false;
+    }
+    yaml.extras = extras;
+    true
+}
+
+/// The function `note_graph_palette` stores one user's last palette index beside that user's engine.
+/// `yaml` is the shared think record. `user` is the login. `at` is the index.
+/// An empty login stores nothing. A blocked file stores nothing. An index outside 0 through 99 stores nothing.
+/// A missing seat is armed with `pool`. A word seat keeps that engine word.
+/// A map keeps its other keys. Other top-level blocks stay as they were read.
+/// The function returns true when the extras text changed.
+fn note_graph_palette(yaml: &mut ThinkYaml, user: &str, at: i32) -> bool {
+    if user.is_empty() || yaml.blocked || !(0..100).contains(&at) {
+        return false;
+    }
+    let mut blocks = split_top_blocks(&yaml.extras);
+    let found = blocks.iter().position(|one| block_key(one) == Some("graph_models"));
+    let current = found.map(|index| blocks[index].clone()).unwrap_or_default();
+    let Some(mut users) = graph_models_users(&current) else {
+        return false;
+    };
+    let key = serde_yaml::Value::String(user.to_string());
+    let mut seat = match users.get(&key) {
+        Some(entry) => seat_from_model_value(entry),
+        None => serde_yaml::Mapping::new(),
+    };
+    arm_empty_engine(&mut seat);
+    seat.insert(
+        serde_yaml::Value::String("graph_palette".to_string()),
+        serde_yaml::Value::Number(serde_yaml::Number::from(i64::from(at))),
+    );
+    users.insert(key, serde_yaml::Value::Mapping(seat));
+    let Some(rendered) = render_models_block(&users) else {
+        return false;
+    };
+    if let Some(index) = found {
+        if blocks[index] == rendered {
+            return false;
+        }
+        blocks[index] = rendered;
+    } else {
+        blocks.push(rendered);
+    }
+    let extras = blocks.concat();
+    if yaml.extras == extras {
+        return false;
+    }
+    yaml.extras = extras;
+    true
 }
 
 /// The function `note_think_closed` sets the closed mark on the think yaml.
@@ -3331,6 +3796,13 @@ fn shell_status_with_tokens(west: &str, estimate: usize) -> String {
         return word;
     }
     format!("{west}  {word}")
+}
+
+/// The function `graph_status_west` joins the Graph link, the mood gate, and the facts.
+/// `west` is the left-hand status text. `live` is the mood gate. `facts` is the extra text this strip does not already carry.
+/// The return is [`shell_status_with_facts`] of those three. The heatbar paints `est. tokens` and the count. This strip does not append that estimate.
+fn graph_status_west(west: &str, live: bool, facts: &str) -> String {
+    shell_status_with_facts(west, live, facts)
 }
 
 /// The function `session_memory_text` returns the console text one pane holds.
@@ -6223,6 +6695,7 @@ fn console_event_filter() -> egui::EventFilter {
 enum Plate {
     Ssh,
     Aetheris,
+    Graph,
 }
 
 /// @aa-sdd L37 rust-aetheris-client.draft.001.md
@@ -6408,6 +6881,13 @@ struct TurnCard {
 /// `Turn 1` for the first card. The number grows with the plate.
 fn turn_label(index: usize) -> String {
     format!("Turn {}", index + 1)
+}
+
+fn graph_line(text: &str) -> String {
+    text.replace(['\n', '\r'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The function `mint_cell` builds a 16-byte cell id from a counter.
@@ -6705,9 +7185,59 @@ fn two(value: u64) -> String {
 fn footer_clock(cards: &[TurnCard], now: Instant) -> Option<u64> {
     cards.iter().rev().find(|card| card.running).map(|card| {
         card.started
-            .map(|start| now.saturating_duration_since(start).as_millis() as u64)
+            .map(|start| spin_elapsed(start, now))
             .unwrap_or(0)
     })
+}
+
+/// The function `spin_elapsed` returns the milliseconds from `start` to `now`.
+/// A `now` that is earlier than `start` returns zero.
+fn spin_elapsed(start: Instant, now: Instant) -> u64 {
+    now.saturating_duration_since(start).as_millis() as u64
+}
+
+/// The function `bar_spin` names the spinner the control bar shows.
+/// `plate` is the tab in front. `ssh` is this pane's thinking clock. `canvas_ms` is this user's running card. `render` is this login's graph walk. `boot` is the first startup graph load. `now` is the clock this call reads.
+///
+/// The SSH tab returns `ssh` with the word thinking. The canvas tab returns `canvas_ms` with that same word. The graph tab returns `boot` with the word Loading while that first load is open. A finished startup returns `render` with the word rendering.
+/// A quiet seat returns nothing. A clock that belongs to another tab stays off this seat.
+fn bar_spin(
+    plate: Plate,
+    ssh: Option<Instant>,
+    canvas_ms: Option<u64>,
+    render: Option<Instant>,
+    boot: Option<Instant>,
+    now: Instant,
+) -> Option<(&'static str, u64)> {
+    match plate {
+        Plate::Ssh => ssh.map(|start| (THINK_WORD, spin_elapsed(start, now))),
+        Plate::Aetheris => canvas_ms.map(|elapsed| (THINK_WORD, elapsed)),
+        Plate::Graph => {
+            if let Some(start) = boot {
+                return Some(("Loading", spin_elapsed(start, now)));
+            }
+            render.map(|start| ("rendering", spin_elapsed(start, now)))
+        }
+    }
+}
+
+/// The function `note_ssh_spin` starts or stops one pane's thinking spinner.
+/// `spin` is that pane's clock. `piece` is one scope piece for that pane. `open` is true when this pane's thought gate is on. `now` is the clock this call reads.
+///
+/// A nil-cell thought with a body starts the clock when `open` is true and the clock is quiet. A later thought leaves that clock alone.
+/// A nil-cell end clears the clock. Another pane is not this value. A canvas card and a graph walk are not this value.
+fn note_ssh_spin(spin: &mut Option<Instant>, piece: &ScopePiece, open: bool, now: Instant) {
+    match piece {
+        ScopePiece::Delta { cell, kind, body }
+            if nil_cell(cell) && *kind == THINK_KIND && !body.is_empty() && open && spin.is_none() =>
+        {
+            *spin = Some(now);
+        }
+        ScopePiece::End { cell } if nil_cell(cell) => {
+            *spin = None;
+        }
+        _ => {}
+    }
 }
 
 /// The function `canvas_land_y` returns the viewport offset that puts the last pixel of the column in view.
@@ -7840,6 +8370,122 @@ fn heat_worker(inner: std::sync::Arc<HeatInner>) {
             guard.busy = false;
         }
         inner.cv.notify_all();
+    }
+}
+
+/// One plate's event slot. The window posts a beat. The plate thread accepts it.
+/// `pending` is the beat waiting on that thread. `published` is the beat the window may apply.
+/// `stop` asks the thread to exit.
+struct PlateSlot {
+    pending: bool,
+    published: bool,
+    stop: bool,
+}
+
+/// The lock and the wait signal shared with one plate thread.
+struct PlateInner {
+    slot: std::sync::Mutex<PlateSlot>,
+    cv: std::sync::Condvar,
+}
+
+/// The loop on one plate event thread.
+/// A pending beat is accepted here and then published for a later window pass.
+/// `stop` ends the loop. This loop does not touch egui.
+fn plate_worker(inner: std::sync::Arc<PlateInner>) {
+    loop {
+        let mut guard = inner.slot.lock().unwrap_or_else(|err| err.into_inner());
+        loop {
+            if guard.stop {
+                return;
+            }
+            if guard.pending {
+                guard.pending = false;
+                guard.published = true;
+                break;
+            }
+            guard = inner.cv.wait(guard).unwrap_or_else(|err| err.into_inner());
+        }
+        drop(guard);
+        inner.cv.notify_all();
+    }
+}
+
+/// One standard component's event thread.
+/// SSH, the Aetheris canvas, and the Graph tab each keep one.
+/// The window posts a beat and does not wait. The thread accepts that beat.
+/// A later window pass applies the paint. That split is `SwingUtilities.invokeLater`:
+/// the fold event returns before the plate runs. The thread is the `SwingWorker` queue.
+struct PlateEvents {
+    name: &'static str,
+    inner: std::sync::Arc<PlateInner>,
+    thread: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+impl PlateEvents {
+    /// A queue with no thread yet. The first post starts the thread.
+    fn idle(name: &'static str) -> Self {
+        Self {
+            name,
+            inner: std::sync::Arc::new(PlateInner {
+                slot: std::sync::Mutex::new(PlateSlot {
+                    pending: false,
+                    published: false,
+                    stop: false,
+                }),
+                cv: std::sync::Condvar::new(),
+            }),
+            thread: std::sync::Mutex::new(None),
+        }
+    }
+
+    /// Starts the named thread once.
+    fn ensure(&self) {
+        let mut held = self.thread.lock().unwrap_or_else(|err| err.into_inner());
+        if held.is_some() {
+            return;
+        }
+        let inner = std::sync::Arc::clone(&self.inner);
+        let handle = std::thread::Builder::new()
+            .name(self.name.to_string())
+            .spawn(move || plate_worker(inner))
+            .expect("plate thread");
+        *held = Some(handle);
+    }
+
+    /// Posts one beat and wakes the plate thread. This call does not wait.
+    fn post(&self) {
+        {
+            let mut guard = self.inner.slot.lock().unwrap_or_else(|err| err.into_inner());
+            guard.pending = true;
+        }
+        self.ensure();
+        self.inner.cv.notify_all();
+    }
+
+    /// Takes a beat the plate thread has published. A missing beat returns false.
+    /// This call does not wait.
+    fn take(&self) -> bool {
+        let mut guard = self.inner.slot.lock().unwrap_or_else(|err| err.into_inner());
+        if guard.published {
+            guard.published = false;
+            return true;
+        }
+        false
+    }
+}
+
+impl Drop for PlateEvents {
+    /// Stops the plate thread and joins it. A queue that never started has nothing to join.
+    fn drop(&mut self) {
+        {
+            let mut guard = self.inner.slot.lock().unwrap_or_else(|err| err.into_inner());
+            guard.stop = true;
+        }
+        self.inner.cv.notify_all();
+        let mut held = self.thread.lock().unwrap_or_else(|err| err.into_inner());
+        if let Some(handle) = held.take() {
+            let _ = handle.join();
+        }
     }
 }
 
@@ -9293,71 +9939,6 @@ fn selected_heat_budget(
         Some(row) if row.window_known && row.window > 0 => row.window,
         _ => 0,
     }
-}
-
-/// The function `token_pick_for` returns the bound model word and the combo label.
-/// The string `bound` is the word the open window was last bound to. The string `pick` is the combo label. The string `focused` is the selected cell's target, or the SSH pane's model word. The slice `rows` is the token-window rows.
-///
-/// A `bound` that differs from `focused` stores `focused` and clears `pick`. An empty pick, or a pick that is not a row label, becomes the label at `token_model_index` for `focused`. A pick that is still a row label stays. Changing the row swaps the window. The estimate stays.
-/// // @aa-sdd aetheris-plan-f-286.001.md FINESSE:f-286
-fn token_pick_for(bound: &str, pick: &str, focused: &str, rows: &[TokenModel]) -> (String, String) {
-    let mut next_bound = bound.to_string();
-    let mut next_pick = pick.to_string();
-    if bound != focused {
-        next_bound = focused.to_string();
-        next_pick.clear();
-    }
-    if next_pick.is_empty() || rows.iter().all(|row| row.label != next_pick) {
-        let index = token_model_index(rows, focused);
-        if let Some(row) = rows.get(index) {
-            next_pick = row.label.clone();
-        }
-    }
-    (next_bound, next_pick)
-}
-
-/// The function `canvas_cell_tokens` returns the token estimate for one canvas cell.
-/// The slices are the card rows. The index `focus` is the selected cell. The record `mood` is the mood. The slice `locks` is the lock flags. The integer `managed` is the budget. The preview width is [`LINE_CHARS`].
-///
-/// Unequal slices, or a focus past the rows, return `(0, 0, 0)`. Any other focus calls `inspect_body_pane_gate` for that cell. The pin view is not this count. The three integers are the estimate, the character count, and the block count.
-/// // @aa-sdd aetheris-plan-f-286.001.md FINESSE:f-286
-fn canvas_cell_tokens(
-    prompts: &[String],
-    replies: &[String],
-    marks: &[Mark],
-    groups: &[u64],
-    columns: &[u32],
-    focus: usize,
-    mood: &MoodYaml,
-    locks: &[bool],
-    managed: i32,
-) -> (i32, i32, i32) {
-    if prompts.len() != replies.len()
-        || prompts.len() != marks.len()
-        || prompts.len() != groups.len()
-        || prompts.len() != columns.len()
-        || focus >= prompts.len()
-    {
-        return (0, 0, 0);
-    }
-    let pane = inspect_body_pane_gate(
-        prompts,
-        replies,
-        marks,
-        groups,
-        columns,
-        focus,
-        mood,
-        LINE_CHARS,
-        None,
-        locks,
-        managed,
-    );
-    (
-        count_i32(pane.estimate),
-        count_i32(pane.chars),
-        count_i32(pane.blocks),
-    )
 }
 
 /// The function `token_model_index` returns the row to select for the focused target.
@@ -10890,7 +11471,7 @@ fn apple_drag_delta(seat: &AppleSeat, pos: egui::Pos2, enabled: egui::Vec2b) -> 
 /// The saved frame is an [`AppleSeat`] stored under the rounded cursor origin. A released primary button clears both grabs. A fresh press with no grab calls `apple_press_grab`. A held primary button asks `apple_drag_delta` for a delta.
 /// A horizontal grab sets the dragged id to the key with 0. Otherwise a vertical grab sets it to the key with 1. The native bar is `AlwaysHidden`. A delta turns animation off and is applied with `scroll_with_delta_animation` and no animation.
 /// After the area shows, `paint_apple_bars` paints the handles. The saved frame then stores the clamped offset, the inner rectangle, and the content size. A held grab requests another frame. The frame is written back to temporary data.
-fn show_apple<R>(
+pub(crate) fn show_apple<R>(
     ui: &mut egui::Ui,
     mut area: egui::ScrollArea,
     enabled: egui::Vec2b,
@@ -12301,6 +12882,18 @@ thread_local! {
     /// The slot is a thread-local cell, and it starts empty.
     /// An open bar and a folded bar both store that mark's rectangle.
     static CONTROL_MARK_RECT: std::cell::Cell<Option<egui::Rect>> = const { std::cell::Cell::new(None) };
+    /// `GRAPH_SWITCH_RECT` is the test slot for the Enable Graph knob.
+    /// The slot is a thread-local cell, and it starts empty.
+    /// An open connection bar stores the 36 by 22 knob. A folded bar clears it.
+    static GRAPH_SWITCH_RECT: std::cell::Cell<Option<egui::Rect>> = const { std::cell::Cell::new(None) };
+    /// `PLATE_CONTENT_ORIGIN` is the test slot for the central-panel content origin.
+    /// The slot is a thread-local cell, and it starts empty.
+    /// The live window stores the content origin before the first widget.
+    static PLATE_CONTENT_ORIGIN: std::cell::Cell<Option<egui::Pos2>> = const { std::cell::Cell::new(None) };
+    /// `PLATE_PASSES` counts paints of the front plate.
+    /// A fold posts the plate and does not increment this count.
+    /// The settled pass after the new bar increments it.
+    static PLATE_PASSES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     /// `USER_COMBO_RECT` is the test slot for the user combo.
     /// The slot is a thread-local cell, and it starts empty.
     /// The east capsule clears it, then stores the combo rectangle when the combo is painted.
@@ -12514,6 +13107,21 @@ fn spin_box(ui: &egui::Ui) -> f32 {
 ///
 /// The glyph comes from `think_frame` of the plate time in milliseconds, not from `elapsed_ms`. The box height is the glyph height or the interact size, whichever is taller. The allocation senses hover. The glyph is centered. The word is [`THINK_WORD`]. The clock is `think_clock`. The function asks for another frame after [`THINK_FRAME_MS`].
 fn paint_footer_spin(ui: &mut egui::Ui, elapsed_ms: u64) {
+    paint_named_spin(ui, elapsed_ms, THINK_WORD);
+}
+
+/// The function `paint_bar_spin` paints the spinner the front tab owns.
+/// The word `thinking` uses the canvas and SSH face. Any other word is the graph walk.
+fn paint_bar_spin(ui: &mut egui::Ui, word: &str, elapsed_ms: u64) {
+    if word == THINK_WORD {
+        paint_footer_spin(ui, elapsed_ms);
+    } else {
+        paint_named_spin(ui, elapsed_ms, word);
+    }
+}
+
+/// The graph walk uses the word `rendering`. A startup load uses the word `Loading`. The glyph and the clock match the thinking spinner.
+fn paint_named_spin(ui: &mut egui::Ui, elapsed_ms: u64, word: &str) {
     let plate_ms = ui.input(|input| (input.time * 1000.0) as u64);
     let glyph = think_frame(plate_ms);
     let font = egui::TextStyle::Monospace.resolve(ui.style());
@@ -12528,7 +13136,7 @@ fn paint_footer_spin(ui: &mut egui::Ui, elapsed_ms: u64) {
         rect.center().y - galley.size().y * 0.5,
     );
     ui.painter().galley(pos, galley, THINK_GLYPH);
-    ui.label(egui::RichText::new(THINK_WORD).color(THINK_INK));
+    ui.label(egui::RichText::new(word).color(THINK_INK));
     ui.label(egui::RichText::new(think_clock(elapsed_ms)).color(THINK_INK));
     ui.ctx()
         .request_repaint_after(Duration::from_millis(THINK_FRAME_MS));
@@ -15276,6 +15884,10 @@ struct SettingsYaml {
     debug_mood: bool,
     /// Hover tips. A missing key stays on.
     tooltips: bool,
+    /// Scrollbar thickness. A missing key stays at [`SCROLL_WIDTH`].
+    scroll_width: i32,
+    /// True when `scrollbar_width` was stored. A missing key stays false and the render omits the key.
+    scroll_set: bool,
     /// Other top-level blocks, kept in the order they were read.
     extras: String,
 }
@@ -15285,6 +15897,7 @@ impl SettingsYaml {
     /// The blocked flag is false.
     /// Painted borders start off. The debug mood starts off.
     /// Tooltips start on.
+    /// The scrollbar width starts at [`SCROLL_WIDTH`] and is not marked set.
     /// The extra text is empty.
     fn fresh() -> Self {
         Self {
@@ -15292,6 +15905,8 @@ impl SettingsYaml {
             painted_borders: false,
             debug_mood: false,
             tooltips: true,
+            scroll_width: SCROLL_WIDTH,
+            scroll_set: false,
             extras: String::new(),
         }
     }
@@ -15300,6 +15915,7 @@ impl SettingsYaml {
     /// The blocked flag is true.
     /// Painted borders start off. The debug mood starts off.
     /// Tooltips start on.
+    /// The scrollbar width starts at [`SCROLL_WIDTH`] and is not marked set.
     /// The extra text is empty.
     fn blocked() -> Self {
         Self {
@@ -15307,6 +15923,8 @@ impl SettingsYaml {
             painted_borders: false,
             debug_mood: false,
             tooltips: true,
+            scroll_width: SCROLL_WIDTH,
+            scroll_set: false,
             extras: String::new(),
         }
     }
@@ -15330,9 +15948,12 @@ fn parse_settings_yaml(text: &str) -> SettingsYaml {
     let mut saw_borders = false;
     let mut saw_debug = false;
     let mut saw_tooltips = false;
+    let mut saw_scroll = false;
     let mut painted_borders = false;
     let mut debug_mood = false;
     let mut tooltips = true;
+    let mut scroll_width = SCROLL_WIDTH;
+    let mut scroll_set = false;
     let mut extras = String::new();
     let mut saw_key = false;
     let mut keeping = false;
@@ -15386,6 +16007,17 @@ fn parse_settings_yaml(text: &str) -> SettingsYaml {
                     saw_tooltips = true;
                     tooltips = flag;
                 }
+                "scrollbar_width" => {
+                    if saw_scroll {
+                        return SettingsYaml::blocked();
+                    }
+                    let Some(width) = scroll_width_of(rest) else {
+                        return SettingsYaml::blocked();
+                    };
+                    saw_scroll = true;
+                    scroll_width = width;
+                    scroll_set = true;
+                }
                 _ => {
                     keeping = true;
                     extras.push_str(line);
@@ -15415,8 +16047,57 @@ fn parse_settings_yaml(text: &str) -> SettingsYaml {
         painted_borders,
         debug_mood,
         tooltips,
+        scroll_width,
+        scroll_set,
         extras,
     }
+}
+
+/// The function `scroll_width_of` reads a yaml whole number of 1 or greater.
+/// `value` is the text after the colon.
+///
+/// The text is reduced with `yaml_scalar` before the test.
+/// An empty value returns `None`.
+/// A value that is not an integer returns `None`.
+/// A value below 1 returns `None`.
+/// Any other value returns that integer.
+fn scroll_width_of(value: &str) -> Option<i32> {
+    let value = yaml_scalar(value);
+    if value.is_empty() {
+        return None;
+    }
+    let Ok(number) = value.parse::<i32>() else {
+        return None;
+    };
+    if number < 1 {
+        None
+    } else {
+        Some(number)
+    }
+}
+
+/// The function `write_scroll_width` stores one scrollbar width on an egui style.
+/// `style` is that style. `wide` is the requested width.
+///
+/// A width below 1 is stored as 1.
+/// `bar_width` receives the stored width.
+/// `floating_width` receives 2, or the stored width when that width is smaller.
+fn write_scroll_width(style: &mut egui::Style, wide: i32) {
+    let px = wide.max(1) as f32;
+    style.spacing.scroll.bar_width = px;
+    style.spacing.scroll.floating_width = 2.0_f32.min(px);
+}
+
+/// The function `seat_scroll_width` applies one scrollbar width to this ui and to both themes.
+/// `ui` is the surface already open for this frame. `wide` is the requested width.
+///
+/// This ui and the children created after the call use the width.
+/// The dark theme and the light theme keep the same width for the next frame.
+fn seat_scroll_width(ui: &mut egui::Ui, wide: i32) {
+    write_scroll_width(ui.style_mut(), wide);
+    let ctx = ui.ctx().clone();
+    ctx.style_mut_of(egui::Theme::Dark, |style| write_scroll_width(style, wide));
+    ctx.style_mut_of(egui::Theme::Light, |style| write_scroll_width(style, wide));
 }
 
 /// The function `render_settings_yaml` writes a [`SettingsYaml`] as version-1 text.
@@ -15425,6 +16106,8 @@ fn parse_settings_yaml(text: &str) -> SettingsYaml {
 /// The text starts with `version: 1`.
 /// The next lines are `painted_borders`, `debug_mood`, and `tooltips`.
 /// Each line is `true` when that flag is set and `false` when it is clear.
+/// When the width is marked set, the next line is `scrollbar_width` and the stored width.
+/// A width that is not marked set omits that line.
 /// The extra text is appended after those lines.
 fn render_settings_yaml(yaml: &SettingsYaml) -> String {
     let mut out = String::from("version: 1\npainted_borders: ");
@@ -15436,6 +16119,11 @@ fn render_settings_yaml(yaml: &SettingsYaml) -> String {
     out.push_str("tooltips: ");
     out.push_str(if yaml.tooltips { "true" } else { "false" });
     out.push('\n');
+    if yaml.scroll_set {
+        out.push_str("scrollbar_width: ");
+        out.push_str(&yaml.scroll_width.to_string());
+        out.push('\n');
+    }
     out.push_str(&yaml.extras);
     out
 }
@@ -18875,6 +19563,14 @@ fn accept_fault_deck(cards: &mut [TurnCard], focus: usize, cell: &[u8; 16], body
     }
 }
 
+/// A canvas reply is the seal. An end, a fault, and a cell that is not on the deck are not.
+fn canvas_reply_landed(piece: &ScopePiece, cards: &[TurnCard]) -> bool {
+    match piece {
+        ScopePiece::Reply { cell, .. } => cards.iter().any(|card| card.cell == *cell),
+        _ => false,
+    }
+}
+
 /// A reply or an end on the running last card opens the next turn.
 /// A fault does not. A card that is not last does not. A quiet card does not.
 fn reply_opens_turn(cards: &[TurnCard], piece: &ScopePiece) -> bool {
@@ -19055,38 +19751,76 @@ fn shown_target(target: &str) -> String {
 }
 
 /// The SSH heat budget. A managed count above zero is that count.
-/// A blank engine counts as ollama. An engine that contains ollama uses 131072.
-/// The word `pool` uses the pool window. A word that starts with `grok/` uses that id's window.
 /// A word that starts with `llama-openapi` uses `num-ctx`, or 4096 when that key is absent or 0.
+/// A blank engine counts as ollama. An engine that contains ollama uses 131072.
 /// Any other engine uses zero. A canvas window is not this number.
+/// The graph heat budget is `graph_heat_budget`. This function does not read the DSL window.
 /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
-/// // @aa-sdd PK-1471 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-286
-fn ssh_heat_budget(
-    managed: i32,
-    engine: &str,
-    pool: i32,
-    grok: &[(String, i32)],
-    llama: i32,
-) -> i32 {
+fn ssh_heat_budget(managed: i32, engine: &str) -> i32 {
     if managed > 0 {
         return managed;
     }
     let shown = shown_target(engine);
+    if shown.starts_with("llama-openapi") {
+        return crate::llama::llama_window(application_yaml_budgets().llama);
+    }
     if shown.contains("ollama") {
+        131072
+    } else {
+        0
+    }
+}
+
+/// The graph heat budget. A managed count above zero is that count.
+/// A blank engine counts as ollama. An engine that contains ollama uses 131072.
+/// Pool uses the yaml pool window. A grok id uses that id's window.
+/// A llama-openapi word uses `num-ctx`, or 4096 when that key is absent or 0.
+/// Any other engine uses zero. The SSH engine word is not this number.
+fn graph_heat_budget(managed: i32, engine: &str) -> i32 {
+    if managed > 0 {
+        return managed;
+    }
+    let word = shown_target(engine);
+    if word.contains("ollama") {
         return 131072;
     }
-    if shown == "pool" {
-        return if pool > 0 { pool } else { 0 };
+    let budgets = application_yaml_budgets();
+    if word == "pool" {
+        return budgets.pool;
     }
-    if let Some(id) = shown.strip_prefix("grok/") {
-        if !id.is_empty() {
-            return grok_budget(grok, id);
-        }
+    if let Some(id) = word.strip_prefix("grok/") {
+        return grok_budget(&budgets.grok, id);
     }
-    if shown.starts_with("llama-openapi") {
-        return crate::llama::llama_window(llama);
+    if word.starts_with("llama-openapi") {
+        return crate::llama::llama_window(budgets.llama);
     }
     0
+}
+
+/// The model row Token Calc opens on.
+/// The graph plate uses the graph engine. An empty graph engine is `pool`.
+/// The canvas plate uses the focused card. An SSH plate uses the transfer model, then the pane engine.
+fn token_focus_word(
+    plate: Plate,
+    graph_engine: &str,
+    card_target: &str,
+    transfer: Option<&str>,
+    ssh_engine: &str,
+) -> String {
+    if plate == Plate::Graph {
+        let word = graph_engine.trim();
+        if word.is_empty() {
+            "pool".to_string()
+        } else {
+            word.to_string()
+        }
+    } else if plate == Plate::Aetheris {
+        card_target.to_string()
+    } else if let Some(model) = transfer {
+        model.to_string()
+    } else {
+        ssh_engine.to_string()
+    }
 }
 
 /// The function `air_gap_word` returns the air-gap word shown on the status line.
@@ -19587,39 +20321,96 @@ fn settle_plate(plate: Plate, mux: bool, pick: Option<Plate>) -> PlatePick {
 enum TabWord {
     Ssh,
     Aetheris,
+    Graph,
 }
 
 /// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `TabStep` struct is one change to the product tab.
-/// `plate` is the [`Plate`] to show. `restore` is true while a stored Aetheris choice is still waiting. `land` is true when this step should settle on Aetheris. `store` is a [`TabWord`] to write, or `None` when the stored word stays. `arm_console` is true when this step should give the keyboard to the console.
+/// `plate` is the [`Plate`] to show. `restore` is true while a stored Aetheris choice is still waiting. `restore_graph` is true while a stored Graph choice is still waiting. `land` is true when this step should settle on Aetheris. `store` is a [`TabWord`] to write, or `None` when the stored word stays. `arm_console` is true when this step should give the keyboard to the console.
 struct TabStep {
     plate: Plate,
     restore: bool,
+    restore_graph: bool,
     land: bool,
     store: Option<TabWord>,
     arm_console: bool,
 }
 
-/// Open sits on SSH. A stored `aetheris` word arms the wait for Connect.
-fn open_product_tab(stored_aetheris: bool) -> TabStep {
+/// Open sits on SSH.
+/// A stored `aetheris` word arms the wait for Connect.
+/// A stored `graph` word arms that same wait when Enable Graph is on.
+/// Connect then selects the stored tab.
+/// Enable Graph off stays on SSH and leaves the stored word.
+fn open_product_tab(stored: TabWord, graph_on: bool) -> TabStep {
+    if stored == TabWord::Graph && graph_on {
+        return TabStep {
+            plate: Plate::Ssh,
+            restore: false,
+            restore_graph: true,
+            land: false,
+            store: None,
+            arm_console: false,
+        };
+    }
     TabStep {
         plate: Plate::Ssh,
-        restore: stored_aetheris,
+        restore: stored == TabWord::Aetheris,
+        restore_graph: false,
         land: false,
         store: None,
         arm_console: false,
     }
 }
 
+/// A picture viewport coordinate. A non-finite or negative value is 0.
+fn graph_view_px(value: f32) -> i32 {
+    if !value.is_finite() || value <= 0.0 {
+        return 0;
+    }
+    if value >= i32::MAX as f32 {
+        return i32::MAX;
+    }
+    value.round() as i32
+}
+
+/// Keep a saved viewport until the picture can show it.
+/// A landed offset returns none. A view that moved somewhere else returns none.
+/// A short clamp keeps the saved offset.
+fn graph_view_hold_after(hold: egui::Vec2, at: egui::Vec2, room: egui::Vec2) -> Option<egui::Vec2> {
+    let expect_x = hold.x.min(room.x.max(0.0)).max(0.0);
+    let expect_y = hold.y.min(room.y.max(0.0)).max(0.0);
+    let landed = (at.x - hold.x).abs() < 1.0 && (at.y - hold.y).abs() < 1.0;
+    let clamped = (at.x - expect_x).abs() < 1.0 && (at.y - expect_y).abs() < 1.0;
+    if landed || !clamped {
+        None
+    } else {
+        Some(hold)
+    }
+}
+
 /// One product-tab step. A click wins over an armed restore.
 /// A restore with no click takes Aetheris, lands, and stores nothing.
+/// A graph restore with no click stays on SSH until the mux is up, then takes Graph and stores nothing.
 /// A mux drop while Aetheris is showing stores aetheris and arms the wait.
+/// A mux drop while Graph is showing stays on Graph.
 fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>) -> TabStep {
+    step_product_tab_with(plate, mux, restore, pick, false)
+}
+
+/// The same step, with a stored Graph choice still waiting for Connect.
+fn step_product_tab_with(
+    plate: Plate,
+    mux: bool,
+    restore: bool,
+    pick: Option<Plate>,
+    restore_graph: bool,
+) -> TabStep {
     if let Some(chosen) = pick {
         return match chosen {
-            Plate::Ssh if restore => TabStep {
+            Plate::Ssh if restore || restore_graph => TabStep {
                 plate: Plate::Ssh,
                 restore: false,
+                restore_graph: false,
                 land: false,
                 store: Some(TabWord::Ssh),
                 arm_console: plate == Plate::Aetheris,
@@ -19629,14 +20420,24 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
                 TabStep {
                     plate: settled.plate,
                     restore: false,
+                    restore_graph: false,
                     land: false,
                     store: Some(TabWord::Ssh),
                     arm_console: settled.arm_console,
                 }
             }
+            Plate::Ssh if plate == Plate::Graph => TabStep {
+                plate: Plate::Ssh,
+                restore: false,
+                restore_graph: false,
+                land: false,
+                store: Some(TabWord::Ssh),
+                arm_console: true,
+            },
             Plate::Ssh => TabStep {
                 plate: Plate::Ssh,
                 restore: false,
+                restore_graph: false,
                 land: false,
                 store: None,
                 arm_console: false,
@@ -19646,6 +20447,7 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
                 TabStep {
                     plate: settled.plate,
                     restore,
+                    restore_graph,
                     land: false,
                     store: None,
                     arm_console: settled.arm_console,
@@ -19654,6 +20456,7 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
             Plate::Aetheris if plate == Plate::Aetheris && !restore => TabStep {
                 plate: Plate::Aetheris,
                 restore: false,
+                restore_graph: false,
                 land: false,
                 store: None,
                 arm_console: false,
@@ -19661,10 +20464,57 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
             Plate::Aetheris => TabStep {
                 plate: Plate::Aetheris,
                 restore: false,
+                restore_graph: false,
                 land: false,
                 store: Some(TabWord::Aetheris),
                 arm_console: false,
             },
+            Plate::Graph if plate == Plate::Graph && !restore => TabStep {
+                plate: Plate::Graph,
+                restore: false,
+                restore_graph: false,
+                land: false,
+                store: None,
+                arm_console: false,
+            },
+            Plate::Graph => TabStep {
+                plate: Plate::Graph,
+                restore: false,
+                restore_graph: false,
+                land: false,
+                store: Some(TabWord::Graph),
+                arm_console: false,
+            },
+        };
+    }
+    if plate == Plate::Graph {
+        return TabStep {
+            plate: Plate::Graph,
+            restore: false,
+            restore_graph: false,
+            land: false,
+            store: Some(TabWord::Graph),
+            arm_console: false,
+        };
+    }
+    if restore_graph && plate == Plate::Ssh {
+        if mux {
+            return TabStep {
+                plate: Plate::Graph,
+                restore: false,
+                restore_graph: false,
+                land: false,
+                store: None,
+                arm_console: false,
+            };
+        }
+        return TabStep {
+            plate: Plate::Ssh,
+            restore: false,
+            restore_graph: true,
+            land: false,
+            store: None,
+            arm_console: false,
         };
     }
     if !mux {
@@ -19673,6 +20523,7 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
         return TabStep {
             plate: settled.plate,
             restore: restore || was_aetheris,
+            restore_graph: if was_aetheris { false } else { restore_graph },
             land: false,
             store: if was_aetheris {
                 Some(TabWord::Aetheris)
@@ -19686,6 +20537,7 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
         return TabStep {
             plate: Plate::Aetheris,
             restore: false,
+            restore_graph: false,
             land: true,
             store: None,
             arm_console: false,
@@ -19695,6 +20547,7 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
     TabStep {
         plate: settled.plate,
         restore: false,
+        restore_graph: false,
         land: false,
         store: None,
         arm_console: settled.arm_console,
@@ -19702,12 +20555,13 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
 }
 
 /// Close stores the visible plate. An armed restore leaves the file alone.
-fn close_product_tab(plate: Plate, restore: bool) -> Option<TabWord> {
-    if restore {
+fn close_product_tab(plate: Plate, restore: bool, restore_graph: bool) -> Option<TabWord> {
+    if restore || restore_graph {
         None
     } else {
         Some(match plate {
             Plate::Aetheris => TabWord::Aetheris,
+            Plate::Graph => TabWord::Graph,
             Plate::Ssh => TabWord::Ssh,
         })
     }
@@ -19830,6 +20684,8 @@ struct ParkedPane {
     ssh_think_key: String,
     /// This session's thinking is on. Another session's shell result does not clear it.
     vt_think_on: bool,
+    /// This pane's thinking spinner. None is quiet. Another pane keeps its own clock.
+    vt_spin: Option<Instant>,
     /// The name on this session's thought strip. Empty reads as ollama. Another session's result does not replace it.
     vt_think_tag: String,
     /// Roux session count for this pane. None until the reply is held.
@@ -20183,7 +21039,6 @@ struct ShellNotice {
 /// @aa-sdd PK-1100 docs/specs/common/formal-plan.spec.md FINESSE:f-179
 /// @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-211
 /// @aa-sdd PK-1070 docs/specs/common/formal-plan.spec.md FINESSE:f-221
-/// @aa-sdd GK-0095 aetheris-stage-2-finessing.001.md FINESSE:f-222
 /// @aa-sdd PK-1018 docs/specs/common/formal-plan.spec.md FINESSE:f-77
 /// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
 /// @aa-sdd PK-1015 docs/specs/common/formal-plan.spec.md FINESSE:f-80
@@ -20196,13 +21051,13 @@ struct ShellNotice {
 ///
 /// `door` is the [`Door`] SSH client settings store. `host`, `port`, `user`, and `password` are the texts on the connection bar. `remember` is true when that password is kept for the user. `status` is the connection line or the latest canvas word. `door_note` is an optional static note stored when the settings file cannot be read or written. `save_pending` is true when those connection fields changed and a later pass should write the store.
 ///
-/// `slide` is the open error notice. Close drops it. A later miss replaces the body. `view` is the open reply window. `view_generation` increases by one each time that window opens, and it stops at the maximum instead of wrapping. `session` is the focused SSH session. `connect_clicked` and `disconnect_clicked` are set by those buttons and consumed on a later pass.
+/// `slide` is the open error notice. Close drops it. A later miss replaces the body. `view` is the open reply window. `view_generation` increases by one each time that window opens, and it stops at the maximum instead of wrapping. `session` is the focused SSH session. `connect_clicked` and `disconnect_clicked` are set by those buttons and consumed on a later pass. `connect_busy` stays true until that connect posts its note. `connect_epoch` drops a note from an older click. `connect_lane` is the worker that writes the door and starts the session.
 ///
 /// `vault_rt` is the runtime that blocks on the vault file. `vault` is the open `aetheris.db`, or `None` while the deck stays in memory. `vault_canvas` is the first canvas id on that file. `vault_hold` is the cell ids on that canvas that this deck does not show.
 ///
 /// `grid` is the focused terminal. `at_tail` is true when its view sits on the tail. `jump_tail` asks the next paint to sit on the tail. `console_scroll_lines` is a menu page or line motion for the focused console. A positive count moves toward the tail. `console_scroll_base` is the offset that motion starts from. `None` reads the focused scroll. `anchor` and `current` are the selection ends. `grid_focus` is true when the terminal grid holds the keyboard.
 ///
-/// `plate` is [`Plate::Ssh`] or [`Plate::Aetheris`]. `restore_aetheris` is armed when the stored tab word is `aetheris` and Connect has not landed yet. `facts` is the seated canvas facts. `scope_text` is the gathered scope text.
+/// `plate` is [`Plate::Ssh`] or [`Plate::Aetheris`] or [`Plate::Graph`]. `restore_aetheris` is armed when the stored tab word is `aetheris` and Connect has not landed yet. `restore_graph` is armed when the stored tab word is `graph` and Connect has not landed yet. `facts` is the seated canvas facts. `scope_text` is the gathered scope text.
 ///
 /// `think_panes` is the one store of thinking panes. One canvas has one seat. One SSH pane has one seat. `ssh_think_key` is the focused pane's key in that store. `think_yaml` is the shared `aetheris-think.yaml`. A version other than 1 stays unread.
 ///
@@ -20230,11 +21085,32 @@ struct ShellNotice {
 ///
 /// `pane_id` is the focused pane. `next_pane` is the next id to assign. `panes` holds every [`ParkedPane`]. `decks` holds canvas decks that are not on the glass. `canvas_user` exists only in tests and is the glass user when a test has no vault file. `tree` is the [`PaneNode`] layout. `term_font` is the live font size. `last_connect` is the last connect fields for the focused pane.
 ///
-/// `paste` is the open paste editor. `paste_in` is clipboard text waiting to open that editor. `shell_notice` is the open terminal notice. `help_open`, `about_open`, and `settings_open` are those modals. `painted_borders` is the optional cell frame. It starts off. `debug_mood` paints the invitation in the inspector when on. `tooltips_on` is the hover-tip switch. `settings_blocked` is true when a bad settings file stays unread. `settings_extras` is the other keys written back with the switches. `about_app` is the About mark, loaded on the first open.
+/// `paste` is the open paste editor. `paste_in` is clipboard text waiting to open that editor. `shell_notice` is the open terminal notice. `help_open`, `about_open`, and `settings_open` are those modals. `painted_borders` is the optional cell frame. It starts off. `debug_mood` paints the invitation in the inspector when on. `tooltips_on` is the hover-tip switch. `scroll_width` is the scrollbar thickness. A missing key stays at [`SCROLL_WIDTH`]. `scroll_width_set` is true after that width is chosen. `settings_blocked` is true when a bad settings file stays unread. `settings_extras` is the other keys written back with the switches. `about_app` is the About mark, loaded on the first open.
 ///
 /// `exit_ask` is the confirm-exit box. `exit_confirmed` is true after Yes. `new_term_ask` is the split box. `reconnect_clicked`, `clear_term_clicked`, `send_file_clicked`, `close_pane_clicked`, and `import_clicked` are those commands waiting for a later pass. `export_pane` is the pane whose Roux export was asked. `export_file` is the TOON text waiting for the save dialog. `transfer_pane` is the pane whose Roux table is copied onto the canvas. `transfer_roux` is true while the canvas copy into Roux is waiting for the reply. `pane_model_clicked` asks the focused pane to open Model Config. `focus_pane_request` is a pane id to bring forward. `saved_frame` is the restored rectangle. A maximized frame does not replace it. `open_maximized` is the open flag. A missing key keeps the maximized open.
 ///
 /// `ctx` is the egui context. `state` is the winit integration. `painter` is the wgpu painter. `window` is the open window. Each of those three stays `None` until `open_window` succeeds.
+/// The graph walk that belongs to one login while another login is on the glass.
+/// A reply for the showing login does not land on a parked graph.
+struct GraphWalk {
+    walk: Option<Instant>,
+    steps: Vec<crate::graph::walk::GraphTurn>,
+    at: usize,
+    sent: String,
+    ask: String,
+    thought: String,
+    repairing: bool,
+    turn_open: bool,
+    armed: Option<Vec<crate::graph::walk::GraphTurn>>,
+    reply: String,
+    load_left: i32,
+    armed_cards: Vec<String>,
+    /// True while the ask in flight is the intent mapping check.
+    mapping: bool,
+    /// A mood token change arrived while a walk was in flight.
+    map_due: bool,
+}
+
 /// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226
 struct App {
     door: Door,
@@ -20243,6 +21119,71 @@ struct App {
     user: String,
     password: String,
     remember: bool,
+    /// Enable Graph. A missing key stays off.
+    graph_on: bool,
+    /// Saved picture offset. None after it lands, and none when the saved pair is the origin.
+    graph_view_hold: Option<egui::Vec2>,
+    /// True after the graph desk has been painted. Close writes the offset only then.
+    graph_view_seen: bool,
+    /// The layout word last written to the door. The open desk is compared with it.
+    graph_layout_word: String,
+    graph: crate::graph::GraphDesk,
+    /// The login that owns `graph`. Empty is the transient host and is not stored.
+    graph_owner: String,
+    /// True until the first real login keeps the launch desk.
+    graph_launch: bool,
+    /// Parked graphs. The showing desk is `graph`.
+    graph_shelf: crate::graph::GraphShelf,
+    /// Walk clocks parked with their login.
+    graph_walks: std::collections::HashMap<String, GraphWalk>,
+    /// Set while LOAD's walk is in flight. The rendering spinner reads this clock.
+    graph_walk: Option<Instant>,
+    /// The turns this load still has to ask, oldest first.
+    graph_steps: Vec<crate::graph::walk::GraphTurn>,
+    /// The turn this load is asking now.
+    graph_at: usize,
+    /// One DSL hold per vault user. The preamble goes out once. A later ask continues it.
+    /// Another user's window stays on that user.
+    graph_sessions: std::collections::HashMap<String, crate::graph::walk::DslSession>,
+    /// The text of the ask that is in flight. A reply lands that text.
+    graph_sent: String,
+    /// The brief of the ask in flight. A repair quotes this brief.
+    graph_ask: String,
+    /// The thought chunks for the ask in flight. The next ask clears them.
+    graph_thought: String,
+    /// True when the reply in flight is the one repair for this turn.
+    graph_repairing: bool,
+    /// True when this ask uses opening turn even on the first index.
+    /// A settled seal asks the newest turn that way. A fresh walk leaves it false.
+    graph_turn_open: bool,
+    /// Turns a seal kept while a walk is in flight, or while the pane has not answered.
+    /// The end of the walk starts them. Stop drops them.
+    graph_armed: Option<Vec<crate::graph::walk::GraphTurn>>,
+    /// Reply fragments for the ask in flight. The stream end settles them as one ask.
+    graph_reply: String,
+    /// Turns still sitting after the ask in flight. Zero is the last turn.
+    graph_load_left: i32,
+    /// Card ids sealed while a walk is in flight. The foot counts the ones this walk does not hold.
+    graph_armed_cards: Vec<String>,
+    /// True while the ask in flight is the intent mapping check.
+    graph_mapping: bool,
+    /// A mood token change arrived while a walk was in flight.
+    graph_map_due: bool,
+    /// True after this login's mood words have been recorded.
+    graph_mood_seen: bool,
+    /// The mood words last recorded for this login.
+    graph_mood_aims: Vec<String>,
+    /// The canvas whose graph rows have been poured.
+    graph_poured: String,
+    /// True after this Thinking-on stretch has seated the graph log.
+    /// A close stays closed until a chunk arrives. Show Thinking opens it for this session.
+    graph_think_seen: bool,
+    /// The user whose graph log is showing. Empty before the first seat.
+    graph_think_user: String,
+    /// The engine whose graph log is showing.
+    graph_think_engine: String,
+    graph_log: ThinkLog,
+    graph_chrome: ThinkChrome,
     status: String,
     /// Open error notice. Close drops it. A later miss replaces the body.
     slide: Option<ErrorNotice>,
@@ -20252,16 +21193,52 @@ struct App {
     door_note: Option<&'static str>,
     save_pending: bool,
     connect_clicked: bool,
+    /// True after Connect posts and before the note lands. A second click waits.
+    connect_busy: bool,
+    /// A note from an older click is dropped.
+    connect_epoch: u64,
+    /// The worker that writes the door and starts the session. None until Connect posts.
+    connect_lane: Option<crate::connect_lane::ConnectLane>,
     disconnect_clicked: bool,
     session: Option<Session>,
     /// One runtime for the vault file. This thread blocks on it. It is not the SSH runtime.
     vault_rt: Option<tokio::runtime::Runtime>,
-    /// Open `aetheris.db` after connect lands. None leaves the deck in memory.
+    /// Open `aetheris.db` after connect lands, or when the graph draws. None leaves the deck in memory.
     vault: Option<crate::vault::Vault>,
     /// First canvas on that file.
     vault_canvas: String,
     /// Ids on that canvas that this deck does not show.
     vault_hold: Vec<String>,
+    /// The generation a vault note must match.
+    lane_epoch: u64,
+    /// The worker that owns the vault files. None until the paint thread posts.
+    vault_lane: Option<crate::vault_lane::VaultLane>,
+    /// True after a note adopted a canvas. The connection stays on the worker.
+    vault_lane_open: bool,
+    /// True while an open is posted and has not landed.
+    vault_lane_pending: bool,
+    /// True when an open landed with no cards. The next frame does not open again.
+    vault_lane_settled: bool,
+    /// The user whose file the worker holds for the glass.
+    vault_lane_user: String,
+    /// The user the open in flight is for.
+    lane_want: String,
+    /// True after this canvas posted one pour. A failure retries on the worker.
+    pour_posted: bool,
+    /// The first startup graph load. None before it starts and none after that pour has finished.
+    graph_boot_load: Option<Instant>,
+    /// True after that first load has finished or was dropped. A later load does not set the clock.
+    graph_boot_spent: bool,
+    /// The deck stamp last saved.
+    deck_saved: u64,
+    /// The stamp of the save in flight.
+    deck_inflight: u64,
+    /// True while one save is posted.
+    deck_flying: bool,
+    /// The picture thread. None until a measure is posted.
+    picture_lane: Option<crate::graph::picture::PictureLane>,
+    /// The model stamp already sent to the picture thread.
+    picture_asked: u64,
     grid: Grid,
     at_tail: bool,
     jump_tail: bool,
@@ -20275,6 +21252,8 @@ struct App {
     plate: Plate,
     /// Armed when the stored word is `aetheris`. Connect has not landed yet.
     restore_aetheris: bool,
+    /// Armed when the stored word is `graph` and Enable Graph is on. Connect has not landed yet.
+    restore_graph: bool,
     facts: Option<CanvasFacts>,
     scope_text: String,
     /// One store for every canvas pane and every SSH pane.
@@ -20286,6 +21265,8 @@ struct App {
     /// The focused session's thinking is on. Each parked session keeps its own.
     /// The shared gate stays. Another session's empty `think:` line does not clear this.
     vt_think_on: bool,
+    /// This pane's thinking spinner. None is quiet. A parked pane keeps its own clock.
+    vt_spin: Option<Instant>,
     /// The name on the focused session's thought strip. A parked session keeps its own.
     vt_think_tag: String,
     /// Roux session count for the focused pane. None until the reply is held.
@@ -20408,6 +21389,15 @@ struct App {
     link_up: bool,
     /// Last frame size. The first sight is not a resize.
     control_span: Option<egui::Vec2>,
+    /// The open flag drawn on the previous pass. The first pass has none.
+    /// A new flag posts the front plate and skips that plate for this pass.
+    control_drawn: Option<bool>,
+    /// SSH plate event thread. A fold posts here and does not wait.
+    ssh_events: PlateEvents,
+    /// Aetheris plate event thread. A fold posts here and does not wait.
+    canvas_events: PlateEvents,
+    /// Graph plate event thread. A fold posts here and does not wait.
+    graph_events: PlateEvents,
     /// Search field for this window. It is not written.
     tool_needle: String,
     /// Committed find filter. Empty shows every card the conceal set still allows.
@@ -20463,9 +21453,6 @@ struct App {
     heat: HeatQueue,
     /// Combo label while the token window is open. Empty selects the focused turn.
     token_pick: String,
-    /// Model word `token_pick` was bound to. A different cell or pane clears the pick.
-    /// // @aa-sdd aetheris-plan-f-286.001.md FINESSE:f-286
-    token_bound: String,
     /// The one Model Config modal.
     model: crate::model::ModelSession,
     /// The focused pane's selected model. Empty prints as ollama. A canvas cell is not this word.
@@ -20500,6 +21487,9 @@ struct App {
     /// Glass user when a test has no vault file. Production leaves this off.
     #[cfg(test)]
     canvas_user: String,
+    /// Home used to open the vault during a test. None leaves the real home closed.
+    #[cfg(test)]
+    vault_home_override: Option<std::path::PathBuf>,
     tree: PaneNode,
     /// Live spinner. Every pane and the canvas type use it.
     term_font: i32,
@@ -20518,6 +21508,10 @@ struct App {
     debug_mood: bool,
     /// Hover tips. On is the present behavior. Off shows none.
     tooltips_on: bool,
+    /// Scrollbar thickness. A missing key stays at [`SCROLL_WIDTH`].
+    scroll_width: i32,
+    /// True after the user, or a stored key, has chosen the scrollbar width.
+    scroll_width_set: bool,
     /// A bad settings file stays unread and is not overwritten.
     settings_blocked: bool,
     /// Other keys in the settings file, written back with the switch.
@@ -20552,6 +21546,49 @@ struct App {
     window: Option<Arc<Window>>,
 }
 
+struct GraphKept {
+    words: String,
+    user: String,
+    reply: String,
+    locked: bool,
+    card: String,
+}
+
+/// A card still in the context window is carried.
+/// An allowance of 0, or a list with no locked head, carries every card.
+/// Any other list uses the same cut the inspector uses. A card is carried when one half is in that cut.
+fn graph_carried(allowance: i32, kept: &[GraphKept]) -> Vec<bool> {
+    let mut flags = vec![true; kept.len()];
+    if kept.is_empty() || allowance <= 0 || !kept.iter().any(|row| row.locked) {
+        return flags;
+    }
+    let mut blocks = Vec::new();
+    let mut heads = Vec::new();
+    let mut owner = Vec::new();
+    for (index, row) in kept.iter().enumerate() {
+        if !row.user.is_empty() {
+            blocks.push(vec![("user", row.user.clone())]);
+            heads.push(row.locked);
+            owner.push(index);
+        }
+        if !row.reply.is_empty() {
+            blocks.push(vec![("assistant", row.reply.clone())]);
+            heads.push(row.locked);
+            owner.push(index);
+        }
+    }
+    let Some((sunk, _)) = sink_inspect(&blocks, &heads, allowance) else {
+        return flags;
+    };
+    flags.fill(false);
+    for (index, block) in blocks.iter().enumerate() {
+        if sunk.iter().any(|row| row == block) {
+            flags[owner[index]] = true;
+        }
+    }
+    flags
+}
+
 impl App {
     /// The function `new` builds the client window from the SSH client settings store.
     /// The value `door` is a [`Door`]. The host, the port, the user, the password, and the remember flag are copied from it. `door_note` is stored as the optional note on the window.
@@ -20564,12 +21601,22 @@ impl App {
         let user = door.username().to_string();
         let password = door.password().to_string();
         let remember = door.remember();
+        let graph_on = door.graph_enabled();
+        let (graph_view_x, graph_view_y) = door.graph_view();
+        let graph_layout = door.graph_layout();
+        let graph_share = door.graph_divider();
+        let graph_model = door.graph_model();
         let canvas_weight = open_share(door.inspector_divider());
         let wrap_columns = door.wrap_columns();
         let line_chars = door.line_chars();
         let view_rows = door.view_rows();
         let pin_bar_open = door.pin_bar_open();
-        let opened = open_product_tab(door.product_tab_is_aetheris());
+        let stored_tab = match door.product_tab() {
+            "graph" => TabWord::Graph,
+            "aetheris" => TabWord::Aetheris,
+            _ => TabWord::Ssh,
+        };
+        let opened = open_product_tab(stored_tab, graph_on);
         let (_legacy, _legacy_chrome, think_yaml) = load_think_file();
         let think_panes = ThinkPaneManager::new();
         let (vt_chrome, vt_yaml) = load_vt_think();
@@ -20607,6 +21654,49 @@ impl App {
             user,
             password,
             remember,
+            graph_on,
+            graph_view_hold: if graph_view_x == 0 && graph_view_y == 0 {
+                None
+            } else {
+                Some(egui::vec2(graph_view_x as f32, graph_view_y as f32))
+            },
+            graph_view_seen: false,
+            graph_layout_word: graph_layout.to_string(),
+            graph: {
+                let mut desk = crate::graph::GraphDesk::default();
+                if let Some(stored) = graph_share {
+                    desk.recall_divider(stored);
+                }
+                desk.adopt_kind(graph_layout);
+                desk
+            },
+            graph_owner: String::new(),
+            graph_launch: true,
+            graph_shelf: crate::graph::GraphShelf::default(),
+            graph_walks: std::collections::HashMap::new(),
+            graph_walk: None,
+            graph_steps: Vec::new(),
+            graph_at: 0,
+            graph_sessions: std::collections::HashMap::new(),
+            graph_sent: String::new(),
+            graph_ask: String::new(),
+            graph_thought: String::new(),
+            graph_repairing: false,
+            graph_turn_open: false,
+            graph_armed: None,
+            graph_reply: String::new(),
+            graph_load_left: 0,
+            graph_armed_cards: Vec::new(),
+            graph_mapping: false,
+            graph_map_due: false,
+            graph_mood_seen: false,
+            graph_mood_aims: Vec::new(),
+            graph_poured: String::new(),
+            graph_think_seen: false,
+            graph_think_user: String::new(),
+            graph_think_engine: String::new(),
+            graph_log: ThinkLog::new(),
+            graph_chrome: ThinkChrome::new(),
             status: "Disconnected".to_string(),
             slide: None,
             view: None,
@@ -20614,12 +21704,30 @@ impl App {
             door_note,
             save_pending: false,
             connect_clicked: false,
+            connect_busy: false,
+            connect_epoch: 0,
+            connect_lane: None,
             disconnect_clicked: false,
             session: None,
             vault_rt: vault_runtime(),
             vault: None,
             vault_canvas: String::new(),
             vault_hold: Vec::new(),
+            lane_epoch: 0,
+            vault_lane: None,
+            vault_lane_open: false,
+            vault_lane_pending: false,
+            vault_lane_settled: false,
+            vault_lane_user: String::new(),
+            lane_want: String::new(),
+            pour_posted: false,
+            graph_boot_load: None,
+            graph_boot_spent: false,
+            deck_saved: 0,
+            deck_inflight: 0,
+            deck_flying: false,
+            picture_lane: None,
+            picture_asked: 0,
             grid: Grid::new(80, 24),
             at_tail: true,
             jump_tail: false,
@@ -20630,12 +21738,14 @@ impl App {
             grid_focus: false,
             plate: opened.plate,
             restore_aetheris: opened.restore,
+            restore_graph: opened.restore_graph,
             facts: None,
             scope_text: String::new(),
             think_panes,
             ssh_think_key: String::new(),
             think_yaml,
             vt_think_on: false,
+            vt_spin: None,
             vt_think_tag: String::new(),
             roux_used: None,
             roux_chars: 0,
@@ -20697,6 +21807,10 @@ impl App {
             control_open: true,
             link_up: false,
             control_span: None,
+            control_drawn: None,
+            ssh_events: PlateEvents::idle("aetheris-ssh"),
+            canvas_events: PlateEvents::idle("aetheris-canvas"),
+            graph_events: PlateEvents::idle("aetheris-graph"),
             tool_needle: String::new(),
             find_needle: String::new(),
             pin_on: false,
@@ -20733,8 +21847,15 @@ impl App {
             heat_kind: 0,
             heat: HeatQueue::idle(),
             token_pick: String::new(),
-            token_bound: String::new(),
-            model: crate::model::ModelSession::shut(),
+            model: {
+                let mut session = crate::model::ModelSession::shut();
+                if let Some(wire) = graph_model {
+                    if let Some(seat) = crate::model::GraphSeat::parse(&wire) {
+                        session.recall_graph(seat);
+                    }
+                }
+                session
+            },
             engine_label: String::new(),
             armed_transfer_model: None,
             transfer_heat_model: None,
@@ -20752,6 +21873,8 @@ impl App {
             decks: Vec::new(),
             #[cfg(test)]
             canvas_user: String::new(),
+            #[cfg(test)]
+            vault_home_override: None,
             tree: PaneNode::Leaf(1),
             term_font,
             last_connect: None,
@@ -20764,6 +21887,12 @@ impl App {
             painted_borders: !settings_yaml.blocked && settings_yaml.painted_borders,
             debug_mood: !settings_yaml.blocked && settings_yaml.debug_mood,
             tooltips_on: settings_yaml.tooltips,
+            scroll_width: if settings_yaml.blocked {
+                SCROLL_WIDTH
+            } else {
+                settings_yaml.scroll_width
+            },
+            scroll_width_set: !settings_yaml.blocked && settings_yaml.scroll_set,
             settings_blocked: settings_yaml.blocked,
             settings_extras: settings_yaml.extras,
             about_app: None,
@@ -21230,6 +22359,7 @@ impl App {
                     pane.roux_chars = 0;
                     pane.roux_blocks = 0;
                     pane.tokens_asked = false;
+                    pane.vt_spin = None;
                     // The ask clears. The model word stays.
                     // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
                     pane.engine_asked = false;
@@ -21269,6 +22399,7 @@ impl App {
                 .is_some_and(|session| session.mux_answered());
             let mut kept = Vec::new();
             for piece in burst {
+                note_ssh_spin(&mut pane.vt_spin, &piece, accept, Instant::now());
                 if let Some((used, chars, blocks)) = session_tokens_of(&piece) {
                     // Held Roux count for this parked pane.
                     // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
@@ -21427,7 +22558,7 @@ impl App {
     ///
     /// A token reply stores the focused Roux counts. An export file calls `land_transfer_export` when `transfer_pane` is this pane, or is held for `hold_session_export` when `export_pane` is this pane. A replace file calls `land_transfer_replace` when `transfer_roux` is true, and the file is consumed either way. `intake_mood` keeps a pass, drops a quiet piece, remembers a resend, or opens a slide and sets [`MOOD_KEYWORD`].
     ///
-    /// `land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note`. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`.
+    /// `land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note`. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`. A canvas reply then seals the enabled graph. Enable Graph off does not ask. A vault that is not this login does not ask.
     ///
     /// A changed notebook log reveals the strip and stores the yaml when the blocks are not empty, and that user's thinking file is written either way. A piece that `console_piece_opens` accepts sets `vt_think_on`. `route_console_thought` runs only for a piece whose offered flag is false. A terminal log that gains text opens the strip and may store the terminal yaml. `ask_shell_once` runs next.
     ///
@@ -21478,6 +22609,7 @@ impl App {
         let ssh_key = self.ssh_think_key.clone();
         let vt_before = self.think_panes.log_text(&ssh_key);
         let mut canvas_scope = Vec::new();
+        let mut canvas_reply = false;
         let mut mood_resend = false;
         for (piece, _offered) in &scope {
             if let Some((used, chars, blocks)) = session_tokens_of(piece) {
@@ -21524,6 +22656,9 @@ impl App {
             canvas_scope.clear();
         }
         for piece in &canvas_scope {
+            if self.take_graph_piece(piece) {
+                continue;
+            }
             if let ScopePiece::Later { cell, body } = piece {
                 if crate::model::model_note(body) {
                     self.take_model_note(self.pane_id, cell, body);
@@ -21548,6 +22683,12 @@ impl App {
                 }
                 self.keep_card_think(born);
             }
+            if canvas_reply_landed(piece, &self.cards) {
+                canvas_reply = true;
+            }
+        }
+        if canvas_reply {
+            self.seal_graph();
         }
         if self.think_panes.log_text(&canvas_key) != think_before {
             self.reveal_canvas();
@@ -21569,6 +22710,7 @@ impl App {
         let seed = self.vt_chrome.height;
         for (piece, offered) in &scope {
             if !*offered {
+                note_ssh_spin(&mut self.vt_spin, piece, accept, Instant::now());
                 let seat = self.think_panes.acquire_ssh(&ssh_key, seed);
                 let _ = route_console_thought(&mut seat.log, accept, &thought_tag, piece);
             }
@@ -21687,6 +22829,7 @@ impl App {
         }
         let down = self.status.starts_with("Disconnected") && self.session.is_some() && status.is_some();
         if down {
+            self.graph_armed = None;
             self.store_vault();
             self.close_vault();
             clear_canvas(&mut self.facts, &mut self.scope_text);
@@ -21712,6 +22855,7 @@ impl App {
                 self.roux_chars = 0;
                 self.roux_blocks = 0;
                 self.tokens_asked = false;
+                self.vt_spin = None;
                 self.llama_payload.clear();
                 self.llama_count = None;
                 // The ask clears after any shell ask in this frame. The word stays.
@@ -21728,6 +22872,7 @@ impl App {
         }
         let more = !self.scope_stash.is_empty() || !self.paint_stash.is_empty();
         self.finish_session_export();
+        self.flush_armed_graph();
         CommitWake { show, more }
     }
 
@@ -21753,8 +22898,68 @@ impl App {
         }
     }
 
+    /// The method `same_vault_user` reports whether the bar user is the user already seated.
+    /// A vault that is open on that sanitized user counts. A worker that already holds that user counts. An empty bar user does not count.
+    fn same_vault_user(&self) -> bool {
+        let wanted = crate::vault::sanitize_user(&self.user);
+        self.vault.as_ref().is_some_and(|vault| {
+            !self.user.is_empty() && vault.username() == wanted
+        }) || (self.vault_lane_open
+            && !self.vault_lane_user.is_empty()
+            && !self.user.is_empty()
+            && self.vault_lane_user == wanted)
+    }
+
+    /// The method `post_connect` remembers the fields, updates the door in memory, and posts the start.
+    /// The paint thread returns after the post. The worker writes the door file and calls `Session::start`.
+    /// A port that `parse_port` rejects clears the busy flag, sets the status to `Disconnected`, and does not post.
+    /// This method does not call `session_opened` and does not call `seat_canvas_user`.
+    fn post_connect(&mut self) {
+        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
+        self.remember_connect();
+        self.door.set_host(self.host.clone());
+        self.door.set_username(self.user.clone());
+        self.door.set_password(self.password.clone());
+        self.door.set_remember(self.remember);
+        self.connect_epoch = self.connect_epoch.saturating_add(1);
+        let Some(port) = parse_port(&self.port) else {
+            self.connect_busy = false;
+            self.seat_control_status("Disconnected");
+            return;
+        };
+        self.door.set_port(port);
+        let epoch = self.connect_epoch;
+        self.connect_busy = true;
+        self.seat_control_status("Connecting");
+        if self.connect_lane.is_none() {
+            self.connect_lane = Some(crate::connect_lane::spawn());
+        }
+        let term = shell_term_type(self.door.connection_mode()).to_string();
+        let job = crate::connect_lane::ConnectJob::Start {
+            epoch,
+            path: self.door.yaml_path(),
+            host: self.host.clone(),
+            port,
+            user: self.user.clone(),
+            password: self.password.clone(),
+            remember: self.remember,
+            term,
+        };
+        let sent = self
+            .connect_lane
+            .as_ref()
+            .is_some_and(|lane| lane.jobs.send(job).is_ok());
+        if !sent {
+            self.connect_busy = false;
+            self.seat_control_status("Disconnected");
+            return;
+        }
+        self.ctx.request_repaint();
+    }
+
     /// The method `connect` remembers the connection fields, writes the SSH client settings store, and starts a session.
     /// The remembered fields go through `remember_connect`. The store write goes through `write_door`.
+    /// The paint thread does not call this method. That thread posts through `post_connect` and returns.
     ///
     /// The vault user counts as the same user when a vault is open, the user text is not empty, and the vault user equals `sanitize_user` of that text. A port that `parse_port` rejects sets the status through `seat_control_status` to `Disconnected` and returns. `Session::start` receives the host text, that port, the user text, the password, and the TERM string from `shell_term_type` of the stored connection mode.
     ///
@@ -21762,9 +22967,7 @@ impl App {
     fn connect(&mut self) {
         self.remember_connect();
         self.write_door();
-        let same = self.vault.as_ref().is_some_and(|vault| {
-            !self.user.is_empty() && vault.username() == crate::vault::sanitize_user(&self.user)
-        });
+        let same = self.same_vault_user();
         let Some(port) = parse_port(&self.port) else {
             self.seat_control_status("Disconnected");
             return;
@@ -21782,6 +22985,9 @@ impl App {
                 // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
                 if self.session.is_some() && !same {
                     self.note_replaced_run();
+                }
+                if self.session.is_some() {
+                    self.vt_spin = None;
                 }
                 self.session = Some(session);
                 // A new socket has not been asked. The word already on the strip stays.
@@ -21812,11 +23018,13 @@ impl App {
         self.write_door();
         if let Some(session) = self.session.take() {
             // A reconnect collects the Roux count again.
+            // This pane's thinking spinner stops. Another pane keeps its clock.
             // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
             self.roux_used = None;
             self.roux_chars = 0;
             self.roux_blocks = 0;
             self.tokens_asked = false;
+            self.vt_spin = None;
             self.llama_payload.clear();
             self.llama_count = None;
             // The new socket asks again. The word already on the strip stays.
@@ -22068,6 +23276,12 @@ impl App {
                 chrome.slide = slide;
                 chrome.folded = folded;
             }
+            Plate::Graph => {
+                if self.graph_thinks() {
+                    self.bind_graph_think();
+                    show_graph_think(&mut self.graph_chrome);
+                }
+            }
         }
     }
 
@@ -22129,8 +23343,6 @@ impl App {
             tools.response.on_hover_text(TOOLS_MENU_TIP);
             if ui.button(TOKEN_CALC).on_hover_text(TOKEN_CALC_TIP).clicked() {
                 self.token_open = true;
-                self.token_pick.clear();
-                self.token_bound.clear();
             }
             let help = ui.menu_button("Help", |ui| {
                 seat_bar_font(ui, points);
@@ -22228,6 +23440,7 @@ impl App {
         let mut borders = self.painted_borders;
         let mut debug_mood = self.debug_mood;
         let mut tooltips_on = self.tooltips_on;
+        let mut scroll_width = self.scroll_width;
         let mut dismiss = false;
         let shown = egui::Window::new(SETTINGS_TITLE)
             .collapsible(false)
@@ -22242,6 +23455,24 @@ impl App {
                     .on_hover_text(SETTINGS_DEBUG_TIP);
                 ui.checkbox(&mut tooltips_on, SETTINGS_TIPS)
                     .on_hover_text(SETTINGS_TIPS_TIP);
+                ui.horizontal(|ui| {
+                    ui.label(SETTINGS_SCROLL).on_hover_text(SETTINGS_SCROLL_TIP);
+                    if ui.button("-").on_hover_text(SETTINGS_SCROLL_TIP).clicked() {
+                        scroll_width = (scroll_width - 1).max(1);
+                    }
+                    let mut text = scroll_width.to_string();
+                    let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(48.0));
+                    if edit.changed() {
+                        if let Ok(next) = text.trim().parse::<i32>() {
+                            if next >= 1 {
+                                scroll_width = next;
+                            }
+                        }
+                    }
+                    if ui.button("+").on_hover_text(SETTINGS_SCROLL_TIP).clicked() {
+                        scroll_width = scroll_width.saturating_add(1);
+                    }
+                });
                 if ui.button("OK").on_hover_text(SETTINGS_OK_TIP).clicked() {
                     dismiss = true;
                 }
@@ -22252,7 +23483,12 @@ impl App {
         if borders != self.painted_borders
             || debug_mood != self.debug_mood
             || tooltips_on != self.tooltips_on
+            || scroll_width != self.scroll_width
         {
+            if scroll_width != self.scroll_width {
+                self.scroll_width = scroll_width;
+                self.scroll_width_set = true;
+            }
             self.painted_borders = borders;
             self.debug_mood = debug_mood;
             self.tooltips_on = tooltips_on;
@@ -22618,6 +23854,7 @@ impl App {
             last: self.last_connect.take(),
             ssh_think_key: std::mem::take(&mut self.ssh_think_key),
             vt_think_on: std::mem::replace(&mut self.vt_think_on, false),
+            vt_spin: self.vt_spin.take(),
             vt_think_tag: std::mem::take(&mut self.vt_think_tag),
             roux_used: std::mem::replace(&mut self.roux_used, None),
             roux_chars: std::mem::replace(&mut self.roux_chars, 0),
@@ -22662,6 +23899,7 @@ impl App {
         self.osc_hold = parked.osc_hold;
         self.ssh_think_key = parked.ssh_think_key;
         self.vt_think_on = parked.vt_think_on;
+        self.vt_spin = parked.vt_spin;
         self.vt_think_tag = parked.vt_think_tag;
         self.roux_used = parked.roux_used;
         self.roux_chars = parked.roux_chars;
@@ -22759,6 +23997,9 @@ impl App {
     fn deck_key(&self) -> String {
         if let Some(vault) = self.vault.as_ref() {
             return vault.username().to_string();
+        }
+        if self.vault_lane_open && !self.vault_lane_user.is_empty() {
+            return self.vault_lane_user.clone();
         }
         // Tests name the glass user without opening a vault file.
         #[cfg(test)]
@@ -22949,6 +24190,21 @@ impl App {
             self.pane_id,
             &refs,
         )
+    }
+
+    /// The pane that carries a graph load.
+    /// The glass user's live pane wins.
+    /// A focused mux that has answered is the fallback. Java asks that login.
+    /// A quiet mux returns none.
+    fn graph_send_pane(&self) -> Option<u64> {
+        if let Some(pane) = self.live_glass_pane() {
+            return Some(pane);
+        }
+        let live = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.mux_answered());
+        if live { Some(self.pane_id) } else { None }
     }
 
     /// The glass user's pane when its mux has answered. Another user's socket stays idle.
@@ -23158,7 +24414,7 @@ impl App {
     /// The method `load_user_canvas` reads one user's first canvas from the vault file.
     /// `user` is that user text. The return is a [`LoadedCanvas`], or `None` when the read does not yield cards.
     ///
-    /// If `home_dir` returns nothing, the method returns `None`. If `vault_rt` is absent, the method returns `None`.
+    /// If `vault_home` returns nothing, the method returns `None`. If `vault_rt` is absent, the method returns `None`.
     /// The path is `crate::vault::vault_file` of that home directory and `user`. The path joins `.aetheris`, the sanitized user text, and `aetheris.db`.
     ///
     /// [`crate::vault::Vault::open`] runs on that path and `user`. If the open fails, the method returns `None`.
@@ -23169,7 +24425,7 @@ impl App {
     /// The held ids alone do not produce a [`LoadedCanvas`]. If the card list is not empty, the method returns a [`LoadedCanvas`].
     /// `vault` is the open vault. `cards` and `hold` are that split. `canvas_id` is the canvas id.
     fn load_user_canvas(&self, user: &str) -> Option<LoadedCanvas> {
-        let home = home_dir()?;
+        let home = self.vault_home()?;
         let path = crate::vault::vault_file(&home, user);
         let rt = self.vault_rt.as_ref()?;
         let vault = rt.block_on(crate::vault::Vault::open(&path, user)).ok()?;
@@ -23247,11 +24503,25 @@ impl App {
     ///
     /// `scroll_seat` becomes `None`. `canvas_sig_set` becomes false. `seat_mood_canvas` stores a clone of `vault_canvas` on `mood.canvas`.
     fn adopt_loaded(&mut self, loaded: LoadedCanvas, prior_user: &str, prior_canvas: &str) {
+        let vault = loaded.vault;
+        self.adopt_rows(loaded.cards, loaded.hold, loaded.canvas_id, prior_user, prior_canvas);
+        self.vault = Some(vault);
+    }
+
+    /// The paint thread adopts the rows. The worker keeps the file.
+    fn adopt_rows(
+        &mut self,
+        cards: Vec<TurnCard>,
+        hold: Vec<String>,
+        canvas_id: String,
+        prior_user: &str,
+        prior_canvas: &str,
+    ) {
         let stamp = card_stamp().max(0) as u64;
         if stamp > self.cell_seq {
             self.cell_seq = stamp;
         }
-        self.cards = loaded.cards;
+        self.cards = cards;
         self.concealed.clear();
         self.conceal_armed = false;
         seat_cell_think(&mut self.cards, &self.think_yaml);
@@ -23270,9 +24540,8 @@ impl App {
         self.land_newest = false;
         self.view = None;
         self.run_pane = None;
-        self.vault_canvas = loaded.canvas_id;
-        self.vault_hold = loaded.hold;
-        self.vault = Some(loaded.vault);
+        self.vault_canvas = canvas_id;
+        self.vault_hold = hold;
         self.claim_canvas(prior_user, prior_canvas);
         self.scroll_seat = None;
         self.canvas_sig_set = false;
@@ -23288,14 +24557,35 @@ impl App {
         if want.is_empty() {
             return;
         }
+        if want != self.vault_lane_user {
+            self.vault_lane_settled = false;
+        }
         let open = self.deck_key();
         let open_canvas = self.vault_canvas.clone();
         if !open.is_empty() && open == want {
             self.seat_mood_canvas();
             self.ensure_user_think();
+            self.seat_graph_user();
             return;
         }
         if self.decks.iter().any(|deck| deck.user == want) {
+            if crate::lane::on_ui() {
+                if !open.is_empty() {
+                    self.store_named_think(&open);
+                    self.post_sync_now();
+                    let parked = self.lift_showing(open);
+                    self.remember_deck(parked);
+                }
+                let _ = self.plant_user(&want);
+                self.vault_lane_open = true;
+                self.vault_lane_user = want.clone();
+                self.vault_lane_pending = false;
+                self.pour_posted = false;
+                self.post_touch(&want);
+                self.ensure_user_think();
+                self.seat_graph_user();
+                return;
+            }
             if !open.is_empty() {
                 self.store_named_think(&open);
                 self.store_vault();
@@ -23304,6 +24594,15 @@ impl App {
             }
             let _ = self.plant_user(&want);
             self.ensure_user_think();
+            self.seat_graph_user();
+            return;
+        }
+        if crate::lane::on_ui() {
+            if !open.is_empty() {
+                self.store_named_think(&open);
+                self.post_sync_now();
+            }
+            self.post_open(&want);
             return;
         }
         let Some(loaded) = self.load_user_canvas(&want) else {
@@ -23317,6 +24616,7 @@ impl App {
         }
         self.adopt_loaded(loaded, &open, &open_canvas);
         self.ensure_user_think();
+        self.seat_graph_user();
     }
 
     /// The model snap for a cell on the glass or on a parked seat.
@@ -23483,9 +24783,912 @@ impl App {
         self.vault_hold.clear();
     }
 
+    /// The home that holds this user's vault file.
+    /// A test uses `vault_home_override` and does not read the process home.
+    /// Production uses `home_dir`.
+    fn vault_home(&self) -> Option<std::path::PathBuf> {
+        #[cfg(test)]
+        {
+            return self.vault_home_override.clone();
+        }
+        #[cfg(not(test))]
+        {
+            let _ = self;
+            home_dir()
+        }
+    }
+
+    /// Open the door user's vault before the graph draws.
+    /// An open vault stays. An empty user stays. A test with no home override leaves the real home closed.
+    fn ensure_user_vault(&mut self) {
+        if self.vault.is_some()
+            || self.vault_lane_open
+            || self.vault_lane_pending
+            || self.vault_lane_settled
+        {
+            return;
+        }
+        let user = self.user.clone();
+        if user.is_empty() {
+            return;
+        }
+        #[cfg(test)]
+        if self.vault_home_override.is_none() {
+            return;
+        }
+        self.seat_canvas_user(&user);
+    }
+
+    /// The login the showing graph belongs to.
+    /// A typed name before connect does not mint a desk.
+    /// An open vault for that login does. A connected AMWP session does.
+    fn graph_login_key(&self) -> String {
+        let owner = self.graph_session_owner();
+        if owner.is_empty() {
+            return String::new();
+        }
+        let glass = crate::vault::sanitize_user(&self.deck_key());
+        if !glass.is_empty() && glass == owner {
+            return owner;
+        }
+        if self.link_up
+            && self.session.as_ref().is_some_and(|session| session.mux_answered())
+            && crate::vault::sanitize_user(&self.user) == owner
+        {
+            return owner;
+        }
+        String::new()
+    }
+
+    /// Seat the showing login's graph. A different login parks the desk and the walk.
+    fn seat_graph_user(&mut self) {
+        self.reseat_graph();
+        self.fill_graph_users();
+    }
+
+    /// Park the previous login and show this login's desk.
+    /// The first real login keeps the launch desk, including its divider.
+    /// An empty login shows a transient host and stores nothing.
+    /// A fresh desk shows that login's stored Fast flag. An unstored flag reads on.
+    fn reseat_graph(&mut self) {
+        let want = self.graph_login_key();
+        if want == self.graph_owner {
+            return;
+        }
+        if !self.graph_owner.is_empty() {
+            self.park_showing_graph();
+        }
+        if want.is_empty() {
+            if !self.graph_owner.is_empty() {
+                self.graph = crate::graph::GraphDesk::default();
+                self.graph_poured.clear();
+                self.clear_showing_walk();
+            }
+            self.graph_owner.clear();
+            return;
+        }
+        if self.graph_owner.is_empty() && self.graph_launch && !self.graph_shelf.holds(&want) {
+            self.graph.model.bind_conversation(&want);
+            self.graph_owner = want;
+            self.graph_launch = false;
+            self.apply_stored_graph_fast();
+            self.apply_stored_graph_palette();
+            return;
+        }
+        if self.graph_owner.is_empty() {
+            self.graph = crate::graph::GraphDesk::default();
+            self.graph_poured.clear();
+            self.clear_showing_walk();
+        }
+        let want_key = want.clone();
+        let fresh_desk = !self.graph_shelf.holds(&want_key);
+        self.graph = self.graph_shelf.lift(&want_key, &want_key);
+        self.graph_owner = want_key.clone();
+        self.graph_launch = false;
+        self.graph_poured = self.graph.poured.clone();
+        self.restore_showing_walk(&want_key);
+        if fresh_desk {
+            self.graph.adopt_kind(self.door.graph_layout());
+            self.apply_stored_graph_fast();
+            self.apply_stored_graph_palette();
+        }
+    }
+
+    /// The showing desk and its walk move under the current owner.
+    fn park_showing_graph(&mut self) {
+        let owner = self.graph_owner.clone();
+        if owner.is_empty() {
+            return;
+        }
+        self.graph.poured = self.graph_poured.clone();
+        let desk = std::mem::take(&mut self.graph);
+        self.graph_shelf.store(&owner, desk);
+        let walk = self.take_showing_walk();
+        self.graph_walks.insert(owner, walk);
+    }
+
+    fn take_showing_walk(&mut self) -> GraphWalk {
+        GraphWalk {
+            walk: self.graph_walk.take(),
+            steps: std::mem::take(&mut self.graph_steps),
+            at: std::mem::replace(&mut self.graph_at, 0),
+            sent: std::mem::take(&mut self.graph_sent),
+            ask: std::mem::take(&mut self.graph_ask),
+            thought: std::mem::take(&mut self.graph_thought),
+            repairing: std::mem::replace(&mut self.graph_repairing, false),
+            turn_open: std::mem::replace(&mut self.graph_turn_open, false),
+            armed: self.graph_armed.take(),
+            reply: std::mem::take(&mut self.graph_reply),
+            load_left: std::mem::replace(&mut self.graph_load_left, 0),
+            armed_cards: std::mem::take(&mut self.graph_armed_cards),
+            mapping: std::mem::replace(&mut self.graph_mapping, false),
+            map_due: std::mem::replace(&mut self.graph_map_due, false),
+        }
+    }
+
+    fn plant_showing_walk(&mut self, saved: GraphWalk) {
+        self.graph_walk = saved.walk;
+        self.graph_steps = saved.steps;
+        self.graph_at = saved.at;
+        self.graph_sent = saved.sent;
+        self.graph_ask = saved.ask;
+        self.graph_thought = saved.thought;
+        self.graph_repairing = saved.repairing;
+        self.graph_turn_open = saved.turn_open;
+        self.graph_armed = saved.armed;
+        self.graph_reply = saved.reply;
+        self.graph_load_left = saved.load_left;
+        self.graph_armed_cards = saved.armed_cards;
+        self.graph_mapping = saved.mapping;
+        self.graph_map_due = saved.map_due;
+    }
+
+    fn clear_showing_walk(&mut self) {
+        let _ = self.take_showing_walk();
+    }
+
+    fn restore_showing_walk(&mut self, owner: &str) {
+        if let Some(saved) = self.graph_walks.remove(owner) {
+            self.plant_showing_walk(saved);
+            return;
+        }
+        let _ = self.take_showing_walk();
+    }
+
+    /// The connected AMWP names fill every held graph. The fill does not choose.
+    fn fill_graph_users(&mut self) {
+        let menu = user_menu(&self.live_seats());
+        let selected = menu.selected.unwrap_or_default();
+        self.graph_shelf.show_users(&menu.names, &selected);
+        let known = self.graph_shelf.known().to_vec();
+        let selected = self.graph_shelf.selected().to_string();
+        self.graph.user_heard = true;
+        self.graph.show_users(&known, &selected);
+    }
+
+    /// The graph pull-down focuses the connected AMWP session for that vault name.
+    /// The focused session wins when it already matches. Otherwise the first other match.
+    /// No match leaves the focus unchanged.
+    fn focus_connected_user(&mut self, username: &str) {
+        let want = crate::vault::sanitize_user(username);
+        if want.is_empty() {
+            return;
+        }
+        let focused_hit = self.link_up
+            && self.session.as_ref().is_some_and(|session| session.mux_answered())
+            && crate::vault::sanitize_user(&self.user) == want;
+        if focused_hit {
+            return;
+        }
+        let found = self.panes.iter().find_map(|pane| {
+            let snap = pane.last.as_ref()?;
+            let name = crate::vault::sanitize_user(&snap.user);
+            (pane.link == PaneLink::Up
+                && pane.session.as_ref().is_some_and(|session| session.mux_answered())
+                && name == want)
+                .then_some(pane.id)
+        });
+        if let Some(id) = found {
+            self.focus_pane(id);
+        }
+    }
+
+    fn stamp_graph_poured(&mut self, canvas_id: String) {
+        self.graph.poured = canvas_id.clone();
+        self.graph_poured = canvas_id;
+    }
+
+    /// The first startup load shows Loading on the graph tab.
+    /// `in_flight` is true while the posted pour is still open.
+    /// A finished load clears the clock. A later call does not start it again.
+    fn note_startup_graph(&mut self, in_flight: bool) {
+        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+        if self.graph_boot_spent {
+            return;
+        }
+        if in_flight {
+            if self.graph_boot_load.is_none() {
+                self.graph_boot_load = Some(Instant::now());
+            }
+            return;
+        }
+        self.graph_boot_load = None;
+        self.graph_boot_spent = true;
+    }
+
+    /// Pour the stored graph once for this canvas. A missing file leaves the model.
+    /// The door user's vault is seated first, so a restart pours before the picture draws.
+    /// A failed read does not stamp the canvas, so the next frame tries again.
+    /// This seat does not ask. A sealed canvas turn asks.
+    /// The pour writes the showing login's desk. Another login's desk stays parked.
+    /// The egui thread posts the read and returns. The first startup load shows Loading until that pour finishes.
+    fn pour_graph(&mut self) {
+        self.ensure_user_vault();
+        self.seat_graph_user();
+        if self.graph_poured == self.vault_canvas || self.vault_canvas.is_empty() {
+            if self.graph_poured == self.vault_canvas && !self.vault_canvas.is_empty() {
+                // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+                self.note_startup_graph(false);
+            }
+            return;
+        }
+        if crate::lane::on_ui() {
+            if self.pour_posted || (!self.vault_lane_open && self.vault.is_none()) {
+                if self.pour_posted {
+                    // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+                    self.note_startup_graph(true);
+                }
+                return;
+            }
+            self.post_pour();
+            self.pour_posted = true;
+            // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+            self.note_startup_graph(true);
+            return;
+        }
+        let canvas_id = self.vault_canvas.clone();
+        let loaded = {
+            let Some(rt) = self.vault_rt.as_ref() else {
+                return;
+            };
+            let Some(vault) = self.vault.as_ref() else {
+                return;
+            };
+            rt.block_on(vault.load_graph(&canvas_id))
+        };
+        let Ok((model, seats)) = loaded else {
+            return;
+        };
+        self.stamp_graph_poured(canvas_id);
+        if model.intent_count() > 0 {
+            self.graph.model = model;
+            self.graph.absorb_seats(&seats);
+        }
+        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+        self.graph.model.ignore_mood();
+        self.graph.hold_mood();
+        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+        self.note_startup_graph(false);
+    }
+
+    /// Write the showing graph when this canvas was poured. A desk that never loaded stays unread.
+    fn store_showing_graph(&mut self) {
+        if self.vault_canvas.is_empty() || self.graph_poured != self.vault_canvas {
+            return;
+        }
+        self.store_graph();
+    }
+
+    /// Write the graph rows for the open canvas.
+    fn store_graph(&mut self) {
+        if self.vault_canvas.is_empty() {
+            return;
+        }
+        let canvas_id = self.vault_canvas.clone();
+        let layout = self.graph.layout_word().to_string();
+        let seats = self.graph.seat_rows();
+        let model = self.graph.model.clone();
+        if crate::lane::on_ui() {
+            if self.vault_lane_open || self.vault.is_some() {
+                self.post_save_graph(canvas_id, model, layout, seats);
+            }
+            return;
+        }
+        let Some(rt) = self.vault_rt.as_ref() else {
+            return;
+        };
+        let Some(vault) = self.vault.as_ref() else {
+            return;
+        };
+        let saved = rt.block_on(vault.save_graph(&canvas_id, &model, &layout, &seats));
+        if saved.is_ok() {
+            self.stamp_graph_poured(canvas_id);
+            return;
+        }
+        self.recall_committed_graph(&canvas_id);
+    }
+
+    /// Read the last committed graph back into the model.
+    /// A failed save leaves the rows that commit held.
+    fn recall_committed_graph(&mut self, canvas_id: &str) {
+        let loaded = {
+            let Some(rt) = self.vault_rt.as_ref() else {
+                return;
+            };
+            let Some(vault) = self.vault.as_ref() else {
+                return;
+            };
+            rt.block_on(vault.load_graph(canvas_id))
+        };
+        let Ok((model, seats)) = loaded else {
+            return;
+        };
+        self.graph.model = model;
+        self.graph.absorb_seats(&seats);
+        self.stamp_graph_poured(canvas_id.to_string());
+        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+        self.graph.model.ignore_mood();
+        self.graph.hold_mood();
+    }
+
+    /// Drop the stored graph for one canvas. The cells stay.
+    /// A missing vault returns false and does not stamp.
+    fn delete_graph_rows(&mut self, canvas_id: &str) -> bool {
+        if canvas_id.is_empty() {
+            return false;
+        }
+        if crate::lane::on_ui() {
+            if !self.vault_lane_open && self.vault.is_none() {
+                return false;
+            }
+            self.post_clear(canvas_id);
+            return true;
+        }
+        let Some(rt) = self.vault_rt.as_ref() else {
+            return false;
+        };
+        let Some(vault) = self.vault.as_ref() else {
+            return false;
+        };
+        let _ = rt.block_on(vault.clear_graph(canvas_id));
+        true
+    }
+
+    /// Drop the stored graph for the open canvas. The cells stay.
+    fn clear_graph_rows(&mut self) {
+        let canvas_id = self.vault_canvas.clone();
+        if self.delete_graph_rows(&canvas_id) {
+            self.stamp_graph_poured(canvas_id);
+        }
+    }
+
+    /// Clear Turns zeros the showing login's graph for this canvas.
+    /// Pins, rejects, and the feed for that canvas go. The showing model is vacated.
+    /// Mood aims stay. A walk already in flight does not paint. The next sealed turn opens fresh.
+    /// Enable Graph is not required. An empty login returns. Another login's parked desk stays.
+    /// A desk poured for a different canvas keeps that picture. That canvas's rows still go.
+    fn zero_graph(&mut self) {
+        // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
+        self.seat_graph_user();
+        if self.graph_owner.is_empty() || self.vault_canvas.is_empty() {
+            return;
+        }
+        self.graph_armed = None;
+        self.graph_armed_cards.clear();
+        self.graph_load_left = 0;
+        self.graph_reply.clear();
+        self.graph_steps.clear();
+        self.graph_at = 0;
+        self.graph_turn_open = false;
+        self.graph_sent.clear();
+        self.graph_ask.clear();
+        self.graph_thought.clear();
+        self.graph_repairing = false;
+        self.graph_walk = None;
+        self.graph_mapping = false;
+        self.graph_map_due = false;
+        self.graph.inspector.pending = 0;
+        let canvas = self.vault_canvas.clone();
+        let showing = self.graph.poured.is_empty() || self.graph.poured == canvas;
+        if showing {
+            self.graph.zero_showing();
+        }
+        if self.delete_graph_rows(&canvas) && showing {
+            self.stamp_graph_poured(canvas);
+        }
+    }
+
+    /// The worker starts on the first post. Tests that never post do not start it.
+    fn ensure_lane(&mut self) {
+        if self.vault_lane.is_none() {
+            self.vault_lane = Some(crate::vault_lane::spawn());
+        }
+    }
+
+    fn bump_lane(&mut self) -> u64 {
+        self.lane_epoch = self.lane_epoch.wrapping_add(1);
+        self.pour_posted = false;
+        self.picture_asked = 0;
+        self.lane_epoch
+    }
+
+    fn deck_stamp(&self) -> u64 {
+        let mut hash = self.cards.len() as u64;
+        hash = hash.wrapping_mul(31).wrapping_add(self.vault_canvas.len() as u64);
+        for card in &self.cards {
+            hash = hash.wrapping_mul(31).wrapping_add(card.prompt.len() as u64);
+            hash = hash.wrapping_mul(31).wrapping_add(card.reply.len() as u64);
+            hash = hash.wrapping_mul(31).wrapping_add(card.cell[0] as u64);
+            if card.collapsed {
+                hash = hash.wrapping_mul(31).wrapping_add(1);
+            }
+        }
+        hash
+    }
+
+    fn post_open(&mut self, user: &str) {
+        let Some(home) = self.vault_home() else {
+            return;
+        };
+        let path = crate::vault::vault_file(&home, user);
+        self.ensure_lane();
+        let epoch = self.bump_lane();
+        self.vault_lane_pending = true;
+        self.lane_want = user.to_string();
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::Open {
+                epoch,
+                user: user.to_string(),
+                path,
+            });
+        }
+    }
+
+    fn post_touch(&mut self, user: &str) {
+        let Some(home) = self.vault_home() else {
+            return;
+        };
+        let path = crate::vault::vault_file(&home, user);
+        self.ensure_lane();
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::Touch {
+                user: user.to_string(),
+                path,
+            });
+        }
+    }
+
+    fn post_pour(&mut self) {
+        let user = self.deck_key();
+        if user.is_empty() || self.vault_canvas.is_empty() {
+            return;
+        }
+        self.ensure_lane();
+        let epoch = self.lane_epoch;
+        let canvas = self.vault_canvas.clone();
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::Pour { epoch, user, canvas });
+        }
+    }
+
+    fn post_save_graph(
+        &mut self,
+        canvas: String,
+        model: crate::graph::model::GraphModel,
+        layout: String,
+        seats: Vec<(String, i32, i32)>,
+    ) {
+        let user = self.deck_key();
+        if user.is_empty() {
+            return;
+        }
+        self.ensure_lane();
+        let epoch = self.lane_epoch;
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::SaveGraph {
+                epoch,
+                user,
+                canvas,
+                model,
+                layout,
+                seats,
+            });
+        }
+    }
+
+    fn post_clear(&mut self, canvas_id: &str) {
+        let user = self.deck_key();
+        if user.is_empty() {
+            return;
+        }
+        self.ensure_lane();
+        let epoch = self.lane_epoch;
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::Clear {
+                epoch,
+                user,
+                canvas: canvas_id.to_string(),
+            });
+        }
+    }
+
+    fn post_search(&mut self) {
+        self.post_deck_if_dirty();
+        let user = self.deck_key();
+        if user.is_empty() {
+            return;
+        }
+        self.ensure_lane();
+        let epoch = self.lane_epoch;
+        let canvas = self.vault_canvas.clone();
+        let needle = self.tool_needle.clone();
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::Search {
+                epoch,
+                user,
+                canvas,
+                needle,
+            });
+        }
+    }
+
+    fn post_sync(&mut self, stamp: u64) {
+        let user = self.deck_key();
+        if user.is_empty() || self.vault_canvas.is_empty() {
+            return;
+        }
+        self.ensure_lane();
+        let canvas = self.vault_canvas.clone();
+        let cells: Vec<crate::vault::CellRow> = self
+            .cards
+            .iter()
+            .enumerate()
+            .map(|(index, card)| cell_from_card(&canvas, index, card))
+            .collect();
+        let hold = self.vault_hold.clone();
+        let epoch = self.lane_epoch;
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::Sync {
+                epoch,
+                user,
+                canvas,
+                cells,
+                hold,
+                stamp,
+            });
+        }
+    }
+
+    fn post_sync_now(&mut self) {
+        if self.vault_canvas.is_empty() {
+            return;
+        }
+        let stamp = self.deck_stamp();
+        self.post_sync(stamp);
+        self.deck_flying = true;
+        self.deck_inflight = stamp;
+    }
+
+    fn post_deck_if_dirty(&mut self) {
+        if self.vault_canvas.is_empty() {
+            return;
+        }
+        if !self.vault_lane_open && self.vault.is_none() {
+            return;
+        }
+        if self.deck_flying {
+            return;
+        }
+        let stamp = self.deck_stamp();
+        if stamp == self.deck_saved {
+            return;
+        }
+        self.post_sync(stamp);
+        self.deck_flying = true;
+        self.deck_inflight = stamp;
+    }
+
+    fn flush_vault_lane(&mut self) {
+        if self.vault_lane.is_none() {
+            return;
+        }
+        if self.vault_lane_open && !self.vault_canvas.is_empty() {
+            self.post_sync_now();
+        }
+        if let Some(lane) = self.vault_lane.as_ref() {
+            let _ = lane.jobs.send(crate::vault_lane::VaultJob::Shutdown);
+            let _ = lane.done.recv_timeout(std::time::Duration::from_secs(2));
+        }
+        self.vault_lane = None;
+        self.vault_lane_open = false;
+        self.vault_lane_pending = false;
+    }
+
+    /// The method `drain_connect` applies every note the connect worker has posted.
+    /// A missing lane returns. A stale epoch drops the note. An up note stores the session. A down note stores the status text.
+    fn drain_connect(&mut self) {
+        let notes = {
+            let Some(lane) = self.connect_lane.as_ref() else {
+                return;
+            };
+            let mut notes = Vec::new();
+            loop {
+                match lane.notes.try_recv() {
+                    Ok(note) => notes.push(note),
+                    Err(_) => break,
+                }
+            }
+            notes
+        };
+        for note in notes {
+            self.apply_connect_note(note);
+        }
+    }
+
+    /// The method `apply_connect_note` stores one connect result when the epoch still matches.
+    /// A late session is shut down and dropped. A matching up note clears the busy flag, stores the session, and seats a different user. A matching down note clears the busy flag and stores the text.
+    fn apply_connect_note(&mut self, note: crate::connect_lane::ConnectNote) {
+        match note {
+            crate::connect_lane::ConnectNote::Up { epoch, session } => {
+                if !crate::connect_lane::note_is_current(epoch, self.connect_epoch) {
+                    let _ = session.shutdown(JOIN_BOUND);
+                    return;
+                }
+                self.connect_busy = false;
+                let same = self.same_vault_user();
+                if self.session.is_some() && !same {
+                    self.note_replaced_run();
+                }
+                if self.session.is_some() {
+                    self.vt_spin = None;
+                }
+                self.session = Some(session);
+                self.engine_asked = false;
+                self.seat_control_status("Connecting");
+                self.console_focus.session_opened();
+                if !same {
+                    let user = self.user.clone();
+                    self.seat_canvas_user(&user);
+                }
+            }
+            crate::connect_lane::ConnectNote::Down { epoch, text } => {
+                if !crate::connect_lane::note_is_current(epoch, self.connect_epoch) {
+                    return;
+                }
+                self.connect_busy = false;
+                self.seat_control_status(&text);
+            }
+        }
+    }
+
+    /// The method `stop_connect_lane` drops a connect that has not landed.
+    /// The epoch moves. The busy flag clears. Shutdown is posted. A late session is shut down. The wait is two seconds.
+    fn stop_connect_lane(&mut self) {
+        self.connect_epoch = self.connect_epoch.saturating_add(1);
+        self.connect_busy = false;
+        let Some(lane) = self.connect_lane.take() else {
+            return;
+        };
+        let _ = lane.jobs.send(crate::connect_lane::ConnectJob::Shutdown);
+        let _ = lane
+            .done
+            .recv_timeout(std::time::Duration::from_secs(2));
+        loop {
+            match lane.notes.try_recv() {
+                Ok(crate::connect_lane::ConnectNote::Up { session, .. }) => {
+                    let _ = session.shutdown(JOIN_BOUND);
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+    }
+
+    fn drain_vault_notes(&mut self) {
+        let notes = {
+            let Some(lane) = self.vault_lane.as_ref() else {
+                return;
+            };
+            let mut notes = Vec::new();
+            loop {
+                match lane.notes.try_recv() {
+                    Ok(note) => notes.push(note),
+                    Err(_) => break,
+                }
+            }
+            notes
+        };
+        for note in notes {
+            self.apply_vault_note(note);
+        }
+    }
+
+    fn apply_vault_note(&mut self, note: crate::vault_lane::VaultNote) {
+        match note {
+            crate::vault_lane::VaultNote::Opened { epoch, user, canvas } => {
+                if epoch != self.lane_epoch || user != self.lane_want {
+                    return;
+                }
+                let (cards, hold) = cards_from_canvas(&canvas);
+                self.vault_lane_pending = false;
+                if cards.is_empty() {
+                    self.vault_lane_settled = true;
+                    return;
+                }
+                let open = self.deck_key();
+                let open_canvas = self.vault_canvas.clone();
+                if !open.is_empty() && open != user {
+                    let parked = self.lift_showing(open.clone());
+                    self.remember_deck(parked);
+                }
+                let canvas_id = canvas.id.clone();
+                self.adopt_rows(cards, hold, canvas_id, &open, &open_canvas);
+                self.vault_lane_open = true;
+                self.vault_lane_user = user;
+                self.vault_lane_settled = false;
+                self.pour_posted = false;
+                self.ensure_user_think();
+                self.seat_graph_user();
+                self.ask_redraw();
+            }
+            crate::vault_lane::VaultNote::OpenEmpty { epoch, user } => {
+                if epoch != self.lane_epoch || user != self.lane_want {
+                    return;
+                }
+                self.vault_lane_pending = false;
+                self.vault_lane_settled = true;
+            }
+            crate::vault_lane::VaultNote::Poured {
+                epoch,
+                canvas,
+                model,
+                seats,
+            } => {
+                if epoch != self.lane_epoch || canvas != self.vault_canvas {
+                    return;
+                }
+                self.stamp_graph_poured(canvas);
+                if model.intent_count() > 0 {
+                    self.graph.model = model;
+                    self.graph.absorb_seats(&seats);
+                }
+                // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+                self.graph.model.ignore_mood();
+                self.graph.hold_mood();
+                // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+                self.note_startup_graph(false);
+                self.pour_posted = true;
+                self.ask_redraw();
+            }
+            crate::vault_lane::VaultNote::GraphSaved { epoch, canvas, ok } => {
+                if ok && epoch == self.lane_epoch && canvas == self.vault_canvas {
+                    self.stamp_graph_poured(canvas);
+                }
+            }
+            crate::vault_lane::VaultNote::Recalled {
+                epoch,
+                canvas,
+                model,
+                seats,
+            } => {
+                if epoch != self.lane_epoch || canvas != self.vault_canvas {
+                    return;
+                }
+                self.graph.model = model;
+                self.graph.absorb_seats(&seats);
+                self.stamp_graph_poured(canvas);
+                // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+                self.graph.model.ignore_mood();
+                self.graph.hold_mood();
+                self.ask_redraw();
+            }
+            crate::vault_lane::VaultNote::Synced { epoch, stamp, ok } => {
+                if ok && stamp == self.deck_inflight {
+                    self.deck_saved = stamp;
+                    if epoch == self.lane_epoch {
+                        for card in &mut self.cards {
+                            card.vault_status = vault_status_of(card);
+                        }
+                    }
+                }
+                if stamp == self.deck_inflight {
+                    self.deck_flying = false;
+                }
+            }
+            crate::vault_lane::VaultNote::Searched { epoch, hits } => {
+                if epoch != self.lane_epoch {
+                    return;
+                }
+                match hits {
+                    Ok(hits) => {
+                        let seat = seat_from_hits(&self.cards, &hits);
+                        self.status = search_word(seat.as_ref());
+                        if let Some(seat) = seat {
+                            if seat.index < self.cards.len() {
+                                self.focus = seat.index;
+                            }
+                        }
+                    }
+                    Err(()) => self.status = "search failed".to_string(),
+                }
+                self.ask_redraw();
+            }
+            crate::vault_lane::VaultNote::Cleared { epoch, canvas, ok } => {
+                if ok && epoch == self.lane_epoch && canvas == self.vault_canvas {
+                    self.stamp_graph_poured(canvas);
+                }
+            }
+        }
+    }
+
+    fn ask_redraw(&mut self) {
+        self.ctx.request_repaint();
+        if let Some(window) = self.window.clone() {
+            window.request_redraw();
+        }
+    }
+
+    fn ensure_picture(&mut self) {
+        if self.picture_lane.is_none() {
+            self.picture_lane = Some(crate::graph::picture::spawn_picture());
+        }
+    }
+
+    fn ask_picture(&mut self) {
+        if !crate::lane::on_ui() {
+            return;
+        }
+        let stamp = crate::graph::picture::model_stamp(&self.graph.model);
+        if stamp == self.graph.picture.reach_stamp() || self.picture_asked == stamp {
+            return;
+        }
+        self.ensure_picture();
+        let model = self.graph.model.clone();
+        let epoch = self.lane_epoch;
+        if let Some(lane) = self.picture_lane.as_ref() {
+            let _ = lane.jobs.send(crate::graph::picture::PictureJob { epoch, stamp, model });
+            self.picture_asked = stamp;
+        }
+    }
+
+    fn drain_picture(&mut self) {
+        let notes = {
+            let Some(lane) = self.picture_lane.as_ref() else {
+                return;
+            };
+            let mut notes = Vec::new();
+            loop {
+                match lane.notes.try_recv() {
+                    Ok(note) => notes.push(note),
+                    Err(_) => break,
+                }
+            }
+            notes
+        };
+        let mut landed = false;
+        for note in notes {
+            if note.epoch != self.lane_epoch {
+                continue;
+            }
+            let live = crate::graph::picture::model_stamp(&self.graph.model);
+            if note.stamp != live {
+                continue;
+            }
+            self.graph.picture.store_reach(note.reach, note.stamp);
+            landed = true;
+        }
+        if landed {
+            self.ask_redraw();
+        }
+    }
+
     /// Write the open canvas from this thread. A missing file writes nothing.
     fn store_vault(&mut self) {
         self.remember_live_expanded();
+        if crate::lane::on_ui() {
+            self.post_deck_if_dirty();
+            return;
+        }
         if self.vault.is_none() || self.vault_rt.is_none() || self.vault_canvas.is_empty() {
             return;
         }
@@ -23524,6 +25727,13 @@ impl App {
     /// If the hit list is not empty, the call returns a [`SearchSeat`]. `count` is the hit count. `index` is the first open card whose id is in the hits.
     /// If no open card matches, `index` is the card count. The method wraps that value in `Ok`.
     fn search_vault(&mut self) -> Result<Option<SearchSeat>, ()> {
+        if crate::lane::on_ui() && self.vault.is_none() {
+            if !self.vault_lane_open {
+                return Err(());
+            }
+            self.post_search();
+            return Ok(None);
+        }
         self.store_vault();
         let needle = self.tool_needle.clone();
         let canvas_id = self.vault_canvas.clone();
@@ -23678,6 +25888,8 @@ impl App {
             painted_borders: self.painted_borders,
             debug_mood: self.debug_mood,
             tooltips: self.tooltips_on,
+            scroll_width: self.scroll_width,
+            scroll_set: self.scroll_width_set,
             extras: self.settings_extras.clone(),
         };
         let _ = write_settings_yaml(&settings_yaml_path(&home), &yaml);
@@ -23802,11 +26014,13 @@ impl App {
         {
             self.mood = yaml;
             self.mood_owner = want;
+            self.remember_graph_mood();
             return;
         }
         let Some(home) = home_dir() else {
             self.mood = MoodYaml::fresh();
             self.mood_owner = want;
+            self.remember_graph_mood();
             return;
         };
         let path = mood_user_path(&home, &want);
@@ -23814,6 +26028,7 @@ impl App {
             self.mood = read_mood_yaml(&path);
             self.mood_owner = want.clone();
             self.remember_mood(&want, self.mood.clone());
+            self.remember_graph_mood();
             return;
         }
         let claim = claim_shared_mood(self.mood_owner.is_empty(), any_user_mood_file(&home), false);
@@ -23826,6 +26041,7 @@ impl App {
                     self.mood_owner = want.clone();
                     self.store_mood_yaml();
                     self.remember_mood(&want, self.mood.clone());
+                    self.remember_graph_mood();
                     return;
                 }
             }
@@ -23833,6 +26049,7 @@ impl App {
         self.mood = MoodYaml::fresh();
         self.mood_owner = want.clone();
         self.remember_mood(&want, self.mood.clone());
+        self.remember_graph_mood();
     }
 
     /// Read a pane user's file into the bank. A missing file is not cached and is not claimed.
@@ -24014,6 +26231,7 @@ impl App {
         }
         let _ = mood_size_on_close(&mut self.mood, self.mood_desk.last_size);
         self.store_mood_yaml();
+        self.note_graph_mood();
         self.mood_desk.close_glass();
     }
 
@@ -24040,16 +26258,18 @@ impl App {
         let (known, window) = session_window(self.facts.as_ref());
         let budgets = application_yaml_budgets();
         let targets = canvas_token_targets(&self.cards);
-        let focused = if self.plate == Plate::Aetheris {
-            self.cards
-                .get(self.focus)
-                .map(|card| card.target.clone())
-                .unwrap_or_default()
-        } else if let Some(model) = &self.transfer_heat_model {
-            model.clone()
-        } else {
-            self.engine_label.clone()
-        };
+        let card_target = self
+            .cards
+            .get(self.focus)
+            .map(|card| card.target.clone())
+            .unwrap_or_default();
+        let focused = token_focus_word(
+            self.plate,
+            &self.model.graph_seat().engine_word(),
+            &card_target,
+            self.transfer_heat_model.as_deref(),
+            &self.engine_label,
+        );
         let cap = self
             .cards
             .get(self.focus)
@@ -24066,9 +26286,12 @@ impl App {
             budgets.llama,
             &budgets.llama_alias,
         );
-        let (bound, picked) = token_pick_for(&self.token_bound, &self.token_pick, &focused, &rows);
-        self.token_bound = bound;
-        self.token_pick = picked;
+        if self.token_pick.is_empty() || rows.iter().all(|row| row.label != self.token_pick) {
+            let index = token_model_index(&rows, &focused);
+            if let Some(row) = rows.get(index) {
+                self.token_pick = row.label.clone();
+            }
+        }
         let pick = self.token_pick.clone();
         let mut still = true;
         let mut dismiss = false;
@@ -24146,7 +26369,6 @@ impl App {
         if dismiss || !still {
             self.token_open = false;
             self.token_pick.clear();
-            self.token_bound.clear();
         }
     }
 
@@ -24463,6 +26685,7 @@ impl App {
             if clear_mood_line(&mut self.mood) {
                 self.store_mood_yaml();
             }
+            self.note_graph_mood();
             self.mood_desk.clear_chat();
             return;
         }
@@ -24626,6 +26849,782 @@ impl App {
         self.land_model(false, cell, &effect);
     }
 
+    /// Pool, Ollama, or Grok thinking is on for the stored graph engine.
+    fn graph_thinks(&self) -> bool {
+        let seat = self.model.graph_seat();
+        if !seat.kept() {
+            return false;
+        }
+        let family = if seat.engine().is_empty() {
+            "pool".to_string()
+        } else {
+            crate::model::provider_id(seat.engine())
+        };
+        match family.as_str() {
+            "pool" => seat.pool_on(),
+            "ollama" => seat.ollama_on(),
+            "grok" => seat.grok_on(),
+            _ => false,
+        }
+    }
+
+    fn graph_turn_list(&self) -> Vec<crate::graph::walk::GraphTurn> {
+        let mut kept = Vec::new();
+        for card in &self.cards {
+            if card.ephemeral {
+                continue;
+            }
+            let (user, reply) = match card.mark {
+                Mark::Excluded => (String::new(), String::new()),
+                Mark::Input => (card.prompt.clone(), String::new()),
+                Mark::Output => (String::new(), card.reply.clone()),
+                Mark::Included => (card.prompt.clone(), card.reply.clone()),
+            };
+            let words = graph_line(&format!("{user}{reply}"));
+            if words.is_empty() {
+                continue;
+            }
+            kept.push(GraphKept {
+                words,
+                user,
+                reply,
+                locked: card.locked,
+                card: crate::amwp::cell_text(&card.cell),
+            });
+        }
+        let allowance = self
+            .facts
+            .as_ref()
+            .map(|facts| facts.managed_tokens)
+            .unwrap_or(0);
+        let carried = graph_carried(allowance, &kept);
+        let mut turns = Vec::new();
+        for (index, row) in kept.into_iter().enumerate() {
+            let n = turns.len() + 1;
+            turns.push(crate::graph::walk::GraphTurn {
+                label: format!("turn-{n}"),
+                words: row.words,
+                card: row.card,
+                carried: carried.get(index).copied().unwrap_or(true),
+            });
+        }
+        turns
+    }
+
+    /// The canvas headings the intent tip can name.
+    /// The oldest card is first. The label is the heading that card paints.
+    /// An excluded card keeps that mark.
+    fn canvas_turn_rows(&self) -> Vec<crate::graph::picture::TurnSeat> {
+        let mut rows = Vec::new();
+        for (index, card) in self.cards.iter().enumerate() {
+            rows.push(crate::graph::picture::TurnSeat {
+                card: crate::amwp::cell_text(&card.cell),
+                label: turn_label(index),
+                excluded: card.mark == Mark::Excluded,
+            });
+        }
+        rows
+    }
+
+    /// The vault user this graph walk belongs to.
+    /// A matching login and vault is that login.
+    /// A vault with no matching login is the vault user.
+    /// An empty vault is the focused login. An empty login stays empty.
+    fn graph_session_owner(&self) -> String {
+        let login = self.focused_pane_user();
+        let open_raw = self.deck_key();
+        if open_raw.is_empty() {
+            return login;
+        }
+        let open = crate::vault::sanitize_user(&open_raw);
+        if !login.is_empty() && open == login {
+            return login;
+        }
+        open
+    }
+
+    /// The login whose DSL window the graph heatbar reads.
+    /// A vault that is not this login returns empty, so that window stays off this needle.
+    fn graph_vault_user(&self) -> String {
+        if self.graph_login_matches() {
+            self.focused_pane_user()
+        } else {
+            String::new()
+        }
+    }
+
+    /// The DSL session for the walk's owner. An empty owner keeps no session.
+    fn graph_session_mut(&mut self) -> Option<&mut crate::graph::walk::DslSession> {
+        let owner = self.graph_session_owner();
+        if owner.is_empty() {
+            return None;
+        }
+        Some(self.graph_sessions.entry(owner).or_default())
+    }
+
+    /// The next ask for this user sends the preamble. Another user's hold stays.
+    fn begin_graph_session(&mut self) {
+        if let Some(session) = self.graph_session_mut() {
+            session.begin();
+        }
+    }
+
+    /// The Fast switch. An unstored flag reads on. On sends the fast preamble.
+    fn graph_fast_on(&self) -> bool {
+        crate::graph::strip::fast_reads_on(self.graph.strip.fast)
+    }
+
+    /// The method `apply_stored_graph_fast` shows the stored Fast flag for the showing login.
+    /// An empty login leaves the strip. An unstored flag reads on. A null flag reads on.
+    /// A stored flag is that user's choice.
+    fn apply_stored_graph_fast(&mut self) {
+        let user = self.graph_owner.clone();
+        if user.is_empty() {
+            return;
+        }
+        self.graph.strip.fast = graph_fast_of(&self.think_yaml, &user);
+    }
+
+    /// The method `keep_graph_fast` stores the Fast flag for the showing login.
+    /// The flag sits beside that user's engine in the shared think file.
+    /// An empty login stores nothing. A blocked file is not written.
+    /// A missing seat is armed with pool. A word seat keeps that engine word.
+    fn keep_graph_fast(&mut self, on: bool) {
+        let user = self.graph_owner.clone();
+        if user.is_empty() {
+            return;
+        }
+        if note_graph_fast(&mut self.think_yaml, &user, on) {
+            self.write_shared_think();
+        }
+    }
+
+    /// The method `apply_stored_graph_palette` shows the stored palette index for the showing login.
+    /// An empty login leaves the desk. An unstored index leaves the desk at none.
+    /// A stored index is that user's last color.
+    fn apply_stored_graph_palette(&mut self) {
+        let user = self.graph_owner.clone();
+        if user.is_empty() {
+            return;
+        }
+        if let Some(at) = graph_palette_of(&self.think_yaml, &user) {
+            self.graph.show_palette(at);
+        }
+    }
+
+    /// The method `keep_graph_palette` stores the last palette index for the showing login.
+    /// The index sits beside that user's engine in the shared think file.
+    /// An empty login stores nothing. A blocked file is not written.
+    /// An index below 0 stores nothing.
+    fn keep_graph_palette(&mut self, at: i32) {
+        let user = self.graph_owner.clone();
+        if user.is_empty() || at < 0 {
+            return;
+        }
+        if note_graph_palette(&mut self.think_yaml, &user, at) {
+            self.write_shared_think();
+        }
+    }
+
+    /// The method `note_palette_move` stores a palette index that advanced.
+    /// `before` is the index before the desk painted. An unchanged index stores nothing.
+    fn note_palette_move(&mut self, before: i32) {
+        let at = self.graph.palette_at();
+        if at == before || at < 0 {
+            return;
+        }
+        self.keep_graph_palette(at);
+    }
+
+    /// The method `note_fast_flip` stores a Fast switch click for the showing login.
+    /// `before` is the flag before the bar painted. An unchanged flag stores nothing.
+    /// An empty login stores nothing.
+    fn note_fast_flip(&mut self, before: Option<bool>) {
+        if self.graph.strip.fast == before {
+            return;
+        }
+        if let Some(on) = self.graph.strip.fast {
+            self.keep_graph_fast(on);
+        }
+    }
+
+    /// The method `write_shared_think` writes the shared think file.
+    /// A test writes only when `THINK_HOME` is set, so the suite does not write the live file.
+    /// Any other run writes `aetheris-think.yaml` under the home directory.
+    fn write_shared_think(&self) {
+        #[cfg(test)]
+        {
+            let Some(home) = think_home() else {
+                return;
+            };
+            let _ = write_think_yaml(&think_yaml_path(&home), &self.think_yaml);
+            return;
+        }
+        #[cfg(not(test))]
+        {
+            self.store_think_yaml();
+        }
+    }
+
+    /// The text this user's ask sends. An empty owner still builds the text and keeps no hold.
+    /// Fast sends the fast preamble. Deep sends the deep preamble. A change opens a new session.
+    fn compose_graph_session(&mut self, ask: &str) -> String {
+        let fast = self.graph_fast_on();
+        let preamble = crate::graph::walk::grammar_for(fast);
+        if let Some(session) = self.graph_session_mut() {
+            session.use_grammar(fast);
+            session.compose(preamble, ask)
+        } else {
+            let mut session = crate::graph::walk::DslSession::default();
+            session.use_grammar(fast);
+            session.compose(preamble, ask)
+        }
+    }
+
+    /// A finished ask stays on this user's hold. Another user's hold stays.
+    fn land_graph_session(&mut self, sent: &str, reply: &str) {
+        if let Some(session) = self.graph_session_mut() {
+            session.land(sent, reply);
+        }
+    }
+
+    /// The DSL window for the focused login. A different vault returns empty.
+    fn graph_dsl_context(&self) -> String {
+        let user = self.graph_vault_user();
+        if user.is_empty() {
+            return String::new();
+        }
+        self.graph_sessions
+            .get(&user)
+            .map(|session| session.context())
+            .unwrap_or_default()
+    }
+
+    /// The estimate, the character count, and the non-blank rows of this login's DSL window.
+    /// An empty window counts as one token. The character count is the UTF-16 length.
+    fn graph_dsl_counts(&self) -> (i32, i32, i32) {
+        let text = self.graph_dsl_context();
+        let used = estimate_tokens(&text) as i32;
+        let chars = text.encode_utf16().count() as i32;
+        let blocks = session_memory_lines(&text) as i32;
+        (used, chars, blocks)
+    }
+
+    /// The focused login owns the open vault. A missing login does not ask. A different vault does not ask.
+    fn graph_login_matches(&self) -> bool {
+        let login = self.focused_pane_user();
+        if login.is_empty() {
+            return false;
+        }
+        let open = self.deck_key();
+        !open.is_empty() && crate::vault::sanitize_user(&open) == login
+    }
+
+    /// Opening fresh is the first index of a fresh walk. A settled seal uses opening turn.
+    fn graph_opening(&self) -> &'static str {
+        if self.graph_mapping {
+            return "map";
+        }
+        if self.graph_turn_open || self.graph_at != 0 {
+            "turn"
+        } else {
+            "fresh"
+        }
+    }
+
+    /// A mood token change seats the words and may ask once.
+    /// The first record does not ask. A quiet switch does not ask.
+    /// Enable Graph off seats the words and does not ask.
+    fn note_graph_mood(&mut self) {
+        let on = self.mood.on;
+        let line = self.mood.line.clone();
+        let aims = crate::graph::model::mood_words(&line);
+        self.seat_graph_user();
+        self.pour_graph();
+        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+        self.graph.release_mood();
+        self.graph.model.seat_mood(&aims, on, &line);
+        let decision = crate::graph::walk::mood_token_check(
+            self.graph_mood_seen,
+            &self.graph_mood_aims,
+            &aims,
+            self.graph.model.mood_live(),
+        );
+        self.graph_mood_seen = decision.seen;
+        self.graph_mood_aims = aims;
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+        if decision.ask && !self.graph.model.mood_new() {
+            self.start_mood_map();
+        }
+    }
+
+    /// An intent exclude or include speaks one mark for each cited card.
+    /// A card that is absent from the canvas stays as it was. A seated mark repairs the head locks.
+    fn seat_graph_notices(&mut self) {
+        let notices = self.graph.model.take_notices();
+        if notices.is_empty() {
+            return;
+        }
+        let mut marks: Vec<Mark> = self.cards.iter().map(|card| card.mark).collect();
+        let locked: Vec<bool> = self.cards.iter().map(|card| card.locked).collect();
+        let mut wrote = false;
+        for (card_id, mark) in notices {
+            let Some(index) = self
+                .cards
+                .iter()
+                .position(|card| crate::amwp::cell_text(&card.cell) == card_id)
+            else {
+                continue;
+            };
+            let next = match mark {
+                crate::graph::NoticeMark::Excluded => Mark::Excluded,
+                crate::graph::NoticeMark::Included => Mark::Included,
+            };
+            if seat_mark(&mut marks, index, next) {
+                wrote = true;
+            }
+        }
+        if !wrote {
+            return;
+        }
+        let head = self
+            .facts
+            .as_ref()
+            .map(|facts| facts.head_count)
+            .unwrap_or(0);
+        let locks = repair_locks(&marks, &locked, head);
+        for (index, card) in self.cards.iter_mut().enumerate() {
+            card.mark = marks[index];
+            card.locked = locks[index];
+        }
+    }
+
+    /// The saved mood is the baseline. A later token change can ask.
+    fn remember_graph_mood(&mut self) {
+        self.graph_mood_aims = crate::graph::model::mood_words(&self.mood.line);
+        self.graph_mood_seen = true;
+    }
+
+    /// One intent mapping check against the carried window.
+    /// A walk already in flight keeps the check. The model stays.
+    fn start_mood_map(&mut self) {
+        if !self.graph_on || !self.graph_login_matches() {
+            return;
+        }
+        if self.graph_walk.is_some() {
+            self.graph_map_due = true;
+            return;
+        }
+        let Some(pane) = self.graph_send_pane() else {
+            return;
+        };
+        let window = crate::graph::walk::map_window(&self.graph_turn_list());
+        if window.is_empty() {
+            return;
+        }
+        self.graph_steps = window.clone();
+        self.graph_at = 0;
+        self.graph_turn_open = false;
+        self.graph_mapping = true;
+        self.graph_repairing = false;
+        self.graph_reply.clear();
+        self.graph_load_left = 0;
+        self.graph_walk = Some(Instant::now());
+        self.seat_graph_foot();
+        let ask = crate::graph::walk::step_ask(&self.graph.model, &window, &window, "map");
+        self.wire_graph_ask(pane, &ask);
+    }
+
+    /// A painted canvas reply folds into the enabled graph.
+    /// Enable Graph off does not ask. A vault that is not this login does not ask.
+    /// A cleared or empty graph walks opening fresh from the first turn.
+    /// A graph that already holds an aim asks once for the newest turn.
+    /// A walk already in flight keeps this list for the end of that walk.
+    /// Seating the graph tab does not call this method.
+    fn seal_graph(&mut self) {
+        if !self.graph_on || !self.graph_login_matches() {
+            return;
+        }
+        self.pour_graph();
+        let turns = self.graph_turn_list();
+        if turns.is_empty() {
+            return;
+        }
+        self.start_sealed_walk(turns);
+    }
+
+    /// Start the seal, or keep the list until the walk in flight ends or the pane answers.
+    fn start_sealed_walk(&mut self, turns: Vec<crate::graph::walk::GraphTurn>) {
+        if self.graph_walk.is_some() {
+            self.graph_armed_cards = crate::graph::walk::turn_ids(&turns);
+            self.graph_armed = Some(turns);
+            self.seat_graph_foot();
+            return;
+        }
+        let newest = match crate::graph::walk::seal_ask(&self.graph.model, &turns) {
+            crate::graph::walk::SealAsk::Quiet => return,
+            crate::graph::walk::SealAsk::Fresh => false,
+            crate::graph::walk::SealAsk::Newest => true,
+        };
+        if self.graph_send_pane().is_none() {
+            self.graph_armed = Some(turns);
+            return;
+        }
+        self.graph_steps = turns;
+        let walking = crate::graph::walk::turn_ids(&self.graph_steps);
+        self.graph_armed_cards
+            .retain(|id| !walking.iter().any(|held| held == id));
+        self.graph_load_left = 0;
+        self.graph_at = if newest {
+            self.graph_steps.len().saturating_sub(1)
+        } else {
+            0
+        };
+        self.graph_turn_open = newest;
+        self.graph_sent.clear();
+        self.graph_ask.clear();
+        self.graph_thought.clear();
+        self.graph_reply.clear();
+        self.graph_repairing = false;
+        if !newest {
+            self.begin_graph_session();
+        }
+        self.graph_walk = Some(Instant::now());
+        self.seat_graph_foot();
+        self.send_graph_step();
+    }
+
+    /// A seal that waited starts once the walk is quiet and the pane can send.
+    fn flush_armed_graph(&mut self) {
+        if !self.graph_on || self.graph_walk.is_some() {
+            return;
+        }
+        let Some(turns) = self.graph_armed.take() else {
+            return;
+        };
+        self.start_sealed_walk(turns);
+    }
+
+    /// LOAD clears the graph and asks the stored engine, one turn at a time.
+    /// The inspector foot shows the turns still sitting after the ask in flight.
+    /// An empty turn list does not ask. A quiet mux sets Disconnected and drops the spinner.
+    /// Pool thinking sends `think: true`. Fast boots `dsl`. Deep boots `dsl-deep`. The first ask sends that grammar.
+    fn start_graph_load(&mut self) {
+        // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
+        self.graph.begin_quiet_load(self.mood.on);
+        self.graph.inspector.pending = 0;
+        self.graph_steps.clear();
+        self.graph_at = 0;
+        self.graph_sent.clear();
+        self.graph_ask.clear();
+        self.graph_thought.clear();
+        self.graph_reply.clear();
+        self.graph_load_left = 0;
+        self.graph_armed_cards.clear();
+        self.graph_repairing = false;
+        self.graph_turn_open = false;
+        self.graph_armed = None;
+        self.begin_graph_session();
+        self.clear_graph_rows();
+        self.graph_walk = Some(Instant::now());
+        let turns = self.graph_turn_list();
+        if turns.is_empty() {
+            self.finish_graph_walk();
+            return;
+        }
+        if self.graph_send_pane().is_none() {
+            self.status = "Disconnected".to_string();
+            self.finish_graph_walk();
+            return;
+        }
+        self.graph_steps = turns;
+        self.graph_at = 0;
+        self.send_graph_step();
+    }
+
+    /// Ask the turn at `graph_at`. The foot count is the turns after that ask.
+    fn send_graph_step(&mut self) {
+        let count = self.graph_steps.len();
+        let at = self.graph_at;
+        if at >= count {
+            self.finish_graph_walk();
+            return;
+        }
+        let Some(pane) = self.graph_send_pane() else {
+            self.status = "Disconnected".to_string();
+            self.finish_graph_walk();
+            return;
+        };
+        self.graph_repairing = false;
+        self.graph_reply.clear();
+        self.graph_load_left = crate::graph::walk::turns_left(count, at);
+        self.seat_graph_foot();
+        let opening = self.graph_opening();
+        let window = self.graph_window();
+        let ask = crate::graph::walk::step_ask(&self.graph.model, &self.graph_steps, &window, opening);
+        self.wire_graph_ask(pane, &ask);
+    }
+
+    /// The one repair for this turn. The next reply belongs to the same step.
+    fn send_graph_repair(&mut self, brief: &str) {
+        let Some(pane) = self.graph_send_pane() else {
+            self.status = "Disconnected".to_string();
+            self.finish_graph_walk();
+            return;
+        };
+        self.graph_repairing = true;
+        self.graph_reply.clear();
+        self.wire_graph_ask(pane, brief);
+    }
+
+    /// The inspector foot. A load count above zero wins. Otherwise the waiting cards show.
+    /// A zero count hides the row.
+    fn seat_graph_foot(&mut self) {
+        let walking = crate::graph::walk::turn_ids(&self.graph_steps);
+        let waiting = crate::graph::walk::pending_count(&self.graph_armed_cards, &walking);
+        self.graph.inspector.pending =
+            crate::graph::walk::shown_pending(self.graph_load_left, waiting);
+    }
+
+    /// Send one graph brief on the DSL session. The thought for the previous ask is cleared.
+    fn wire_graph_ask(&mut self, pane: u64, ask: &str) {
+        self.graph_thought.clear();
+        let sent = self.compose_graph_session(ask);
+        self.graph_sent = sent.clone();
+        self.graph_ask = ask.to_string();
+        let engine = self.model.graph_seat().engine_word();
+        let thinking = self.graph_thinks();
+        let pool = crate::model::provider_id(&engine) == "pool";
+        let effort = if pool {
+            crate::model::pool_level(self.model.graph_seat().effort())
+        } else {
+            String::new()
+        };
+        let tune = crate::amwp::ExecuteTune {
+            target: engine,
+            ephemeral: false,
+            burner_cloud: false,
+            think_stream: false,
+            send_reasoning_effort: true,
+            reasoning_effort: effort,
+            think: if thinking && pool {
+                "true".to_string()
+            } else {
+                String::new()
+            },
+            temperature: None,
+            max_completion_tokens: None,
+            pool_boot: if pool {
+                crate::graph::walk::boot_for(self.graph_fast_on()).to_string()
+            } else {
+                String::new()
+            },
+        };
+        let Some(frame) = crate::amwp::execute_tuned(
+            &crate::model::graph_cell(),
+            &tune,
+            &[crate::amwp::SetLine {
+                role: "user",
+                text: &sent,
+                head: false,
+            }],
+        ) else {
+            self.finish_graph_walk();
+            return;
+        };
+        self.wire_pane(pane, &[frame]);
+    }
+
+    /// STOP cancels the graph cell and drops the rendering spinner.
+    /// A seal that was waiting is dropped with the walk.
+    fn stop_graph_load(&mut self) {
+        self.graph_armed = None;
+        self.graph_armed_cards.clear();
+        self.graph_load_left = 0;
+        self.graph_reply.clear();
+        self.graph_map_due = false;
+        self.graph_mapping = false;
+        if self.graph_walk.is_none() {
+            self.graph.inspector.pending = 0;
+            return;
+        }
+        if let Some(pane) = self.live_glass_pane() {
+            let frame = crate::amwp::cancel_frame(&crate::model::graph_cell());
+            self.wire_pane(pane, &[frame]);
+        }
+        self.finish_graph_walk();
+    }
+
+    fn finish_graph_walk(&mut self) {
+        self.graph.finish_load();
+        let was_mapping = self.graph_mapping;
+        self.graph_mapping = false;
+        self.graph_load_left = 0;
+        self.seat_graph_foot();
+        self.graph_walk = None;
+        self.graph_steps.clear();
+        self.graph_at = 0;
+        self.graph_turn_open = false;
+        self.graph_sent.clear();
+        self.graph_ask.clear();
+        self.graph_thought.clear();
+        self.graph_reply.clear();
+        self.graph_repairing = false;
+        ThinkPipe::finish(&mut self.graph_log);
+        self.persist_graph_think();
+        if !self.graph_on {
+            self.graph_armed = None;
+            self.graph_armed_cards.clear();
+            self.graph_map_due = false;
+            self.graph.inspector.pending = 0;
+            return;
+        }
+        if self.graph_map_due && !was_mapping {
+            self.graph_map_due = false;
+            self.start_mood_map();
+            if self.graph_walk.is_some() {
+                return;
+            }
+        }
+        if let Some(turns) = self.graph_armed.take() {
+            self.start_sealed_walk(turns);
+        }
+    }
+
+    /// The window for the ask in flight. Opening fresh is that one turn.
+    fn graph_window(&self) -> Vec<crate::graph::walk::GraphTurn> {
+        if self.graph_mapping {
+            return self.graph_steps.clone();
+        }
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+        crate::graph::walk::step_window(self.graph.model.mood_new(), &self.graph_steps, self.graph_at)
+    }
+
+    /// Opening fresh knows the window. A later turn, and a settled seal, know the whole load.
+    fn graph_known(&self, window: &[crate::graph::walk::GraphTurn]) -> Vec<crate::graph::walk::GraphTurn> {
+        if self.graph_opening() == "fresh" {
+            window.to_vec()
+        } else {
+            self.graph_steps.clone()
+        }
+    }
+
+    /// A passing block writes the model and stores it. A miss moves on. One repair stays on this turn.
+    fn land_graph_reply(&mut self, wire: &str) {
+        let sent = self.graph_sent.clone();
+        let ask = self.graph_ask.clone();
+        let thought = self.graph_thought.clone();
+        let repaired = self.graph_repairing;
+        let opening = self.graph_opening();
+        let window = self.graph_window();
+        let known = self.graph_known(&window);
+        let decision = crate::graph::walk::settle(
+            &self.graph.model,
+            &known,
+            &window,
+            opening,
+            wire,
+            &thought,
+            &ask,
+            repaired,
+        );
+        self.land_graph_session(&sent, wire);
+        match decision {
+            crate::graph::walk::Settle::Apply(text) => {
+                crate::graph::walk::apply_pass(&mut self.graph.model, &text, &known, &window);
+                self.store_graph();
+                self.advance_graph_step();
+            }
+            crate::graph::walk::Settle::Repair(brief) => {
+                self.send_graph_repair(&brief);
+            }
+            crate::graph::walk::Settle::Miss => {
+                self.advance_graph_step();
+            }
+        }
+    }
+
+    /// The next turn. The last turn ends the walk.
+    fn advance_graph_step(&mut self) {
+        if self.graph_mapping {
+            self.graph_mapping = false;
+            self.finish_graph_walk();
+            return;
+        }
+        self.graph_repairing = false;
+        self.graph_at += 1;
+        if self.graph_at < self.graph_steps.len() {
+            self.send_graph_step();
+        } else {
+            self.finish_graph_walk();
+        }
+    }
+
+    /// A scope piece for the graph cell stays off the notebook.
+    /// Reply fragments accumulate. The stream end settles that ask, then the next turn.
+    /// The foot shows the turns still sitting after the ask in flight. The last turn hides the row.
+    fn take_graph_piece(&mut self, piece: &crate::amwp::ScopePiece) -> bool {
+        use crate::amwp::ScopePiece;
+        let cell = match piece {
+            ScopePiece::Reply { cell, .. }
+            | ScopePiece::End { cell }
+            | ScopePiece::Fault { cell, .. }
+            | ScopePiece::Delta { cell, .. }
+            | ScopePiece::Later { cell, .. } => *cell,
+            ScopePiece::Init(_) => return false,
+        };
+        if cell != crate::model::graph_cell() {
+            return false;
+        }
+        match piece {
+            ScopePiece::Delta { kind, body, .. } if *kind == THINK_KIND && !body.is_empty() => {
+                let text = String::from_utf8_lossy(body);
+                if self.graph_walk.is_some() {
+                    self.graph_thought.push_str(&text);
+                }
+                self.bind_graph_think();
+                if self.graph_thinks() {
+                    let was_closed = self.graph_chrome.shut || !self.graph_chrome.open;
+                    open_graph_think(&mut self.graph_chrome);
+                    let engine = self.model.graph_seat().engine_word();
+                    ThinkPipe::offer(&mut self.graph_log, cell, &engine, &text);
+                    if was_closed {
+                        self.persist_graph_think();
+                    }
+                }
+            }
+            ScopePiece::Reply { body, .. } => {
+                if self.graph_walk.is_some() && !body.is_empty() {
+                    self.graph_reply.push_str(&String::from_utf8_lossy(body));
+                }
+            }
+            ScopePiece::End { .. } => {
+                if self.graph_walk.is_some() {
+                    let wire = std::mem::take(&mut self.graph_reply);
+                    self.land_graph_reply(&wire);
+                }
+            }
+            ScopePiece::Fault { body, .. } => {
+                let text = String::from_utf8_lossy(body);
+                let text = text.trim();
+                if !text.is_empty() {
+                    self.status = text.to_string();
+                }
+                self.finish_graph_walk();
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// The method `open_graph_model` opens Model Config for the graph.
+    /// The stored engine selects the family. An empty engine selects Pool. A notebook card is not written.
+    fn open_graph_model(&mut self) {
+        let effect = self.model.open_graph();
+        let cell = self.model.cell;
+        self.land_model(false, cell, &effect);
+    }
+
     /// The method `ring_model` asks the live session for the console model list. A false `doorbell` returns without a change.
     ///
     /// A session that has not answered sets `status` to `raw console has no modal` and returns. A live session stores the current pane id in `console_model_pane`. `shell_open` becomes true. `engine_asked` becomes true. The method sends one [`ModelWire::ShellModel`] wire.
@@ -24773,9 +27772,12 @@ impl App {
             return;
         }
         if text.starts_with("show_result:") {
-            let think = self
-                .card_snap(cell)
-                .unwrap_or_else(crate::model::ThinkSnap::off);
+            let think = if self.model.graph {
+                self.model.graph_show_think()
+            } else {
+                self.card_snap(cell)
+                    .unwrap_or_else(crate::model::ThinkSnap::off)
+            };
             let _ = self.model.apply_show(&key, &text, &think);
             return;
         }
@@ -24794,7 +27796,7 @@ impl App {
             .map(|card| crate::amwp::cell_text(&card.cell))
             .collect();
         self.grok.forget_all(&ids);
-        if self.model.open && !self.model.console {
+        if self.model.open && !self.model.console && !self.model.graph {
             self.model.close();
         }
     }
@@ -24893,7 +27895,7 @@ impl App {
         if !self.model.open {
             return;
         }
-        if !self.model.console {
+        if !self.model.console && !self.model.graph {
             let key = self.model.cell_key.clone();
             if !self
                 .cards
@@ -24931,6 +27933,13 @@ impl App {
             session.dismiss();
         }
         self.model = session;
+        if let Some(wire) = self.model.graph_wire_if_dirty() {
+            if self.door.save_graph_model(&wire).is_ok() {
+                self.model.clear_graph_dirty();
+            } else if self.door_note.is_none() {
+                self.door_note = Some("door file could not be written");
+            }
+        }
         self.vt_think_on = track_focused_think(dialog, gate, own);
     }
 
@@ -25256,7 +28265,11 @@ impl App {
             .checkbox(&mut on, "Thinking")
             .on_hover_text(crate::model::GROK_THINK_TIP);
         if think_box.changed() {
-            if on && session.family == Some(crate::model::Family::Grok) && !session.console {
+            if on
+                && session.family == Some(crate::model::Family::Grok)
+                && !session.console
+                && !session.graph
+            {
                 let effect = session.set_stream(true, &mut self.grok);
                 self.land_model(console, cell, &effect);
             }
@@ -25272,7 +28285,38 @@ impl App {
     fn paint_pool_pane(&mut self, ui: &mut egui::Ui, session: &mut crate::model::ModelSession) {
         let console = session.console;
         let cell = session.cell;
-        ui.label(crate::model::POOL_SENTENCE);
+        if session.graph {
+            ui.label(crate::model::GRAPH_POOL_SENTENCE);
+            let efforts = ["low", "medium", "high", "xhigh"];
+            let current = session.pool_effort.clone();
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                ui.label("Effort");
+                egui::ComboBox::from_id_salt("pool-effort")
+                    .icon(emerald_combo_arrow)
+                    .selected_text(if current.is_empty() {
+                        "high".to_string()
+                    } else {
+                        current.clone()
+                    })
+                    .show_ui(ui, |ui| {
+                        for level in efforts {
+                            if ui.selectable_label(current == level, level).clicked() {
+                                picked = Some(level.to_string());
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(crate::model::POOL_EFFORT_TIP);
+            });
+            if let Some(level) = picked {
+                let (_, think, _) = self.model_card(console, cell);
+                let effect = session.set_pool_effort(&level, &think);
+                self.land_model(console, cell, &effect);
+            }
+        } else {
+            ui.label(crate::model::POOL_SENTENCE);
+        }
         let mut on = session.pool_think;
         let think_box = ui
             .checkbox(&mut on, "Thinking")
@@ -25372,12 +28416,21 @@ impl App {
         });
     }
 
-    /// The method `disconnect` stores the account file, closes it, and drops the live session. `store_vault` runs first. `close_vault` runs next. `clear_canvas` clears the facts and the scope text. `drop_plate_docs` forgets the card model records. `clear_deck` clears the cards and the focus.
+    /// The method `disconnect` stores the account file, closes it, and drops the live session. The connect epoch moves first so a late connect note is dropped. The busy flag clears. `store_vault` runs next. `close_vault` runs next. `clear_canvas` clears the facts and the scope text. `drop_plate_docs` forgets the card model records. `clear_deck` clears the cards and the focus.
     ///
     /// The edit history is cleared. Prompt focus is cleared. The group remainder is cleared and `group_live` becomes 0. The pipe remainder is cleared and `pipe_live` becomes false. `join_from` becomes absent. `run_pane` becomes absent. The mood glass is closed. `focus_prompt` becomes false. `land_newest` becomes false.
     ///
     /// When a session is present, the held count fields are cleared before shutdown. `roux_used` becomes absent. `roux_chars` and `roux_blocks` become 0. `tokens_asked` becomes false. `shutdown` is called with `JOIN_BOUND`, which is two seconds. A shutdown error sets the status to `Disconnected: read thread did not stop` and returns. A clean shutdown, and a missing session, set the status to `Disconnected`.
     fn disconnect(&mut self) {
+        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
+        if self.graph_boot_load.is_some() {
+            // A disconnect during the first load spends the word. The desk stays.
+            // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+            self.graph_boot_load = None;
+            self.graph_boot_spent = true;
+        }
+        self.connect_epoch = self.connect_epoch.saturating_add(1);
+        self.connect_busy = false;
         self.store_vault();
         self.close_vault();
         clear_canvas(&mut self.facts, &mut self.scope_text);
@@ -25394,8 +28447,10 @@ impl App {
         self.dismiss_mood();
         self.focus_prompt = false;
         self.land_newest = false;
+        self.vt_spin = None;
         if let Some(session) = self.session.take() {
             // Disconnect leaves the Roux count.
+            // This pane's thinking spinner stops. Another pane keeps its clock.
             // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
             self.roux_used = None;
             self.roux_chars = 0;
@@ -25758,19 +28813,38 @@ impl App {
         }
     }
 
+    /// The front tab's spinner.
+    /// The SSH tab reads this pane's thinking clock.
+    /// The canvas tab reads this user's running card.
+    /// The graph tab reads this login's walk.
+    /// The first startup load reads the word Loading.
+    /// Another tab, pane, session, or user stays off this seat.
+    fn control_spin(&self, now: Instant) -> Option<(&'static str, u64)> {
+        bar_spin(
+            self.plate,
+            self.vt_spin,
+            footer_clock(&self.cards, now),
+            self.graph_walk,
+            self.graph_boot_load,
+            now,
+        )
+    }
+
     /// The method `ui` paints one client frame and then runs the click that frame recorded. The parameter `ui` is the egui surface for that frame.
     ///
     /// The method copies the context and passes `tooltips_on` to `seat_button_hover`. The visuals are the dark theme. Panel fill, window fill, and the extreme background are [`PLATE`]. The method clones the input events. Shift is true when the shift modifier is down or either Shift key is down. Command is true for the command modifier or either Control key. Alt is true for the alt modifier or either Alt key. `focused` is `grid_focus` from before the paint.
     ///
-    /// Inside the central panel, `take_shell_keys` runs when the grid is focused and the plate is [`Plate::Ssh`]. `note_control_span` stores the content size and may fold the control bar. `footer_clock` is the thinking elapsed time, or absent when the deck is quiet. An open bar paints the menu first. A folded bar paints the menu later, after the product tabs. `mux` is true when the session has answered.
+    /// Inside the central panel, `take_shell_keys` runs when the grid is focused and the plate is [`Plate::Ssh`]. `note_control_span` stores the content size and may fold the control bar. `control_spin` is the spinner for the tab in front. The SSH tab reads this pane's thinking clock. The canvas tab reads this user's running card. The graph tab reads this login's rendering clock. An open bar paints the menu first. A folded bar paints the menu later, after the product tabs. `mux` is true when the session has answered.
     ///
     /// An open bar paints two rows and then the product tabs. The first row shows the fold mark, the label `Ollama`, the host field, the port field, the user field, the account list, the password field, the remember checkbox, and the link status. The host field is 160 points wide. Its hint is `localhost`. Its hover text is `HOST_TIP`. The port field is 64 points wide. Its hint is `2222`. Its hover text is `PORT_TIP`. The user field is 120 points wide and uses `USER_FIELD_TIP`. The password field hides its text. It is 120 points wide and uses `PASSWORD_TIP`.
     ///
     /// The account list comes from [`Door`], which stores saved accounts and window settings. Choosing a name sets `user`. A stored password for that name sets `password`. That choice also sets `remember` and marks a save. Changing the remember checkbox marks a save. Leaving the host field, the port field, the user field, or the password field marks a save. `paint_link_status` shows `status`.
     ///
-    /// The second row shows Connect, Disconnect, Reconnect, Clear Terminal, Load File, New Term, and Close Pane. Connect is enabled by `connect_allowed`. Disconnect is enabled when a session is present. The other buttons follow `shell_enables` for the current link phase and pane count. A click sets the matching flag. New Term sets `new_term_ask` and does not open a pane in this method. The minus and plus buttons step `term_font` by one. A changed size is stored with `store_font`. A present footer clock paints the thinking cluster. A present `door_note` is drawn under the row. A separator sits above the product tabs from `seat_plate_tabs`.
+    /// The second row shows Connect, Disconnect, Reconnect, Clear Terminal, Load File, New Term, and Close Pane. Connect is enabled by `connect_allowed`. Disconnect is enabled when a session is present. The other buttons follow `shell_enables` for the current link phase and pane count. A click sets the matching flag. New Term sets `new_term_ask` and does not open a pane in this method. The minus and plus buttons step `term_font` by one. A changed size is stored with `store_font`. The front tab's spinner paints on this row when that seat has a clock. A present `door_note` is drawn under the row. A separator sits above the product tabs from `seat_plate_tabs`.
     ///
-    /// A folded bar uses one row. That row shows the fold mark, the link status, and the product tabs. A docked menu follows a separator. The thinking cluster is on the right when a clock is present. A present `door_note` is drawn under the row. A clicked fold mark steps `link_up` with [`ControlBeat::Mark`] and then steps `control_open`. `step_product_tab` may arm console focus, replace `plate`, set `restore_aetheris`, set `land_newest`, and store a [`TabWord`].
+    /// A folded bar uses one row. That row shows the fold mark, the link status, and the product tabs. A docked menu follows a separator. The front tab's spinner is on the right when that seat has a clock. A present `door_note` is drawn under the row. A clicked fold mark steps `link_up` with [`ControlBeat::Mark`] and then steps `control_open`. `step_product_tab` may arm console focus, replace `plate`, set `restore_aetheris`, set `land_newest`, and store a [`TabWord`].
+    ///
+    /// SSH, the Aetheris canvas, and the Graph tab each have an event thread. A pass whose drawn open flag differs from the previous pass, or whose mark changes the flag after the bar is drawn, posts the front plate and does not wait. The Graph plate is not painted on that pass, nor on the pass that first draws the new bar. The following pass paints the graph. SSH and the canvas still paint on the pass that draws the new bar. The fold returns before the graph paint.
     ///
     /// On [`Plate::Aetheris`], `paint_empty` paints the canvas, the inspector, and the button bar. The heat strip is the next band. It is 9 points and starts at the bottom of that notebook. The status text is the band under the heat strip. The strip budget is `managed_tokens` when that value is above zero. Otherwise the budget comes from `selected_heat_budget` using the session window, the card targets, the focused target, the completion cap, and the application budgets. The two status texts come from `aetheris_status_face`.
     ///
@@ -25780,10 +28854,14 @@ impl App {
     ///
     /// After the panel, strokes apply when the grid was focused and the plate is [`Plate::Ssh`]. A stored paste opens the paste dialog. A pane-focus request focuses that pane. A console-return id focuses that pane when it is not the current pane, arms console focus, and asks for another paint.
     ///
-    /// The click flags run as one chain, so only the first set flag acts. A model click calls `ring_model`. Connect, disconnect, reconnect, clear terminal, send file, and close pane call the matching methods. Import starts a console import. Stop calls `try_stop`. Delete calls `try_delete`. Clear calls `try_clear`. New appends a card. It copies the previous card's Grok entry when one exists. It keeps the think record and the expanded flag. It focuses the new card and asks the deck to land on it. Pipe calls `try_pipe` and clears the run flag first. Run calls `try_run`. A pending save calls `write_door` only when no earlier flag in the chain was set. The method then paints the shell dialogs and calls `relay_ssh_moods`.
+    /// The click flags run as one chain, so only the first set flag acts. A model click calls `ring_model`. Connect on the paint thread posts the door write and the session start and returns. Off that thread, Connect calls `connect`. Disconnect, reconnect, clear terminal, send file, and close pane call the matching methods. Import starts a console import. Stop calls `try_stop`. Delete calls `try_delete`. Clear calls `try_clear`. New appends a card. It copies the previous card's Grok entry when one exists. It keeps the think record and the expanded flag. It focuses the new card and asks the deck to land on it. Pipe calls `try_pipe` and clears the run flag first. Run calls `try_run`. A pending save calls `write_door` only when no earlier flag in the chain was set. The method then paints the shell dialogs and calls `relay_ssh_moods`.
     fn ui(&mut self, ui: &mut egui::Ui) {
         #[cfg(test)]
         HEAT_STRIP_RECT.with(|slot| slot.set(None));
+        #[cfg(test)]
+        GRAPH_SWITCH_RECT.with(|slot| slot.set(None));
+        #[cfg(test)]
+        PLATE_CONTENT_ORIGIN.with(|slot| slot.set(None));
         let ctx = ui.ctx().clone();
         seat_button_hover(&ctx, self.tooltips_on);
         let mut visuals = egui::Visuals::dark();
@@ -25791,6 +28869,7 @@ impl App {
         visuals.window_fill = PLATE;
         visuals.extreme_bg_color = PLATE;
         ctx.set_visuals(visuals);
+        seat_scroll_width(ui, self.scroll_width);
         let (events, live_shift, live_command, live_alt) = ctx.input(|input| {
             // The Enter event can arrive with shift clear while Shift is still down.
             let shift = input.modifiers.shift
@@ -25806,14 +28885,20 @@ impl App {
         });
         let focused = self.grid_focus;
 
-        egui::CentralPanel::default().show(ui, |ui| {
+        // @aa-sdd L40 aetheris-plan-f-397.001.md FINESSE:f-397
+        let panel = egui::Frame::new()
+            .fill(PLATE)
+            .inner_margin(egui::Margin::same(0));
+        egui::CentralPanel::default().frame(panel).show(ui, |ui| {
+            #[cfg(test)]
+            PLATE_CONTENT_ORIGIN.with(|slot| slot.set(Some(ui.available_rect_before_wrap().min)));
             let console_keys = focused && self.plate == Plate::Ssh;
             self.take_shell_keys(ui, console_keys);
             let span = ui.ctx().content_rect().size();
             let (span, open) = note_control_span(self.control_span, span, self.control_open, self.link_up);
             self.control_span = span;
             self.control_open = open;
-            let spin_ms = footer_clock(&self.cards, Instant::now());
+            let spin = self.control_spin(Instant::now());
             // A folded control bar keeps File, Tools, Token Calc, and Help on the tab row,
             // after a divider on the far side of the Aetheris tab.
             // An open bar keeps the menu at the top.
@@ -25892,6 +28977,35 @@ impl App {
                 if remember.changed() {
                     self.save_pending = true;
                 }
+                let graph_switch = paint_graph_switch(ui, self.graph_on);
+                #[cfg(test)]
+                GRAPH_SWITCH_RECT.with(|slot| slot.set(Some(graph_switch.rect)));
+                ui.label("Enable Graph").on_hover_text(GRAPH_SWITCH_TIP);
+                if graph_switch.clicked() {
+                    self.graph_on = !self.graph_on;
+                    self.door.set_graph_enabled(self.graph_on);
+                    self.save_pending = true;
+                    if self.graph_on {
+                        let mux_up = self
+                            .session
+                            .as_ref()
+                            .is_some_and(|session| session.mux_answered());
+                        if !mux_up
+                            && self.plate == Plate::Ssh
+                            && self.door.product_tab() == "graph"
+                        {
+                            self.restore_graph = true;
+                        } else if !self.restore_graph {
+                            self.plate = Plate::Graph;
+                        }
+                    } else if self.plate == Plate::Graph {
+                        self.plate = Plate::Ssh;
+                        self.store_product_tab(TabWord::Ssh);
+                        self.restore_graph = false;
+                    } else {
+                        self.restore_graph = false;
+                    }
+                }
                 paint_link_status(ui, &self.status);
                 if host.lost_focus() || port.lost_focus() || user.lost_focus() || password.lost_focus()
                 {
@@ -25906,7 +29020,7 @@ impl App {
                     &self.user,
                     &self.password,
                     self.session.is_some(),
-                );
+                ) && !self.connect_busy;
                 let connect = ui.add_enabled(allow, egui::Button::new("Connect")).on_hover_text(CONNECT_TIP);
                 if connect.clicked() {
                     self.connect_clicked = true;
@@ -25966,11 +29080,13 @@ impl App {
                         self.store_font();
                     }
                 }
-                // The thinking cluster sits to the right of the font control.
-                // A quiet deck paints nothing.
+                // The front tab's spinner sits to the right of the font control.
+                // SSH is this pane. The canvas tab is this user's card. Graph is this login's walk.
+                // The first startup load on the graph tab uses the word Loading.
+                // A quiet seat paints nothing.
                 // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md FINESSE:f-180
-                if let Some(elapsed_ms) = spin_ms {
-                    paint_footer_spin(ui, elapsed_ms);
+                if let Some((word, elapsed_ms)) = spin {
+                    paint_bar_spin(ui, word, elapsed_ms);
                 }
             });
             if let Some(note) = self.door_note {
@@ -25982,11 +29098,11 @@ impl App {
             }
             // The line between Connect and the SSH tab. The folded rule stays on the menu.
             ui.separator();
-            ui.horizontal(|ui| {
-                pick = seat_plate_tabs(ui, self.plate, mux);
+            ui.horizontal_wrapped(|ui| {
+                pick = seat_plate_tabs(ui, self.plate, mux, self.graph_on);
             });
             } else {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     seat_bar_font(ui, self.term_font);
                     let mark = ui
                         .button(control_mark(false))
@@ -25998,16 +29114,18 @@ impl App {
                     }
                     paint_link_status(ui, &self.status);
                     ui.style_mut().override_font_id = None;
-                    pick = seat_plate_tabs(ui, self.plate, mux);
+                    pick = seat_plate_tabs(ui, self.plate, mux, self.graph_on);
                     if dock_menu {
                         ui.separator();
                         self.paint_menu(ui);
                     }
-                    // Far east of the menu row. The same cluster. A quiet deck paints nothing.
+                    // Far east of the menu row. The same seat. A quiet seat paints nothing.
                     // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md FINESSE:f-180
-                    if let Some(elapsed_ms) = spin_ms {
+                    if let Some((word, elapsed_ms)) = spin {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.horizontal(|ui| paint_footer_spin(ui, elapsed_ms));
+                            ui.horizontal(|ui| {
+                                paint_bar_spin(ui, word, elapsed_ms);
+                            });
                         });
                     }
                 });
@@ -26023,19 +29141,239 @@ impl App {
                 self.link_up = step_control_link(self.link_up, ControlBeat::Mark);
                 self.control_open = step_control_bar(self.control_open, self.link_up, ControlBeat::Mark);
             }
-            let step = step_product_tab(self.plate, mux, self.restore_aetheris, pick);
+            let step = step_product_tab_with(
+                self.plate,
+                mux,
+                self.restore_aetheris,
+                pick,
+                self.restore_graph,
+            );
             if step.arm_console {
                 self.console_focus.session_opened();
             }
             self.plate = step.plate;
             self.restore_aetheris = step.restore;
+            self.restore_graph = step.restore_graph;
             if step.land {
                 self.land_newest = true;
             }
             if let Some(word) = step.store {
                 self.store_product_tab(word);
             }
-            if self.plate == Plate::Aetheris {
+            // The bar pixels are `open`. The mark may already have flipped `control_open`.
+            // A move posts the front plate. The Graph plate waits out that pass and the pass
+            // that first draws the new bar. SSH and the canvas still paint. Their threads
+            // accept the post and do not hold the fold.
+            let bar_moved = self.control_drawn.is_some_and(|drawn| drawn != open)
+                || open != self.control_open;
+            self.control_drawn = Some(open);
+            if bar_moved {
+                match self.plate {
+                    Plate::Graph => self.graph_events.post(),
+                    Plate::Aetheris => self.canvas_events.post(),
+                    Plate::Ssh => self.ssh_events.post(),
+                }
+            } else {
+                match self.plate {
+                    Plate::Graph => {
+                        self.graph_events.take();
+                    }
+                    Plate::Aetheris => {
+                        self.canvas_events.take();
+                    }
+                    Plate::Ssh => {
+                        self.ssh_events.take();
+                    }
+                }
+            }
+            let defer_plate = bar_moved && self.plate == Plate::Graph;
+            #[cfg(test)]
+            if !defer_plate {
+                PLATE_PASSES.with(|slot| slot.set(slot.get() + 1));
+            }
+            if !defer_plate && self.plate == Plate::Graph {
+                self.pour_graph();
+                let mood_on = self.mood.on;
+                let mood_line = self.mood.line.clone();
+                self.bind_graph_think();
+                let thinks = self.graph_thinks();
+                // An empty log stays hidden. A stored log opens when this user left it open.
+                // A close stays closed until a chunk arrives. The grip sits on the north and the band grows up.
+                let (open, folded, slide, seen) = seat_graph_think(
+                    thinks,
+                    self.graph_think_seen,
+                    !self.graph_log.blocks.is_empty(),
+                    self.graph_chrome.shut,
+                    self.graph_chrome.open,
+                    self.graph_chrome.folded,
+                    self.graph_chrome.slide,
+                );
+                self.graph_chrome.open = open;
+                self.graph_chrome.folded = folded;
+                self.graph_chrome.slide = slide;
+                self.graph_think_seen = seen;
+                let host = ui.available_rect_before_wrap();
+                let status_h = status_bar_height(ui);
+                let (notebook, heat, status) = frame_bands(host, status_h);
+                let panel_h = notebook.height();
+                let think_h = if self.graph_chrome.open {
+                    if self.graph_chrome.folded {
+                        folded_control_height(ui)
+                    } else {
+                        notebook_strip_shown(ui, &self.graph_chrome, panel_h).0
+                    }
+                } else {
+                    0.0
+                };
+                let column = column_bands(
+                    notebook,
+                    ColumnNotice {
+                        north: notebook.top(),
+                        buttons: notebook.bottom(),
+                        think: think_h,
+                    },
+                );
+                if column.deck.height() >= 1.0 {
+                    let mut desk = ui.new_child(
+                        egui::UiBuilder::new()
+                            .id_salt("graph-desk")
+                            .max_rect(column.deck)
+                            .layout(egui::Layout::top_down(egui::Align::Min)),
+                    );
+                    desk.set_clip_rect(column.deck.intersect(desk.clip_rect()));
+                    if self.graph.scroll_pending() {
+                        self.graph_view_hold = None;
+                    } else if let Some(pos) = self.graph_view_hold {
+                        self.graph.place_view(pos);
+                    }
+                    self.graph.seat_type(self.term_font);
+                    let fast_before = self.graph.strip.fast;
+                    let palette_before = self.graph.palette_at();
+                    let turn_rows = self.canvas_turn_rows();
+                    self.graph.picture.seat_turns(&turn_rows);
+                    self.ask_picture();
+                    self.graph.ui(&mut desk, mood_on, &mood_line);
+                    self.note_fast_flip(fast_before);
+                    self.note_palette_move(palette_before);
+                    self.graph_view_seen = true;
+                    if let Some(pos) = self.graph_view_hold {
+                        self.graph_view_hold = graph_view_hold_after(
+                            pos,
+                            self.graph.view_offset(),
+                            self.graph.view_room(),
+                        );
+                    }
+                }
+                let mut clear = false;
+                let mut closed = false;
+                let mut kept_height = None;
+                if self.graph_chrome.open {
+                    let think_rect = column.think.unwrap_or_else(|| {
+                        egui::Rect::from_min_max(
+                            egui::pos2(notebook.left(), notebook.bottom()),
+                            egui::pos2(notebook.right(), notebook.bottom()),
+                        )
+                    });
+                    let blocks = self.graph_log.blocks.clone();
+                    let mut strip_ui = ui.new_child(
+                        egui::UiBuilder::new()
+                            .id_salt("graph-think")
+                            .max_rect(think_rect)
+                            .layout(egui::Layout::top_down(egui::Align::Min)),
+                    );
+                    strip_ui.set_clip_rect(think_rect.intersect(strip_ui.clip_rect()));
+                    if let Some(strip) = paint_think_strip(
+                        &mut strip_ui,
+                        &blocks,
+                        &mut self.graph_chrome,
+                        panel_h,
+                        false,
+                        7,
+                    ) {
+                        clear = strip.clear;
+                        closed = strip.closed;
+                        kept_height = strip.kept_height;
+                    }
+                }
+                if clear {
+                    self.graph_log = ThinkLog::new();
+                    self.persist_graph_think();
+                }
+                if closed {
+                    close_graph_think(&mut self.graph_chrome);
+                    self.persist_graph_think();
+                }
+                if let Some(px) = kept_height {
+                    if note_think_height(&mut self.think_yaml, px) {
+                        self.store_think_yaml();
+                    }
+                }
+                if self.graph.take_model_ask() {
+                    self.open_graph_model();
+                }
+                let started = self.graph.take_load_ask();
+                if started {
+                    self.start_graph_load();
+                    if self.graph_walk.is_some() {
+                        ui.ctx().request_repaint();
+                    }
+                }
+                if self.graph.take_stop_ask() {
+                    self.stop_graph_load();
+                }
+                if self.graph.take_save_ask() {
+                    self.store_graph();
+                }
+                let layout_word = self.graph.layout_word();
+                if layout_word != self.graph_layout_word {
+                    self.graph_layout_word = layout_word.to_string();
+                    if self.door.save_graph_layout(layout_word).is_err() && self.door_note.is_none() {
+                        self.door_note = Some("door file could not be written");
+                    }
+                }
+                if let Some(per_mille) = self.graph.take_divider_save() {
+                    if self.door.save_graph_divider(per_mille).is_err() && self.door_note.is_none() {
+                        self.door_note = Some("door file could not be written");
+                    }
+                }
+                if let Some(name) = self.graph.take_user_pick() {
+                    self.focus_connected_user(&name);
+                }
+                let (used, _, _) = self.graph_dsl_counts();
+                let managed = self
+                    .facts
+                    .as_ref()
+                    .map(|facts| facts.managed_tokens)
+                    .unwrap_or(0);
+                let engine = self.model.graph_seat().engine_word();
+                let budget = graph_heat_budget(managed, &engine);
+                #[cfg(test)]
+                HEAT_STRIP_RECT.with(|slot| slot.set(Some(heat)));
+                crate::heatbar::paint(ui, heat, used, budget);
+                let air = self
+                    .facts
+                    .as_ref()
+                    .map(|facts| facts.air_gap.as_str())
+                    .unwrap_or("");
+                let facts = shell_status_line(self.door.connection_mode(), air, false, &engine, "");
+                let mood = ssh_mood_seat(
+                    ssh_user_on(&self.ssh_users, &self.focused_pane_user()),
+                    &self.mood,
+                )
+                .is_some();
+                let west = graph_status_west(
+                    &shell_status_west(&self.status, &self.host, &self.port),
+                    mood,
+                    &facts,
+                );
+                let amwp = self
+                    .session
+                    .as_ref()
+                    .is_some_and(|session| session.mux_answered());
+                let east = status_user_name(amwp, &self.user);
+                paint_status_bar(ui, status, &west, &east);
+                let _ = ui.allocate_rect(heat.union(status), egui::Sense::hover());
+            } else if !defer_plate && self.plate == Plate::Aetheris {
                 // The notebook owns the canvas, the inspector, and the button bar.
                 // The heat strip starts where that notebook ends. The status text starts under the strip.
                 let host = ui.available_rect_before_wrap();
@@ -26105,7 +29443,7 @@ impl App {
                 let (west, east) = self.aetheris_status_face();
                 paint_status_bar(ui, status, &west, &east);
                 let _ = ui.allocate_rect(heat.union(status), egui::Sense::hover());
-            } else {
+            } else if !defer_plate {
                 let full = ui.available_size();
                 let bar_h = status_bar_height(ui) + 9.0;
                 let body_h = (full.y - bar_h).max(0.0);
@@ -26132,10 +29470,8 @@ impl App {
                     .as_ref()
                     .map(|facts| facts.managed_tokens)
                     .unwrap_or(0);
-                // A blank pane word counts as ollama. Pool uses the yaml pool window.
-                // A grok/ id uses that id's yaml window. Any other engine uses zero when managed is zero.
+                // A blank pane word counts as ollama. Another engine uses zero when managed is zero.
                 // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
-                // @aa-sdd aetheris-plan-f-286.001.md FINESSE:f-286
                 let (known, window) = session_window(self.facts.as_ref());
                 let budgets = application_yaml_budgets();
                 let targets = canvas_token_targets(&self.cards);
@@ -26161,13 +29497,7 @@ impl App {
                         )
                     }
                 } else {
-                    ssh_heat_budget(
-                        managed,
-                        &self.engine_label,
-                        budgets.pool,
-                        &budgets.grok,
-                        budgets.llama,
-                    )
+                    ssh_heat_budget(managed, &self.engine_label)
                 };
                 let strip = egui::Rect::from_min_size(bar.min, egui::vec2(bar.width(), 9.0));
                 let text_bar = egui::Rect::from_min_max(bar.min + egui::vec2(0.0, 9.0), bar.max);
@@ -26192,10 +29522,21 @@ impl App {
                 let east = status_user_name(amwp, &self.user);
                 paint_status_bar(ui, text_bar, &west, &east);
                 let _ = ui.allocate_rect(bar, egui::Sense::hover());
+            } else {
+                // The fold is on the window thread. The plate was posted. This pass fills and returns.
+                let host = ui.available_rect_before_wrap();
+                if host.width() >= 1.0 && host.height() >= 1.0 {
+                    ui.painter().rect_filled(host, 0.0, PLATE);
+                }
+                ui.ctx().request_repaint();
             }
             // One Model Config window. The notebook and the VT100 both draw it.
             self.paint_model(ui.ctx());
-            if self.plate != Plate::Aetheris {
+            if self.plate == Plate::Graph {
+                // Token Calc opens on the same DSL window the graph heatbar wears.
+                let (used, chars, blocks) = self.graph_dsl_counts();
+                self.paint_token(ui.ctx(), used, chars, blocks);
+            } else if self.plate != Plate::Aetheris {
                 // Token Calc opens on the same integer the heatbar wears.
                 // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                 // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
@@ -26240,7 +29581,12 @@ impl App {
         if self.connect_clicked {
             self.connect_clicked = false;
             self.save_pending = false;
-            self.connect();
+            // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
+            if crate::connect_lane::connect_leaves_the_ui(crate::lane::on_ui()) {
+                self.post_connect();
+            } else {
+                self.connect();
+            }
         } else if self.disconnect_clicked {
             self.disconnect_clicked = false;
             self.disconnect();
@@ -26297,6 +29643,7 @@ impl App {
         }
         self.paint_shell_dialogs(ui.ctx());
         self.relay_ssh_moods();
+        self.seat_graph_notices();
     }
 
     /// Hand the mood to every muxed pane of an armed user. A raw session is left alone.
@@ -26543,6 +29890,8 @@ impl App {
     ///
     /// The focused card's target and Ollama id are kept before the wipe. `drop_plate_docs` forgets the model records. The edit history is cleared. Prompt focus is cleared. Every running cell is collected. `clear_plate` replaces the deck. The kept target and Ollama id are written onto the focused card. The think record for that new cell is kept. The thinking strip is closed. The next paint focuses the prompt. `land_newest` becomes false. The group remainder, the pipe remainder, and `join_from` are cleared. `group_live` becomes 0. `pipe_live` becomes false.
     ///
+    /// Clear Turns zeros the showing login's graph for this canvas before either return. The model is vacated. The vault rows for that canvas go. A walk already in flight does not paint. The next sealed turn opens fresh.
+    ///
     /// When no card was running, `run_pane` becomes absent and the method returns. Otherwise each running cell gets a cancel frame through `wire_owned`. `run_pane` becomes absent. The status becomes `Stopped.`.
     fn try_clear(&mut self) {
         // This canvas pin returns to the head. The mood line stays.
@@ -26594,6 +29943,7 @@ impl App {
         self.pipe_rest.clear();
         self.pipe_live = false;
         self.join_from = None;
+        self.zero_graph();
         if running.is_empty() {
             self.run_pane = None;
             return;
@@ -26762,10 +30112,112 @@ impl App {
         }
     }
 
-    /// The method `store_product_tab` saves which product tab is showing. The parameter `word` is a [`TabWord`]. [`TabWord::Aetheris`] is stored as true. Any other word is stored as false. [`Door`] stores the window settings. A failed save, when `door_note` is empty, stores the text `door file could not be written`.
+    /// The method `store_product_tab` saves which product tab is showing. The parameter `word` is a [`TabWord`]. [`TabWord::Aetheris`] is stored as `aetheris`. [`TabWord::Graph`] is stored as `graph`. Any other word is stored as `ssh`. [`Door`] stores the window settings. A failed save, when `door_note` is empty, stores the text `door file could not be written`.
     fn store_product_tab(&mut self, word: TabWord) {
-        let aetheris = word == TabWord::Aetheris;
-        if self.door.save_product_tab(aetheris).is_err() && self.door_note.is_none() {
+        let text = match word {
+            TabWord::Aetheris => "aetheris",
+            TabWord::Graph => "graph",
+            TabWord::Ssh => "ssh",
+        };
+        if self.door.save_product_tab(text).is_err() && self.door_note.is_none() {
+            self.door_note = Some("door file could not be written");
+        }
+    }
+
+    /// The method `bind_graph_think` seats the showing user's graph log.
+    /// An empty owner leaves the log where it is.
+    /// The same user and the same engine return without a write.
+    /// A different user parks the log that was showing and lifts the next one.
+    /// The first seat with an empty log reads that user's file.
+    fn bind_graph_think(&mut self) {
+        let user = self.graph_owner.clone();
+        if user.is_empty() {
+            return;
+        }
+        let engine = self.model.graph_seat().engine_word();
+        if user == self.graph_think_user && engine == self.graph_think_engine {
+            return;
+        }
+        if !self.graph_think_user.is_empty() {
+            self.persist_graph_think_user();
+            self.lift_graph_think(&user, &engine);
+        } else if self.graph_log.blocks.is_empty() && !self.graph_chrome.shut {
+            self.lift_graph_think(&user, &engine);
+        }
+        self.graph_think_user = user;
+        self.graph_think_engine = engine;
+    }
+
+    /// The method `lift_graph_think` copies one user's stored graph pane into the showing log.
+    /// `user` is that user. `engine` is the DSL engine word.
+    /// A missing row starts empty. A shut row stays shut. Seen is cleared so the next paint seats it once.
+    fn lift_graph_think(&mut self, user: &str, engine: &str) {
+        if let Some(home) = think_home() {
+            let App {
+                think_panes,
+                think_yaml,
+                ..
+            } = self;
+            think_panes.load_user(user, &home, think_yaml);
+        }
+        let key = ThinkPaneManager::graph_key(user, engine);
+        if let Some(seat) = self.think_panes.seats.get(&key) {
+            self.graph_log = seat.log.clone();
+            self.graph_chrome = seat.chrome;
+        } else {
+            self.graph_log = ThinkLog::new();
+            let mut chrome = ThinkChrome::new();
+            if let Some(height) = self.think_yaml.height {
+                chrome.height = height as f32;
+            }
+            self.graph_chrome = chrome;
+        }
+        self.graph_think_seen = false;
+    }
+
+    /// The method `persist_graph_think` writes the showing graph pane for the user it belongs to.
+    /// An empty user writes nothing.
+    fn persist_graph_think(&mut self) {
+        if self.graph_think_user.is_empty() {
+            self.bind_graph_think();
+        }
+        self.persist_graph_think_user();
+    }
+
+    /// The method `persist_graph_think_user` writes the graph pane already bound.
+    /// The showing log is planted on that user's seat and the user's file is written.
+    fn persist_graph_think_user(&mut self) {
+        let user = self.graph_think_user.clone();
+        let engine = self.graph_think_engine.clone();
+        if user.is_empty() {
+            return;
+        }
+        let key = ThinkPaneManager::graph_key(&user, &engine);
+        let log = self.graph_log.clone();
+        let chrome = self.graph_chrome;
+        if let Some(home) = think_home() {
+            let App {
+                think_panes,
+                think_yaml,
+                ..
+            } = self;
+            think_panes.load_user(&user, &home, think_yaml);
+            think_panes.plant(&key, log, chrome);
+            think_panes.store_user(&user, &home);
+        } else {
+            self.think_panes.plant(&key, log, chrome);
+        }
+    }
+
+    /// The method `store_graph_view` saves the picture viewport. A graph that was never painted writes nothing. Zoom is not written. [`Door`] stores the window settings. A failed save, when `door_note` is empty, stores the text `door file could not be written`.
+    fn store_graph_view(&mut self) {
+        if !self.graph_view_seen {
+            return;
+        }
+        let at = self.graph.view_offset();
+        let x = graph_view_px(at.x);
+        let y = graph_view_px(at.y);
+        if self.door.save_graph_view(x, y).is_err() && self.door_note.is_none() {
             self.door_note = Some("door file could not be written");
         }
     }
@@ -28251,6 +31703,7 @@ impl App {
         self.think_panes.write_chrome(&think_key, think_chrome);
         if mood_flip && note_mood_flip(&mut self.mood) {
             self.store_mood_yaml();
+            self.note_graph_mood();
         }
         let mut yaml_dirty = false;
         if think_closed_now {
@@ -28548,7 +32001,11 @@ impl App {
             }
         }
         if search_now {
-            if self.vault.is_some() {
+            if self.vault.is_some() || self.vault_lane_open {
+                if crate::lane::on_ui() && self.vault.is_none() {
+                    let _ = self.search_vault();
+                    self.status = "searching".to_string();
+                } else {
                 match self.search_vault() {
                     Ok(seat) => {
                         self.status = search_word(seat.as_ref());
@@ -28559,6 +32016,7 @@ impl App {
                         }
                     }
                     Err(()) => self.status = "search failed".to_string(),
+                }
                 }
             } else {
                 let seat = search_turn(&self.cards, &self.tool_needle);
@@ -28673,36 +32131,9 @@ impl App {
         if open_token {
             self.token_open = true;
             self.token_pick.clear();
-            self.token_bound.clear();
         }
-        let (dialog_used, dialog_chars, dialog_blocks) = if self.token_open {
-            let prompts: Vec<String> = self.cards.iter().map(|card| card.prompt.clone()).collect();
-            let replies: Vec<String> = self.cards.iter().map(|card| card.reply.clone()).collect();
-            let marks: Vec<Mark> = self.cards.iter().map(|card| card.mark).collect();
-            let groups: Vec<u64> = self.cards.iter().map(|card| card.group).collect();
-            let columns: Vec<u32> = self.cards.iter().map(|card| card.column).collect();
-            let locks: Vec<bool> = self.cards.iter().map(|card| card.locked).collect();
-            let managed = self
-                .facts
-                .as_ref()
-                .map(|facts| facts.managed_tokens)
-                .unwrap_or(0);
-            canvas_cell_tokens(
-                &prompts,
-                &replies,
-                &marks,
-                &groups,
-                &columns,
-                self.focus,
-                &self.mood,
-                &locks,
-                managed,
-            )
-        } else {
-            (token_used, token_chars, token_blocks)
-        };
         self.ring_used = token_used;
-        self.paint_token(ui.ctx(), dialog_used, dialog_chars, dialog_blocks);
+        self.paint_token(ui.ctx(), token_used, token_chars, token_blocks);
         if ui.input(|input| input.pointer.primary_pressed()) {
             let bar = ui.style().spacing.scroll.bar_width;
             let pos = ui.input(|input| input.pointer.latest_pos());
@@ -29577,6 +33008,10 @@ impl App {
     ///
     /// A present painter calls `paint_and_update_textures` on the root viewport. The vertical-sync result is ignored. A requested repaint calls `request_redraw`. `store_vault` runs at the end of every painted frame.
     fn paint_frame(&mut self) {
+        let _ui = crate::lane::enter_ui();
+        self.drain_vault_notes();
+        self.drain_connect();
+        self.drain_picture();
         let Some(window) = self.window.clone() else {
             return;
         };
@@ -29618,7 +33053,7 @@ impl App {
         if self.ctx.has_requested_repaint() {
             window.request_redraw();
         }
-        self.store_vault();
+        self.post_deck_if_dirty();
     }
 
     /// The method `close` stores the window and shuts the sessions down. The parameter `event_loop` is the loop that can exit. A present window is measured with `note_frame`. `store_frame` and `store_vault` run. `close_vault` runs. `close_product_tab` may store a [`TabWord`]. `restore_aetheris` becomes false. `write_door` runs.
@@ -29629,13 +33064,24 @@ impl App {
             self.note_frame(&window);
         }
         self.store_frame();
-        self.store_vault();
+        if self.vault_lane.is_some() {
+            self.flush_vault_lane();
+        } else {
+            self.store_vault();
+        }
         self.close_vault();
-        if let Some(word) = close_product_tab(self.plate, self.restore_aetheris) {
+        if let Some(word) = close_product_tab(self.plate, self.restore_aetheris, self.restore_graph)
+        {
             self.store_product_tab(word);
         }
+        self.store_graph_view();
+        self.store_showing_graph();
+        self.bind_graph_think();
+        self.persist_graph_think();
         self.restore_aetheris = false;
+        self.restore_graph = false;
         self.write_door();
+        self.stop_connect_lane();
         let mut join_failed = false;
         for pane in &mut self.panes {
             if let Some(session) = pane.session.take() {
@@ -29673,6 +33119,7 @@ impl ApplicationHandler for App {
     ///
     /// [`WindowEvent::CloseRequested`] sets `exit_ask` and asks for a redraw. [`WindowEvent::RedrawRequested`] calls `paint_frame`. A set `exit_confirmed` is cleared and `close` runs, and the method returns. A set `exit_after_paint` exits the loop and returns. `drain_link` then runs. A second `exit_after_paint` exits the loop. `wake.show` or `wake.more` asks for another redraw. Every other event is ignored.
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let _ui = crate::lane::enter_ui();
         let Some(window) = self.window.clone() else {
             return;
         };
@@ -29727,6 +33174,7 @@ impl ApplicationHandler for App {
     ///
     /// `commit_wait` uses `any_session` and `wake.more`. A returned millisecond count sets `ControlFlow::wait_duration`. `None` sets `ControlFlow::Wait`. `wake.show` or `wake.more` calls `request_redraw` when a window is present.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let _ui = crate::lane::enter_ui();
         let wake = self.drain_link();
         match commit_wait(self.any_session(), wake.more) {
             Some(ms) => {
@@ -29777,7 +33225,36 @@ fn send_file_button(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
 }
 
 /// SSH stays on. Aetheris waits for the mux.
-fn seat_plate_tabs(ui: &mut egui::Ui, plate: Plate, mux: bool) -> Option<Plate> {
+const GRAPH_SWITCH_TIP: &str = "Enable Graph on opens the graph tab. Off keeps the tab grey.";
+
+/// The knob is 36 by 22. On is the green knob on the right. Off is the red knob on the left.
+fn paint_graph_switch(ui: &mut egui::Ui, on: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(36.0, 22.0), egui::Sense::click());
+    response.clone().on_hover_text(GRAPH_SWITCH_TIP);
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let track = egui::Rect::from_min_max(
+            rect.min + egui::vec2(0.0, 2.0),
+            rect.max - egui::vec2(1.0, 2.0),
+        );
+        painter.rect_filled(track, rect.height(), egui::Color32::from_white_alpha(70));
+        let d = rect.height() - 6.0;
+        let x = if on {
+            rect.right() - d - 2.0
+        } else {
+            rect.left() + 2.0
+        };
+        let knob = if on {
+            egui::Color32::from_rgb(0x00, 0xFF, 0x66)
+        } else {
+            egui::Color32::from_rgb(0xE5, 0x39, 0x35)
+        };
+        painter.circle_filled(egui::pos2(x + d * 0.5, rect.top() + 3.0 + d * 0.5), d * 0.5, knob);
+    }
+    response
+}
+
+fn seat_plate_tabs(ui: &mut egui::Ui, plate: Plate, mux: bool, graph_on: bool) -> Option<Plate> {
     let mut pick = None;
     let ssh = ui.selectable_label(plate == Plate::Ssh, "SSH").on_hover_text(SSH_TAB_TIP);
     if ssh.clicked() {
@@ -29790,6 +33267,15 @@ fn seat_plate_tabs(ui: &mut egui::Ui, plate: Plate, mux: bool) -> Option<Plate> 
     let aetheris = aetheris.on_hover_text(AETHERIS_TAB_TIP);
     if aetheris.clicked() {
         pick = Some(Plate::Aetheris);
+    }
+    let graph_ink = if graph_on {
+        egui::RichText::new("Graph")
+    } else {
+        egui::RichText::new("Graph").color(egui::Color32::from_rgb(0x8A, 0x8A, 0x8A))
+    };
+    let graph = ui.selectable_label(plate == Plate::Graph && graph_on, graph_ink);
+    if graph.clicked() && graph_on {
+        pick = Some(Plate::Graph);
     }
     pick
 }
@@ -30723,8 +34209,9 @@ mod tests {
         SLIDE_YELLOW_FILL, SLIDE_YELLOW_INK,
         COLLAPSE_ALL, EXPAND_ALL, HIDE_COLLAPSED, SHOW_COLLAPSED,
         HIDE_COLLAPSED_TIP, SHOW_COLLAPSED_TIP, FOLD_OPEN, FOLD_SHUT, BRIEF_MIN,
-        settle_plate, step_product_tab, open_product_tab,
-        close_product_tab, note_frame_seat, open_frame_seat, FrameSeat,
+        settle_plate, step_product_tab, step_product_tab_with, open_product_tab,
+        close_product_tab, graph_view_px, graph_view_hold_after,
+        note_frame_seat, open_frame_seat, FrameSeat,
         DEFAULT_WIDTH, DEFAULT_HEIGHT, strip_join, turn_label,
         ungroup_card, view_on_tail, mint_cell, CANVAS_TAB, CLEAR_LABEL, DELETE_LABEL,
         DELETED_TURN, DELETED_GROUP, EXCLUDED_RUN, ADD_CELL_LABEL, ADD_CELL_TIP, GROUP_LABEL,
@@ -31222,6 +34709,26 @@ mod tests {
         assert_eq!(super::console_menu_lines("Copy", 24), 0);
         assert_eq!(super::console_scroll_target(100.0, -1, 16.0), 84.0);
         assert_eq!(super::console_scroll_target(10.0, -24, 16.0), 0.0);
+    }
+
+    #[test]
+    /// The test `the_plate_meets_the_window_edge` paints the live window on a screen whose origin is zero.
+    ///
+    /// The content origin is the minimum of the central panel before the first widget. That origin is the screen origin.
+    fn the_plate_meets_the_window_edge() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        let ctx = app.ctx.clone();
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(900.0, 700.0),
+            )),
+            ..Default::default()
+        };
+        ctx.run_ui(raw, |ui| app.ui(ui))
+            .drop_without_applying_deltas();
+        let origin = super::PLATE_CONTENT_ORIGIN.with(|slot| slot.get());
+        assert_eq!(origin, Some(egui::Pos2::ZERO));
     }
 
     #[test]
@@ -35019,6 +38526,11 @@ mod tests {
         assert!(word_in(&shapes, "Connect"));
         assert!(word_in(&shapes, "Disconnected"));
         assert!(word_in(&shapes, "SSH"));
+        assert!(word_in(&shapes, "Graph"), "graph tab missing");
+        assert!(word_in(&shapes, "Enable Graph"), "enable graph missing");
+        let knob = super::GRAPH_SWITCH_RECT.with(|slot| slot.get()).expect("graph switch");
+        assert!((knob.width() - 36.0).abs() < 0.5);
+        assert!((knob.height() - 22.0).abs() < 0.5);
         let pos = mark.center();
         let _ = paint(&mut app, home, vec![egui::Event::PointerMoved(pos)]);
         let _ = paint(&mut app, home, vec![click_at(pos, true)]);
@@ -35030,6 +38542,8 @@ mod tests {
         assert!(!word_in(&shapes, "Connect"));
         assert!(word_in(&shapes, "Disconnected"));
         assert!(word_in(&shapes, "SSH"));
+        assert!(word_in(&shapes, "Graph"), "folded graph tab missing");
+        assert!(super::GRAPH_SWITCH_RECT.with(|slot| slot.get()).is_none());
         let pos = mark.center();
         let _ = paint(&mut app, home, vec![egui::Event::PointerMoved(pos)]);
         let _ = paint(&mut app, home, vec![click_at(pos, true)]);
@@ -35069,6 +38583,105 @@ mod tests {
         assert!(!app.control_open, "a quiet resize opened the bar");
         assert!(!app.link_up);
         assert!(!word_in(&shapes, "host"));
+    }
+
+    #[test]
+    /// The `the_plate_thread_publishes_the_posted_beat` test posts one beat and waits for the plate thread.
+    /// The caller does not run a plate paint. `take` becomes true once the thread has accepted the beat.
+    fn the_plate_thread_publishes_the_posted_beat() {
+        let events = super::PlateEvents::idle("aetheris-graph-test");
+        events.post();
+        let start = std::time::Instant::now();
+        let mut seen = false;
+        while start.elapsed() < std::time::Duration::from_secs(2) {
+            if events.take() {
+                seen = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(seen, "plate thread did not publish");
+        assert!(!events.take(), "one post publishes one beat");
+    }
+
+    #[test]
+    /// The `the_control_fold_leaves_the_plate` test folds and unfolds the connection bar on the Graph plate.
+    /// Two settled paints run the plate. The release that folds does not run the plate. The next paint draws the folded bar and still does not run the plate.
+    /// The paint after that runs the plate. The same three steps unfold the bar. The folded paint has no `host` word. The unfolded paint has `host`.
+    fn the_control_fold_leaves_the_plate() {
+        /// The `walk` function reports whether a painted shape contains one exact word.
+        fn walk(shape: &egui::Shape, word: &str) -> bool {
+            match shape {
+                egui::Shape::Text(text) => text.galley.text() == word,
+                egui::Shape::Vec(list) => list.iter().any(|child| walk(child, word)),
+                _ => false,
+            }
+        }
+        let word_in = |shapes: &[egui::epaint::ClippedShape], word: &str| {
+            shapes.iter().any(|clipped| walk(&clipped.shape, word))
+        };
+        super::PLATE_PASSES.with(|slot| slot.set(0));
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.plate = super::Plate::Graph;
+        app.canvas_chrome().open = false;
+        app.vt_chrome.open = false;
+        let ctx = app.ctx.clone();
+        let mut clock = 1.0_f64;
+        let mut paint = |app: &mut super::App, events: Vec<egui::Event>| {
+            clock += 0.05;
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1000.0, 700.0),
+                    )),
+                    events,
+                    time: Some(clock),
+                    ..Default::default()
+                },
+                |ui| app.ui(ui),
+            );
+            let shapes = std::mem::take(&mut output.shapes);
+            output.textures_delta.clear();
+            let mark = super::CONTROL_MARK_RECT.with(|slot| slot.get());
+            (shapes, mark)
+        };
+        let click_at = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let passes = || super::PLATE_PASSES.with(|slot| slot.get());
+        let _ = paint(&mut app, Vec::new());
+        let (shapes, mark) = paint(&mut app, Vec::new());
+        assert_eq!(passes(), 2, "settled paints run the plate");
+        assert!(word_in(&shapes, "host"));
+        let pos = mark.expect("open mark").center();
+        let _ = paint(&mut app, vec![egui::Event::PointerMoved(pos)]);
+        let _ = paint(&mut app, vec![click_at(pos, true)]);
+        let held = passes();
+        let _ = paint(&mut app, vec![click_at(pos, false)]);
+        assert!(!app.control_open, "fold click");
+        assert_eq!(passes(), held, "the fold click does not run the plate");
+        let (shapes, mark) = paint(&mut app, Vec::new());
+        assert_eq!(passes(), held, "the new bar does not run the plate");
+        assert!(!word_in(&shapes, "host"), "folded fields stayed");
+        assert!(word_in(&shapes, "Graph"), "folded graph tab missing");
+        let _ = paint(&mut app, Vec::new());
+        assert_eq!(passes(), held + 1, "the settled pass runs the plate");
+        let pos = mark.expect("folded mark").center();
+        let _ = paint(&mut app, vec![egui::Event::PointerMoved(pos)]);
+        let _ = paint(&mut app, vec![click_at(pos, true)]);
+        let held = passes();
+        let _ = paint(&mut app, vec![click_at(pos, false)]);
+        assert!(app.control_open, "unfold click");
+        assert_eq!(passes(), held, "the unfold click does not run the plate");
+        let (shapes, _) = paint(&mut app, Vec::new());
+        assert_eq!(passes(), held, "the open bar does not run the plate");
+        assert!(word_in(&shapes, "host"), "open fields missing");
+        let _ = paint(&mut app, Vec::new());
+        assert_eq!(passes(), held + 1, "the settled open pass runs the plate");
     }
 
     #[test]
@@ -36626,6 +40239,36 @@ mod tests {
         let one = take_front(&mut paint, 1);
         assert_eq!(one, vec![b"one".to_vec()]);
         assert_eq!(paint.len(), 1);
+    }
+
+    #[test]
+    fn an_intent_exclude_marks_the_cited_turn() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        let cited = super::TurnCard::fresh(1);
+        let other = super::TurnCard::fresh(2);
+        let cited_id = crate::amwp::cell_text(&cited.cell);
+        app.cards = vec![cited, other];
+        app.cards[0].locked = true;
+        app.cards[1].locked = true;
+        app.facts = Some(super::CanvasFacts {
+            air_gap: String::new(),
+            num_ctx: 0,
+            managed_tokens: 0,
+            head_count: 2,
+        });
+        app.graph.model.add_intent("shelter");
+        app.graph.model.evidence("shelter", &cited_id, "house");
+        app.graph.model.evidence("shelter", "ghost", "lane");
+        app.graph.model.exclude("shelter");
+        app.seat_graph_notices();
+        assert_eq!(app.cards[0].mark, super::Mark::Excluded);
+        assert!(!app.cards[0].locked);
+        assert_eq!(app.cards[1].mark, super::Mark::Included);
+        assert!(app.cards[1].locked);
+        app.graph.model.include("shelter");
+        app.seat_graph_notices();
+        assert_eq!(app.cards[0].mark, super::Mark::Included);
+        assert_eq!(app.cards[1].mark, super::Mark::Included);
     }
 
     #[test]
@@ -39577,17 +43220,11 @@ mod tests {
         assert_eq!(super::status_user_name(true, "a/b"), "anon");
         assert_eq!(super::shown_target(""), "ollama");
         assert_eq!(super::shown_target("  grok/m  "), "grok/m");
-        assert_eq!(super::ssh_heat_budget(0, "", 0, &[], 0), 131072);
-        assert_eq!(
-            super::ssh_heat_budget(0, "ollama/deepseek-r1:7b", 0, &[], 0),
-            131072
-        );
-        assert_eq!(super::ssh_heat_budget(0, "grok/m", 0, &[], 0), 0);
-        assert_eq!(super::ssh_heat_budget(0, "pool", 0, &[], 0), 0);
-        assert_eq!(
-            super::ssh_heat_budget(40, "grok/m", 256000, &[("m".to_string(), 1_000_000)], 8192),
-            40
-        );
+        assert_eq!(super::ssh_heat_budget(0, ""), 131072);
+        assert_eq!(super::ssh_heat_budget(0, "ollama/deepseek-r1:7b"), 131072);
+        assert_eq!(super::ssh_heat_budget(0, "grok/m"), 0);
+        assert_eq!(super::ssh_heat_budget(0, "pool"), 0);
+        assert_eq!(super::ssh_heat_budget(40, "grok/m"), 40);
         let facts = super::shell_status_line("vt100", "true", false, "ollama/deepseek-r1:7b", "");
         assert_eq!(
             facts,
@@ -39680,102 +43317,22 @@ mod tests {
         assert_eq!(super::shell_status_with_tokens("", 1), "est. tokens: 1");
     }
 
-    /// `the_token_window_follows_the_selected_cell` locks the cell estimate and the SSH window.
-    /// Two prompts of different lengths have different estimates.
-    /// The longer prompt estimates higher.
-    /// The first cell is one block. The second cell keeps that earlier turn, so it is two blocks.
-    /// A focus past the rows is `(0, 0, 0)`.
-    /// An empty bound on `pool` selects the label `pool`.
-    /// A bound that still matches `pool` keeps a chosen Ollama row.
-    /// A move to `ollama/qwen2.5-coder:7b` selects that row.
-    /// A pool window of `256000` is the SSH budget for `pool`.
-    /// A Grok id `grok-4.3` with window `1000000` is the SSH budget for `grok/grok-4.3`.
-    /// A missing Grok id uses `0`.
-    /// A llama word with a stored window of `0` uses `4096`.
-    /// A llama word with a stored window of `8192` uses `8192`.
-    /// A padded `pool` word uses `256000`.
+    /// `the_graph_status_strip_leaves_the_estimate_on_the_heatbar` locks the Graph thin strip.
+    /// The strip joins the link, the mood gate, and the facts.
+    /// That line contains the engine word.
+    /// That line does not contain `est. tokens`.
+    /// The heatbar paints that estimate and the count.
     #[test]
-    fn the_token_window_follows_the_selected_cell() {
-        let prompts = vec!["aaaa".to_string(), "abcdefghij".to_string()];
-        let replies = vec![String::new(), String::new()];
-        let marks = vec![super::Mark::Included, super::Mark::Included];
-        let groups = vec![0u64, 0];
-        let columns = vec![0u32, 0];
-        let locks = vec![false, false];
-        let mood = super::MoodYaml::fresh();
-        let left = super::canvas_cell_tokens(
-            &prompts,
-            &replies,
-            &marks,
-            &groups,
-            &columns,
-            0,
-            &mood,
-            &locks,
-            0,
-        );
-        let right = super::canvas_cell_tokens(
-            &prompts,
-            &replies,
-            &marks,
-            &groups,
-            &columns,
-            1,
-            &mood,
-            &locks,
-            0,
-        );
-        assert_ne!(left.0, right.0);
-        assert!(right.0 > left.0);
-        assert_eq!(left.2, 1);
-        assert_eq!(right.2, 2);
+    fn the_graph_status_strip_leaves_the_estimate_on_the_heatbar() {
+        let west = super::shell_status_west("Connected", "10.0.0.2", "22");
+        let facts = super::shell_status_line("vt100", "true", false, "grok/grok-4.3-latest", "");
+        let line = super::graph_status_west(&west, true, &facts);
         assert_eq!(
-            super::canvas_cell_tokens(
-                &prompts,
-                &replies,
-                &marks,
-                &groups,
-                &columns,
-                2,
-                &mood,
-                &locks,
-                0,
-            ),
-            (0, 0, 0)
+            line,
+            "Connected 10.0.0.2:22  mood active  vault: disk  VT100  air-gap: true  engine: grok/grok-4.3-latest"
         );
-        let targets = vec![
-            "pool".to_string(),
-            "ollama/qwen2.5-coder:7b".to_string(),
-        ];
-        let rows = super::token_models(true, 131072, &targets, "pool", 0, 256000, &[], 0, "");
-        let (bound, pick) = super::token_pick_for("", "", "pool", &rows);
-        assert_eq!(bound, "pool");
-        assert_eq!(pick, "pool");
-        let (stay_bound, stay_pick) =
-            super::token_pick_for("pool", "ollama/qwen2.5-coder:7b", "pool", &rows);
-        assert_eq!(stay_bound, "pool");
-        assert_eq!(stay_pick, "ollama/qwen2.5-coder:7b");
-        let (moved_bound, moved_pick) =
-            super::token_pick_for("pool", "pool", "ollama/qwen2.5-coder:7b", &rows);
-        assert_eq!(moved_bound, "ollama/qwen2.5-coder:7b");
-        assert_eq!(moved_pick, "ollama/qwen2.5-coder:7b");
-        let grok = [("grok-4.3".to_string(), 1_000_000)];
-        assert_eq!(super::ssh_heat_budget(0, "pool", 256000, &grok, 0), 256000);
-        assert_eq!(
-            super::ssh_heat_budget(0, "grok/grok-4.3", 256000, &grok, 0),
-            1_000_000
-        );
-        assert_eq!(super::ssh_heat_budget(0, "grok/missing", 256000, &grok, 0), 0);
-        assert_eq!(
-            super::ssh_heat_budget(0, "llama-openapi/x", 256000, &grok, 0),
-            4096
-        );
-        assert_eq!(
-            super::ssh_heat_budget(0, "llama-openapi/x", 256000, &grok, 8192),
-            8192
-        );
-        assert_eq!(super::ssh_heat_budget(0, "  pool  ", 256000, &grok, 0), 256000);
-        assert_eq!(super::ssh_heat_budget(0, "", 256000, &grok, 8192), 131072);
+        assert!(line.contains("engine: grok/grok-4.3-latest"));
+        assert!(!line.contains("est. tokens"));
     }
 
     /// `the_input_edge_seats_the_model` locks the time text, the model caption, and the right-edge placement.
@@ -41071,6 +44628,9 @@ mod tests {
         assert!(yaml.painted_borders);
         assert!(yaml.extras.contains("note: kept"));
         assert!(yaml.tooltips);
+        assert_eq!(yaml.scroll_width, super::SCROLL_WIDTH);
+        assert!(!yaml.scroll_set);
+        assert!(!super::render_settings_yaml(&yaml).contains("scrollbar_width"));
         let again = super::parse_settings_yaml(&super::render_settings_yaml(&yaml));
         assert!(again.painted_borders);
         assert!(!again.debug_mood);
@@ -41118,7 +44678,53 @@ mod tests {
         assert!(!quiet.painted_borders);
         assert!(!quiet.debug_mood);
         assert!(quiet.tooltips_on);
+        assert_eq!(quiet.scroll_width, super::SCROLL_WIDTH);
+        assert!(!quiet.scroll_width_set);
         assert!(!quiet.settings_open);
+    }
+
+    /// `the_scrollbar_width_stays` keeps a chosen scrollbar width in `aetheris-settings.yaml`.
+    /// A missing key stays at [`SCROLL_WIDTH`] and is not marked set.
+    /// The render of that record omits `scrollbar_width`.
+    /// A width of `22` is stored and marked set.
+    /// The render of that record contains `scrollbar_width: 22`.
+    /// A second parse keeps `22`.
+    /// A non-integer width is blocked.
+    /// A width of `0` is blocked.
+    /// A negative width is blocked.
+    /// A repeated `scrollbar_width` key is blocked.
+    /// A style seated at `22` has `bar_width` 22 and `floating_width` 2.
+    /// A style seated at `1` has `bar_width` 1 and `floating_width` 1.
+    #[test]
+    fn the_scrollbar_width_stays() {
+        let missing = super::parse_settings_yaml("version: 1\n");
+        assert!(!missing.blocked);
+        assert_eq!(missing.scroll_width, super::SCROLL_WIDTH);
+        assert!(!missing.scroll_set);
+        assert!(!super::render_settings_yaml(&missing).contains("scrollbar_width"));
+        let wide = super::parse_settings_yaml("version: 1\nscrollbar_width: 22\n");
+        assert!(!wide.blocked);
+        assert_eq!(wide.scroll_width, 22);
+        assert!(wide.scroll_set);
+        let written = super::render_settings_yaml(&wide);
+        assert!(written.contains("scrollbar_width: 22\n"));
+        let again = super::parse_settings_yaml(&written);
+        assert_eq!(again.scroll_width, 22);
+        assert!(again.scroll_set);
+        assert!(super::parse_settings_yaml("version: 1\nscrollbar_width: maybe\n").blocked);
+        assert!(super::parse_settings_yaml("version: 1\nscrollbar_width: 0\n").blocked);
+        assert!(super::parse_settings_yaml("version: 1\nscrollbar_width: -3\n").blocked);
+        assert!(super::parse_settings_yaml(
+            "version: 1\nscrollbar_width: 22\nscrollbar_width: 10\n"
+        )
+        .blocked);
+        let mut style = egui::Style::default();
+        super::write_scroll_width(&mut style, 22);
+        assert_eq!(style.spacing.scroll.bar_width, 22.0);
+        assert_eq!(style.spacing.scroll.floating_width, 2.0);
+        super::write_scroll_width(&mut style, 1);
+        assert_eq!(style.spacing.scroll.bar_width, 1.0);
+        assert_eq!(style.spacing.scroll.floating_width, 1.0);
     }
 
     /// `the_bb_parent_folds_to_the_think_line` shortens the footer when the bars fold down to the think line.
@@ -41578,6 +45184,251 @@ mod tests {
         assert!(cards[1].fault.is_empty());
         let later = footer_clock(&cards, std::time::Instant::now());
         assert!(later.is_none());
+    }
+
+    /// The control-bar spinner belongs to one tab, one pane, one session, and one user.
+    /// A running card, a graph walk, and an SSH thought can all be in flight.
+    /// The SSH tab shows this pane's thinking clock.
+    /// The canvas tab shows this user's running card.
+    /// The graph tab shows this login's rendering clock.
+    /// A second pane keeps its own thinking clock.
+    /// A second login keeps its own walk.
+    /// A parked user's card keeps its own clock.
+    #[test]
+    fn the_spinner_stays_on_its_seat() {
+        let now = std::time::Instant::now();
+        let older = now.checked_sub(std::time::Duration::from_secs(50)).expect("older");
+        let newer = now.checked_sub(std::time::Duration::from_secs(1)).expect("newer");
+        let ssh = super::bar_spin(
+            super::Plate::Ssh,
+            Some(older),
+            Some(10),
+            Some(newer),
+            None,
+            now,
+        );
+        assert_eq!(ssh.map(|seat| seat.0), Some(super::THINK_WORD));
+        assert!(ssh.is_some_and(|seat| seat.1 >= 50_000));
+        let canvas = super::bar_spin(
+            super::Plate::Aetheris,
+            Some(older),
+            Some(10),
+            Some(newer),
+            None,
+            now,
+        );
+        assert_eq!(canvas, Some((super::THINK_WORD, 10)));
+        let graph = super::bar_spin(
+            super::Plate::Graph,
+            Some(older),
+            Some(10),
+            Some(newer),
+            None,
+            now,
+        );
+        assert_eq!(graph.map(|seat| seat.0), Some("rendering"));
+        assert!(graph.is_some_and(|seat| seat.1 < 2_000));
+        assert!(super::bar_spin(super::Plate::Ssh, None, Some(10), Some(newer), None, now).is_none());
+        assert!(super::bar_spin(super::Plate::Aetheris, Some(older), None, Some(newer), None, now).is_none());
+        assert!(super::bar_spin(super::Plate::Graph, Some(older), Some(10), None, None, now).is_none());
+
+        let nil = [0u8; 16];
+        let thought = super::ScopePiece::Delta {
+            cell: nil,
+            kind: super::THINK_KIND,
+            body: b"alpha".to_vec(),
+        };
+        let again = super::ScopePiece::Delta {
+            cell: nil,
+            kind: super::THINK_KIND,
+            body: b"beta".to_vec(),
+        };
+        let end = super::ScopePiece::End { cell: nil };
+        let mut first = None;
+        let mut second = None;
+        super::note_ssh_spin(&mut first, &thought, false, older);
+        assert!(first.is_none());
+        super::note_ssh_spin(&mut first, &thought, true, older);
+        super::note_ssh_spin(&mut second, &thought, true, newer);
+        assert_eq!(first, Some(older));
+        assert_eq!(second, Some(newer));
+        super::note_ssh_spin(&mut first, &again, true, now);
+        assert_eq!(first, Some(older));
+        super::note_ssh_spin(&mut first, &end, false, now);
+        assert!(first.is_none());
+        assert_eq!(second, Some(newer));
+        let other = super::ScopePiece::End { cell: [1u8; 16] };
+        super::note_ssh_spin(&mut second, &other, true, now);
+        assert_eq!(second, Some(newer));
+
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.vt_spin = Some(older);
+        app.pane_id = 1;
+        begin_run(&mut app.cards[0]);
+        app.graph_launch = false;
+        app.graph_owner = "hannibal".to_string();
+        app.graph_walk = Some(newer);
+        app.plate = super::Plate::Ssh;
+        let ssh_seat = app.control_spin(now).expect("ssh");
+        assert_eq!(ssh_seat.0, super::THINK_WORD);
+        assert!(ssh_seat.1 >= 50_000);
+        app.plate = super::Plate::Aetheris;
+        let canvas_seat = app.control_spin(now).expect("canvas");
+        assert_eq!(canvas_seat.0, super::THINK_WORD);
+        assert!(canvas_seat.1 < 2_000);
+        app.plate = super::Plate::Graph;
+        let graph_seat = app.control_spin(now).expect("graph");
+        assert_eq!(graph_seat.0, "rendering");
+        assert!(graph_seat.1 < 2_000);
+        assert!(app.vt_spin.is_some());
+        assert!(app.cards[0].running);
+
+        app.park_showing_graph();
+        app.graph_owner = "face".to_string();
+        app.graph_walk = Some(older);
+        app.plate = super::Plate::Graph;
+        let face = app.control_spin(now).expect("face");
+        assert_eq!(face.0, "rendering");
+        assert!(face.1 >= 50_000);
+        assert_eq!(
+            app.graph_walks.get("hannibal").and_then(|walk| walk.walk),
+            Some(newer)
+        );
+        app.park_showing_graph();
+        app.graph_owner = "hannibal".to_string();
+        app.restore_showing_walk("hannibal");
+        let back = app.control_spin(now).expect("hannibal walk");
+        assert!(back.1 < 2_000);
+        assert_eq!(
+            app.graph_walks.get("face").and_then(|walk| walk.walk),
+            Some(older)
+        );
+        app.plate = super::Plate::Ssh;
+        assert!(app.control_spin(now).is_some_and(|seat| seat.0 == super::THINK_WORD && seat.1 >= 50_000));
+        assert!(app.graph_walk.is_some());
+
+        let parked_user = app.lift_showing("hannibal".to_string());
+        app.remember_deck(parked_user);
+        app.plate = super::Plate::Aetheris;
+        assert!(app.control_spin(now).is_none());
+        assert!(app.plant_user("hannibal"));
+        assert!(app.control_spin(now).is_some_and(|seat| seat.1 < 2_000));
+        app.plate = super::Plate::Ssh;
+        assert!(app.control_spin(now).is_some_and(|seat| seat.1 >= 50_000));
+
+        app.split_focused(super::SplitWay::Horizontal);
+        assert_eq!(app.pane_id, 2);
+        assert!(app.vt_spin.is_none());
+        assert_eq!(app.panes[0].id, 1);
+        assert_eq!(app.panes[0].vt_spin, Some(older));
+        app.vt_spin = Some(newer);
+        app.plate = super::Plate::Ssh;
+        assert!(app.control_spin(now).is_some_and(|seat| seat.1 < 2_000));
+        app.focus_pane(1);
+        assert_eq!(app.pane_id, 1);
+        assert_eq!(app.vt_spin, Some(older));
+        assert!(app.control_spin(now).is_some_and(|seat| seat.1 >= 50_000));
+        assert_eq!(app.panes[0].id, 2);
+        assert_eq!(app.panes[0].vt_spin, Some(newer));
+        app.plate = super::Plate::Graph;
+        assert_eq!(app.control_spin(now).map(|seat| seat.0), Some("rendering"));
+    }
+
+    /// The graph tab shows Loading while the first startup pour is posted.
+    /// The word stays until that pour has finished.
+    /// A later pour does not show Loading.
+    /// Another tab does not show Loading.
+    /// A click before the vault lane is open does not show Loading.
+    /// A disconnect during that first load spends the word and leaves the desk.
+    /// The test opens no socket and calls no model.
+    #[test]
+    fn the_startup_graph_shows_loading() {
+        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let now = std::time::Instant::now();
+        let boot = now
+            .checked_sub(std::time::Duration::from_millis(400))
+            .expect("boot");
+        let walk = now
+            .checked_sub(std::time::Duration::from_secs(3))
+            .expect("walk");
+        let loading = super::bar_spin(
+            super::Plate::Graph,
+            None,
+            None,
+            Some(walk),
+            Some(boot),
+            now,
+        );
+        assert_eq!(loading.map(|seat| seat.0), Some("Loading"));
+        let quiet = super::bar_spin(super::Plate::Graph, None, None, Some(walk), None, now);
+        assert_eq!(quiet.map(|seat| seat.0), Some("rendering"));
+        let ssh = super::bar_spin(
+            super::Plate::Ssh,
+            Some(boot),
+            None,
+            None,
+            Some(boot),
+            now,
+        );
+        assert_eq!(ssh.map(|seat| seat.0), Some(super::THINK_WORD));
+        assert!(super::bar_spin(super::Plate::Graph, None, None, None, None, now).is_none());
+
+        let mut quiet_app = super::App::new(crate::door::Door::memory_only(), None);
+        quiet_app.plate = super::Plate::Graph;
+        quiet_app.graph_on = false;
+        quiet_app.pour_graph();
+        assert!(quiet_app.graph_boot_load.is_none());
+        assert!(quiet_app.control_spin(now).is_none());
+
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.graph_on = true;
+        app.user = "clay".to_string();
+        app.vault_canvas = "canvas-clay".to_string();
+        app.vault_lane_open = true;
+        app.plate = super::Plate::Graph;
+        app.pour_graph();
+        let shown = app.control_spin(now).expect("loading");
+        assert_eq!(shown.0, "Loading");
+        assert!(app.pour_posted);
+        assert!(app.graph_boot_load.is_some());
+        app.plate = super::Plate::Ssh;
+        assert!(app.control_spin(now).is_none());
+        app.plate = super::Plate::Aetheris;
+        assert!(app.control_spin(now).is_none());
+        app.plate = super::Plate::Graph;
+        app.note_startup_graph(false);
+        assert!(app.graph_boot_spent);
+        assert!(app.graph_boot_load.is_none());
+        assert!(app.control_spin(now).is_none());
+        app.graph_poured.clear();
+        app.pour_posted = false;
+        app.pour_graph();
+        assert!(app.graph_boot_load.is_none());
+        assert!(app.control_spin(now).is_none());
+        app.graph_walk = Some(walk);
+        assert_eq!(app.control_spin(now).map(|seat| seat.0), Some("rendering"));
+
+        let mut dropped = super::App::new(crate::door::Door::memory_only(), None);
+        dropped.vault_canvas = "canvas-clay".to_string();
+        dropped.vault_lane_open = true;
+        dropped.plate = super::Plate::Graph;
+        dropped.pour_graph();
+        assert!(dropped.graph_boot_load.is_some());
+        dropped.graph_owner = "clay".to_string();
+        dropped.disconnect();
+        assert!(dropped.graph_boot_spent);
+        assert!(dropped.graph_boot_load.is_none());
+        assert_eq!(dropped.graph_owner, "clay");
+        assert!(dropped.control_spin(now).is_none());
+        crate::lane::set_ui(false);
     }
 
     /// `the_connected_user_menu_follows_the_vault` lists only connected AMWP users and binds a different vault when the pick changes.
@@ -43453,7 +47304,7 @@ cells:
     /// That step keeps restore, does not land, and stores nothing.
     #[test]
     fn a_saved_aetheris_tab_waits_for_connect() {
-        let opened = open_product_tab(true);
+        let opened = open_product_tab(TabWord::Aetheris, true);
         assert_eq!(opened.plate, Plate::Ssh);
         assert!(opened.restore);
         assert!(!opened.land);
@@ -43472,7 +47323,7 @@ cells:
     /// A click of [`Plate::Ssh`] with restore off also stays on SSH and stores nothing.
     #[test]
     fn a_missing_word_opens_on_ssh() {
-        let opened = open_product_tab(false);
+        let opened = open_product_tab(TabWord::Ssh, false);
         assert_eq!(opened.plate, Plate::Ssh);
         assert!(!opened.restore);
         let stay = step_product_tab(opened.plate, true, opened.restore, None);
@@ -43583,7 +47434,104 @@ cells:
     /// Closing [`Plate::Ssh`] while restore is armed returns nothing.
     #[test]
     fn a_close_while_restore_is_armed_writes_nothing() {
-        assert!(close_product_tab(Plate::Ssh, true).is_none());
+        assert!(close_product_tab(Plate::Ssh, true, false).is_none());
+    }
+
+    /// A down mux keeps the Graph plate. The same drop still sends Aetheris back to SSH.
+    #[test]
+    fn a_down_mux_keeps_the_graph_plate() {
+        let stay = step_product_tab(Plate::Graph, false, false, None);
+        assert_eq!(stay.plate, Plate::Graph);
+        assert!(!stay.arm_console);
+        assert!(!stay.restore);
+        assert_eq!(stay.store, Some(TabWord::Graph));
+        let up = step_product_tab(stay.plate, true, stay.restore, None);
+        assert_eq!(up.plate, Plate::Graph);
+        assert_eq!(up.store, Some(TabWord::Graph));
+        let bounce = step_product_tab(Plate::Aetheris, false, false, None);
+        assert_eq!(bounce.plate, Plate::Ssh);
+    }
+
+    /// A stored Graph word opens on SSH and waits for Connect when Enable Graph is on.
+    /// The mux-up step then selects Graph and stores nothing.
+    /// A click on SSH before Connect stores ssh and clears the wait.
+    /// Enable Graph off opens on SSH and does not arm a wait.
+    /// A Graph click stores graph. Leaving for SSH stores ssh.
+    /// A close while the wait is armed stores nothing. A close on Graph stores graph.
+    #[test]
+    fn a_saved_graph_tab_waits_for_connect() {
+        let opened = open_product_tab(TabWord::Graph, true);
+        assert_eq!(opened.plate, Plate::Ssh);
+        assert!(opened.restore_graph);
+        assert!(!opened.restore);
+        assert!(opened.store.is_none());
+        let waiting = step_product_tab_with(
+            opened.plate,
+            false,
+            opened.restore,
+            None,
+            opened.restore_graph,
+        );
+        assert_eq!(waiting.plate, Plate::Ssh);
+        assert!(waiting.restore_graph);
+        assert!(waiting.store.is_none());
+        let land = step_product_tab_with(
+            waiting.plate,
+            true,
+            waiting.restore,
+            None,
+            waiting.restore_graph,
+        );
+        assert_eq!(land.plate, Plate::Graph);
+        assert!(!land.restore_graph);
+        assert!(land.store.is_none());
+        let cancel = step_product_tab_with(Plate::Ssh, false, false, Some(Plate::Ssh), true);
+        assert_eq!(cancel.plate, Plate::Ssh);
+        assert!(!cancel.restore_graph);
+        assert_eq!(cancel.store, Some(TabWord::Ssh));
+        let quiet = open_product_tab(TabWord::Graph, false);
+        assert_eq!(quiet.plate, Plate::Ssh);
+        assert!(!quiet.restore_graph);
+        assert!(quiet.store.is_none());
+        let ssh_wait = open_product_tab(TabWord::Ssh, true);
+        assert_eq!(ssh_wait.plate, Plate::Ssh);
+        assert!(!ssh_wait.restore_graph);
+        assert!(!ssh_wait.restore);
+        let pick = step_product_tab(Plate::Ssh, false, false, Some(Plate::Graph));
+        assert_eq!(pick.plate, Plate::Graph);
+        assert_eq!(pick.store, Some(TabWord::Graph));
+        assert!(!pick.restore_graph);
+        let again = step_product_tab(Plate::Graph, true, false, Some(Plate::Graph));
+        assert!(again.store.is_none());
+        let leave = step_product_tab(Plate::Graph, true, false, Some(Plate::Ssh));
+        assert_eq!(leave.plate, Plate::Ssh);
+        assert_eq!(leave.store, Some(TabWord::Ssh));
+        assert!(leave.arm_console);
+        assert_eq!(
+            close_product_tab(Plate::Graph, false, false),
+            Some(TabWord::Graph)
+        );
+        assert!(close_product_tab(Plate::Ssh, false, true).is_none());
+    }
+
+    /// A short canvas keeps the saved offset. A landed offset clears it. A moved view clears it.
+    #[test]
+    fn a_saved_view_waits_until_the_picture_can_hold_it() {
+        let hold = egui::vec2(180.0, 90.0);
+        assert_eq!(
+            graph_view_hold_after(hold, egui::Vec2::ZERO, egui::Vec2::ZERO),
+            Some(hold)
+        );
+        assert_eq!(
+            graph_view_hold_after(hold, hold, egui::vec2(400.0, 300.0)),
+            None
+        );
+        assert_eq!(
+            graph_view_hold_after(hold, egui::vec2(40.0, 10.0), egui::vec2(400.0, 300.0)),
+            None
+        );
+        assert_eq!(graph_view_px(-3.0), 0);
+        assert_eq!(graph_view_px(180.4), 180);
     }
 
     /// `a_close_on_aetheris_writes_aetheris` stores [`TabWord::Aetheris`] when the canvas is showing and restore is clear.
@@ -43591,7 +47539,7 @@ cells:
     #[test]
     fn a_close_on_aetheris_writes_aetheris() {
         assert_eq!(
-            close_product_tab(Plate::Aetheris, false),
+            close_product_tab(Plate::Aetheris, false, false),
             Some(TabWord::Aetheris)
         );
     }
@@ -43602,11 +47550,11 @@ cells:
     /// Closing that SSH plate while restore is armed returns nothing.
     #[test]
     fn a_close_on_ssh_writes_ssh() {
-        assert_eq!(close_product_tab(Plate::Ssh, false), Some(TabWord::Ssh));
+        assert_eq!(close_product_tab(Plate::Ssh, false, false), Some(TabWord::Ssh));
         let bounce = step_product_tab(Plate::Aetheris, false, false, None);
         assert!(bounce.restore);
         assert_eq!(bounce.store, Some(TabWord::Aetheris));
-        assert!(close_product_tab(bounce.plate, bounce.restore).is_none());
+        assert!(close_product_tab(bounce.plate, bounce.restore, false).is_none());
     }
 
     /// `a_restored_frame_keeps_its_size_and_place` keeps a saved rectangle through maximize, minimize, and a too-small size.
@@ -46712,6 +50660,937 @@ casserole:
         assert!(!super::user_think_ok(".."));
         assert!(!super::user_think_ok("a/b"));
         assert!(super::user_think_ok("ada"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A closed graph pane stays closed for that user.
+    /// Another user stays open. A later thought clears the mark. Show Thinking leaves the mark shut.
+    #[test]
+    fn a_closed_graph_pane_stays_closed_for_that_user() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("aetheris-graph-think-{nanos}"));
+        std::fs::create_dir_all(&dir).expect("temp");
+        let yaml = super::ThinkYaml::fresh();
+        let mut panes = super::ThinkPaneManager::new();
+        let ada_key = super::ThinkPaneManager::graph_key("ada", "grok/grok-4.7");
+        let mut ada_log = super::ThinkLog::new();
+        super::ThinkPipe::offer(&mut ada_log, [9u8; 16], "grok", "alpha");
+        super::ThinkPipe::finish(&mut ada_log);
+        let mut ada_chrome = super::ThinkChrome::new();
+        super::close_graph_think(&mut ada_chrome);
+        panes.load_user("ada", &dir, &yaml);
+        panes.plant(&ada_key, ada_log, ada_chrome);
+        let grace_key = super::ThinkPaneManager::graph_key("grace", "pool");
+        let mut grace_log = super::ThinkLog::new();
+        super::ThinkPipe::offer(&mut grace_log, [8u8; 16], "pool", "beta");
+        super::ThinkPipe::finish(&mut grace_log);
+        let grace_chrome = super::ThinkChrome::new();
+        panes.load_user("grace", &dir, &yaml);
+        panes.plant(&grace_key, grace_log, grace_chrome);
+        panes.store_user("ada", &dir);
+        panes.store_user("grace", &dir);
+        let ada_body = std::fs::read_to_string(
+            dir.join(".casserole")
+                .join("aetheris-thinking")
+                .join("ada.yaml"),
+        )
+        .expect("ada file");
+        let grace_body = std::fs::read_to_string(
+            dir.join(".casserole")
+                .join("aetheris-thinking")
+                .join("grace.yaml"),
+        )
+        .expect("grace file");
+        assert!(ada_body.contains("shut: true") || ada_body.contains("shut:true"));
+        assert!(ada_body.contains("alpha"));
+        assert!(!grace_body.contains("shut:"));
+        assert!(grace_body.contains("beta"));
+        assert!(!ada_body.contains("beta"));
+        let mut fresh = super::ThinkPaneManager::new();
+        fresh.load_user("ada", &dir, &yaml);
+        let ada = fresh.seats.get(&ada_key).expect("ada seat");
+        assert!(ada.chrome.shut);
+        assert!(!ada.chrome.open);
+        assert!(super::think_log_text(&ada.log.blocks).contains("alpha"));
+        fresh.load_user("grace", &dir, &yaml);
+        let grace = fresh.seats.get(&grace_key).expect("grace seat");
+        assert!(!grace.chrome.shut);
+        assert!(grace.chrome.open);
+        let (open, _, _, seen) = super::seat_graph_think(true, false, true, true, false, false, -1.0);
+        assert!(!open);
+        assert!(seen);
+        let (shown, _, _, _) = super::seat_graph_think(true, false, true, false, false, false, -1.0);
+        assert!(shown);
+        let mut chrome = super::ThinkChrome::new();
+        chrome.shut = true;
+        super::show_graph_think(&mut chrome);
+        assert!(chrome.open);
+        assert!(chrome.shut);
+        super::open_graph_think(&mut chrome);
+        assert!(chrome.open);
+        assert!(!chrome.shut);
+        assert_eq!(super::graph_think_scope(""), "d:grok/grok-4.7");
+        assert_eq!(super::graph_think_scope("pool"), "d:pool");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A graph saved for the door user comes back when a new window pours.
+    /// The real home stays closed. Quiet, the edge, the meat word, and the seats come back.
+    #[test]
+    fn a_restart_pours_the_graph_from_the_vault() {
+        struct PourDir(std::path::PathBuf);
+        impl Drop for PourDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "aetheris-pour-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|dur| dur.as_millis())
+                .unwrap_or(0)
+        ));
+        let _guard = PourDir(dir.clone());
+        std::fs::create_dir_all(&dir).expect("pour home");
+        let path = crate::vault::vault_file(&dir, "hannibal");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("pour runtime");
+        rt.block_on(async {
+            let vault = crate::vault::Vault::open(&path, "hannibal")
+                .await
+                .expect("open");
+            let canvases = vault.load_or_create().await.expect("canvas");
+            let canvas = canvases[0].id.clone();
+            let mut model = crate::graph::model::GraphModel::new("vault");
+            model.add_intent("house");
+            assert!(model.set_quiet("house", true));
+            model.add_intent("bird");
+            assert!(model.set_excluded("bird", true));
+            assert!(model.add_edge("house", "supports", "bird"));
+            model.referent("ref-lane", "house", &["lane"]);
+            vault
+                .save_graph(
+                    &canvas,
+                    &model,
+                    "FORCE",
+                    &[
+                        ("house".to_string(), 10, 20),
+                        ("bird".to_string(), 30, 40),
+                        ("lane".to_string(), 50, 60),
+                    ],
+                )
+                .await
+                .expect("save");
+        });
+        drop(rt);
+
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "hannibal".to_string();
+        app.vault_home_override = Some(dir);
+        app.pour_graph();
+        assert!(app.graph.model.has_intent("house"));
+        assert!(app.graph.model.has_intent("bird"));
+        assert!(app.graph.model.quiet("house"));
+        assert!(app.graph.model.excluded("bird"));
+        assert!(app
+            .graph
+            .model
+            .targets("house", "supports")
+            .iter()
+            .any(|name| name == "bird"));
+        assert_eq!(app.graph.model.tether("lane"), Some("house"));
+        let seats = app.graph.seat_rows();
+        assert!(seats
+            .iter()
+            .any(|(name, x, y)| name == "house" && *x == 10 && *y == 20));
+        assert!(seats
+            .iter()
+            .any(|(name, x, y)| name == "bird" && *x == 30 && *y == 40));
+        assert!(seats
+            .iter()
+            .any(|(name, x, y)| name == "lane" && *x == 50 && *y == 60));
+        assert!(!app.vault_canvas.is_empty());
+        assert_eq!(app.graph_poured, app.vault_canvas);
+    }
+
+    /// A moved node is still there when the next window pours the same canvas.
+    #[test]
+    fn the_moved_node_returns_on_the_next_open() {
+        struct MoveDir(std::path::PathBuf);
+        impl Drop for MoveDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "aetheris-move-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|dur| dur.as_millis())
+                .unwrap_or(0)
+        ));
+        let _guard = MoveDir(dir.clone());
+        std::fs::create_dir_all(&dir).expect("move home");
+        let path = crate::vault::vault_file(&dir, "hannibal");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("move runtime");
+        rt.block_on(async {
+            let vault = crate::vault::Vault::open(&path, "hannibal")
+                .await
+                .expect("open");
+            let canvases = vault.load_or_create().await.expect("canvas");
+            let canvas = canvases[0].id.clone();
+            let mut model = crate::graph::model::GraphModel::new("vault");
+            model.add_intent("house");
+            model.add_intent("bird");
+            vault
+                .save_graph(
+                    &canvas,
+                    &model,
+                    "FORCE",
+                    &[
+                        ("house".to_string(), 10, 20),
+                        ("bird".to_string(), 30, 40),
+                    ],
+                )
+                .await
+                .expect("save");
+        });
+        drop(rt);
+
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "hannibal".to_string();
+        app.vault_home_override = Some(dir.clone());
+        app.pour_graph();
+        let opened = app.graph.seat_rows();
+        assert!(opened
+            .iter()
+            .any(|(name, x, y)| name == "house" && *x == 10 && *y == 20));
+        crate::graph::layout::nudge(&mut app.graph.seats, "house", 80, 15);
+        app.store_graph();
+
+        let mut again = super::App::new(crate::door::Door::memory_only(), None);
+        again.user = "hannibal".to_string();
+        again.vault_home_override = Some(dir);
+        again.pour_graph();
+        let seats = again.graph.seat_rows();
+        assert!(
+            seats
+                .iter()
+                .any(|(name, x, y)| name == "house" && *x == 90 && *y == 35),
+            "restart seats {seats:?}"
+        );
+        assert!(seats
+            .iter()
+            .any(|(name, x, y)| name == "bird" && *x == 30 && *y == 40));
+    }
+
+    /// Clear Turns zeros the graph for that canvas.
+    /// An empty login leaves the picture. Enable Graph off still zeros.
+    /// A quiet mood aim stays excluded. The old aim and its pin go.
+    /// Another canvas stays. Another login's desk stays.
+    /// A walk already in flight does not paint. The next seal opens fresh.
+    /// A desk poured for a different canvas keeps that picture. Those rows still go.
+    /// The view offset stays. The thinking pane shut mark stays.
+    #[test]
+    fn clear_turns_zeros_the_graph() {
+        let mut quiet = super::App::new(crate::door::Door::memory_only(), None);
+        quiet.graph.model.add_intent("house");
+        quiet.mood.blocked = true;
+        quiet.try_clear();
+        assert!(quiet.graph.model.has_intent("house"));
+
+        struct ClearDir(std::path::PathBuf);
+        impl Drop for ClearDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "aetheris-clear-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|dur| dur.as_millis())
+                .unwrap_or(0)
+        ));
+        let _guard = ClearDir(dir.clone());
+        std::fs::create_dir_all(&dir).expect("clear home");
+        let path = crate::vault::vault_file(&dir, "clear-graph");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("clear runtime");
+        rt.block_on(async {
+            let vault = crate::vault::Vault::open(&path, "clear-graph")
+                .await
+                .expect("open");
+            let canvases = vault.load_or_create().await.expect("canvas");
+            let canvas = canvases[0].id.clone();
+            let mut house = crate::graph::model::GraphModel::new("vault");
+            house.add_intent("house");
+            assert!(house.set_pinned("house", true));
+            vault
+                .save_graph(
+                    &canvas,
+                    &house,
+                    "FORCE",
+                    &[("house".to_string(), 10, 20)],
+                )
+                .await
+                .expect("save house");
+            let mut barn = crate::graph::model::GraphModel::new("vault");
+            barn.add_intent("barn");
+            vault
+                .save_graph("canvas-barn", &barn, "FORCE", &[])
+                .await
+                .expect("save barn");
+        });
+        drop(rt);
+
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "clear-graph".to_string();
+        app.vault_home_override = Some(dir);
+        app.graph_on = false;
+        app.pour_graph();
+        assert!(app.graph.model.has_intent("house"));
+        assert!(app.graph.model.pinned("house"));
+        let aims = crate::graph::model::mood_words("warm hearth");
+        app.graph.model.seat_mood(&aims, false, "warm hearth");
+        assert!(app.graph.model.excluded("warm"));
+        app.graph.seats.push(crate::graph::layout::Seat {
+            id: "house".into(),
+            x: 10,
+            y: 20,
+        });
+        app.graph_walk = Some(std::time::Instant::now());
+        app.graph_at = 3;
+        app.graph_turn_open = true;
+        app.graph_reply = "stale".to_string();
+        app.graph_armed = Some(vec![crate::graph::walk::GraphTurn {
+            label: "turn-9".to_string(),
+            words: "old aim".to_string(),
+            card: "card-9".to_string(),
+            carried: true,
+        }]);
+        app.graph.inspector.pending = 4;
+        app.graph_view_hold = Some(egui::vec2(18.0, 24.0));
+        app.graph_chrome.shut = true;
+        let mut porch = crate::graph::GraphDesk::default();
+        porch.model.add_intent("porch");
+        app.graph_shelf.store("bob", porch);
+        app.mood.blocked = true;
+        let canvas = app.vault_canvas.clone();
+        app.try_clear();
+
+        assert!(!app.graph.model.has_intent("house"));
+        assert!(!app.graph.model.pinned("house"));
+        assert!(app.graph.model.excluded("warm"));
+        assert!(app.graph.seats.is_empty());
+        assert!(app.graph_walk.is_none());
+        assert!(app.graph_armed.is_none());
+        assert!(!app.graph_turn_open);
+        assert_eq!(app.graph_at, 0);
+        assert!(app.graph_reply.is_empty());
+        assert!(app.graph_ask.is_empty());
+        assert_eq!(app.graph.inspector.pending, 0);
+        assert!(!app.graph_on);
+        assert_eq!(app.graph_view_hold, Some(egui::vec2(18.0, 24.0)));
+        assert!(app.graph_chrome.shut);
+        assert!(app
+            .graph_shelf
+            .pane("bob", "bob")
+            .expect("parked")
+            .model
+            .has_intent("porch"));
+        let cell = crate::model::graph_cell();
+        app.take_graph_piece(&ScopePiece::Reply {
+            cell,
+            body: pass_block("turn-1", "shelter").into_bytes(),
+        });
+        app.take_graph_piece(&ScopePiece::End { cell });
+        assert!(!app.graph.model.has_intent("shelter"));
+        assert!(!app.graph.model.has_intent("house"));
+        app.graph_on = true;
+        app.take_graph_piece(&ScopePiece::Fault {
+            cell,
+            body: b"dropped".to_vec(),
+        });
+        assert!(app.graph_walk.is_none());
+        assert!(app.graph_armed.is_none());
+        assert!(app.graph_ask.is_empty());
+        assert!(!app.graph.model.has_intent("house"));
+        let (cleared, barn) = {
+            let rt = app.vault_rt.as_ref().expect("runtime");
+            let vault = app.vault.as_ref().expect("vault");
+            let cleared = rt.block_on(vault.load_graph(&canvas)).expect("cleared");
+            let barn = rt
+                .block_on(vault.load_graph("canvas-barn"))
+                .expect("barn");
+            (cleared, barn)
+        };
+        assert!(!cleared.0.has_intent("house"));
+        assert!(barn.0.has_intent("barn"));
+
+        app.cards[0].prompt = "the bird".to_string();
+        app.cards[0].reply = "sees the lane".to_string();
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let session = crate::session::Session::scope_only(rx);
+        session.answer_mux();
+        app.session = Some(session);
+        app.seal_graph();
+        assert!(app.graph_walk.is_some());
+        assert!(!app.graph_turn_open);
+        assert!(app.graph_ask.contains("opening: fresh\n"));
+        assert!(!app.graph.model.has_intent("house"));
+        assert!(app.graph.model.excluded("warm"));
+        app.stop_graph_load();
+        assert!(app.graph_walk.is_none());
+
+        let mut again = crate::graph::model::GraphModel::new("vault");
+        again.add_intent("house");
+        assert!(again.set_pinned("house", true));
+        {
+            let rt = app.vault_rt.as_ref().expect("runtime");
+            let vault = app.vault.as_ref().expect("vault");
+            rt.block_on(vault.save_graph(
+                &canvas,
+                &again,
+                "FORCE",
+                &[("house".to_string(), 1, 2)],
+            ))
+            .expect("reseed");
+        }
+        app.graph.model.add_intent("barn");
+        app.graph.poured = "canvas-other".to_string();
+        app.graph_poured = "canvas-other".to_string();
+        app.mood.blocked = true;
+        app.try_clear();
+        assert!(app.graph.model.has_intent("barn"));
+        assert!(app.graph.model.excluded("warm"));
+        assert!(!app.graph.model.has_intent("house"));
+        assert_eq!(app.graph_poured, "canvas-other");
+        assert_eq!(app.graph_view_hold, Some(egui::vec2(18.0, 24.0)));
+        assert!(app.graph_chrome.shut);
+        assert!(app
+            .graph_shelf
+            .pane("bob", "bob")
+            .expect("parked")
+            .model
+            .has_intent("porch"));
+        let (gone, kept) = {
+            let rt = app.vault_rt.as_ref().expect("runtime");
+            let vault = app.vault.as_ref().expect("vault");
+            let gone = rt.block_on(vault.load_graph(&canvas)).expect("gone");
+            let kept = rt
+                .block_on(vault.load_graph("canvas-barn"))
+                .expect("kept");
+            (gone, kept)
+        };
+        assert!(!gone.0.has_intent("house"));
+        assert!(kept.0.has_intent("barn"));
+    }
+
+    /// A painted canvas reply folds into the enabled graph.
+    /// Enable Graph off does not ask. A different vault does not ask.
+    /// Seating the graph does not ask. A quiet mux keeps the seal until the pane answers.
+    /// An empty graph walks opening fresh. A settled graph asks once for the newest turn.
+    /// A walk already in flight keeps the later list. Stop drops that list.
+    /// A phrase graph does not ask.
+    #[test]
+    fn a_canvas_turn_seats_the_graph() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        app.graph_on = true;
+        app.pour_graph();
+        assert!(app.graph_walk.is_none());
+
+        app.graph_on = false;
+        app.cards[0].prompt = "the bird".to_string();
+        app.cards[0].reply = "sees the lane".to_string();
+        app.seal_graph();
+        assert!(app.graph_walk.is_none());
+        assert!(app.graph_armed.is_none());
+
+        app.graph_on = true;
+        app.canvas_user = "bob".to_string();
+        app.seal_graph();
+        assert!(app.graph_walk.is_none());
+        assert!(app.graph_armed.is_none());
+
+        app.canvas_user = "ada".to_string();
+        app.cards[0].reply.clear();
+        app.cards[0].prompt = "the porch".to_string();
+        app.cards[0].running = true;
+        let cell = app.cards[0].cell;
+        assert!(!super::canvas_reply_landed(
+            &ScopePiece::End { cell },
+            &app.cards
+        ));
+        let reply = ScopePiece::Reply {
+            cell,
+            body: b"holds the bird".to_vec(),
+        };
+        assert!(app.land_showing_scope(&reply).is_some());
+        assert!(super::canvas_reply_landed(&reply, &app.cards));
+        assert_eq!(app.cards.len(), 2);
+        app.seal_graph();
+        assert!(app.graph_armed.is_some());
+        assert!(app.graph_walk.is_none());
+
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let session = crate::session::Session::scope_only(rx);
+        session.answer_mux();
+        app.session = Some(session);
+        app.flush_armed_graph();
+        assert!(app.graph_walk.is_some());
+        assert!(!app.graph_turn_open);
+        assert!(app.graph_ask.contains("opening: fresh\n"));
+        assert!(app.graph_ask.contains("turn: turn-1\n"));
+        assert!(app.graph_ask.contains("the porch"));
+        assert_eq!(app.graph.model.intent_count(), 0);
+        let first = app.graph_ask.clone();
+
+        app.graph.model.add_intent("house");
+        app.seal_graph();
+        assert_eq!(app.graph_ask, first);
+        assert!(app.graph_armed.is_some());
+        assert!(app.graph.model.has_intent("house"));
+
+        app.stop_graph_load();
+        assert!(app.graph_walk.is_none());
+        assert!(app.graph_armed.is_none());
+        assert!(app.graph.model.has_intent("house"));
+
+        app.cards[1].prompt = "the lane".to_string();
+        app.cards[1].reply = "holds the porch".to_string();
+        app.seal_graph();
+        assert!(app.graph_walk.is_some());
+        assert!(app.graph_turn_open);
+        assert!(app.graph_ask.contains("opening: turn\n"));
+        assert!(app.graph_ask.contains("turn: turn-2\n"));
+        assert!(!app.graph_ask.contains("already-read:"));
+        assert!(app.graph_ask.contains("- house stated\n"));
+        assert_eq!(app.graph.inspector.pending, 0);
+        assert!(app.graph.model.has_intent("house"));
+
+        app.stop_graph_load();
+        app.graph.model.vacant();
+        app.graph.model.add_intent("conversation-map");
+        app.seal_graph();
+        assert!(app.graph_walk.is_none());
+        assert!(app.graph_armed.is_none());
+    }
+
+    /// A load of three turns shows the turns still after the ask in flight.
+    /// Reply fragments wait for the stream end. The count falls when that ask ends.
+    /// The last turn hides the row. A load of one turn hides the row.
+    #[test]
+    fn a_load_counts_down_under_the_inspector() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        app.graph_on = true;
+        app.cards.clear();
+        for (n, word) in ["bird", "lane", "steam"].into_iter().enumerate() {
+            let mut card = super::TurnCard::fresh(n as u64);
+            card.prompt = word.to_string();
+            app.cards.push(card);
+        }
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let session = crate::session::Session::scope_only(rx);
+        session.answer_mux();
+        app.session = Some(session);
+        app.start_graph_load();
+        assert!(app.graph_walk.is_some());
+        assert_eq!(app.graph.inspector.pending, 2);
+        assert_eq!(
+            app.graph.inspector.pending_line().as_deref(),
+            Some("pending updates: 2")
+        );
+        let cell = crate::model::graph_cell();
+        let first = pass_block("turn-1", "shelter");
+        let mid = first.len() / 2;
+        app.take_graph_piece(&ScopePiece::Reply {
+            cell,
+            body: first.as_bytes()[..mid].to_vec(),
+        });
+        assert_eq!(app.graph.inspector.pending, 2);
+        assert!(!app.graph.model.has_intent("shelter"));
+        app.take_graph_piece(&ScopePiece::Reply {
+            cell,
+            body: first.as_bytes()[mid..].to_vec(),
+        });
+        assert_eq!(app.graph.inspector.pending, 2);
+        app.take_graph_piece(&ScopePiece::End { cell });
+        assert!(app.graph_walk.is_some());
+        assert_eq!(app.graph.inspector.pending, 1);
+        assert!(app.graph.model.has_intent("shelter"));
+        app.take_graph_piece(&ScopePiece::Reply {
+            cell,
+            body: pass_block("turn-2", "porch").into_bytes(),
+        });
+        assert_eq!(app.graph.inspector.pending, 1);
+        app.take_graph_piece(&ScopePiece::End { cell });
+        assert!(app.graph_walk.is_some());
+        assert_eq!(app.graph.inspector.pending, 0);
+        assert!(app.graph.inspector.pending_line().is_none());
+        assert!(app.graph.model.has_intent("porch"));
+        app.take_graph_piece(&ScopePiece::Reply {
+            cell,
+            body: pass_block("turn-3", "kettle").into_bytes(),
+        });
+        app.take_graph_piece(&ScopePiece::End { cell });
+        assert!(app.graph_walk.is_none());
+        assert_eq!(app.graph.inspector.pending, 0);
+        assert!(app.graph.model.has_intent("kettle"));
+
+        app.cards.truncate(1);
+        app.start_graph_load();
+        assert!(app.graph_walk.is_some());
+        assert_eq!(app.graph.inspector.pending, 0);
+        app.take_graph_piece(&ScopePiece::Reply {
+            cell,
+            body: pass_block("turn-1", "shelter").into_bytes(),
+        });
+        assert_eq!(app.graph.inspector.pending, 0);
+        app.take_graph_piece(&ScopePiece::End { cell });
+        assert!(app.graph_walk.is_none());
+        assert_eq!(app.graph.inspector.pending, 0);
+    }
+
+    /// A seal that arrives during a walk shows under the inspector when the load count is zero.
+    /// The row hides when that walk is stopped.
+    #[test]
+    fn a_waiting_seal_shows_under_the_inspector() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        app.graph_on = true;
+        app.graph.model.add_intent("house");
+        app.cards.clear();
+        for (n, word) in ["bird", "lane"].into_iter().enumerate() {
+            let mut card = super::TurnCard::fresh(n as u64);
+            card.prompt = word.to_string();
+            app.cards.push(card);
+        }
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let session = crate::session::Session::scope_only(rx);
+        session.answer_mux();
+        app.session = Some(session);
+        app.seal_graph();
+        assert!(app.graph_walk.is_some());
+        assert_eq!(app.graph.inspector.pending, 0);
+        let mut third = super::TurnCard::fresh(2);
+        third.prompt = "steam".to_string();
+        app.cards.push(third);
+        app.seal_graph();
+        assert!(app.graph_walk.is_some());
+        assert_eq!(app.graph.inspector.pending, 1);
+        assert_eq!(
+            app.graph.inspector.pending_line().as_deref(),
+            Some("pending updates: 1")
+        );
+        app.stop_graph_load();
+        assert!(app.graph_walk.is_none());
+        assert_eq!(app.graph.inspector.pending, 0);
+        assert!(app.graph.inspector.pending_line().is_none());
+    }
+
+    fn pass_block(turn: &str, aim: &str) -> String {
+        format!("intent-pass: 1\nact:\n- {aim} born stated\nshift: none\ncell:\n- {turn} {aim}\n")
+    }
+
+    /// The graph heat counts one user's DSL window.
+    /// Another user's window stays on that user. The SSH count and the canvas count stay put.
+    /// An empty window counts as one token. Pool uses the yaml window. Ollama uses 131072.
+    #[test]
+    fn the_graph_heat_counts_one_users_dsl_window() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        app.vt_used = 99;
+        app.ring_used = 77;
+        let (quiet, chars, blocks) = app.graph_dsl_counts();
+        assert_eq!(quiet, 1);
+        assert_eq!(chars, 0);
+        assert_eq!(blocks, 0);
+        let ask = "intent-ask: 1\nwindow:\n- turn-1 porch\n";
+        let sent = app.compose_graph_session(ask);
+        let (used, chars, blocks) = app.graph_dsl_counts();
+        assert_eq!(used, super::estimate_tokens(&sent) as i32);
+        assert_eq!(chars, sent.encode_utf16().count() as i32);
+        assert!(blocks >= 2);
+        assert_ne!(used, app.vt_used);
+        assert_ne!(used, app.ring_used);
+        assert!(app.graph_dsl_context().contains("porch"));
+        app.user = "bob".to_string();
+        app.canvas_user = "bob".to_string();
+        let (bob, _, _) = app.graph_dsl_counts();
+        assert_eq!(bob, 1);
+        assert!(!app.graph_dsl_context().contains("porch"));
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        let (again, _, _) = app.graph_dsl_counts();
+        assert_eq!(again, used);
+        app.land_graph_session(&sent, "intent-pass: 1\n");
+        assert!(!app.graph_dsl_context().contains("porch"));
+        assert!(app.graph_dsl_context().contains("assistant\n"));
+        app.user = "bob".to_string();
+        app.canvas_user = "bob".to_string();
+        assert_eq!(app.graph_dsl_counts().0, 1);
+        assert_eq!(
+            super::token_focus_word(super::Plate::Graph, "grok/grok-4", "ollama/gemma", None, "ollama"),
+            "grok/grok-4"
+        );
+        assert_eq!(
+            super::token_focus_word(super::Plate::Graph, "", "ollama/gemma", Some("pool"), "ollama"),
+            "pool"
+        );
+        assert_eq!(
+            super::token_focus_word(
+                super::Plate::Aetheris,
+                "pool",
+                "ollama/gemma",
+                None,
+                "ollama"
+            ),
+            "ollama/gemma"
+        );
+        assert_eq!(
+            super::token_focus_word(
+                super::Plate::Ssh,
+                "pool",
+                "ollama/gemma",
+                None,
+                "llama-openapi"
+            ),
+            "llama-openapi"
+        );
+        assert_eq!(super::graph_heat_budget(0, "ollama"), 131072);
+        assert_eq!(super::graph_heat_budget(12, "pool"), 12);
+        assert_eq!(super::ssh_heat_budget(0, "pool"), 0);
+        assert_eq!(
+            super::graph_heat_budget(0, "pool"),
+            super::application_yaml_budgets().pool
+        );
+    }
+
+    /// A later turn updates the count when that turn starts.
+    /// An update keeps the hold. A fresh load opens a new window. Another user stays at one token.
+    #[test]
+    fn a_later_turn_updates_the_dsl_window_when_it_starts() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        let first = "intent-ask: 1\nwindow:\n- turn-1 porch\n";
+        let sent = app.compose_graph_session(first);
+        let (used, _, _) = app.graph_dsl_counts();
+        assert_eq!(used, super::estimate_tokens(&sent) as i32);
+        assert!(app.graph_dsl_context().contains("porch"));
+        app.land_graph_session(&sent, "intent-pass: 1\n");
+        let quiet = app.graph_dsl_counts().0;
+        assert!(quiet > 1);
+        let second = "intent-ask: 1\nwindow:\n- turn-2 harbor\n";
+        let again = app.compose_graph_session(second);
+        let (live, _, _) = app.graph_dsl_counts();
+        assert!(app.graph_dsl_context().contains("harbor"));
+        assert!(app.graph_dsl_context().contains("assistant\n"));
+        assert!(!app.graph_dsl_context().contains("porch"));
+        assert_eq!(live, super::estimate_tokens(&again) as i32);
+        assert!(live > quiet);
+        app.begin_graph_session();
+        let cold = app.compose_graph_session("intent-ask: 1\nwindow:\n- turn-9 kettle\n");
+        assert!(!app.graph_dsl_context().contains("assistant\n"));
+        assert!(app.graph_dsl_context().contains("kettle"));
+        assert_eq!(
+            app.graph_dsl_counts().0,
+            super::estimate_tokens(&cold) as i32
+        );
+        app.user = "bob".to_string();
+        app.canvas_user = "bob".to_string();
+        assert_eq!(app.graph_dsl_counts().0, 1);
+    }
+
+    /// An unstored Fast switch sends the fast preamble. Deep sends the deep preamble.
+    /// The change opens a new session, so the earlier hold does not ride along.
+    #[test]
+    fn fast_sends_the_fast_preamble_and_deep_sends_the_deep_one() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        let sent = app.compose_graph_session("intent-ask: 1\nwindow:\n- turn-1 porch\n");
+        assert!(sent.starts_with(crate::graph::walk::fast_preamble()));
+        assert!(sent.contains("This message is the whole grammar."));
+        app.land_graph_session(&sent, "intent-pass: 1\n");
+        app.graph.strip.fast = Some(false);
+        let deep = app.compose_graph_session("intent-ask: 1\nwindow:\n- turn-2 kettle\n");
+        assert!(deep.starts_with(crate::graph::walk::deep_preamble()));
+        assert!(!deep.contains("whole grammar"));
+        assert!(!deep.contains("porch"));
+        assert!(deep.contains("turn-2 kettle"));
+        app.graph.strip.fast = Some(true);
+        let back = app.compose_graph_session("intent-ask: 1\nwindow:\n- turn-3 harbor\n");
+        assert!(back.starts_with(crate::graph::walk::fast_preamble()));
+        assert!(!back.contains("turn-2 kettle"));
+        assert!(back.contains("turn-3 harbor"));
+    }
+
+    /// The last palette index stays with that user.
+    /// A null index is unstored. Another user keeps a separate index.
+    /// An empty login stores nothing.
+    #[test]
+    fn the_palette_index_stays_with_the_user() {
+        let src = "\
+version: 1
+closed: false
+height: 96
+cells: {}
+graph_models:
+  ada: grok-4
+  bob:
+    engine: pool
+    graph_palette:
+    extra_note: keep me
+notes:
+  kept: yes
+";
+        let mut yaml = super::parse_think_yaml(src);
+        assert!(super::graph_palette_of(&yaml, "ada").is_none());
+        assert!(super::graph_palette_of(&yaml, "bob").is_none());
+        assert!(super::graph_palette_of(&yaml, "").is_none());
+        let mut blocked = super::ThinkYaml::blocked();
+        assert!(!super::note_graph_palette(&mut blocked, "ada", 4));
+        assert!(!super::note_graph_palette(&mut yaml, "", 4));
+        assert!(!super::note_graph_palette(&mut yaml, "ada", -1));
+        assert!(!super::note_graph_palette(&mut yaml, "ada", 100));
+        assert!(super::note_graph_palette(&mut yaml, "ada", 4));
+        assert_eq!(super::graph_palette_of(&yaml, "ada"), Some(4));
+        assert!(super::graph_palette_of(&yaml, "bob").is_none());
+        assert!(yaml.extras.contains("grok-4"));
+        assert!(yaml.extras.contains("extra_note: keep me"));
+        assert!(yaml.extras.contains("notes:\n  kept: yes\n"));
+        assert!(!super::note_graph_palette(&mut yaml, "ada", 4));
+        assert!(super::note_graph_palette(&mut yaml, "cara", 0));
+        assert_eq!(super::graph_palette_of(&yaml, "cara"), Some(0));
+        assert_eq!(super::graph_palette_of(&yaml, "ada"), Some(4));
+    }
+
+    /// The Fast switch is stored for that user and returns after a fresh read.
+    /// An unstored flag reads on. A null flag reads on. Another user keeps a separate flag.
+    /// A word seat keeps that engine. A missing seat is armed with pool. An empty login stores nothing.
+    /// A change of the switch still opens a new session.
+    #[test]
+    fn the_fast_switch_stays_with_the_user() {
+        let src = "\
+version: 1
+closed: false
+height: 96
+cells: {}
+graph_models:
+  ada: grok-4
+  bob:
+    engine: pool
+    reasoning_effort: high
+    pool_on: true
+    graph_divider: 400
+    graph_fast: null
+    extra_note: keep me
+notes:
+  kept: yes
+";
+        let mut yaml = super::parse_think_yaml(src);
+        assert!(!yaml.blocked);
+        assert!(super::graph_fast_of(&yaml, "ada").is_none());
+        assert!(super::graph_fast_of(&yaml, "bob").is_none());
+        assert!(super::graph_fast_of(&yaml, "").is_none());
+        let mut blocked = super::ThinkYaml::blocked();
+        assert!(!super::note_graph_fast(&mut blocked, "ada", false));
+        assert!(!super::note_graph_fast(&mut yaml, "", false));
+        assert!(super::note_graph_fast(&mut yaml, "ada", false));
+        assert_eq!(super::graph_fast_of(&yaml, "ada"), Some(false));
+        assert!(super::graph_fast_of(&yaml, "bob").is_none());
+        assert!(yaml.extras.contains("grok-4"));
+        assert!(yaml.extras.contains("engine:"));
+        assert!(yaml.extras.contains("reasoning_effort: high"));
+        assert!(yaml.extras.contains("pool_on: true"));
+        assert!(yaml.extras.contains("graph_divider: 400"));
+        assert!(yaml.extras.contains("extra_note: keep me"));
+        assert!(yaml.extras.contains("notes:\n  kept: yes\n"));
+        assert!(super::note_graph_fast(&mut yaml, "cara", true));
+        assert_eq!(super::graph_fast_of(&yaml, "cara"), Some(true));
+        assert!(
+            yaml.extras.contains("engine: pool") || yaml.extras.contains("engine: \"pool\"")
+        );
+        assert_eq!(super::graph_fast_of(&yaml, "ada"), Some(false));
+
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.think_yaml = super::parse_think_yaml(src);
+        app.user = "ada".to_string();
+        app.canvas_user = "ada".to_string();
+        app.seat_graph_user();
+        assert!(app.graph.strip.fast.is_none());
+        assert!(app.graph_fast_on());
+        let sent = app.compose_graph_session("intent-ask: 1\nwindow:\n- turn-1 porch\n");
+        assert!(sent.starts_with(crate::graph::walk::fast_preamble()));
+        app.land_graph_session(&sent, "intent-pass: 1\n");
+        app.graph.strip.fast = Some(false);
+        app.note_fast_flip(None);
+        assert_eq!(super::graph_fast_of(&app.think_yaml, "ada"), Some(false));
+        assert!(super::graph_fast_of(&app.think_yaml, "bob").is_none());
+        let deep = app.compose_graph_session("intent-ask: 1\nwindow:\n- turn-2 kettle\n");
+        assert!(deep.starts_with(crate::graph::walk::deep_preamble()));
+        assert!(!deep.contains("porch"));
+        assert!(deep.contains("turn-2 kettle"));
+        assert!(app.think_yaml.extras.contains("notes:\n  kept: yes\n"));
+        assert!(app.think_yaml.extras.contains("grok-4"));
+
+        app.user = "bob".to_string();
+        app.canvas_user = "bob".to_string();
+        app.seat_graph_user();
+        assert!(app.graph.strip.fast.is_none());
+        assert!(app.graph_fast_on());
+        assert_eq!(super::graph_fast_of(&app.think_yaml, "ada"), Some(false));
+        let held = app.think_yaml.extras.clone();
+        app.graph_owner.clear();
+        app.graph.strip.fast = Some(true);
+        app.note_fast_flip(None);
+        assert_eq!(app.think_yaml.extras, held);
+
+        let text = super::render_think_yaml(&app.think_yaml);
+        let dir = std::env::temp_dir().join("aetheris-fast-switch-seat");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("aetheris-think.yaml");
+        assert!(super::write_think_yaml(&file, &super::parse_think_yaml(&text)));
+        let loaded = super::read_think_yaml(&file);
+        assert_eq!(super::graph_fast_of(&loaded, "ada"), Some(false));
+        assert!(super::graph_fast_of(&loaded, "bob").is_none());
+        assert!(loaded.extras.contains("extra_note: keep me"));
+        assert!(loaded.extras.contains("notes:\n  kept: yes\n"));
+        let mut next = super::App::new(crate::door::Door::memory_only(), None);
+        next.think_yaml = loaded;
+        next.user = "ada".to_string();
+        next.canvas_user = "ada".to_string();
+        next.seat_graph_user();
+        assert_eq!(next.graph.strip.fast, Some(false));
+        assert!(!next.graph_fast_on());
+        next.user = "bob".to_string();
+        next.canvas_user = "bob".to_string();
+        next.seat_graph_user();
+        assert!(next.graph.strip.fast.is_none());
+        assert!(next.graph_fast_on());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

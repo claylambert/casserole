@@ -72,8 +72,8 @@ class GraphPaintTest {
         assertEquals("chip", picture.shape("home"));
         assertEquals(new Color(0xE4DED6), picture.fill("home"));
         assertEquals(picture.fill("home"), picture.stroke("home"));
-        assertEquals(44, picture.width("home"));
-        assertEquals(25, picture.height("home"));
+        assertEquals(88, picture.width("home"));
+        assertEquals(50, picture.height("home"));
     }
 
     @Test
@@ -378,7 +378,6 @@ class GraphPaintTest {
         int spotX = picture.spotX("house");
         int spotY = picture.spotY("house");
         int wide = picture.getPreferredSize().width;
-        int center = centerPixel(picture, spotX, spotY);
         zoomIn(pane);
         assertEquals(125, picture.zoomPercent());
         assertEquals("125", field.getText());
@@ -389,14 +388,15 @@ class GraphPaintTest {
         assertEquals("100", field.getText());
         assertEquals(wide, picture.getPreferredSize().width);
         picture.seatZoom(200);
-        assertEquals(center, centerPixel(picture, spotX * 2, spotY * 2));
+        int hitX = picture.screen(spotX);
+        int hitY = picture.screen(spotY);
         picture.dispatchEvent(new MouseEvent(
                 picture,
                 MouseEvent.MOUSE_RELEASED,
                 System.currentTimeMillis(),
                 0,
-                spotX * 2,
-                spotY * 2,
+                hitX,
+                hitY,
                 1,
                 false,
                 MouseEvent.BUTTON1));
@@ -486,13 +486,23 @@ class GraphPaintTest {
         int laneX = pane.forceLayout().x("lane");
         int homeY = pane.forceLayout().y("home");
         Point quiet = port.getViewPosition();
+        int halfW = port.getWidth() / 2;
+        int halfH = port.getHeight() / 2;
         JTextField field = zoomField(pane);
         zoomIn(pane);
         assertEquals(125, picture.zoomPercent());
         assertEquals("125", field.getText());
         assertEquals(spotX, picture.spotX("house"));
-        assertEquals(quiet.x, port.getViewPosition().x);
-        assertEquals(quiet.y, port.getViewPosition().y);
+        int placedX = (quiet.x + halfW) * 125 / 100 - halfW;
+        int placedY = (quiet.y + halfH) * 125 / 100 - halfH;
+        if (placedX < 0) {
+            placedX = 0;
+        }
+        if (placedY < 0) {
+            placedY = 0;
+        }
+        assertEquals(placedX, port.getViewPosition().x);
+        assertEquals(placedY, port.getViewPosition().y);
         zoomOut(pane);
         assertEquals(100, picture.zoomPercent());
         assertEquals("100", field.getText());
@@ -501,8 +511,8 @@ class GraphPaintTest {
                 MouseEvent.MOUSE_RELEASED,
                 System.currentTimeMillis(),
                 0,
-                spotX,
-                spotY,
+                picture.screen(spotX),
+                picture.screen(spotY),
                 1,
                 false,
                 MouseEvent.BUTTON1));
@@ -548,8 +558,8 @@ class GraphPaintTest {
     }
 
     private static void assertCentered(GraphPicture picture, JViewport port, String id) {
-        int zx = picture.spotX(id) * picture.zoomPercent() / 100;
-        int zy = picture.spotY(id) * picture.zoomPercent() / 100;
+        int zx = picture.screen(picture.spotX(id));
+        int zy = picture.screen(picture.spotY(id));
         Point view = port.getViewPosition();
         assertEquals(port.getWidth() / 2, zx - view.x);
         assertEquals(port.getHeight() / 2, zy - view.y);
@@ -567,8 +577,8 @@ class GraphPaintTest {
         int wide = picture.getPreferredSize().width;
         int high = picture.getPreferredSize().height;
         int seated = pane.forceLayout().x("house");
-        int sx = picture.spotX("house");
-        int sy = picture.spotY("house");
+        int sx = picture.screen(picture.spotX("house"));
+        int sy = picture.screen(picture.spotY("house"));
         scroll.setSize(180, 120);
         scroll.doLayout();
         drag(picture, sx, sy, sx + 2400, sy + 1800);
@@ -600,18 +610,28 @@ class GraphPaintTest {
         int layoutY = pane.forceLayout().y("house");
         int home = pane.forceLayout().x("home");
         Point view = scroll.getViewport().getViewPosition();
-        drag(picture, sx, sy, sx + 36, sy + 18);
-        assertEquals(layoutX + 36, pane.forceLayout().x("house"));
-        assertEquals(layoutY + 18, pane.forceLayout().y("house"));
-        assertEquals(home + 36, pane.forceLayout().x("home"));
-        assertEquals(sx + 36, picture.spotX("house"));
-        assertEquals(sy + 18, picture.spotY("house"));
+        int pressX = picture.screen(sx);
+        int pressY = picture.screen(sy);
+        int stepX = 36;
+        int stepY = 18;
+        drag(picture, pressX, pressY, pressX + stepX, pressY + stepY);
+        int movedX = stepX * GraphPicture.ZOOM_BASIS / picture.zoomPercent();
+        int movedY = stepY * GraphPicture.ZOOM_BASIS / picture.zoomPercent();
+        assertEquals(layoutX + movedX, pane.forceLayout().x("house"));
+        assertEquals(layoutY + movedY, pane.forceLayout().y("house"));
+        assertEquals(home + movedX, pane.forceLayout().x("home"));
+        assertEquals(sx + movedX, picture.spotX("house"));
+        assertEquals(sy + movedY, picture.spotY("house"));
         assertEquals(view.x, scroll.getViewport().getViewPosition().x);
         assertEquals(view.y, scroll.getViewport().getViewPosition().y);
         picture.getPreferredSize();
-        assertEquals(layoutX + 36, pane.forceLayout().x("house"));
-        assertEquals(sx + 36, picture.spotX("house"));
-        drag(picture, sx + 36, sy + 18, sx - 4, sy + 18);
+        assertEquals(layoutX + movedX, pane.forceLayout().x("house"));
+        assertEquals(sx + movedX, picture.spotX("house"));
+        int backX = picture.screen(picture.spotX("house"));
+        int backY = picture.screen(picture.spotY("house"));
+        int wantX = sx - 4;
+        int screenBack = (wantX - picture.spotX("house")) * picture.zoomPercent() / GraphPicture.ZOOM_BASIS;
+        drag(picture, backX, backY, backX + screenBack, backY);
         assertEquals(layoutX - 4, pane.forceLayout().x("house"));
         assertEquals(sx - 4, picture.spotX("house"));
         picture.getPreferredSize();
@@ -630,17 +650,21 @@ class GraphPaintTest {
         scroll.doLayout();
         int sx = picture.spotX("house");
         int sy = picture.spotY("house");
+        int screenX = picture.screen(sx);
+        int screenY = picture.screen(sy);
         int layoutX = pane.forceLayout().x("house");
-        scroll.getViewport().setViewPosition(new Point(Math.max(0, sx - 100), Math.max(0, sy - 100)));
+        scroll.getViewport().setViewPosition(new Point(Math.max(0, screenX - 100), Math.max(0, screenY - 100)));
         int viewY = scroll.getViewport().getViewPosition().y;
         int viewX = scroll.getViewport().getViewPosition().x;
-        drag(picture, sx, sy, sx + 640, sy);
+        int pull = 640;
+        drag(picture, screenX, screenY, screenX + pull, screenY);
+        int moved = pull * GraphPicture.ZOOM_BASIS / picture.zoomPercent();
         assertTrue(pane.forceLayout().x("house") > layoutX);
-        assertEquals(pane.forceLayout().x("house"), layoutX + 640);
+        assertEquals(pane.forceLayout().x("house"), layoutX + moved);
         Point view = scroll.getViewport().getViewPosition();
         assertTrue(view.x > viewX);
         assertEquals(viewY, view.y);
-        int screen = picture.spotX("house") - view.x;
+        int screen = picture.screen(picture.spotX("house")) - view.x;
         assertTrue(screen >= 0);
         assertTrue(screen < scroll.getViewport().getWidth());
         int kept = pane.forceLayout().x("house");
@@ -672,15 +696,17 @@ class GraphPaintTest {
                     frame.validate();
                     int spotX = picture.spotX("house");
                     int spotY = picture.spotY("house");
+                    int screenX = picture.screen(spotX);
+                    int screenY = picture.screen(spotY);
                     JViewport port = scroll.getViewport();
-                    port.setViewPosition(new Point(Math.max(0, spotX - 70), Math.max(0, spotY - 50)));
+                    port.setViewPosition(new Point(Math.max(0, screenX - 70), Math.max(0, screenY - 50)));
                     frame.validate();
                     int layoutX = pane.forceLayout().x("house");
                     int prefW = picture.getPreferredSize().width;
                     int viewX = port.getViewPosition().x;
                     int viewY = port.getViewPosition().y;
-                    int pointerX = spotX - viewX;
-                    int pointerY = spotY - viewY;
+                    int pointerX = screenX - viewX;
+                    int pointerY = screenY - viewY;
                     long when = System.currentTimeMillis();
                     MouseEvent[] burst = new MouseEvent[steps + 2];
                     burst[0] = pointerEvent(picture, MouseEvent.MOUSE_PRESSED, when,
@@ -698,7 +724,7 @@ class GraphPaintTest {
                     }
                     frame.validate();
                     scroll.validate();
-                    int screen = picture.spotX("house") - port.getViewPosition().x;
+                    int screen = picture.screen(picture.spotX("house")) - port.getViewPosition().x;
                     held[0] = layoutX;
                     held[1] = pane.forceLayout().x("house");
                     held[2] = prefW;
@@ -711,7 +737,7 @@ class GraphPaintTest {
                 }
             }
         });
-        assertEquals(held[0] + steps * stepX, held[1],
+        assertEquals(held[0] + steps * stepX * GraphPicture.ZOOM_BASIS / picture.zoomPercent(), held[1],
                 "layout " + held[0] + " -> " + held[1] + " pref " + held[2] + " -> " + held[3]);
         assertTrue(held[3] > held[2], "pref " + held[2] + " -> " + held[3]);
         assertTrue(held[4] >= held[3], "wide " + held[4] + " pref " + held[3]);
@@ -830,19 +856,6 @@ class GraphPaintTest {
                 picture, MouseEvent.MOUSE_DRAGGED, when, 0, x1, y1, 1, false, MouseEvent.BUTTON1));
         picture.dispatchEvent(new MouseEvent(
                 picture, MouseEvent.MOUSE_RELEASED, when, 0, x1, y1, 1, false, MouseEvent.BUTTON1));
-    }
-
-    private static int centerPixel(GraphPicture picture, int x, int y) {
-        Dimension size = picture.getPreferredSize();
-        picture.setSize(size);
-        BufferedImage image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D graphics = image.createGraphics();
-        try {
-            picture.paint(graphics);
-        } finally {
-            graphics.dispose();
-        }
-        return image.getRGB(x, y);
     }
 
     @Test
@@ -1153,8 +1166,8 @@ class GraphPaintTest {
         onEdt(new Runnable() {
             @Override
             public void run() {
-                int x = picture.spotX("house");
-                int y = picture.spotY("house");
+                int x = picture.screen(picture.spotX("house"));
+                int y = picture.screen(picture.spotY("house"));
                 long when = System.currentTimeMillis();
                 picture.dispatchEvent(new MouseEvent(
                         picture, MouseEvent.MOUSE_PRESSED, when, 0, x, y, 2, false, MouseEvent.BUTTON1));
@@ -1245,12 +1258,12 @@ class GraphPaintTest {
         assertEquals("intent", picture.shape("mark"));
         assertEquals(48, picture.diameter("mark"));
         BufferedImage image = paintOf(picture);
-        int cx = picture.spotX("mark");
-        int cy = picture.spotY("mark");
-        int radius = picture.diameter("mark") / 2;
-        int hole = image.getRGB(cx, cy);
-        int band = image.getRGB(cx - (radius - 6), cy);
-        int outside = image.getRGB(cx - radius - 8, cy);
+        int markX = picture.spotX("mark");
+        int markY = picture.spotY("mark");
+        int radius = picture.width("mark") / 2;
+        int hole = image.getRGB(picture.screen(markX), picture.screen(markY));
+        int band = image.getRGB(picture.screen(markX - (radius - 6)), picture.screen(markY));
+        int outside = image.getRGB(picture.screen(markX - radius - 8), picture.screen(markY));
         assertTrue(near(hole, 0x121212) || near(hole, 0x0C0C0C), hex(hole));
         assertTrue(dist(band, 0x6B93FF) < dist(band, 0x121212), hex(band));
         assertTrue(dist(outside, 0x121212) < dist(outside, 0x6B93FF), hex(outside));
@@ -1259,7 +1272,7 @@ class GraphPaintTest {
         pane.showPage(1);
         assertEquals("chip", picture.shape("home"));
         BufferedImage chips = paintOf(picture);
-        int chip = chips.getRGB(picture.spotX("home"), picture.spotY("home"));
+        int chip = chips.getRGB(picture.screen(picture.spotX("home")), picture.screen(picture.spotY("home")));
         assertTrue(dist(chip, 0x6B93FF) < dist(chip, 0x121212), hex(chip));
     }
 
@@ -1274,14 +1287,14 @@ class GraphPaintTest {
         assertEquals("chip", picture.shape("kiln"));
         assertEquals(new Color(0x6B93FF), picture.fill("home"));
         assertEquals(picture.fill("home"), picture.stroke("home"));
-        assertEquals(44, picture.width("home"));
-        assertEquals(25, picture.height("home"));
+        assertEquals(88, picture.width("home"));
+        assertEquals(50, picture.height("home"));
         BufferedImage chips = paintOf(picture);
         int cx = picture.spotX("home");
         int cy = picture.spotY("home");
-        int body = chips.getRGB(cx, cy);
-        int lit = chips.getRGB(cx - 6, cy - 3);
-        int shade = chips.getRGB(cx + 6, cy + 3);
+        int body = chips.getRGB(picture.screen(cx), picture.screen(cy));
+        int lit = chips.getRGB(picture.screen(cx - 6), picture.screen(cy - 3));
+        int shade = chips.getRGB(picture.screen(cx + 6), picture.screen(cy + 3));
         assertTrue(dist(body, 0x6B93FF) < dist(body, 0x121212), hex(body));
         assertTrue(lum(lit) > lum(shade), hex(lit) + " " + hex(shade));
         pane.showPage(12);
@@ -1290,13 +1303,13 @@ class GraphPaintTest {
         BufferedImage beads = paintOf(picture);
         int bx = picture.spotX("home");
         int by = picture.spotY("home");
-        int core = beads.getRGB(bx, by);
-        int up = beads.getRGB(bx - 3, by - 3);
-        int down = beads.getRGB(bx + 3, by + 3);
+        int core = beads.getRGB(picture.screen(bx), picture.screen(by));
+        int up = beads.getRGB(picture.screen(bx - 3), picture.screen(by - 3));
+        int down = beads.getRGB(picture.screen(bx + 3), picture.screen(by + 3));
         assertTrue(dist(core, 0x6B93FF) < dist(core, 0x121212), hex(core));
         assertTrue(lum(up) > lum(down), hex(up) + " " + hex(down));
         assertEquals("intent", picture.shape("mark"));
-        int hole = beads.getRGB(picture.spotX("mark"), picture.spotY("mark"));
+        int hole = beads.getRGB(picture.screen(picture.spotX("mark")), picture.screen(picture.spotY("mark")));
         assertTrue(near(hole, 0x121212) || near(hole, 0x0C0C0C), hex(hole));
     }
 
@@ -1315,13 +1328,13 @@ class GraphPaintTest {
         assertEquals(new Color(0xE879F9), picture.fill("clay"));
         assertEquals(new Color(0xFFC14D), picture.fill("shared"));
         assertEquals(picture.fill("shared"), picture.stroke("shared"));
-        assertEquals(44, picture.width("shared"));
-        assertEquals(25, picture.height("shared"));
+        assertEquals(88, picture.width("shared"));
+        assertEquals(50, picture.height("shared"));
         pane.showPage(12);
         pane.showPage(1);
         BufferedImage chips = paintOf(picture);
-        int shared = chips.getRGB(picture.spotX("shared"), picture.spotY("shared"));
-        int home = chips.getRGB(picture.spotX("home"), picture.spotY("home"));
+        int shared = chips.getRGB(picture.screen(picture.spotX("shared")), picture.screen(picture.spotY("shared")));
+        int home = chips.getRGB(picture.screen(picture.spotX("home")), picture.screen(picture.spotY("home")));
         assertTrue(dist(shared, 0xFFC14D) < dist(shared, 0x6B93FF), hex(shared));
         assertTrue(dist(shared, 0xFFC14D) < dist(shared, 0x121212), hex(shared));
         assertTrue(dist(home, 0x6B93FF) < dist(home, 0xFFC14D), hex(home));
@@ -1369,9 +1382,8 @@ class GraphPaintTest {
         BufferedImage image = paintOf(picture);
         int drawnX = picture.spotX("bird");
         int drawnY = picture.spotY("bird");
-        int zx = drawnX * picture.zoomPercent() / 100;
-        int zy = drawnY * picture.zoomPercent() / 100;
-        int bandX = zx - (18 * picture.zoomPercent() / 100);
+        int zy = picture.screen(drawnY);
+        int bandX = picture.screen(drawnX - 18);
         assertTrue(bandX >= 0 && zy >= 0 && bandX < image.getWidth() && zy < image.getHeight(),
                 bandX + "," + zy + " in " + image.getWidth() + "x" + image.getHeight());
         int band = image.getRGB(bandX, zy);
@@ -1601,28 +1613,28 @@ class GraphPaintTest {
         assertEquals("circle", picture.shape("home"));
         houseX = pane.layoutX("house");
         houseY = pane.layoutY("house");
-        picture.seatZoom(80);
+        picture.seatZoom(150);
         assertEquals(houseX, pane.layoutX("house"));
         assertEquals(houseY, pane.layoutY("house"));
         assertTrue(picture.width("house") > picture.width("lane"));
-        assertTrue(picture.width("lane") * picture.zoomPercent() / 100 >= 32);
+        assertTrue(picture.width("lane") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS >= 32);
         picture.seatZoom(25);
         assertEquals(houseX, pane.layoutX("house"));
         assertEquals(houseY, pane.layoutY("house"));
-        assertTrue(picture.width("bird") * picture.zoomPercent() / 100 >= 32);
-        assertTrue(picture.width("lane") * picture.zoomPercent() / 100 >= 32);
-        assertEquals(25, picture.width("home") * picture.zoomPercent() / 100);
-        assertEquals(25, picture.height("home") * picture.zoomPercent() / 100);
+        assertTrue(picture.width("bird") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS >= 32);
+        assertTrue(picture.width("lane") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS >= 32);
+        assertEquals(25, picture.width("home") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS);
+        assertEquals(25, picture.height("home") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS);
         picture.seatZoom(100);
         pane.showPage(1);
         picture.seatZoom(25);
-        assertEquals(44, picture.width("home") * picture.zoomPercent() / 100);
-        assertEquals(25, picture.height("home") * picture.zoomPercent() / 100);
+        assertEquals(44, picture.width("home") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS);
+        assertEquals(25, picture.height("home") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS);
         picture.seatZoom(100);
-        assertEquals(44, picture.width("home"));
-        assertEquals(25, picture.height("home"));
+        assertEquals(88, picture.width("home"));
+        assertEquals(50, picture.height("home"));
         assertEquals("intent", picture.shape("house"));
-        assertTrue(picture.width("house") * picture.zoomPercent() / 100 >= 32);
+        assertTrue(picture.width("house") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS >= 32);
     }
 
     @Test
@@ -1632,16 +1644,16 @@ class GraphPaintTest {
         GraphPicture picture = pane.picture();
         assertEquals("chip", picture.shape("home"));
         assertEquals("intent", picture.shape("house"));
-        assertEquals(44, picture.width("home"));
-        assertEquals(25, picture.height("home"));
+        assertEquals(88, picture.width("home"));
+        assertEquals(50, picture.height("home"));
         int ring = picture.width("house");
-        assertEquals(picture.diameter("house"), ring);
+        assertTrue(ring >= picture.diameter("house"));
         assertTrue(ring >= 48);
         pane.showPage(12);
         assertEquals("circle", picture.shape("home"));
         assertEquals(32, picture.diameter("home"));
-        assertEquals(25, picture.width("home"));
-        assertEquals(25, picture.height("home"));
+        assertEquals(50, picture.width("home"));
+        assertEquals(50, picture.height("home"));
         assertEquals(ring, picture.width("house"));
     }
 

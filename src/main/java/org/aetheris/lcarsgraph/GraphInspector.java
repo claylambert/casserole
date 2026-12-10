@@ -36,6 +36,8 @@ public final class GraphInspector extends JComponent {
     private static final Color PANE = new Color(0x2A1B42);
     private static final Color INK = new Color(0xE0F4FF);
     private static final Color SELECT = new Color(0x00D7FF);
+    /** The selection sapphire. A mood intent name wears it. A derived intent keeps {@link #INK}. */
+    private static final Color SAPPHIRE = new Color(0x2E, 0x86, 0xFF);
 
     private final GraphPane pane;
     private int typePoints = 20;
@@ -165,6 +167,8 @@ public final class GraphInspector extends JComponent {
             if (pane.model().disabled(name)) {
                 // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
                 graphics.setColor(Color.DARK_GRAY);
+            } else if (pane.model().moodAim(name)) {
+                graphics.setColor(SAPPHIRE);
             } else {
                 graphics.setColor(INK);
             }

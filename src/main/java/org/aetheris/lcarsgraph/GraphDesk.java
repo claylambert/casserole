@@ -96,6 +96,39 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
     }
 
     /**
+     * The method runs one job after the next posted picture.
+     * A picture that has already posted posts the job as the next event.
+     * The caller returns first.
+     * A picture that has not posted keeps one job.
+     * A later call replaces that job.
+     * The picture thread does not run the job.
+     *
+     * @param username The login that owns the graph.
+     * @param job The job runs on the event thread. It may be null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+    public static void afterNextPost(String username, final Runnable job) {
+        if (job == null || username == null || username.isEmpty()) {
+            return;
+        }
+        final Lanes lanes = lanes(username);
+        boolean runNow = false;
+        synchronized (lanes) {
+            if (lanes.landed) {
+                lanes.posted = null;
+                runNow = true;
+            } else {
+                lanes.posted = job;
+            }
+        }
+        if (!runNow) {
+            return;
+        }
+        // @aa-sdd L40 aetheris-plan-f-388.001.md FINESSE:f-388
+        SwingUtilities.invokeLater(job);
+    }
+
+    /**
      * The method runs one settle on the picture thread.
      * A pane that is not seated still leaves the event thread.
      * A call already on the picture thread runs the job in line.
@@ -140,6 +173,7 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
             Lanes lanes = lanes(username);
             synchronized (lanes) {
                 lanes.seatPending = false;
+                lanes.openedLoad = false;
             }
             submit(lanes.model, "model", new Runnable() {
                 @Override
@@ -171,12 +205,17 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         boolean inline = changed && pane != null && pane.model() != null
                 && !EventQueue.isDispatchThread() && !"vault".equals(LANE.get());
         Lanes lanes = lanes(username);
+        final int inlineToken;
         synchronized (lanes) {
             lanes.seatPending = false;
+            lanes.openedLoad = false;
             if (inline) {
                 // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                 lanes.loading = true;
+                lanes.loadToken = lanes.loadToken + 1;
+                lanes.openedLoad = true;
             }
+            inlineToken = lanes.loadToken;
             SEATS.put(username, new Seat(held, canvasId));
         }
         if (!changed || pane == null || pane.model() == null) {
@@ -200,9 +239,9 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                 // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                 if (stillFresh(username, canvasId)) {
                     pane.model().vacant();
+                    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+                    seatLaneMood(username, pane.model());
                 }
-                // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
-                seatLaneMood(username, pane.model());
                 // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                 noteEmpty(username, canvasId, pane);
             }
@@ -214,6 +253,8 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                     synchronized (lanes) {
                         lanes.loading = false;
                     }
+                    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+                    noteLoadQuiet(lanes, inlineToken);
                     flushWalk(username);
                 }
             });
@@ -221,17 +262,93 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         }
         final Connection reading = held;
         final int epoch;
+        final int asyncToken;
         synchronized (lanes) {
             lanes.loading = true;
             lanes.epoch = lanes.epoch + 1;
             epoch = lanes.epoch;
+            lanes.loadToken = lanes.loadToken + 1;
+            lanes.openedLoad = true;
+            asyncToken = lanes.loadToken;
         }
         submit(lanes.vault, "vault", new Runnable() {
             @Override
             public void run() {
-                readCanvas(username, reading, canvasId, epoch);
+                readCanvas(username, reading, canvasId, epoch, asyncToken);
             }
         });
+    }
+
+    /**
+     * The method runs one job when this login's vault read is quiet.
+     * A read that is already quiet runs the job on the event thread.
+     * A read this seat started keeps the job until that read goes quiet.
+     * A read another caller started keeps the job until the next quiet.
+     * A later call replaces the job.
+     * A null job clears the watch.
+     * This call does not read the vault.
+     *
+     * @param username The login that owns the graph.
+     * @param job The job runs on the event thread. It may be null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    public static void whenThisSeatQuiets(String username, final Runnable job) {
+        if (username == null || username.isEmpty()) {
+            return;
+        }
+        final Lanes lanes = lanes(username);
+        boolean runNow = false;
+        synchronized (lanes) {
+            lanes.quietWatch = null;
+            lanes.quietToken = 0;
+            if (job == null || !lanes.loading) {
+                runNow = job != null && !lanes.loading;
+            } else if (lanes.openedLoad) {
+                lanes.quietWatch = job;
+                lanes.quietToken = lanes.loadToken;
+            } else {
+                lanes.quietWatch = job;
+                lanes.quietToken = 0;
+            }
+        }
+        if (!runNow) {
+            return;
+        }
+        if (EventQueue.isDispatchThread()) {
+            job.run();
+        } else {
+            SwingUtilities.invokeLater(job);
+        }
+    }
+
+    /**
+     * The method runs a watched job when the matching read goes quiet.
+     * A token of {@code -1} is a read this seat did not start.
+     * A watch for a seat token ignores that read.
+     * A watch whose token is {@code 0} accepts the next quiet.
+     * The job runs on the event thread.
+     *
+     * @param lanes The login lanes.
+     * @param token The read that went quiet.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    private static void noteLoadQuiet(final Lanes lanes, int token) {
+        final Runnable job;
+        synchronized (lanes) {
+            boolean match = lanes.quietWatch != null
+                    && (lanes.quietToken == 0 || lanes.quietToken == token);
+            if (!match) {
+                return;
+            }
+            job = lanes.quietWatch;
+            lanes.quietWatch = null;
+            lanes.quietToken = 0;
+        }
+        if (EventQueue.isDispatchThread()) {
+            job.run();
+        } else {
+            SwingUtilities.invokeLater(job);
+        }
     }
 
     static void written(final GraphModel model) {
@@ -309,22 +426,142 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
      * @param pane The pane that owns the canvas.
      * @return Each row is the painted id, the x, and the y.
      */
+    /** Counts a seat read. The event thread does not move this. */
+    private static volatile int seatReads;
+
+    /**
+     * The method counts seat reads that entered the vault.
+     * The event thread does not move this.
+     *
+     * @return The return value is that count.
+     */
+    static int seatReads() {
+        return seatReads;
+    }
+
+    /**
+     * The method reports that this pane already holds a connection.
+     *
+     * @param pane The pane that owns the canvas.
+     * @return The return value is true when a connection is seated.
+     */
+    static boolean holdsSeat(GraphPane pane) {
+        Seat seat = seatOf(pane);
+        return seat != null && seat.connection != null;
+    }
+
     static List<String[]> seats(GraphPane pane) {
         List<String[]> empty = new ArrayList<String[]>();
-        if (pane != null && "picture".equals(LANE.get())) {
+        if (pane == null) {
+            return empty;
+        }
+        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
+        if ("picture".equals(LANE.get())) {
             return pane.heldSeats(pane.openLayout());
         }
+        if (EventQueue.isDispatchThread()) {
+            if (!pane.knowsSeats(pane.openLayout()) && seatOf(pane) != null && !pane.seatsAsked()) {
+                askSeatRead(pane);
+            }
+            return pane.heldSeats(pane.openLayout());
+        }
+        String layout = pane.openLayout();
+        List<String[]> rows = querySeats(pane, layout);
+        if (rows == null) {
+            return empty;
+        }
+        pane.holdSeats(layout, rows);
+        return rows;
+    }
+
+    /**
+     * The method reads one layout on the caller.
+     * A failure returns null. An empty layout returns an empty list.
+     * The count moves only in this branch.
+     *
+     * @param pane The pane that owns the canvas.
+     * @param layout The layout name is layered, force, or radial.
+     * @return The rows, or null when the read fails.
+     */
+    private static List<String[]> querySeats(GraphPane pane, String layout) {
         Seat seat = seatOf(pane);
-        if (seat == null) {
-            return empty;
+        if (seat == null || seat.connection == null || layout == null) {
+            return new ArrayList<String[]>();
         }
+        seatReads = seatReads + 1;
         try {
-            List<String[]> rows = new GraphStore(seat.connection).readSeats(seat.canvasId, pane.openLayout());
-            pane.holdSeats(pane.openLayout(), rows);
-            return rows;
+            return new GraphStore(seat.connection).readSeats(seat.canvasId, layout);
         } catch (SQLException ex) {
-            return empty;
+            return null;
         }
+    }
+
+    /**
+     * The method posts one seat read.
+     * The vault lane reads. The picture lane holds the rows and places.
+     * A stale epoch drops the rows.
+     *
+     * @param pane The pane that owns the canvas.
+     */
+    private static void askSeatRead(final GraphPane pane) {
+        pane.markSeatsAsked(true);
+        final String username = usernameOf(pane);
+        if (username == null) {
+            pane.markSeatsAsked(false);
+            return;
+        }
+        final Lanes lanes = lanes(username);
+        final int epoch;
+        synchronized (lanes) {
+            epoch = lanes.epoch;
+        }
+        final String layout = pane.openLayout();
+        submit(lanes.vault, "vault", new Runnable() {
+            @Override
+            public void run() {
+                synchronized (lanes) {
+                    if (epoch != lanes.epoch) {
+                        SwingUtilities.invokeLater(new Runnable() {
+                            @Override
+                            public void run() {
+                                pane.markSeatsAsked(false);
+                            }
+                        });
+                        return;
+                    }
+                }
+                List<String[]> rows = querySeats(pane, layout);
+                if (rows == null) {
+                    rows = new ArrayList<String[]>();
+                }
+                final List<String[]> landed = rows;
+                submit(lanes.picture, "picture", new Runnable() {
+                    @Override
+                    public void run() {
+                        synchronized (lanes) {
+                            if (epoch != lanes.epoch) {
+                                SwingUtilities.invokeLater(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        pane.markSeatsAsked(false);
+                                    }
+                                });
+                                return;
+                            }
+                        }
+                        pane.landSeats(layout, landed);
+                        SwingUtilities.invokeLater(new Runnable() {
+                            @Override
+                            public void run() {
+                                pane.markSeatsAsked(false);
+                                pane.picture().revalidate();
+                                pane.repaint();
+                            }
+                        });
+                    }
+                });
+            }
+        });
     }
 
     /**
@@ -474,7 +711,7 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                 submit(lanes.vault, "vault", new Runnable() {
                     @Override
                     public void run() {
-                        readCanvas(username, reading, canvasId, epoch);
+                        readCanvas(username, reading, canvasId, epoch, -1);
                     }
                 });
             } else {
@@ -494,9 +731,9 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                     // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                     if (stillFresh(username, seat.canvasId)) {
                         model.vacant();
+                        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+                        seatLaneMood(username, model);
                     }
-                    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
-                    seatLaneMood(username, model);
                     // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                     noteEmpty(username, seat.canvasId, created);
                 }
@@ -507,6 +744,8 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                         synchronized (lanes) {
                             lanes.loading = false;
                         }
+                        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+                        noteLoadQuiet(lanes, -1);
                         flushWalk(username);
                     }
                 });
@@ -567,6 +806,7 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
      * Pins, rejects, and feed rows for that canvas go with the clear.
      * A pass already in flight returns.
      * An empty conversation clears the graph and does not ask.
+     * A quiet switch drops the mood intents on that clear.
      * The ask runs on the model thread. The first turn is fresh. Each later turn is its own ask.
      * Each passing turn is saved on the vault thread. The picture thread measures that turn.
      * The event thread paints the measured size. The picture paints before the next ask.
@@ -867,6 +1107,33 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
     }
 
     /**
+     * The method keeps the conversation for a later mapping check.
+     * The model seat stays on {@link #hearMood}.
+     * A token change while the mood is live asks once.
+     * The ask reads the carried window. It does not reload the graph.
+     *
+     * @param username The login that owns the graph.
+     * @param turns The turns are the conversation, oldest first.
+     * @param door The door sends one brief. A null door does not ask.
+     */
+    public static void mapMood(String username, List<GraphTurn> turns, GraphDoor door) {
+        if (username == null || username.isEmpty()) {
+            return;
+        }
+        final Lanes lanes = lanes(username);
+        synchronized (lanes) {
+            lanes.mapTurns = turns;
+            lanes.mapDoor = door;
+        }
+        submit(lanes.model, "model", new Runnable() {
+            @Override
+            public void run() {
+                considerMap(username);
+            }
+        });
+    }
+
+    /**
      * The method chooses the walk for one sealed turn.
      * A cleared canvas keeps the fresh walk.
      * A settled graph asks for the newest turn.
@@ -1132,6 +1399,42 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         return passing(usernameOf(pane));
     }
 
+    /**
+     * The method returns the DSL window this login's graph is holding.
+     * A walk in flight returns the text the model is reading.
+     * A quiet graph returns the text the last walk left.
+     * Another login keeps its own window.
+     * An empty name returns an empty string.
+     * A login that has not walked returns an empty string.
+     *
+     * @param username The login that owns the graph.
+     * @return The DSL window, or an empty string.
+     */
+    public static String dslContext(String username) {
+        if (username == null || username.isEmpty()) {
+            return "";
+        }
+        Lanes lanes;
+        synchronized (LANES) {
+            lanes = LANES.get(username);
+        }
+        if (lanes == null) {
+            return "";
+        }
+        synchronized (lanes) {
+            if (lanes.walking && lanes.liveDoor != null) {
+                String live = lanes.liveDoor.context();
+                if (live != null) {
+                    return live;
+                }
+            }
+            if (lanes.dslWindow == null) {
+                return "";
+            }
+            return lanes.dslWindow;
+        }
+    }
+
     private static void pass(final String username, final List<GraphTurn> turns, final GraphDoor door,
             final boolean force, final int token, final boolean bornWalk, final boolean foldWalk) {
         if (username == null || username.isEmpty() || turns == null || door == null) {
@@ -1241,6 +1544,12 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                 lanes.liveDoor = door;
             }
             if (clear) {
+                // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
+                if (force && !pane.model().moodLive()) {
+                    pane.model().ignoreMood();
+                    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+                    pane.model().armMoodTurn();
+                }
                 pane.model().vacant();
                 submit(lanes.vault, "vault", new Runnable() {
                     @Override
@@ -1353,6 +1662,8 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                     lanes.walker = null;
                 }
                 if (lanes.liveDoor == door) {
+                    String window = door.context();
+                    lanes.dslWindow = window == null ? "" : window;
                     lanes.liveDoor = null;
                 }
                 lanes.walking = false;
@@ -1476,15 +1787,24 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                 if (current == null || now == null || !canvas.equals(now.canvasId)) {
                     return;
                 }
+                Runnable posted = null;
                 synchronized (current) {
                     if (epoch != current.epoch) {
                         return;
                     }
+                    // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+                    current.landed = true;
+                    posted = current.posted;
+                    current.posted = null;
                 }
                 if (shift) {
                     pane.picture().revalidate();
                 }
                 pane.repaint();
+                if (posted != null) {
+                    // @aa-sdd L40 aetheris-plan-f-388.001.md FINESSE:f-388
+                    SwingUtilities.invokeLater(posted);
+                }
             }
         });
     }
@@ -1510,7 +1830,7 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
     }
 
     private static void readCanvas(final String username, Connection connection, final String canvasId,
-            final int epoch) {
+            final int epoch, final int loadToken) {
         final Lanes lanes = lanes(username);
         GraphStore.Shot shot = null;
         List<String[]> layered = new ArrayList<String[]>();
@@ -1537,6 +1857,8 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                 synchronized (lanes) {
                     lanes.loading = false;
                 }
+                // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+                noteLoadQuiet(lanes, loadToken);
                 boolean current;
                 synchronized (lanes) {
                     current = epoch == lanes.epoch;
@@ -1548,11 +1870,13 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
                     // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                     if (stillFresh(username, canvasId)) {
                         pane.model().vacant();
+                        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+                        seatLaneMood(username, pane.model());
                     } else {
+                        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+                        pane.model().ignoreMood();
                         GraphStore.pour(pane.model(), taken);
                     }
-                    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
-                    seatLaneMood(username, pane.model());
                     // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                     noteEmpty(username, canvasId, pane);
                     final boolean opened = stillFresh(username, canvasId);
@@ -1589,6 +1913,14 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         if (lanes == null) {
             return;
         }
+        boolean hold;
+        synchronized (lanes) {
+            hold = lanes.mapHold;
+        }
+        if (hold) {
+            considerMap(username);
+        }
+        tryMap(username);
         List<GraphTurn> turns;
         GraphDoor door;
         boolean force;
@@ -1765,6 +2097,133 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
             line = "";
         }
         model.seatMood(GraphModel.moodWords(line), on, line);
+    }
+
+    /**
+     * The method asks once when the mood words changed and the switch is live.
+     * The first seat records the words.
+     * A quiet switch records the words and does not ask.
+     * A walk already in flight keeps the check until that walk ends.
+     *
+     * @param username The login that owns the graph.
+     */
+    private static void considerMap(String username) {
+        GraphPane pane = PANES.get(username);
+        Lanes lanes = lanes(username);
+        if (pane == null || pane.model() == null) {
+            synchronized (lanes) {
+                lanes.mapHold = true;
+            }
+            return;
+        }
+        List<String> aims = pane.model().moodAimIds();
+        boolean live = pane.model().moodLive();
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+        if (pane.model().moodNew()) {
+            synchronized (lanes) {
+                lanes.moodSeen = true;
+                lanes.mappedAims = aims;
+                lanes.mapHold = false;
+                lanes.mapDue = false;
+            }
+            return;
+        }
+        boolean seen;
+        List<String> prior;
+        synchronized (lanes) {
+            seen = lanes.moodSeen;
+            prior = lanes.mappedAims;
+        }
+        if (!seen) {
+            synchronized (lanes) {
+                lanes.moodSeen = true;
+                lanes.mappedAims = aims;
+                lanes.mapHold = false;
+                lanes.mapDue = false;
+            }
+            return;
+        }
+        boolean ask = GraphDslDriver.moodMapAsk(true, prior, aims, live);
+        synchronized (lanes) {
+            lanes.mappedAims = aims;
+            lanes.mapDue = ask;
+            lanes.mapHold = false;
+        }
+        if (ask) {
+            tryMap(username);
+        }
+    }
+
+    /**
+     * The method sends the mapping check when the walk is quiet.
+     * A walk already in flight leaves the check armed.
+     * An empty carried window leaves the model as the seat left it.
+     *
+     * @param username The login that owns the graph.
+     */
+    private static void tryMap(String username) {
+        Lanes lanes = LANES.get(username);
+        if (lanes == null) {
+            return;
+        }
+        synchronized (PASSING) {
+            if (PASSING.containsKey(username)) {
+                return;
+            }
+        }
+        List<GraphTurn> turns;
+        GraphDoor door;
+        synchronized (lanes) {
+            if (!lanes.mapDue || lanes.walking) {
+                return;
+            }
+            lanes.mapDue = false;
+            turns = lanes.mapTurns;
+            door = lanes.mapDoor;
+        }
+        GraphPane pane = PANES.get(username);
+        if (pane == null || pane.model() == null || turns == null || door == null) {
+            return;
+        }
+        try {
+            GraphDslDriver.mapCheck(pane.model(), turns, door, null, pane.fast());
+        } catch (Exception ex) {
+            // a door that does not send leaves the graph as it stands
+        }
+        paintMood(username);
+    }
+
+    /**
+     * The method paints the picture after a mapping check.
+     * The call runs off the event thread.
+     *
+     * @param username The login that owns the graph.
+     */
+    private static void paintMood(final String username) {
+        final Lanes lanes = lanes(username);
+        submit(lanes.picture, "picture", new Runnable() {
+            @Override
+            public void run() {
+                GraphPane showing = PANES.get(username);
+                if (showing == null || showing.model() == null) {
+                    return;
+                }
+                showing.landPicture(showing.model());
+                showing.picture().measure(showing.model());
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        GraphPane painted = PANES.get(username);
+                        if (painted == null) {
+                            return;
+                        }
+                        painted.picture().revalidate();
+                        painted.picture().repaint();
+                        painted.repaint();
+                    }
+                });
+            }
+        });
     }
 
     /**
@@ -1997,6 +2456,7 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         private boolean walking;
         private Thread walker;
         private GraphDoor liveDoor;
+        private String dslWindow = "";
         private boolean loading;
         private boolean seatPending;
         private List<GraphTurn> armedTurns;
@@ -2016,6 +2476,20 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         private int loadLeft;
         private boolean moodOn;
         private String moodLine = "";
+        private boolean moodSeen;
+        private List<String> mappedAims = new ArrayList<String>();
+        private boolean mapDue;
+        private boolean mapHold;
+        private List<GraphTurn> mapTurns;
+        private GraphDoor mapDoor;
+        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
+        private Runnable posted;
+        private boolean landed;
+        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+        private int loadToken;
+        private int quietToken;
+        private boolean openedLoad;
+        private Runnable quietWatch;
 
         private Lanes(String username) {
             this.model = lane("graph-model-" + username);

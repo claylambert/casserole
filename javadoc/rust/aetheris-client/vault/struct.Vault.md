@@ -13,7 +13,7 @@ The connection stays until this value drops. `_db` is held so the file stays ope
 
 | | |
 | --- | --- |
-| **Specification** | PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md |
+| **Specification** | PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222 |
 
 ## Field Summary
 
@@ -44,6 +44,13 @@ The connection stays until this value drops. `_db` is held so the file stays ope
 | fn | [`add_column_quiet`](#method-add_column_quiet) | The `add_column_quiet` method runs `sql` and ignores the result. |
 | fn | [`load_cells`](#method-load_cells) | The `load_cells` method reads the cells of one canvas. |
 | fn | [`insert_cell`](#method-insert_cell) | The `insert_cell` method inserts one cell row. |
+| fn | [`save_graph`](#method-save_graph) | Write the graph for one canvas. Children are deleted before the nodes. |
+| fn | [`insert_graph`](#method-insert_graph) | Insert one canvas graph. The caller owns the transaction. |
+| fn | [`load_graph`](#method-load_graph) | Read the graph for one canvas. An empty canvas returns an empty model. |
+| fn | [`clear_graph`](#method-clear_graph) | Delete one canvas graph. The cell rows stay. |
+| fn | [`insert_act`](#method-insert_act) |  |
+| fn | [`graph_rows`](#method-graph_rows) |  |
+| fn | [`layout_seats`](#method-layout_seats) |  |
 | fn | [`exec`](#method-exec) | The `exec` method runs one statement. |
 
 ## Field Detail
@@ -272,6 +279,87 @@ async fn insert_cell(&self, cell: &CellRow) -> Result<(), String>
 
 The `insert_cell` method inserts one cell row.
 An ephemeral cell writes both payloads as null. Empty optional texts are stored as null.
+
+### save_graph
+
+<a id="method-save_graph"></a>
+
+```rust
+pub(crate) async fn save_graph(
+    &self,
+    canvas_id: &str,
+    model: &crate::graph::model::GraphModel,
+    layout: &str,
+    seats: &[(String, i32, i32)],
+) -> Result<(), String>
+```
+
+Write the graph for one canvas. Children are deleted before the nodes.
+The statements are one transaction. A failure rolls that transaction back.
+
+### insert_graph
+
+<a id="method-insert_graph"></a>
+
+```rust
+async fn insert_graph(
+    &self,
+    canvas_id: &str,
+    model: &crate::graph::model::GraphModel,
+    layout: &str,
+    seats: &[(String, i32, i32)],
+) -> Result<(), String>
+```
+
+Insert one canvas graph. The caller owns the transaction.
+Seats for the layout being written come from `seats`. The other layouts stay.
+
+### load_graph
+
+<a id="method-load_graph"></a>
+
+```rust
+pub(crate) async fn load_graph(
+    &self,
+    canvas_id: &str,
+) -> Result<(crate::graph::model::GraphModel, Vec<(String, String, i32, i32)>), String>
+```
+
+Read the graph for one canvas. An empty canvas returns an empty model.
+
+### clear_graph
+
+<a id="method-clear_graph"></a>
+
+```rust
+pub(crate) async fn clear_graph(&self, canvas_id: &str) -> Result<(), String>
+```
+
+Delete one canvas graph. The cell rows stay.
+
+### insert_act
+
+<a id="method-insert_act"></a>
+
+```rust
+async fn insert_act(&self, canvas_id: &str, act: &str, name: &str) -> Result<(), String>
+```
+
+### graph_rows
+
+<a id="method-graph_rows"></a>
+
+```rust
+async fn graph_rows(&self, sql: &str, canvas_id: &str, width: usize) -> Result<Vec<Vec<String>>, String>
+```
+
+### layout_seats
+
+<a id="method-layout_seats"></a>
+
+```rust
+async fn layout_seats(&self, canvas_id: &str) -> Result<Vec<(String, String, i32, i32)>, String>
+```
 
 ### exec
 

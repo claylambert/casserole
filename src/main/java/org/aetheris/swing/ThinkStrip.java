@@ -955,6 +955,9 @@ public final class ThinkStrip extends JPanel {
      * {@link Host#relayout} does not run.
      * A hidden strip becomes visible once.
      * A closed strip opens once.
+     * A stuck slide height is cleared before the parent is laid out.
+     * A strip with no height lays its parent out now.
+     * A strip that already has a height does not lay the parent out again.
      * The strip repaints itself.
      */
     private void showLive() {
@@ -969,6 +972,8 @@ public final class ThinkStrip extends JPanel {
             }
         }
         boolean hidden = !isVisible();
+        boolean flat = getHeight() < 1;
+        boolean stuck = slideHeight == 0 || (slideHeight >= 0 && flat);
         if (hidden) {
             setVisible(true);
             if (scroll != null) {
@@ -977,7 +982,23 @@ public final class ThinkStrip extends JPanel {
             if (minimized && host != null) {
                 host.noteSeat(false, true);
             }
+        }
+        // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
+        // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
+        if (hidden || flat || stuck) {
+            if (timer != null) {
+                timer.stop();
+            }
+            opening = false;
+            if (slideHeight >= 0) {
+                slideHeight = -1;
+            }
             revalidate();
+            if (getParent() != null) {
+                getParent().doLayout();
+                getParent().revalidate();
+                getParent().repaint();
+            }
         }
         pinTail();
         repaint();

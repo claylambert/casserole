@@ -499,15 +499,26 @@ public class SshConnectionPanel extends JPanel {
      * The password is kept only when Remember password is selected.
      * The account list is updated from those same fields.
      * The username combo is reloaded without losing the typed name.
-     * The store is written to disk.
+     * The store is not written.
      */
-    public void persistConnectionFields() {
+    public void stageConnectionFields() {
         properties.setHost(getHost());
         properties.setPort(getPort());
         properties.setUsername(getUsername());
         properties.setPassword(getPassword(), isRememberPassword());
         properties.upsertAccount(getUsername(), getPassword(), isRememberPassword());
         refreshUsernameChoices();
+    }
+
+    /**
+     * The method stores the host, the port, the username, the remember flag, and the password.
+     * The password is kept only when Remember password is selected.
+     * The account list is updated from those same fields.
+     * The username combo is reloaded without losing the typed name.
+     * The store is written to disk.
+     */
+    public void persistConnectionFields() {
+        stageConnectionFields();
         properties.save();
     }
 
@@ -957,7 +968,8 @@ public class SshConnectionPanel extends JPanel {
 
     /**
      * The method wires the buttons, the focus-lost save, the mode confirm, and the font incrementor.
-     * Connect and Reconnect save the fields before they call the listener.
+     * Connect stages the fields. The connect worker writes the store.
+     * Reconnect saves the fields before it calls the listener.
      * Disconnect, Clear Terminal, Load File, New Term, and Close Pane call the listener without an extra save.
      * Close Pane starts disabled.
      * Leaving the host, the port, or the username editor saves the fields.
@@ -969,13 +981,14 @@ public class SshConnectionPanel extends JPanel {
      */
     private void wireEvents() {
         /**
-         * The listener saves the connection fields and calls {@link Listener#connectRequested}.
+         * The listener stages the connection fields and calls {@link Listener#connectRequested}.
+         * The connect worker writes the store.
          */
         connectButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
+            // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
             @Override
             public void actionPerformed(ActionEvent e) {
-                persistConnectionFields();
+                stageConnectionFields();
                 listener.connectRequested();
             }
         });

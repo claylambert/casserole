@@ -9,7 +9,7 @@ struct TabStep
 ```
 
 The `TabStep` struct is one change to the product tab.
-`plate` is the [`Plate`](enum.Plate.md) to show. `restore` is true while a stored Aetheris choice is still waiting. `land` is true when this step should settle on Aetheris. `store` is a [`TabWord`](enum.TabWord.md) to write, or `None` when the stored word stays. `arm_console` is true when this step should give the keyboard to the console.
+`plate` is the [`Plate`](enum.Plate.md) to show. `restore` is true while a stored Aetheris choice is still waiting. `restore_graph` is true while a stored Graph choice is still waiting. `land` is true when this step should settle on Aetheris. `store` is a [`TabWord`](enum.TabWord.md) to write, or `None` when the stored word stays. `arm_console` is true when this step should give the keyboard to the console.
 
 | | |
 | --- | --- |
@@ -21,6 +21,7 @@ The `TabStep` struct is one change to the product tab.
 | --- | --- | --- |
 | Plate | [`plate`](#member-plate) |  |
 | bool | [`restore`](#member-restore) |  |
+| bool | [`restore_graph`](#member-restore_graph) |  |
 | bool | [`land`](#member-land) |  |
 | Option<TabWord> | [`store`](#member-store) |  |
 | bool | [`arm_console`](#member-arm_console) |  |
@@ -41,6 +42,14 @@ plate: Plate
 
 ```rust
 restore: bool
+```
+
+### restore_graph
+
+<a id="member-restore_graph"></a>
+
+```rust
+restore_graph: bool
 ```
 
 ### land

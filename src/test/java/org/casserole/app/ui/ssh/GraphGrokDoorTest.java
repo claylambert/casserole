@@ -22,7 +22,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
+import org.aetheris.lcarsgraph.GraphDesk;
 import org.aetheris.lcarsgraph.GraphDoor;
 import org.aetheris.swing.AetherisStage2;
 import org.casserole.llm.GrokCallOptions;
@@ -30,6 +33,7 @@ import org.casserole.llm.GrokLlmService;
 import org.casserole.llm.LlamaCppCallOptions;
 import org.casserole.llm.LlamaCppLlmService;
 import org.casserole.pool.PoolChat;
+import org.roux.token.HeuristicTokenCounter;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -708,6 +712,123 @@ class GraphGrokDoorTest {
         assertEquals(0, wire.calls);
     }
 
+    /**
+     * The method checks the DSL window.
+     * An ask in flight is the text that ask sent.
+     * A finished ask is the hold. The window words stay off that hold.
+     * A new session is empty. An empty window counts as one token.
+     * A door with no session stays empty.
+     * A login that has not walked stays empty. Another login stays empty.
+     */
+    @Test
+    void theDslWindowIsTheAskInFlightAndTheHoldAfter() throws Exception {
+        DslSession session = new DslSession();
+        assertEquals("", session.context());
+        String ask = "intent-ask: 1\nwindow:\n- turn-1 porch\n";
+        String sent = session.compose("GRAMMAR", ask);
+        assertEquals(sent, session.context());
+        assertTrue(session.context().startsWith("GRAMMAR\n"));
+        assertTrue(session.context().contains("porch"));
+        session.land(sent, "intent-pass: 1\n");
+        String held = session.context();
+        assertTrue(held.startsWith("GRAMMAR\n"));
+        assertTrue(held.contains("assistant\nintent-pass: 1\n\n"));
+        assertTrue(held.contains("- turn-1\n"));
+        assertFalse(held.contains("porch"));
+        session.begin();
+        assertEquals("", session.context());
+        HeuristicTokenCounter counter = new HeuristicTokenCounter();
+        assertEquals(1, counter.count(session.context()));
+        assertEquals((held.length() + 3) / 4, counter.count(held));
+
+        Fake fake = new Fake();
+        fake.message = "intent-pass: 1\n";
+        GraphDoor door = GraphDoors.open("pool", "ada", false, null, null, fake);
+        assertEquals("", door.context());
+        door.ask(ask);
+        assertTrue(door.context().contains("assistant\n"));
+        assertFalse(door.context().contains("porch"));
+        door.begin();
+        assertEquals("", door.context());
+        GraphDoor quiet = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                return "";
+            }
+        };
+        assertEquals("", quiet.context());
+        assertEquals("", GraphDesk.dslContext(""));
+        assertEquals("", GraphDesk.dslContext("ada"));
+        assertEquals("", GraphDesk.dslContext("bob"));
+    }
+
+    /**
+     * A later door of the same login keeps the conversation.
+     * The turn that is starting is that window before the ask returns.
+     * Fast on the same grammar leaves the hold. Fast after Deep opens a new session.
+     * The test does not open a socket.
+     */
+    @Test
+    void aLaterDoorKeepsTheWindowWhenTheTurnStarts() throws Exception {
+        DslSession session = new DslSession();
+        Fake firstChat = new Fake();
+        firstChat.message = "intent-pass: 1\nact:\n- shelter born stated\n";
+        GraphPoolDoor first = new GraphPoolDoor(firstChat, false, "ada", false, null, null, "");
+        first.seatSession(session);
+        first.ask("intent-ask: 1\nwindow:\n- turn-1 porch\n");
+        String held = first.context();
+        assertTrue(held.contains("assistant\n"));
+        assertFalse(held.contains("porch"));
+        int quiet = new HeuristicTokenCounter().count(held);
+
+        Fake secondChat = new Fake();
+        secondChat.message = "intent-pass: 1\n";
+        secondChat.block = true;
+        secondChat.entered = new CountDownLatch(1);
+        final GraphPoolDoor second = new GraphPoolDoor(secondChat, false, "ada", false, null, null, "");
+        second.seatSession(session);
+        final String next = "intent-ask: 1\nwindow:\n- turn-2 harbor\n";
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    second.ask(next);
+                } catch (Exception ex) {
+                    // halt releases the prompt
+                }
+            }
+        });
+        worker.setDaemon(true);
+        worker.start();
+        assertTrue(secondChat.entered.await(4L, TimeUnit.SECONDS));
+        String live = second.context();
+        assertTrue(live.contains("assistant\n"));
+        assertTrue(live.contains("harbor"));
+        assertFalse(live.contains("porch"));
+        assertTrue(live.endsWith(next));
+        assertTrue(new HeuristicTokenCounter().count(live) > quiet);
+        second.fast(false);
+        assertTrue(second.context().contains("harbor"));
+        second.halt();
+        worker.join(4000L);
+
+        Fake fastChat = new Fake();
+        fastChat.message = "intent-pass: 1\n";
+        GraphPoolDoor flipped = new GraphPoolDoor(fastChat, false, "ada", false, null, null, "");
+        flipped.seatSession(session);
+        flipped.fast(true);
+        assertEquals("", flipped.context());
+        flipped.ask("intent-ask: 1\nwindow:\n- turn-3 kettle\n");
+        assertTrue(flipped.context().contains("assistant\n"));
+        assertTrue(flipped.context().contains("- turn-3"));
+        assertFalse(flipped.context().contains("- turn-3 kettle"));
+        GraphPoolDoor again = new GraphPoolDoor(new Fake(), false, "ada", false, null, null, "");
+        again.seatSession(session);
+        again.fast(true);
+        assertTrue(again.context().contains("assistant\n"));
+        assertFalse(again.context().contains("- turn-3 kettle"));
+    }
+
     private static int times(String text, String needle) {
         int count = 0;
         int at = 0;
@@ -780,6 +901,7 @@ class GraphGrokDoorTest {
         private String reason = "";
         private String message = "";
         private boolean block;
+        private CountDownLatch entered;
         private String cancelUser;
         private PoolChat.Seat cancelSeat;
         private final Object lock = new Object();
@@ -797,6 +919,9 @@ class GraphGrokDoorTest {
             this.boot = boot;
             this.think = think;
             this.rules = rules;
+            if (entered != null) {
+                entered.countDown();
+            }
             if (block) {
                 synchronized (lock) {
                     while (cancelSeat == null) {

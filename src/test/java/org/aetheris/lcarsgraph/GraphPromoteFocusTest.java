@@ -51,7 +51,7 @@ class GraphPromoteFocusTest {
                 assertTrue(model.meatWords("shelter").contains("bird"));
                 assertEquals(null, model.tether("house"));
                 assertFalse(contains(picture, "shelter", picture.spotX("house"), picture.spotY("house")));
-                doubleClick(picture, picture.spotX("house"), picture.spotY("house"));
+                doubleClick(picture, picture.screen(picture.spotX("house")), picture.screen(picture.spotY("house")));
                 assertEquals("house", pane.focusId());
                 assertTrue(pane.shown("house"));
                 assertTrue(pane.shown("shelter"));
@@ -62,7 +62,7 @@ class GraphPromoteFocusTest {
                 int nameX = picture.spotX("house") + picture.width("house") / 2 + 4;
                 int nameY = picture.spotY("house") - 8;
                 assertFalse(ringContains(picture, "house", nameX, nameY));
-                doubleClick(picture, nameX, nameY);
+                doubleClick(picture, picture.screen(nameX), picture.screen(nameY));
                 assertEquals("house", pane.focusId());
                 assertTrue(pane.shown("house"));
                 assertTrue(pane.shown("shelter"));
@@ -96,7 +96,7 @@ class GraphPromoteFocusTest {
                 int nameY = picture.spotY("house") - 8;
                 assertTrue(contains(picture, "shelter", nameX, nameY));
                 assertFalse(ringContains(picture, "house", nameX, nameY));
-                doubleClick(picture, nameX, nameY);
+                doubleClick(picture, picture.screen(nameX), picture.screen(nameY));
                 assertEquals("house", pane.focusId());
                 assertTrue(pane.shown("house"));
                 assertTrue(pane.shown("shelter"));
@@ -133,7 +133,7 @@ class GraphPromoteFocusTest {
                 assertTrue(pane.shown("house"));
                 assertTrue(pane.shown("bird"));
                 GraphPicture picture = pane.picture();
-                doubleClick(picture, picture.spotX("house"), picture.spotY("house"));
+                doubleClick(picture, picture.screen(picture.spotX("house")), picture.screen(picture.spotY("house")));
                 assertEquals("house", pane.focusId());
                 assertTrue(pane.shown("house"));
                 assertTrue(pane.shown("shelter"));

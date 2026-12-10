@@ -23,6 +23,7 @@ The log text stays on [`ThinkLog`](struct.ThinkLog.md). This struct does not hol
 | bool | [`open`](#member-open) | The strip is on the plate. Close turns it off. The log stays. |
 | f32 | [`height`](#member-height) | Dragged scroll height for this window. Zero uses the three-line view. |
 | f32 | [`slide`](#member-slide) | Notebook rise. `0` starts on the buttons. `-1` is settled at full height. |
+| bool | [`shut`](#member-shut) | The user closed this pane. A later thought clears it. Show Thinking leaves it. |
 
 ## Method Summary
 
@@ -71,6 +72,16 @@ slide: f32
 ```
 
 Notebook rise. `0` starts on the buttons. `-1` is settled at full height.
+
+### shut
+
+<a id="member-shut"></a>
+
+```rust
+shut: bool
+```
+
+The user closed this pane. A later thought clears it. Show Thinking leaves it.
 
 ## Method Detail
 

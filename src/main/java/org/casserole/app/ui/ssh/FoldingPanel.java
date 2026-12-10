@@ -202,6 +202,13 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * The graph tab is the only tab that shows it.
      */
     private JComponent renderingCluster;
+    /**
+     * The startup load spinner.
+     * The graph tab shows it while the first pane or the first vault read is still open.
+     * A null cluster leaves the rendering spinner on that seat.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    private JComponent startupCluster;
     private boolean open = true;
     private boolean linkUp;
     private boolean spanNoted;
@@ -1022,15 +1029,33 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
+     * The method stores the startup load spinner.
+     * The graph tab is the only tab that shows it.
+     * A null cluster returns that seat to the rendering spinner.
+     * The rendering spinner stays stored.
+     *
+     * @param cluster The startup spinner, or null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    void seatStartup(JComponent cluster) {
+        if (startupCluster != null && startupCluster != cluster && startupCluster.getParent() != null) {
+            startupCluster.getParent().remove(startupCluster);
+        }
+        startupCluster = cluster;
+        placeThink();
+    }
+
+    /**
      * The method chooses the spinner for the tab that is showing.
      * Index {@code 0} is the focused SSH pane.
      * Index {@code 1} is the open canvas.
      * Index {@code 2} is the seated graph.
+     * A startup spinner on the graph tab covers the rendering spinner.
      *
      * @return The spinner for this tab, or null.
      */
     private JComponent liveCluster() {
-        return liveSeat(tabs.getSelectedIndex(), sshCluster, canvasCluster, renderingCluster);
+        return frontCluster(tabs.getSelectedIndex(), sshCluster, canvasCluster, renderingCluster, startupCluster);
     }
 
     /**
@@ -1056,6 +1081,29 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
+     * The method names the spinner for a product tab during the first graph load.
+     * Index {@code 2} returns the startup spinner when that spinner is present.
+     * A null startup spinner returns the seated graph spinner.
+     * Index {@code 1} returns the canvas spinner.
+     * Every other index returns the SSH spinner.
+     *
+     * @param tab The selected product-tab index.
+     * @param ssh The focused SSH pane spinner.
+     * @param canvas The open canvas spinner.
+     * @param graph The seated graph spinner.
+     * @param startup The startup load spinner, or null.
+     * @return The spinner for that tab.
+     */
+    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
+    static JComponent frontCluster(int tab, JComponent ssh, JComponent canvas, JComponent graph,
+            JComponent startup) {
+        if (tab == 2 && startup != null) {
+            return startup;
+        }
+        return liveSeat(tab, ssh, canvas, graph);
+    }
+
+    /**
      * The method moves the front spinner onto the row that is visible now.
      * The other spinners leave the bar.
      * An open bar calls {@link SshConnectionPanel#parkOnBar}.
@@ -1066,6 +1114,7 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
         retire(sshCluster, live);
         retire(canvasCluster, live);
         retire(renderingCluster, live);
+        retire(startupCluster, live);
         if (live == null) {
             return;
         }

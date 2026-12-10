@@ -91,6 +91,7 @@ import javax.swing.ActionMap;
 import javax.swing.InputMap;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -157,6 +158,7 @@ import org.aetheris.config.AetherisYaml;
 import org.aetheris.lcarsgraph.GraphDesk;
 import org.aetheris.lcarsgraph.GraphModelListener;
 import org.aetheris.lcarsgraph.GraphPane;
+import org.aetheris.lcarsgraph.GraphPicture;
 import org.aetheris.lcarsgraph.GraphTurn;
 import org.aetheris.vault.CanvasHead;
 import org.aetheris.vault.CanvasRecord;
@@ -219,7 +221,6 @@ import org.casserole.app.ui.ssh.Vt100StatusLine;
 // @aa-sdd PK-1083 docs/specs/common/formal-plan.spec.md FINESSE:f-198
 // @aa-sdd PK-1080 docs/specs/common/formal-plan.spec.md FINESSE:f-203
 // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
-// @aa-sdd GK-0207 aetheris-stage-2-finessing.001.md FINESSE:f-222
 // @aa-sdd PK-1184 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-23
 // @aa-sdd PK-53 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-24
 // @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md FINESSE:f-25
@@ -293,7 +294,6 @@ import org.casserole.app.ui.ssh.Vt100StatusLine;
  * The panel does not draw a graph of that conversation.
  * A caller builds the panel with a theme, a worker, a yaml file, a {@link Host}, and a point size.
  * The {@link Host} is the application side that owns the focused session and the saved shell numbers.
- * // @aa-sdd S1-09 G-12 G-17 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-09-02)
  */
@@ -730,6 +730,13 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         void graphSealed();
 
         /**
+         * The method asks the graph to read the current window against the mood.
+         * The model already holds the mood words.
+         * The ask is one mapping check. It is not a reload.
+         */
+        void graphMood();
+
+        /**
          * The method disables each intent anchored to a removed card.
          * The ask does not run.
          * An empty name list returns.
@@ -816,6 +823,14 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private final AetherisYaml yaml;
     private final Host host;
     private final JTabbedPane canvasTabs;
+    /** Cards one connect slice builds. A group stays in one slice. */
+    static final int FILL_BUDGET = 4;
+    /** A newer fill abandons slices already posted. */
+    private int deckFillEpoch;
+    private int deckFillCanvas;
+    private int deckFillCell;
+    private boolean deckShellOnly;
+    private final ArrayList<JPanel> deckColumns = new ArrayList<JPanel>();
     private final SoftWrapArea inspector;
     /** Second footer bar. Closed until the v on the first bar opens it. */
     private boolean footerToolsOpen;
@@ -852,6 +867,13 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The split divider stays either way. Starts off, the same seat as Rust.
      */
     private boolean paintedBorders;
+    /**
+     * Scrollbar width for every bar. A missing stored key stays at the Apple factory width.
+     * The choice is saved after the user changes it.
+     */
+    private int scrollbarWidth;
+    /** True after the user, or a stored key, has chosen the scrollbar width. */
+    private boolean scrollWidthSet;
     /** Marks one unnumbered debug line. The inspector does not show this character. */
     private static final char MOOD_DEBUG_MARK = '\u0001';
     /** The settings file read at open. A bad file stays unread. */
@@ -1268,6 +1290,15 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         debugMood = settingsSeat != null && !settingsSeat.blocked && settingsSeat.debug;
         tooltipsOn = settingsSeat == null || settingsSeat.tooltips;
         paintedBorders = settingsSeat != null && !settingsSeat.blocked && settingsSeat.borders;
+        scrollbarWidth = AppleScrollBar.BAR_PX;
+        scrollWidthSet = false;
+        if (settingsSeat != null && !settingsSeat.blocked) {
+            scrollbarWidth = settingsSeat.scrollWidth;
+            scrollWidthSet = settingsSeat.scrollSet;
+        }
+        if (scrollWidthSet) {
+            AppleScrollBar.setWidePx(scrollbarWidth);
+        }
         applyTooltipGate();
         expandedSeat = loadExpandedSeat();
         rememberExpanded();
@@ -2997,6 +3028,36 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     }
 
     /**
+     * The method reads the focused canvas as tip rows.
+     * The oldest card is first.
+     * The label is the heading that card paints.
+     * A stored turn index of 1 or more is that heading.
+     * A missing index uses the place in the deck.
+     * An excluded card keeps that mark.
+     *
+     * @return the rows the intent tip can name
+     */
+    public List<GraphPicture.TurnRow> graphTurnRows() {
+        List<GraphPicture.TurnRow> rows = new ArrayList<GraphPicture.TurnRow>();
+        CanvasRecord canvas = currentCanvas();
+        if (canvas == null) {
+            return rows;
+        }
+        List<CellRecord> ordered = orderedCells(canvas);
+        for (int i = 0; i < ordered.size(); i++) {
+            CellRecord cell = ordered.get(i);
+            if (cell == null) {
+                continue;
+            }
+            String card = cell.id == null ? "" : cell.id;
+            int number = cell.turnIndex >= 1 ? cell.turnIndex : i + 1;
+            boolean excluded = cell.state == CellState.EXCLUDED;
+            rows.add(new GraphPicture.TurnRow(card, "Turn " + number, excluded));
+        }
+        return rows;
+    }
+
+    /**
      * The method returns the model defined for this user on the graph.
      * A defined model is the word stored from the MODEL button.
      * No defined model returns {@code pool}.
@@ -3419,6 +3480,44 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             armGraphSeat(seat, graphEngine());
         }
         seat.keepFast(on);
+        saveThinkStore();
+    }
+
+    /**
+     * The method reports the last palette index for this user's graph.
+     * A null seat is unstored.
+     * A seat that has not stored the index is unstored.
+     *
+     * @return The return value is the index, or -1.
+     */
+    public int graphPalette() {
+        GraphModelSeat seat = heldGraphSeat();
+        if (seat == null) {
+            return -1;
+        }
+        return seat.paletteAt();
+    }
+
+    /**
+     * The method stores the last palette index for the open user.
+     * A word seat gains the index and keeps the engine word.
+     * An empty engine is armed with the engine the graph already uses.
+     * An index below 0 stores nothing.
+     *
+     * @param at The index is the last color this user received.
+     */
+    public void keepGraphPalette(int at) {
+        if (at < 0) {
+            return;
+        }
+        GraphModelSeat seat = ensureGraphSeat();
+        if (seat == null) {
+            return;
+        }
+        if (seat.engine().length() == 0) {
+            armGraphSeat(seat, graphEngine());
+        }
+        seat.keepPalette(at);
         saveThinkStore();
     }
 
@@ -4261,17 +4360,21 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         }
                         vault = opened;
                     }
+                    final ExpandedSeat openedSeat = loadExpandedSeat();
                     /**
                      * The runnable paints the vault that the worker just opened.
                      * A newer epoch leaves the screen as it is.
+                     * The expanded-view file was read on this worker.
+                     * The event seats empty tabs, arms the graph, and posts the card slices.
                      */
                     SwingUtilities.invokeLater(new Runnable() {
                         // @aa-sdd PK-1126 docs/specs/common/formal-plan.spec.md FINESSE:f-141
                         // @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md FINESSE:f-206
                         // @aa-sdd PK-1071 docs/specs/common/formal-plan.spec.md FINESSE:f-220
                         /**
-                         * The method reloads the expanded-view record, clears the concealed ids, and rebuilds the tabs.
+                         * The method seats the expanded-view record the worker already read.
                          * A stale {@code epoch} returns before that work.
+                         * Empty tabs are seated. The graph is armed. Card slices are posted.
                          * The mood user, the pending work, and the spinner follow the opened user.
                          * When a canvas land is armed, the flag is cleared.
                          * A successful newest-card land then scrolls the pending focus.
@@ -4285,7 +4388,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                                     return;
                                 }
                             }
-                            expandedSeat = loadExpandedSeat();
+                            expandedSeat = openedSeat;
                             expandedView.clear();
                             rememberExpanded();
                             concealedIds.clear();
@@ -4297,19 +4400,16 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                             }
                             syncGrokTargets(loaded);
                             adoptMoodUser(opened.getUsername());
-                            applyPendingNow(opened.getUsername());
+                            // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+                            applyPendingNow(opened.getUsername(), false);
                             showRunFor(opened.getUsername());
-                            rebuildTabs();
                             if (canvasLandArmed) {
                                 canvasLandArmed = false;
-                                if (armNewestLand()) {
-                                    scrollPendingFocus();
-                                }
+                                armNewestLand();
                             }
-                            showThinkGlass();
-                            refreshInspector();
                             host.aetherisStatus(statusLine(null));
                             host.aetherisVaultShown(opened.getUsername());
+                            startDeckFill();
                         }
                     });
                 } catch (Exception ex) {
@@ -4445,6 +4545,59 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      */
     public String aetherisStripLine() {
         return statusLine(null);
+    }
+
+    /**
+     * The method shows Thinking on this user's graph pane.
+     * A quiet checkbox returns without a pane.
+     * An empty user returns without a pane.
+     * The pane rises for this session.
+     * The stored shut mark stays until a later chunk clears it.
+     * Another user's pane stays as it is.
+     *
+     * @param user the sanitized user on the graph
+     */
+    public void revealGraphThinking(String user) {
+        if (user == null || user.length() == 0 || !graphThinking(user)) {
+            return;
+        }
+        ThinkStrip strip = graphStrip(user);
+        if (strip == null) {
+            return;
+        }
+        strip.revealFromMenu();
+    }
+
+    /**
+     * The method remembers the graph pane chrome for one user.
+     * The shut mark is that user's graph scope.
+     * The shared canvas shut mark is not written.
+     * A dragged height above zero is kept for the next open.
+     *
+     * @param user the sanitized user
+     * @param engine the DSL engine word
+     * @param closed true when Close hid the pane
+     * @param height the dragged height, or zero
+     */
+    private void noteGraphChrome(String user, String engine, boolean closed, int height) {
+        ThinkSeats.ThinkPane row = thinkSeats.graphLog(user, engine);
+        row.shut = closed;
+        if (height > 0) {
+            thinkUserHeight = height;
+        }
+    }
+
+    /**
+     * The method writes the graph pane chrome for one user.
+     * That user's file receives the shut mark.
+     * The shared height file is written with the height already remembered.
+     * Another user's file is not opened.
+     *
+     * @param user the sanitized user
+     */
+    private void saveGraphChrome(String user) {
+        thinkSeats.saveUser(user);
+        saveThinkStore();
     }
 
     /**
@@ -6323,6 +6476,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * No held card scrolls the pending focus instead.
      */
     private void rebuildTabs() {
+        deckFillEpoch = deckFillEpoch + 1;
         canvasTabs.removeAll();
         for (int i = 0; i < canvases.size(); i++) {
             CanvasRecord canvas = canvases.get(i);
@@ -7539,20 +7693,71 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         theme.applyPanel(column);
         column.setBorder(new EmptyBorder(8, 8, 8, 8));
         armConceal();
-        List<CellRecord> ordered = cellsForDeck(orderedCells(canvas));
-        int i = 0;
-        while (i < ordered.size()) {
-            CellRecord cell = ordered.get(i);
-            String group = cell.groupId;
-            if (group == null || group.length() == 0) {
-                column.add(new CellCard(cell));
-                i++;
-                continue;
+        boolean shell = deckShellOnly;
+        deckShellOnly = false;
+        List<CellRecord> ordered = shell
+                ? new ArrayList<CellRecord>()
+                : cellsForDeck(orderedCells(canvas));
+        appendDeckBlocks(column, ordered, 0, ordered.size());
+        return wrapDeck(column);
+    }
+
+    /**
+     * The method adds the blocks that begin in the half-open range.
+     * A block is one ungrouped card, or one whole group.
+     * The column is revalidated when at least one block was added.
+     *
+     * @param column the deck column
+     * @param ordered the cells in deck order
+     * @param index the first cell
+     * @param end the cell after the last cell this call may add
+     * @return the index after the last cell added
+     */
+    private int appendDeckBlocks(JPanel column, List<CellRecord> ordered, int index, int end) {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        int i = index;
+        if (column == null || ordered == null) {
+            return index;
+        }
+        if (end > ordered.size()) {
+            end = ordered.size();
+        }
+        while (i < end) {
+            int next = appendOneBlock(column, ordered, i);
+            if (next <= i) {
+                break;
             }
-            int end = i + 1;
-            while (end < ordered.size() && group.equals(ordered.get(end).groupId)) {
-                end++;
-            }
+            i = next;
+        }
+        if (i > index) {
+            column.revalidate();
+        }
+        return i;
+    }
+
+    /**
+     * The method adds one ungrouped card or one whole group.
+     * A null group is one card.
+     * An empty group is one card.
+     * A shared group id is one block.
+     *
+     * @param column the deck column
+     * @param ordered the cells in deck order
+     * @param index the first cell of this block
+     * @return the index after this block
+     */
+    private int appendOneBlock(JPanel column, List<CellRecord> ordered, int index) {
+        CellRecord cell = ordered.get(index);
+        String group = cell.groupId;
+        if (group == null || group.length() == 0) {
+            column.add(new CellCard(cell));
+            return index + 1;
+        }
+        int i = index;
+        int end = i + 1;
+        while (end < ordered.size() && group.equals(ordered.get(end).groupId)) {
+            end++;
+        }
             /**
              * The block stretches to the column width and keeps its preferred height.
              */
@@ -7669,8 +7874,18 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                 }
             }
             column.add(block);
-            i = end;
-        }
+            return end;
+    }
+
+    /**
+     * The method wraps a deck column in the canvas scroll.
+     * The scroll takes the panel background.
+     * A press on the scroll returns focus to the canvas.
+     *
+     * @param column the deck column
+     * @return the canvas scroll pane
+     */
+    private JScrollPane wrapDeck(JPanel column) {
         JScrollPane scroll = new JScrollPane(column);
         scroll.setFocusable(true);
         scroll.getViewport().setBackground(theme.getPanelBackground());
@@ -7679,6 +7894,208 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         pressCanvas(scroll.getVerticalScrollBar());
         pressCanvas(scroll.getHorizontalScrollBar());
         return scroll;
+    }
+
+    /**
+     * The method reports how many cells one slice takes.
+     * A block is taken whole.
+     * A block that does not fit waits for the next slice when this slice already took a cell.
+     * A block larger than the budget is taken when the slice is still empty.
+     * An index outside the array takes nothing.
+     * A budget below 1 takes nothing.
+     *
+     * @param blockStart the start index of the block that contains each cell
+     * @param index the first cell this slice may take
+     * @param budget the most cells a slice takes when every block fits
+     * @return the number of cells this slice takes
+     */
+    static int sliceTake(int[] blockStart, int index, int budget) {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        if (blockStart == null || index < 0 || index >= blockStart.length || budget < 1) {
+            return 0;
+        }
+        int taken = 0;
+        int i = index;
+        while (i < blockStart.length) {
+            int start = blockStart[i];
+            int end = i + 1;
+            while (end < blockStart.length && blockStart[end] == start) {
+                end++;
+            }
+            int block = end - i;
+            if (taken > 0 && taken + block > budget) {
+                break;
+            }
+            taken = taken + block;
+            i = end;
+            if (block > budget) {
+                break;
+            }
+        }
+        return taken;
+    }
+
+    /**
+     * The method marks the start of each block.
+     * A null group id is its own block.
+     * An empty group id is its own block.
+     * Cells that share a group id and sit together are one block.
+     *
+     * @param groupIds the group id of each cell, in deck order
+     * @return the start index of the block that contains each cell
+     */
+    static int[] blockStarts(String[] groupIds) {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        int n = groupIds == null ? 0 : groupIds.length;
+        int[] start = new int[n];
+        int i = 0;
+        while (i < n) {
+            String group = groupIds[i];
+            int end = i + 1;
+            if (group != null && group.length() > 0) {
+                while (end < n && group.equals(groupIds[end])) {
+                    end++;
+                }
+            }
+            for (int k = i; k < end; k++) {
+                start[k] = i;
+            }
+            i = end;
+        }
+        return start;
+    }
+
+    /**
+     * The method seats one empty tab for each canvas and posts the first card slice.
+     * A fill already posted is abandoned.
+     * The graph arm has already been posted.
+     * This method does not build a card.
+     */
+    private void startDeckFill() {
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        deckFillEpoch = deckFillEpoch + 1;
+        final int epoch = deckFillEpoch;
+        deckFillCanvas = 0;
+        deckFillCell = 0;
+        deckColumns.clear();
+        canvasTabs.removeAll();
+        if (canvases != null) {
+            for (int i = 0; i < canvases.size(); i++) {
+                CanvasRecord canvas = canvases.get(i);
+                deckShellOnly = true;
+                JScrollPane scroll = buildCanvas(canvas);
+                deckColumns.add((JPanel) scroll.getViewport().getView());
+                canvasTabs.addTab(canvas.name, scroll);
+            }
+        }
+        if (canvasTabs.getTabCount() == 0) {
+            canvasTabs.addTab("Canvas", new JPanel());
+        }
+        refreshDeleteButton();
+        postDeckSlice(epoch);
+    }
+
+    /**
+     * The method posts one card slice at the tail of the event queue.
+     * A newer fill drops this slice.
+     * The last slice posts the finish.
+     *
+     * @param epoch the fill this slice belongs to
+     */
+    private void postDeckSlice(final int epoch) {
+        SwingUtilities.invokeLater(new Runnable() {
+            // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+            @Override
+            public void run() {
+                if (epoch != deckFillEpoch) {
+                    return;
+                }
+                if (!fillOneSlice()) {
+                    finishDeckFill();
+                    return;
+                }
+                postDeckSlice(epoch);
+            }
+        });
+    }
+
+    /**
+     * The method adds one budget of cards to the open column.
+     * An empty canvas advances to the next canvas.
+     * A group stays in one slice.
+     *
+     * @return {@code true} when another slice remains
+     */
+    private boolean fillOneSlice() {
+        if (canvases == null || deckFillCanvas >= canvases.size()) {
+            return false;
+        }
+        if (deckFillCanvas >= deckColumns.size()) {
+            return false;
+        }
+        CanvasRecord canvas = canvases.get(deckFillCanvas);
+        List<CellRecord> ordered = cellsForDeck(orderedCells(canvas));
+        String[] groups = new String[ordered.size()];
+        for (int g = 0; g < ordered.size(); g++) {
+            CellRecord cell = ordered.get(g);
+            groups[g] = cell == null ? null : cell.groupId;
+        }
+        int take = sliceTake(blockStarts(groups), deckFillCell, FILL_BUDGET);
+        if (take <= 0) {
+            deckFillCanvas = deckFillCanvas + 1;
+            deckFillCell = 0;
+            return deckFillCanvas < canvases.size();
+        }
+        JPanel column = deckColumns.get(deckFillCanvas);
+        int next = appendDeckBlocks(column, ordered, deckFillCell, deckFillCell + take);
+        fontDeck(column);
+        deckFillCell = next;
+        if (deckFillCell >= ordered.size()) {
+            deckFillCanvas = deckFillCanvas + 1;
+            deckFillCell = 0;
+        }
+        return deckFillCanvas < canvases.size();
+    }
+
+    /**
+     * The method paints the font on the cards this slice added.
+     * The walk stays on that column.
+     *
+     * @param column the column that received the cards
+     */
+    private void fontDeck(JPanel column) {
+        if (column == null) {
+            return;
+        }
+        applyFontTree(column, monoFont());
+    }
+
+    /**
+     * The method finishes a fill after the last card slice.
+     * The thinking glass is seated.
+     * The inspector is painted.
+     * A held card is restored on the next event.
+     * No held card scrolls the pending focus.
+     */
+    private void finishDeckFill() {
+        final String held = holdCardId;
+        final int oldCardY = holdCardY;
+        final int oldViewY = holdViewY;
+        holdCardId = null;
+        showThinkGlass();
+        refreshInspector();
+        if (held != null) {
+            pendingLandOnInput = false;
+            SwingUtilities.invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    validate();
+                    restoreHold(held, oldCardY, oldViewY);
+                }
+            });
+        } else {
+            scrollPendingFocus();
+        }
     }
 
     /**
@@ -8598,15 +9015,17 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     // @aa-sdd PK-1070 docs/specs/common/formal-plan.spec.md FINESSE:f-221
     /**
      * The class {@code SettingsSeat} is one reading of version 1 of {@code aetheris-settings.yaml}.
-     * The record holds the debug-mood flag, the hover-tip flag, and the painted-border flag.
+     * The record holds the debug-mood flag, the hover-tip flag, the painted-border flag, and the scrollbar width.
      * Painted borders start off.
      * Hover tips stay on when the {@code tooltips} key is absent.
+     * The scrollbar width starts at {@link AppleScrollBar#BAR_PX} when {@code scrollbar_width} is absent.
+     * A missing width is not written back.
      * Other keys are kept in {@code extras}.
      * {@code blocked} means the file text could not be read as version 1.
      * A bad file stays unread and is not overwritten.
      * A caller uses {@link #fresh()} when the file is missing.
      * A caller uses {@link #blocked()} when the text is bad.
-     * {@link #withDebug(boolean)}, {@link #withTooltips(boolean)}, and {@link #withBorders(boolean)} each copy the record with one flag changed.
+     * {@link #withDebug(boolean)}, {@link #withTooltips(boolean)}, {@link #withBorders(boolean)}, and {@link #withScroll(int, boolean)} each copy the record with one choice changed.
      */
     // @aa-sdd PK-772 docs/specs/common/stages.spec.md
     // @aa-sdd PK-772 docs/specs/common/stages.spec.md
@@ -8623,23 +9042,38 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * A missing key stays off.
          */
         final boolean borders;
+        /**
+         * The field {@code scrollWidth} is the scrollbar thickness, in pixels.
+         * A missing key stays at {@link AppleScrollBar#BAR_PX}.
+         */
+        final int scrollWidth;
+        /**
+         * The field {@code scrollSet} is true when {@code scrollbar_width} was stored.
+         * A missing key stays false, and the render omits the key.
+         */
+        final boolean scrollSet;
         final String extras;
 
         /**
-         * The constructor stores the blocked flag, the three switches, and the extra lines.
+         * The constructor stores the blocked flag, the switches, the scrollbar width, and the extra lines.
          * A null {@code extras} value is stored as an empty string.
          *
          * @param blocked {@code true} when the file must not be overwritten
          * @param debug {@code true} when debug mood is on
          * @param tooltips {@code true} when hover tips are on
          * @param borders {@code true} when painted cell frames are on
+         * @param scrollWidth the scrollbar thickness, in pixels
+         * @param scrollSet {@code true} when the width key is written
          * @param extras the lines the parser kept, or {@code null}
          */
-        private SettingsSeat(boolean blocked, boolean debug, boolean tooltips, boolean borders, String extras) {
+        private SettingsSeat(boolean blocked, boolean debug, boolean tooltips, boolean borders,
+                int scrollWidth, boolean scrollSet, String extras) {
             this.blocked = blocked;
             this.debug = debug;
             this.tooltips = tooltips;
             this.borders = borders;
+            this.scrollWidth = scrollWidth;
+            this.scrollSet = scrollSet;
             this.extras = extras == null ? "" : extras;
         }
 
@@ -8648,12 +9082,13 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * Debug mood is off.
          * Hover tips are on.
          * Painted borders are off.
+         * The scrollbar width is {@link AppleScrollBar#BAR_PX} and is not marked set.
          * The extra lines are empty.
          *
          * @return a record that is not blocked
          */
         static SettingsSeat fresh() {
-            return new SettingsSeat(false, false, true, false, "");
+            return new SettingsSeat(false, false, true, false, AppleScrollBar.BAR_PX, false, "");
         }
 
         /**
@@ -8661,48 +9096,62 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * Debug mood is off.
          * Hover tips are on.
          * Painted borders are off.
+         * The scrollbar width is {@link AppleScrollBar#BAR_PX} and is not marked set.
          * The extra lines are empty.
          *
          * @return a blocked record
          */
         static SettingsSeat blocked() {
-            return new SettingsSeat(true, false, true, false, "");
+            return new SettingsSeat(true, false, true, false, AppleScrollBar.BAR_PX, false, "");
         }
 
         /**
          * The method {@code withDebug} copies this record with a new debug-mood flag.
          * The copy is not blocked.
-         * The other flags and the extra lines stay.
+         * The other flags, the scrollbar width, and the extra lines stay.
          *
          * @param next {@code true} when debug mood should be on
          * @return the copied record
          */
         SettingsSeat withDebug(boolean next) {
-            return new SettingsSeat(false, next, tooltips, borders, extras);
+            return new SettingsSeat(false, next, tooltips, borders, scrollWidth, scrollSet, extras);
         }
 
         /**
          * The method {@code withTooltips} copies this record with a new hover-tip flag.
          * The copy is not blocked.
-         * The other flags and the extra lines stay.
+         * The other flags, the scrollbar width, and the extra lines stay.
          *
          * @param next {@code true} when hover tips should be on
          * @return the copied record
          */
         SettingsSeat withTooltips(boolean next) {
-            return new SettingsSeat(false, debug, next, borders, extras);
+            return new SettingsSeat(false, debug, next, borders, scrollWidth, scrollSet, extras);
         }
 
         /**
          * The method {@code withBorders} copies this record with a new painted-border flag.
          * The copy is not blocked.
-         * The other flags and the extra lines stay.
+         * The other flags, the scrollbar width, and the extra lines stay.
          *
          * @param next {@code true} when painted cell frames should be on
          * @return the copied record
          */
         SettingsSeat withBorders(boolean next) {
-            return new SettingsSeat(false, debug, tooltips, next, extras);
+            return new SettingsSeat(false, debug, tooltips, next, scrollWidth, scrollSet, extras);
+        }
+
+        /**
+         * The method {@code withScroll} copies this record with a new scrollbar width.
+         * The copy is not blocked.
+         * The other flags and the extra lines stay.
+         *
+         * @param next the scrollbar thickness, in pixels
+         * @param set {@code true} when the width key is written
+         * @return the copied record
+         */
+        SettingsSeat withScroll(int next, boolean set) {
+            return new SettingsSeat(false, debug, tooltips, borders, next, set, extras);
         }
     }
 
@@ -8743,23 +9192,27 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     }
 
     /**
-     * The method {@code storeSettings} writes debug mood, hover tips, and painted borders when any flag changed.
+     * The method {@code storeSettings} writes debug mood, hover tips, painted borders, and the scrollbar width when any choice changed.
      * A null {@code settingsSeat} returns without writing.
      * A blocked record returns without writing.
-     * A record whose three flags already match {@code debugMood}, {@code tooltipsOn}, and {@code paintedBorders} returns without writing.
+     * A record whose flags already match {@code debugMood}, {@code tooltipsOn}, {@code paintedBorders}, {@code scrollbarWidth}, and {@code scrollWidthSet} returns without writing.
      * The in-memory record is replaced with the current debug-mood flag.
      * The same replacement applies the current hover-tip flag.
      * The same replacement applies the current painted-border flag.
+     * The same replacement applies the current scrollbar width.
      * An empty {@code user.home} property returns after that replacement and does not write a file.
      * Any other home is written through {@link #writeSettingsYaml(File, SettingsSeat)}.
      */
     private void storeSettings() {
         if (settingsSeat == null || settingsSeat.blocked
                 || (settingsSeat.debug == debugMood && settingsSeat.tooltips == tooltipsOn
-                        && settingsSeat.borders == paintedBorders)) {
+                        && settingsSeat.borders == paintedBorders
+                        && settingsSeat.scrollWidth == scrollbarWidth
+                        && settingsSeat.scrollSet == scrollWidthSet)) {
             return;
         }
-        settingsSeat = settingsSeat.withDebug(debugMood).withTooltips(tooltipsOn).withBorders(paintedBorders);
+        settingsSeat = settingsSeat.withDebug(debugMood).withTooltips(tooltipsOn).withBorders(paintedBorders)
+                .withScroll(scrollbarWidth, scrollWidthSet);
         String home = System.getProperty("user.home", "");
         if (home.length() == 0) {
             return;
@@ -8777,6 +9230,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The checkbox {@code Painted text borders} starts from {@code paintedBorders}.
      * The checkbox {@code Debug Mood} starts from {@code debugMood}.
      * The checkbox {@code tooltips enabled} starts from {@code tooltipsOn}.
+     * The scrollbar incrementor starts at {@code scrollbarWidth}.
+     * Plus and minus apply at once. A typed number waits, then applies.
+     * A change stores the width and applies it to every scrollbar.
      * Each switch stores itself as soon as it changes.
      * The OK button disposes the dialog.
      * The Escape key disposes the dialog.
@@ -8909,11 +9365,56 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         body.setBorder(new EmptyBorder(16, 18, 14, 18));
         JPanel column = new JPanel(new BorderLayout(0, 10));
         theme.applyPanel(column);
-        JPanel switches = new JPanel(new GridLayout(3, 1, 0, 8));
+        JPanel switches = new JPanel();
+        switches.setLayout(new BoxLayout(switches, BoxLayout.Y_AXIS));
         theme.applyPanel(switches);
+        borders.setAlignmentX(Component.LEFT_ALIGNMENT);
+        box.setAlignmentX(Component.LEFT_ALIGNMENT);
+        tips.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel widthWords = new JLabel("Scrollbar width");
+        widthWords.setToolTipText(buttonTip(
+                "The width of every scrollbar."
+                        + "<br>Plus and minus apply at once."
+                        + " A typed number waits, then applies."
+                        + " The smallest width is 1."
+                        + " The width is saved for the next open."));
+        theme.applyLabel(widthWords);
+        final Incrementor width = new Incrementor(scrollbarWidth, new Incrementor.Listener() {
+            /**
+             * The method stores the scrollbar width and applies it to every bar.
+             * A count under 1 is stored as 1.
+             * The width is marked as chosen.
+             * {@link AppleScrollBar#setWidePx(int)} applies the width.
+             * The method calls {@link #storeSettings()}.
+             *
+             * @param rows the width from the incrementor
+             */
+            @Override
+            public void rowsChanged(int rows) {
+                int next = rows < 1 ? 1 : rows;
+                scrollbarWidth = next;
+                scrollWidthSet = true;
+                AppleScrollBar.setWidePx(next);
+                storeSettings();
+            }
+        });
+        theme.applyPanel(width);
+        theme.applyButton(width.getMinusButton());
+        theme.applyButton(width.getPlusButton());
+        theme.applyTextField(width.getField());
+        width.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel widthRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        theme.applyPanel(widthRow);
+        widthRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        widthRow.add(widthWords);
+        widthRow.add(width);
         switches.add(borders);
+        switches.add(Box.createVerticalStrut(8));
         switches.add(box);
+        switches.add(Box.createVerticalStrut(8));
         switches.add(tips);
+        switches.add(Box.createVerticalStrut(8));
+        switches.add(widthRow);
         column.add(words, BorderLayout.NORTH);
         column.add(switches, BorderLayout.CENTER);
         body.add(column, BorderLayout.CENTER);
@@ -8942,11 +9443,14 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The key {@code painted_borders} may appear once.
      * The key {@code debug_mood} may appear once.
      * The key {@code tooltips} may appear once.
-     * A second copy of any of those three keys returns a blocked record.
+     * The key {@code scrollbar_width} may appear once.
+     * A second copy of any of those keys returns a blocked record.
      * A value that {@link #hideFlag(String)} cannot read returns a blocked record.
+     * A {@code scrollbar_width} value that {@link #yamlWhole(String)} cannot read as 1 or greater returns a blocked record.
      * A missing {@code painted_borders} key leaves borders off.
      * A missing {@code debug_mood} key leaves debug mood off.
      * A missing {@code tooltips} key leaves hover tips on.
+     * A missing {@code scrollbar_width} key leaves the width at {@link AppleScrollBar#BAR_PX} and leaves the width unset.
      * Any other top-level key is kept, with the following indented lines, in {@code extras}.
      * A blank indented line under a kept key is skipped.
      * An indented line that is not under a kept key returns a blocked record when it is not blank.
@@ -8971,9 +9475,12 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         boolean sawDebug = false;
         boolean sawTooltips = false;
         boolean sawBorders = false;
+        boolean sawScroll = false;
         boolean debug = false;
         boolean tooltips = true;
         boolean borders = false;
+        int scrollWidth = AppleScrollBar.BAR_PX;
+        boolean scrollSet = false;
         StringBuilder extras = new StringBuilder();
         boolean sawKey = false;
         boolean keeping = false;
@@ -9031,6 +9538,17 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     }
                     sawTooltips = true;
                     tooltips = flag.booleanValue();
+                } else if ("scrollbar_width".equals(name)) {
+                    if (sawScroll) {
+                        return SettingsSeat.blocked();
+                    }
+                    Integer width = yamlWhole(rest);
+                    if (width == null) {
+                        return SettingsSeat.blocked();
+                    }
+                    sawScroll = true;
+                    scrollWidth = width.intValue();
+                    scrollSet = true;
                 } else {
                     keeping = true;
                     extras.append(line);
@@ -9054,7 +9572,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         if (!sawVersion) {
             return SettingsSeat.blocked();
         }
-        return new SettingsSeat(false, debug, tooltips, borders, extras.toString());
+        return new SettingsSeat(false, debug, tooltips, borders, scrollWidth, scrollSet, extras.toString());
     }
 
     /**
@@ -9063,6 +9581,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The next line is {@code painted_borders:} followed by {@code true} or {@code false}.
      * The next line is {@code debug_mood:} followed by {@code true} or {@code false}.
      * The next line is {@code tooltips:} followed by {@code true} or {@code false}.
+     * When the width is marked set, the next line is {@code scrollbar_width:} followed by the width.
+     * A width that is not marked set omits that line.
      * The extra lines already stored on the record are appended after those lines.
      *
      * @param seat the record to write
@@ -9072,8 +9592,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         String frames = seat.borders ? "true" : "false";
         String flag = seat.debug ? "true" : "false";
         String tips = seat.tooltips ? "true" : "false";
+        String width = seat.scrollSet ? "scrollbar_width: " + seat.scrollWidth + "\n" : "";
         return "version: 1\npainted_borders: " + frames + "\ndebug_mood: " + flag + "\ntooltips: " + tips + "\n"
-                + seat.extras;
+                + width + seat.extras;
     }
 
     /**
@@ -9260,6 +9781,33 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             return Boolean.FALSE;
         }
         return null;
+    }
+
+    /**
+     * The method {@code yamlWhole} reads a YAML whole number of 1 or greater.
+     * The value is read with {@link #yamlScalar(String)}.
+     * An empty value returns {@code null}.
+     * A value that is not a Java integer returns {@code null}.
+     * A value below 1 returns {@code null}.
+     * Any other value returns that integer.
+     *
+     * @param rest the text after the colon
+     * @return the width, or {@code null} when the text is not a width
+     */
+    private static Integer yamlWhole(String rest) {
+        String value = yamlScalar(rest);
+        if (value.length() == 0) {
+            return null;
+        }
+        try {
+            int number = Integer.parseInt(value);
+            if (number < 1) {
+                return null;
+            }
+            return Integer.valueOf(number);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     /**
@@ -12413,6 +12961,19 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * @param username the sanitized vault user, or {@code null}
      */
     private void applyPendingNow(String username) {
+        applyPendingNow(username, true);
+    }
+
+    /**
+     * The method applies pending answers onto the loaded cells.
+     * {@code paint} false skips the tab rebuild.
+     * The connect fill paints those cells in slices.
+     * A true {@code paint} keeps the rebuild this method already used.
+     *
+     * @param username the vault user
+     * @param paint {@code true} when this method rebuilds the tabs
+     */
+    private void applyPendingNow(String username, boolean paint) {
         VaultStore store = vault;
         if (username == null || store == null || canvases == null) {
             return;
@@ -12478,6 +13039,11 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             armGroupWait(touched.get(i));
         }
         advanceChain(touched);
+        if (!paint) {
+            // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
+            host.graphSealed();
+            return;
+        }
         if (grew) {
             newTurn(true);
         } else {
@@ -15243,7 +15809,6 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     // @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md FINESSE:f-206
     // @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-211
     // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
-    // @aa-sdd GK-0524 aetheris-stage-2-finessing.001.md FINESSE:f-222
     // @aa-sdd PK-1194 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-3
     // @aa-sdd PK-1061 docs/specs/common/formal-plan.spec.md FINESSE:f-31
     // @aa-sdd PK-1058 docs/specs/common/formal-plan.spec.md FINESSE:f-34
@@ -16670,7 +17235,6 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
              * The listener presses the head lock.
              */
             b.addMouseListener(new MouseAdapter() {
-                // @aa-sdd GK-0573 aetheris-stage-2-finessing.001.md FINESSE:f-222
                 // @aa-sdd PK-1024 docs/specs/common/formal-plan.spec.md FINESSE:f-71
                 /**
                  * The method returns when the press is not the left button.
@@ -19766,7 +20330,41 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * @param blocks message count
      */
     public void revealRouxTokenWindow(int used, int chars, int blocks) {
-        openHeldTokenWindow(used, chars, blocks);
+        openHeldTokenWindow(used, chars, blocks, focusedTargetText());
+    }
+
+    /**
+     * Token Calc on the Graph plate. The ring uses the DSL window.
+     * The combo opens on the graph model. This open does not ask the host.
+     *
+     * @param used      the DSL estimate
+     * @param chars     characters in that window
+     * @param blocks    non-blank rows in that window
+     * @param modelWord the graph engine. The value may be empty.
+     */
+    public void revealGraphTokenWindow(int used, int chars, int blocks, String modelWord) {
+        openHeldTokenWindow(used, chars, blocks, modelWord);
+    }
+
+    /**
+     * Token Calc on the Graph plate while a walk is running.
+     * Each read is the DSL window for that login. The combo still only swaps the context window.
+     * This open does not ask the host.
+     *
+     * @param modelWord the graph engine. The value may be empty.
+     * @param pulse     the read of the window now. A null pulse opens on an empty count.
+     */
+    public void revealGraphTokenWindow(String modelWord, TokenPulse pulse) {
+        int[] first = pulse == null ? null : pulse.read();
+        int used = 0;
+        int chars = 0;
+        int blocks = 0;
+        if (first != null && first.length >= 3) {
+            used = first[0];
+            chars = first[1];
+            blocks = first[2];
+        }
+        openHeldTokenWindow(used, chars, blocks, modelWord, pulse);
     }
 
     /**
@@ -19774,17 +20372,35 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The canvas estimate is the used side.
      */
     private void openTokenWindow() {
-        openHeldTokenWindow(tokenEstimate, tokenChars, tokenBlocks);
+        openHeldTokenWindow(tokenEstimate, tokenChars, tokenBlocks, focusedTargetText());
     }
 
     /**
      * The same token window with a named used side.
      *
-     * @param used   estimated tokens
-     * @param chars  characters
-     * @param blocks blocks
+     * @param used      estimated tokens
+     * @param chars     characters
+     * @param blocks    blocks
+     * @param modelWord the row to select. The canvas uses the focused cell.
      */
-    private void openHeldTokenWindow(final int used, final int chars, final int blocks) {
+    private void openHeldTokenWindow(final int used, final int chars, final int blocks, final String modelWord) {
+        openHeldTokenWindow(used, chars, blocks, modelWord, null);
+    }
+
+    /**
+     * The same token window with a named used side.
+     * A graph pulse replaces the used side while the window is open.
+     * A null pulse keeps the numbers from open. SSH and the canvas pass null.
+     *
+     * @param used      estimated tokens
+     * @param chars     characters
+     * @param blocks    blocks
+     * @param modelWord the row to select. The canvas uses the focused cell.
+     * @param pulse     the next DSL window. The value may be null.
+     */
+    private void openHeldTokenWindow(final int used, final int chars, final int blocks, final String modelWord,
+            final TokenPulse pulse) {
+        final int[] live = new int[] { used, chars, blocks };
         Window owner = SwingUtilities.getWindowAncestor(this);
         final JDialog dialog = new JDialog(owner instanceof Frame ? (Frame) owner : null, "Token window", true);
         dialog.setModalityType(Dialog.ModalityType.APPLICATION_MODAL);
@@ -19805,8 +20421,11 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             combo.setPrototypeDisplayValue(wide);
         }
         theme.applyComboBox(combo);
+        String estimate = pulse == null
+                ? "The estimate stays. "
+                : "The estimate follows this login's DSL window. ";
         combo.setToolTipText(buttonTip(
-                "The estimate stays. The ring uses this model's context window."
+                estimate + "The ring uses this model's context window."
                         + "<br>Ollama rows share the session num-ctx."
                         + " Grok and pool windows come from application.yaml."
                         + " A grok row shows the completion cap. That cap is the reply limit."
@@ -19820,7 +20439,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         stats.setWrapStyleWord(true);
         stats.setFont(monoFont());
         stats.setBorder(new EmptyBorder(4, 8, 4, 4));
-        final int index = tokenModelIndex(models, focusedTargetText());
+        final int index = tokenModelIndex(models, modelWord);
         /**
          * The item listener paints the token window for the selected model.
          * If the state change is not {@link ItemEvent#SELECTED}, the listener returns.
@@ -19839,7 +20458,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                 }
                 Object item = combo.getSelectedItem();
                 TokenModel model = item instanceof TokenModel ? (TokenModel) item : null;
-                showTokenChoice(ring, stats, model, used, chars, blocks);
+                showTokenChoice(ring, stats, model, live[0], live[1], live[2]);
             }
         });
         if (index >= 0 && index < models.size()) {
@@ -19849,7 +20468,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         if (index >= 0 && index < models.size()) {
             selected = models.get(index);
         }
-        showTokenChoice(ring, stats, selected, used, chars, blocks);
+        showTokenChoice(ring, stats, selected, live[0], live[1], live[2]);
         JButton ok = new JButton("OK");
         ok.setToolTipText(buttonTip("Close the token window."));
         fitAetherisButton(ok);
@@ -19894,7 +20513,48 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         }
         dialog.setSize(width, packed.height);
         dialog.setLocationRelativeTo(this);
+        if (pulse != null) {
+            final Timer ticker = new Timer(200, new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent event) {
+                    int[] next = pulse.read();
+                    if (next == null || next.length < 3) {
+                        return;
+                    }
+                    if (next[0] == live[0] && next[1] == live[1] && next[2] == live[2]) {
+                        return;
+                    }
+                    live[0] = next[0];
+                    live[1] = next[1];
+                    live[2] = next[2];
+                    Object item = combo.getSelectedItem();
+                    TokenModel model = item instanceof TokenModel ? (TokenModel) item : null;
+                    showTokenChoice(ring, stats, model, live[0], live[1], live[2]);
+                }
+            });
+            ticker.start();
+            dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosed(java.awt.event.WindowEvent event) {
+                    ticker.stop();
+                }
+            });
+        }
         dialog.setVisible(true);
+    }
+
+    /**
+     * One read of the graph DSL window while Token Calc is open.
+     * The array is the estimate, the character count, and the block count.
+     * SSH and the canvas do not use this read.
+     */
+    public interface TokenPulse {
+        /**
+         * The method returns the window this login's graph is holding.
+         *
+         * @return The estimate, the character count, and the block count. The length is 3.
+         */
+        int[] read();
     }
 
     // @aa-sdd L40 aetheris-plan-stage-1.001.md
@@ -22009,6 +22669,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         paintMoodStatus();
         // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         GraphDesk.hearMood(openUsername(), moodOn && moodHasLine(), moodLine == null ? "" : moodLine);
+        host.graphMood();
     }
 
     /**
@@ -23644,8 +24305,10 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     /**
      * The method builds the thinking pane for the DSL model.
      * The host writes that engine's log and leaves the canvas pane alone.
-     * The strip starts open. An empty log stays hidden until a chunk arrives.
-     * A closed pane opens when a chunk arrives.
+     * The strip starts shut when this user closed it.
+     * An empty log stays hidden until a chunk arrives.
+     * A closed pane stays closed until a chunk arrives.
+     * Show Thinking opens that same pane for this session.
      * Laying the strip out does not ask for the band again.
      *
      * @param user the sanitized user
@@ -23655,7 +24318,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private ThinkStrip newGraphStrip(final String user, final String engine) {
         final AetherisNotebookPanel panel = this;
         final ThinkStrip[] born = new ThinkStrip[1];
-        born[0] = new ThinkStrip(theme, monoFont(), uiFontSize, true, thinkUserHeight, false,
+        boolean birthShut = thinkSeats.graphLog(user, engine).shut;
+        born[0] = new ThinkStrip(theme, monoFont(), uiFontSize, true, thinkUserHeight, birthShut,
                 false, new ThinkStrip.Host() {
                     @Override
                     public int maxHeight() {
@@ -23691,14 +24355,12 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
 
                     @Override
                     public void noteChrome(boolean closed, int height) {
-                        if (height > 0) {
-                            thinkUserHeight = height;
-                        }
+                        panel.noteGraphChrome(user, engine, closed, height);
                     }
 
                     @Override
                     public void saveChrome() {
-                        panel.saveThinkStore();
+                        panel.saveGraphChrome(user);
                     }
 
                     @Override

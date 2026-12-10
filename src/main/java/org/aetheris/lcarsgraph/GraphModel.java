@@ -46,6 +46,10 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
     private final LinkedHashSet<String> moodSpent = new LinkedHashSet<>();
     private boolean moodLive;
     private String moodLine = "";
+    // A quiet Load armed the next live seat. The words wait for that turn.
+    private boolean moodTurn;
+    // The live words are not on the graph yet. The next turn births them.
+    private boolean moodNew;
     private GraphModelListener listener;
 
     public GraphModel(Object conversation) {
@@ -321,6 +325,24 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
         carries.add(new String[] {intentId, cardId});
     }
 
+    /**
+     * The method returns the canvas cards this intent cites.
+     * A card in the evidence is cited.
+     * A card in the carries is cited.
+     * The same card is returned once.
+     * A name that is not an intent returns an empty list.
+     *
+     * @param id The intent name.
+     * @return The card ids, evidence first.
+     */
+    public List<String> referencedCards(String id) {
+        Intent intent = intents.get(id);
+        if (intent == null) {
+            return List.of();
+        }
+        return cardsOf(intent);
+    }
+
     public void setQuiet(String id, boolean quiet) {
         Intent intent = intents.get(id);
         if (intent != null) {
@@ -541,7 +563,8 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
     /**
      * The method seats the mood words on this graph.
      * A live switch keeps each word as an intent.
-     * A quiet switch excludes those same words.
+     * A quiet switch disables a mood intent that is already painted.
+     * A mood word that is not painted yet stays excluded.
      * A word that leaves the line stays excluded.
      * A user pin stays as the user left it.
      *
@@ -574,17 +597,104 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
         moodAims.clear();
         moodAims.addAll(next);
         moodLine = line == null ? "" : line.trim();
+        boolean wasLive = moodLive;
         moodLive = on && !moodAims.isEmpty();
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+        if (moodTurn && !on) {
+            moodAims.clear();
+            moodLive = false;
+            moodNew = false;
+            return;
+        }
+        boolean fresh = false;
         for (String aim : moodAims) {
+            boolean painted = hasIntent(aim);
+            if (moodTurn && !painted) {
+                if (moodLive) {
+                    fresh = true;
+                }
+                continue;
+            }
             addIntent(aim);
             if (moodLive) {
                 if (excluded(aim)) {
                     include(aim);
                 }
+                if (disabled(aim)) {
+                    seatDisabled(aim, false);
+                }
+            } else if (painted && (wasLive || disabled(aim) || !excluded(aim))) {
+                // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+                if (!disabled(aim)) {
+                    seatDisabled(aim, true);
+                }
             } else if (!excluded(aim)) {
                 exclude(aim);
             }
         }
+        if (moodTurn && moodLive && fresh) {
+            moodNew = true;
+        } else if (moodTurn && moodLive) {
+            moodTurn = false;
+            moodNew = false;
+        } else if (!moodTurn) {
+            moodNew = false;
+        }
+    }
+
+    /**
+     * The method arms the next live mood seat.
+     * A quiet Load calls this after the mood seat is dropped.
+     * The words stay off the graph until the next turn.
+     */
+    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+    public void armMoodTurn() {
+        moodTurn = true;
+        moodNew = false;
+    }
+
+    /**
+     * The method reports mood words that the next turn still has to birth.
+     *
+     * @return True when those words are live and not yet intents.
+     */
+    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+    public boolean moodNew() {
+        return moodNew;
+    }
+
+    /**
+     * The method clears the new-mood mark once every live aim is an intent.
+     * A birth that missed a word leaves the mark for the following turn.
+     */
+    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+    public void settleMoodNew() {
+        if (!moodNew) {
+            return;
+        }
+        for (String aim : moodAims) {
+            if (!hasIntent(aim)) {
+                return;
+            }
+        }
+        moodNew = false;
+        moodTurn = false;
+    }
+
+    /**
+     * The method drops the mood seat.
+     * A graph load calls this before the stored rows pour.
+     * The stored rows stay as they were saved.
+     * The call does not speak.
+     */
+    // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
+    public void ignoreMood() {
+        moodAims.clear();
+        moodSpent.clear();
+        moodLive = false;
+        moodLine = "";
+        moodNew = false;
+        moodTurn = false;
     }
 
     /**
@@ -1200,6 +1310,10 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
         carries.clear();
         quietWords.clear();
         // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+        if (moodNew) {
+            return;
+        }
         for (String aim : moodAims) {
             addIntent(aim);
             if (!moodLive) {

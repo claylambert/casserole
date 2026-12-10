@@ -97,9 +97,8 @@ class GraphRejectMarkTest {
         Graphics graphics = image.getGraphics();
         picture.paint(graphics);
         graphics.dispose();
-        int scale = picture.zoomPercent();
-        int cx = picture.spotX(id) * scale / 100;
-        int cy = picture.spotY(id) * scale / 100;
+        int cx = picture.screen(picture.spotX(id));
+        int cy = picture.screen(picture.spotY(id));
         int orange = 0;
         for (int step = -4; step <= 4; step++) {
             int x = cx + step;

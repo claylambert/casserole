@@ -26,11 +26,9 @@ import org.junit.jupiter.api.Test;
  *
  * @author clayl (2026-10-31)
  */
-// @aa-sdd GK-1184 aetheris-audit-slice-b.draft.001.md
 // @aa-sdd PK-775 docs/specs/common/stages.spec.md
 // @aa-sdd PK-668 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-669 docs/specs/common/formal-plan.spec.md
-// @aa-sdd GK-2073 aetheris-pre-plan-f-228.001.md
 class Vt100StatusLineTest {
 
     /**
@@ -272,5 +270,24 @@ class Vt100StatusLineTest {
         assertEquals(
                 "vault: disk  VT100  air-gap: true  engine: ollama/deepseek-r1:7b",
                 Vt100StatusLine.facts("vt100", "true", Vt100StatusLine.plateEngine(0, ssh, graph)));
+    }
+
+    /**
+     * The method arranges a connected link, a live mood gate, and graph facts.
+     * The method calls {@link Vt100StatusLine#graphStrip}.
+     * The strip names the graph engine.
+     * The strip does not contain {@code est. tokens}.
+     *
+     * @return The method returns nothing.
+     */
+    @Test
+    void theGraphStripLeavesTheEstimateOnTheHeatbar() {
+        String facts = Vt100StatusLine.facts("vt100", "true", "grok/grok-4.3-latest");
+        String west = Vt100StatusLine.west("Connected", "10.0.0.2", "22");
+        String line = Vt100StatusLine.graphStrip(west, true, facts);
+        assertEquals(
+                "Connected 10.0.0.2:22  mood active  vault: disk  VT100  air-gap: true  engine: grok/grok-4.3-latest",
+                line);
+        assertFalse(line.contains("est. tokens"));
     }
 }

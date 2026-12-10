@@ -21,6 +21,9 @@ import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -29,14 +32,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 
 import org.casserole.chat.ReasonSpinner;
 
@@ -79,6 +86,7 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     private Runnable modelAsk;
     private Runnable reloadAsk;
     private Runnable fastAsk;
+    private GraphPicture.TurnRoll turnRoll;
     private Runnable dividerAsk;
     private Consumer<String> userPick;
     private volatile boolean fast;
@@ -104,7 +112,13 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     private volatile int waveMode;
     private boolean placeCenters;
     private final Map<String, List<String[]>> heldSeats = new LinkedHashMap<String, List<String[]>>();
+    /** One seat read is already posted. Layout does not enqueue another. */
+    private volatile boolean seatsAsked;
     private List<String[]> walkSeats;
+    /** The viewport to seat once the picture can hold it. Zoom is not this point. */
+    private Point heldView;
+    /** True while this pane is writing the viewport, so that write is not a user pan. */
+    private boolean placingView;
 
     public GraphPane(GraphModel model) {
         super(new BorderLayout());
@@ -137,7 +151,25 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
         add(north, BorderLayout.NORTH);
         this.share = new ShareRow();
         add(share, BorderLayout.CENTER);
-        placeActive();
+        JViewport picturePort = canvasScroll().getViewport();
+        picturePort.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                if (!placingView && heldView != null) {
+                    heldView = null;
+                }
+            }
+        });
+        picturePort.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                seatHeldView();
+            }
+        });
+        // @aa-sdd L40 aetheris-plan-f-388.001.md FINESSE:f-388
+        if (!EventQueue.isDispatchThread()) {
+            placeActive();
+        }
         strip.sync();
     }
 
@@ -301,6 +333,34 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     }
 
     /**
+     * The method keeps the reader for the canvas turns.
+     * A null reader leaves the tip without turn names.
+     *
+     * @param roll The roll reads the canvas on each hover.
+     */
+    public void hearTurns(GraphPicture.TurnRoll roll) {
+        turnRoll = roll;
+    }
+
+    /**
+     * The method returns the canvas turns for the tip.
+     * A missing reader returns an empty list.
+     * A null list from the reader returns an empty list.
+     *
+     * @return The rows in canvas order.
+     */
+    List<GraphPicture.TurnRow> turnRows() {
+        if (turnRoll == null) {
+            return List.of();
+        }
+        List<GraphPicture.TurnRow> rows = turnRoll.rows();
+        if (rows == null) {
+            return List.of();
+        }
+        return rows;
+    }
+
+    /**
      * The method stores the Fast switch and tells the saver.
      * The call stays on the event thread. The walk is not started here.
      *
@@ -325,6 +385,36 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     public void showFast(boolean on) {
         fast = on;
         strip.showFast(on);
+    }
+
+    /**
+     * The method keeps the saver for the palette index.
+     * A null saver leaves the index on the picture.
+     *
+     * @param ask The ask stores the index for this user.
+     */
+    public void hearPalette(Runnable ask) {
+        picture.hearPalette(ask);
+    }
+
+    /**
+     * The method shows a stored palette index.
+     * The saver is not called.
+     *
+     * @param at The index is the last color this user received. A negative index is unused.
+     */
+    public void showPalette(int at) {
+        picture.showPalette(at);
+    }
+
+    /**
+     * The method reports the last palette index this picture handed out.
+     * -1 means no color has been handed out.
+     *
+     * @return The return value is the index, or -1.
+     */
+    public int paletteAt() {
+        return picture.paletteAt();
     }
 
     /**
@@ -417,8 +507,11 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     /**
      * The method seats one band on the south of the graph pane.
      * The same band returns without a swap.
+     * A visible band with no height is laid out when this pane has a height.
      * A null band clears the south.
      * A call off the event thread posts itself and returns.
+     * A band built for a load is born on the event thread.
+     * {@link #seatFoot} does that.
      *
      * @param band The band is the thinking pane, or null.
      */
@@ -433,6 +526,11 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
             return;
         }
         if (band == foot) {
+            // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
+            if (band != null && band.isVisible() && band.getHeight() < 1 && getHeight() > 0) {
+                doLayout();
+                repaint();
+            }
             return;
         }
         if (foot != null) {
@@ -444,6 +542,34 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
         }
         revalidate();
         repaint();
+        // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
+        if (band != null && band.isVisible() && getHeight() > 0) {
+            doLayout();
+        }
+    }
+
+    /**
+     * The method seats the band a load builds for the south of the graph.
+     * The supplier runs on the event thread.
+     * A call off the event thread posts that supplier and returns.
+     * A null supplier clears the south.
+     * A null band clears the south.
+     * The same band returns without a swap.
+     *
+     * @param band The supplier builds the thinking pane, or returns null.
+     */
+    // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
+    public void seatFoot(final Supplier<JComponent> band) {
+        if (!EventQueue.isDispatchThread()) {
+            SwingUtilities.invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    seatFoot(band);
+                }
+            });
+            return;
+        }
+        foot(band == null ? null : band.get());
     }
 
     /**
@@ -567,6 +693,38 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
      */
     boolean knowsSeats(String layout) {
         return layout != null && heldSeats.containsKey(layout);
+    }
+
+    /**
+     * The method reports that a seat read is already posted.
+     *
+     * @return The return value is true while that read has not landed.
+     */
+    boolean seatsAsked() {
+        return seatsAsked;
+    }
+
+    /**
+     * The method marks the posted seat read.
+     *
+     * @param on True while the read is in flight.
+     */
+    void markSeatsAsked(boolean on) {
+        seatsAsked = on;
+    }
+
+    /**
+     * The method holds one layout and places the active layout.
+     * The picture lane calls this method. An empty list still counts as read.
+     *
+     * @param layout The layout name is layered, force, or radial.
+     * @param rows Each row is the painted id, the x, and the y.
+     */
+    void landSeats(String layout, List<String[]> rows) {
+        holdSeats(layout, rows);
+        if (layout != null && layout.equals(active)) {
+            runPlace();
+        }
     }
 
     /**
@@ -1305,6 +1463,77 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     }
 
     /**
+     * The method returns the picture viewport position.
+     * A missing viewport returns the origin.
+     * A negative coordinate is returned as zero.
+     * Zoom is not part of this point.
+     *
+     * @return The return value is that offset in pixels.
+     */
+    public Point viewPosition() {
+        JViewport port = canvasScroll().getViewport();
+        if (port == null) {
+            return new Point(0, 0);
+        }
+        Point at = port.getViewPosition();
+        int x = at.x < 0 ? 0 : at.x;
+        int y = at.y < 0 ? 0 : at.y;
+        return new Point(x, y);
+    }
+
+    /**
+     * The method remembers a viewport position until the picture can hold it.
+     * A negative coordinate is stored as zero.
+     * A user pan clears this seat.
+     * RESET LAYOUT clears this seat.
+     * Zoom stays on the picture.
+     *
+     * @param x The x value is the horizontal viewport offset.
+     * @param y The y value is the vertical viewport offset.
+     */
+    public void holdView(int x, int y) {
+        int sx = x < 0 ? 0 : x;
+        int sy = y < 0 ? 0 : y;
+        heldView = new Point(sx, sy);
+        seatHeldView();
+    }
+
+    /**
+     * The method forgets a viewport that is still waiting.
+     * A reset and a user pan use this seat.
+     */
+    void dropHeldView() {
+        heldView = null;
+    }
+
+    /**
+     * The method seats a waiting viewport when the picture can show it.
+     * A viewport that is not yet sized returns and keeps the wait.
+     * A short picture keeps the wait and seats the farthest point it can show.
+     */
+    void seatHeldView() {
+        if (heldView == null || placingView) {
+            return;
+        }
+        JViewport port = canvasScroll().getViewport();
+        if (port == null || port.getWidth() < 1 || port.getHeight() < 1) {
+            return;
+        }
+        int x = heldView.x;
+        int y = heldView.y;
+        placingView = true;
+        try {
+            picture.seatView(x, y);
+        } finally {
+            placingView = false;
+        }
+        Point at = port.getViewPosition();
+        if (at.x == x && at.y == y) {
+            heldView = null;
+        }
+    }
+
+    /**
      * The method returns the scroll pane around the inspector.
      * The bars show when the list is larger than the view.
      *
@@ -1385,9 +1614,20 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     }
 
     private static JLabel newPendingLabel() {
-        JLabel label = new JLabel();
-        label.setOpaque(true);
-        label.setBackground(new Color(0x2A1B42));
+        JLabel label = new JLabel() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                int width = Math.max(1, getWidth());
+                int height = Math.max(1, getHeight());
+                g.setPaint(new GradientPaint(0, 0, new Color(0x994444), 0, height, new Color(0x662E2E)));
+                g.fillRect(0, 0, width, height);
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        label.setOpaque(false);
+        label.setBackground(new Color(0x994444));
         label.setForeground(new Color(0xE0F4FF));
         label.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 20));
         label.setBorder(new EmptyBorder(4, 8, 4, 8));
@@ -1512,11 +1752,14 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
      * The user pull-down takes that size.
      * The pending row takes that size.
      * The caution row takes that size.
+     * A size that is already seated does not revalidate and does not repaint.
      *
      * @param size The size is the master font size, in points.
      */
     public void typeSize(int size) {
         int seated = size < 8 ? 8 : size;
+        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
+        boolean held = seated == typePoints;
         typePoints = seated;
         strip.seatType(seated);
         picture.seatType(seated);
@@ -1524,6 +1767,9 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
         pendingLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, seated));
         cautionLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, seated));
         renderingSpin.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, seated));
+        if (held) {
+            return;
+        }
         north.revalidate();
         revalidate();
         repaint();
@@ -1698,7 +1944,7 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
             if (EventQueue.isDispatchThread()) {
                 return;
             }
-            picture.home();
+            picture.resetFrame();
             strip.sync();
             picture.revalidate();
             picture.repaint();
@@ -2057,7 +2303,7 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
 
     private void paintLayout(int mode, boolean center) {
         if (mode == 1) {
-            picture.home();
+            picture.resetFrame();
         } else if (center) {
             picture.centerCluster();
         }
@@ -2075,6 +2321,11 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
 
     private void runPlace() {
         if (covered(active)) {
+            return;
+        }
+        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
+        if (EventQueue.isDispatchThread() && !knowsSeats(active) && GraphDesk.holdsSeat(this)) {
+            GraphDesk.seats(this);
             return;
         }
         List<String[]> stored = GraphDesk.seats(this);
@@ -2373,6 +2624,8 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
             pictureScroll = new JScrollPane(picture);
             pictureScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
             pictureScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+            // A blit scroll would carry the portal frame with the picture.
+            pictureScroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
             pictureScroll.setBorder(null);
             pictureScroll.setOpaque(false);
             pictureScroll.getViewport().setOpaque(true);

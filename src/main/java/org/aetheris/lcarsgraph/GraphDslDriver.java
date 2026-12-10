@@ -226,7 +226,10 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
                 List<GraphTurn> window = new ArrayList<GraphTurn>();
                 window.add(turn);
                 String opening = applied == 0 ? "fresh" : "turn";
-                if ("turn".equals(opening)) {
+                // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+                if (model.moodNew()) {
+                    window = moodThrough(turns, i);
+                } else if ("turn".equals(opening)) {
                     window = openingWindow(turns, turn);
                 }
                 List<GraphTurn> known = "fresh".equals(opening) ? window : turns;
@@ -248,7 +251,48 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
         if (remain != null) {
             remain.left(0);
         }
-        return askOne(model, turns, openingWindow(turns, newest), "turn", door, land, fast);
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+        List<GraphTurn> window = model.moodNew()
+                ? moodThrough(turns, indexOfTurn(turns, newest))
+                : openingWindow(turns, newest);
+        return askOne(model, turns, window, "turn", door, land, fast);
+    }
+
+    /**
+     * The method lists every turn through the one being asked.
+     * A new mood intent is resolved against that span.
+     * A turn that is not carried still sits in the span.
+     *
+     * @param turns The turns are the conversation, oldest first.
+     * @param index The index is the turn being asked.
+     * @return The return value is that span.
+     */
+    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+    static List<GraphTurn> moodThrough(List<GraphTurn> turns, int index) {
+        List<GraphTurn> window = new ArrayList<GraphTurn>();
+        if (turns == null || index < 0) {
+            return window;
+        }
+        int end = Math.min(index, turns.size() - 1);
+        for (int i = 0; i <= end; i++) {
+            GraphTurn turn = turns.get(i);
+            if (turn != null) {
+                window.add(turn);
+            }
+        }
+        return window;
+    }
+
+    private static int indexOfTurn(List<GraphTurn> turns, GraphTurn newest) {
+        if (turns == null || newest == null) {
+            return -1;
+        }
+        for (int i = 0; i < turns.size(); i++) {
+            if (turns.get(i) == newest) {
+                return i;
+            }
+        }
+        return turns.size() - 1;
     }
 
     /**
@@ -430,7 +474,8 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
     // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
     private static void appendAlreadyRead(StringBuilder sb, List<GraphTurn> all, List<GraphTurn> window,
             String opening) {
-        if ("turn".equals(opening) || all == null || window == null || window.isEmpty()) {
+        if ("turn".equals(opening) || "map".equals(opening) || all == null || window == null
+                || window.isEmpty()) {
             return;
         }
         StringBuilder lines = new StringBuilder();
@@ -546,11 +591,105 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
             sb.append(MoodDesk.OPENER).append('\n');
             sb.append(oneLine(model.moodLine())).append('\n');
             sb.append(MoodDesk.CLOSER).append('\n');
-            sb.append("These aims are already intents. Do not retire them. Do not drop them. ");
-            sb.append("Relate another aim when the cell sits with that mood. ");
-            sb.append("Do not write a mood group in the reply.\n");
+            // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+            if (model.moodNew()) {
+                sb.append("An aim that is not on the graph yet is a new intent node. ");
+                sb.append("Insert each new aim through this ask. ");
+                sb.append("Resolve each new aim against the turns up to this point. ");
+                sb.append("Do not write a mood group in the reply.\n");
+            } else {
+                sb.append("These aims are already intents. Do not retire them. Do not drop them. ");
+                sb.append("Relate another aim when the cell sits with that mood. ");
+                sb.append("Do not write a mood group in the reply.\n");
+            }
+        }
+        if ("map".equals(opening)) {
+            sb.append("This is an intent mapping check. The graph stays. Do not reload it. ");
+            sb.append("Re-read how the aims sit across this window against the mood. ");
+            sb.append("A relation may change. Omit a birth you are not sure of.\n");
         }
         return sb.toString();
+    }
+
+    /**
+     * The method keeps the turns that still sit in the context window.
+     * A turn that is not carried stays out.
+     * The order stays the conversation order.
+     *
+     * @param turns The turns are the conversation, oldest first.
+     * @return The return value is that window. It may be empty.
+     */
+    public static List<GraphTurn> mapWindow(List<GraphTurn> turns) {
+        List<GraphTurn> window = new ArrayList<GraphTurn>();
+        if (turns == null) {
+            return window;
+        }
+        for (int i = 0; i < turns.size(); i++) {
+            GraphTurn turn = turns.get(i);
+            if (turn != null && turn.carried()) {
+                window.add(turn);
+            }
+        }
+        return window;
+    }
+
+    /**
+     * The method reports whether a mood token change asks for a mapping check.
+     * The first seat records the words and does not ask.
+     * A later change asks only while the mood is live.
+     * A quiet switch does not ask.
+     *
+     * @param seen True after the first seat.
+     * @param prior The prior list is the last seated mood words.
+     * @param next The next list is the mood words now.
+     * @param live True when the switch is on and the line named a word.
+     * @return True when this change asks for one mapping check.
+     */
+    public static boolean moodMapAsk(boolean seen, List<String> prior, List<String> next, boolean live) {
+        if (!seen) {
+            return false;
+        }
+        return live && !sameAims(prior, next);
+    }
+
+    /**
+     * The method asks once for intent mappings on the current window.
+     * The call does not open a new session.
+     * The call does not clear the model.
+     * An empty carried window does not ask.
+     * A passing reply may change a relation.
+     *
+     * @param model The model is the graph already accepted.
+     * @param turns The turns are the conversation, oldest first.
+     * @param door The door sends one brief.
+     * @param land The land stores one passing step. A null land only fills the model.
+     * @param fast The flag is true when the fast preamble is the session in use.
+     * @return The return value is 1 when a reply is applied, or 0.
+     * @throws Exception The exception is a door that does not send.
+     */
+    public static int mapCheck(GraphModel model, List<GraphTurn> turns, GraphDoor door, Land land,
+            boolean fast) throws Exception {
+        List<GraphTurn> window = mapWindow(turns);
+        if (model == null || door == null || window.isEmpty()) {
+            return 0;
+        }
+        return askOne(model, window, window, "map", door, land, fast);
+    }
+
+    private static boolean sameAims(List<String> prior, List<String> next) {
+        int left = prior == null ? 0 : prior.size();
+        int right = next == null ? 0 : next.size();
+        if (left != right) {
+            return false;
+        }
+        for (int i = 0; i < left; i++) {
+            String one = prior.get(i);
+            String two = next.get(i);
+            if (one == null || two == null || !one.equalsIgnoreCase(two)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -769,6 +908,7 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
                 }
             }
         }
+        model.settleMoodNew();
     }
 
     private static boolean alreadyHeld(GraphModel model, Pass pass, String intent) {

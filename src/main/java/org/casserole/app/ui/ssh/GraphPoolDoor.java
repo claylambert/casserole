@@ -34,7 +34,7 @@ final class GraphPoolDoor implements GraphDoor {
     private final GrokLlmService.DeltaSink sink;
     private final Runnable end;
     private final Object liveLock = new Object();
-    private final DslSession session = new DslSession();
+    private DslSession session = new DslSession();
     private boolean fast;
     private PoolChat live;
     private String thought = "";
@@ -61,6 +61,19 @@ final class GraphPoolDoor implements GraphDoor {
         this.sink = sink;
         this.end = end;
         this.effort = effort == null ? "" : effort;
+    }
+
+    /**
+     * The method keeps the session this login already holds.
+     * A null session leaves the door's own session.
+     * A later update of that login continues the hold. A fresh walk still calls {@link #begin}.
+     *
+     * @param held The session is that login's DSL window. The value may be null.
+     */
+    void seatSession(DslSession held) {
+        if (held != null) {
+            session = held;
+        }
     }
 
     /**
@@ -154,6 +167,18 @@ final class GraphPoolDoor implements GraphDoor {
     }
 
     /**
+     * The method returns the DSL window this door is holding.
+     * An ask in flight returns the text that ask sent.
+     * A quiet door returns the text the last ask left.
+     *
+     * @return The return value is that window. It may be empty.
+     */
+    @Override
+    public String context() {
+        return session.context();
+    }
+
+    /**
      * The method selects the preamble and the boot for this walk.
      * A change opens a new session so the other grammar is not appended.
      *
@@ -163,9 +188,7 @@ final class GraphPoolDoor implements GraphDoor {
     // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Override
     public void fast(boolean on) {
-        if (on != fast) {
-            session.begin();
-        }
+        session.useGrammar(on);
         fast = on;
     }
 

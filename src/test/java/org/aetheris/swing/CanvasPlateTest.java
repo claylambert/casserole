@@ -22,6 +22,7 @@ import java.awt.Rectangle;
 
 import javax.swing.JViewport;
 
+import org.casserole.app.ui.ssh.AppleScrollBar;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -39,6 +40,8 @@ class CanvasPlateTest {
      * {@code borders} is false.
      * {@code tooltips} is true.
      * {@code debug} is false.
+     * {@code scrollWidth} is {@link AppleScrollBar#BAR_PX}.
+     * {@code scrollSet} is false.
      *
      * @return The method returns nothing.
      */
@@ -49,6 +52,8 @@ class CanvasPlateTest {
         assertFalse(seat.borders);
         assertTrue(seat.tooltips);
         assertFalse(seat.debug);
+        assertEquals(AppleScrollBar.BAR_PX, seat.scrollWidth);
+        assertFalse(seat.scrollSet);
     }
 
     /**
@@ -94,6 +99,44 @@ class CanvasPlateTest {
         assertTrue(AetherisNotebookPanel.parseSettingsYaml(
                 "version: 1\npainted_borders: true\npainted_borders: false\n").blocked);
         assertTrue(AetherisNotebookPanel.parseSettingsYaml("version: 1\npainted_borders: maybe\n").blocked);
+    }
+
+    /**
+     * The method arranges yaml that sets {@code scrollbar_width} to {@code 22}, and yaml that omits that key.
+     * The method calls {@link AetherisNotebookPanel#parseSettingsYaml} and {@link AetherisNotebookPanel#renderSettingsYaml}.
+     * A width of {@code 22} leaves {@code blocked} false, stores {@code 22}, and marks the width set.
+     * The rendered text contains {@code scrollbar_width: 22}.
+     * A second parse of that rendered text keeps {@code 22}.
+     * A missing width key stores {@link AppleScrollBar#BAR_PX} and leaves the width unset.
+     * The rendered text of that missing-key record does not contain {@code scrollbar_width}.
+     * A non-integer width leaves {@code blocked} true.
+     * A width of {@code 0} leaves {@code blocked} true.
+     * A negative width leaves {@code blocked} true.
+     * A repeated {@code scrollbar_width} key leaves {@code blocked} true.
+     *
+     * @return The method returns nothing.
+     */
+    @Test
+    void theScrollbarWidthStays() {
+        AetherisNotebookPanel.SettingsSeat seat = AetherisNotebookPanel.parseSettingsYaml(
+                "version: 1\nscrollbar_width: 22\n");
+        assertFalse(seat.blocked);
+        assertEquals(22, seat.scrollWidth);
+        assertTrue(seat.scrollSet);
+        String written = AetherisNotebookPanel.renderSettingsYaml(seat);
+        assertTrue(written.contains("scrollbar_width: 22\n"));
+        AetherisNotebookPanel.SettingsSeat again = AetherisNotebookPanel.parseSettingsYaml(written);
+        assertEquals(22, again.scrollWidth);
+        assertTrue(again.scrollSet);
+        AetherisNotebookPanel.SettingsSeat missing = AetherisNotebookPanel.parseSettingsYaml("version: 1\n");
+        assertEquals(AppleScrollBar.BAR_PX, missing.scrollWidth);
+        assertFalse(missing.scrollSet);
+        assertFalse(AetherisNotebookPanel.renderSettingsYaml(missing).contains("scrollbar_width"));
+        assertTrue(AetherisNotebookPanel.parseSettingsYaml("version: 1\nscrollbar_width: maybe\n").blocked);
+        assertTrue(AetherisNotebookPanel.parseSettingsYaml("version: 1\nscrollbar_width: 0\n").blocked);
+        assertTrue(AetherisNotebookPanel.parseSettingsYaml("version: 1\nscrollbar_width: -3\n").blocked);
+        assertTrue(AetherisNotebookPanel.parseSettingsYaml(
+                "version: 1\nscrollbar_width: 22\nscrollbar_width: 10\n").blocked);
     }
 
     /**

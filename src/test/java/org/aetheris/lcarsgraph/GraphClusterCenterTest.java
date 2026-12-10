@@ -293,8 +293,8 @@ class GraphClusterCenterTest {
                 GraphPicture picture = pane.picture();
                 JViewport port = pane.canvasScroll().getViewport();
                 int[] mid = mid(pane, picture);
-                int zx = mid[0] * picture.zoomPercent() / 100;
-                int zy = mid[1] * picture.zoomPercent() / 100;
+                int zx = picture.screen(mid[0]);
+                int zy = picture.screen(mid[1]);
                 Point view = port.getViewPosition();
                 held[0] = (zx - view.x) - port.getWidth() / 2;
                 held[1] = (zy - view.y) - port.getHeight() / 2;

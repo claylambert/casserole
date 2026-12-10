@@ -50,10 +50,11 @@ class GraphPinMarkTest {
                 assertTrue(model.pinned("held"));
                 assertFalse(model.pinned("open"));
                 assertEquals(100, picture.zoomPercent());
+                int span = picture.width("held");
                 assertTrue(bright(picture, "held", 0, 0));
                 assertFalse(bright(picture, "open", 0, 0));
-                assertFalse(bright(picture, "held", 15, 0));
-                assertTrue(bright(picture, "held", 22, 0));
+                assertFalse(bright(picture, "held", span / 3, 0));
+                assertTrue(bright(picture, "held", span / 2 - 3, 0));
                 picture.aim(picture.spotX("held"), picture.spotY("held"));
                 assertTrue(model.pinned("held"));
                 assertTrue(pane.picked("held"));
@@ -76,9 +77,8 @@ class GraphPinMarkTest {
         Graphics graphics = image.getGraphics();
         picture.paint(graphics);
         graphics.dispose();
-        int scale = picture.zoomPercent();
-        int x = picture.spotX(id) * scale / 100 + dx;
-        int y = picture.spotY(id) * scale / 100 + dy;
+        int x = picture.screen(picture.spotX(id) + dx);
+        int y = picture.screen(picture.spotY(id) + dy);
         if (x < 0 || y < 0 || x >= image.getWidth() || y >= image.getHeight()) {
             return false;
         }

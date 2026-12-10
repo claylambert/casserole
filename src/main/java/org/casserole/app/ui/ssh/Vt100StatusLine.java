@@ -213,6 +213,21 @@ public final class Vt100StatusLine { // @aa-sdd PK-1484 docs/specs/java/org/aeth
     }
 
     /**
+     * The graphStrip method builds the Graph tab's thin status line.
+     * The method returns {@link #join} of the link, the mood gate, and the facts.
+     * The line does not append the token estimate.
+     * The heatbar paints {@code est. tokens} and the count.
+     *
+     * @param link The link word from {@link #west}. The value may be null.
+     * @param moodGate The SSH mood gate. The gate is on when the flag is true.
+     * @param facts The vault, mode, air-gap, and engine text from {@link #facts}.
+     * @return The return value is the joined strip without the estimate.
+     */
+    public static String graphStrip(String link, boolean moodGate, String facts) {
+        return join(link, moodGate, facts);
+    }
+
+    /**
      * The hostPort method joins the host and the port with a colon.
      * The method turns a null host into an empty string.
      * The method turns a null port into an empty string.

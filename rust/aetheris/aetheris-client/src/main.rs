@@ -21,6 +21,10 @@
 mod amwp;
 /// The module is the client window.
 mod chrome;
+/// The module names the paint thread.
+mod lane;
+/// The module writes the door and starts the session off the paint thread.
+mod connect_lane;
 /// The module keeps an undo stack in memory for one editor.
 mod edit;
 /// The module paints the composer token bar.
@@ -36,7 +40,10 @@ mod mood;
 /// The module runs one SSH session.
 mod session;
 /// The module stores one local vault for one SSH user.
+mod graph;
 mod vault;
+/// The module owns the vault runtime off the paint thread.
+mod vault_lane;
 
 /// The bytes are the home file written when `.aetheris.yaml` is absent.
 /// `network.air-gap` is explicit `true`. The Java client writes these same bytes.

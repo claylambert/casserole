@@ -4,13 +4,12 @@
 
 **Source** `rust/aetheris/aetheris-client/src/model.rs`
 
-The module stores Model Config for one cell and the same dialog for the console.
+The module stores Model Config for one cell, the console, and the graph.
 
 Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The document is `aetheris-grok.yaml` under `.casserole` in the home directory. A test passes its own path. This module does not open a socket. This module does not call the Grok API.
 
 | | |
 | --- | --- |
-| **Specification** | G-12 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-27) |
 
 ## Type Summary
@@ -20,6 +19,7 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 | enum | [`Family`](model/enum.Family.md) | The [`Family`] enum is the provider family of the dialog. |
 | struct | [`ThinkSnap`](model/struct.ThinkSnap.md) | The [`ThinkSnap`] struct is the think state for one cell. |
 | struct | [`GrokEntry`](model/struct.GrokEntry.md) | The [`GrokEntry`] struct is one Grok settings object. |
+| struct | [`GraphSeat`](model/struct.GraphSeat.md) | The [`GraphSeat`] struct is the graph model and the options chosen with it. |
 | struct | [`GrokDoc`](model/struct.GrokDoc.md) | The [`GrokDoc`] struct is the Grok settings document. |
 | enum | [`Parse`](model/enum.Parse.md) | The `Parse` enum is the result of reading one settings document. |
 
@@ -29,6 +29,7 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 | --- | --- | --- |
 | const | [`GROK_FILE`](#constant-grok_file) | The `GROK_FILE` constant is the settings file name. |
 | const | [`CONSOLE_CELL`](#constant-console_cell) | The `CONSOLE_CELL` constant is the cell id of the console dialog. |
+| const | [`GRAPH_CELL`](#constant-graph_cell) | The `GRAPH_CELL` constant is the cell id of the graph model dialog. |
 | const | [`OSC_HOLD_CAP`](#constant-osc_hold_cap) | The `OSC_HOLD_CAP` constant is the longest unfinished select-model sequence that stays buffered. |
 | const | [`OSC_OPEN`](#constant-osc_open) | The `OSC_OPEN` constant is the start of the private select-model sequence. |
 | const | [`MODEL_LABEL`](#constant-model_label) |  |
@@ -46,7 +47,9 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 | const | [`MAX_TOKENS_TIP`](#constant-max_tokens_tip) |  |
 | const | [`GROK_THINK_TIP`](#constant-grok_think_tip) |  |
 | const | [`POOL_SENTENCE`](#constant-pool_sentence) |  |
+| const | [`GRAPH_POOL_SENTENCE`](#constant-graph_pool_sentence) | The sentence on the graph pool card. Java paints this line above the effort pull-down. |
 | const | [`POOL_THINK_TIP`](#constant-pool_think_tip) |  |
+| const | [`POOL_EFFORT_TIP`](#constant-pool_effort_tip) | The hover text on the graph pool effort pull-down. |
 | const | [`RAW_CONSOLE`](#constant-raw_console) |  |
 | const | [`SETTINGS_WORD`](#constant-settings_word) |  |
 | const | [`NO_MODEL`](#constant-no_model) |  |
@@ -64,19 +67,25 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
+| fn | [`graph_cell`](#function-graph_cell) | The `graph_cell` function returns the sixteen bytes of [`GRAPH_CELL`]. |
 | fn | [`effort_rows`](#function-effort_rows) | The `effort_rows` function returns the legal effort rows for `model`. |
 | fn | [`effort_start`](#function-effort_start) | The `effort_start` function returns the factory effort. |
 | fn | [`sends_effort`](#function-sends_effort) | The `sends_effort` function reports whether a fresh cell sends `reasoning_effort`. |
 | fn | [`normalize_effort`](#function-normalize_effort) | The `normalize_effort` function keeps `value` when it is still a row for `model`. |
+| fn | [`pool_level`](#function-pool_level) | The `pool_level` function keeps one of the four pool effort words. |
 | fn | [`provider_id`](#function-provider_id) | The `provider_id` function returns the provider word. |
 | fn | [`engine_from_console`](#function-engine_from_console) | The `engine_from_console` function builds the SSH strip word for one pane. |
 | fn | [`engine_with_llama`](#function-engine_with_llama) | The `engine_with_llama` function builds the SSH strip word, including llama-openapi. |
 | fn | [`engine_from_shell_result`](#function-engine_from_shell_result) | The `engine_from_shell_result` function reads a `shell_model_result:` body. |
 | fn | [`model_after_slash`](#function-model_after_slash) | The `model_after_slash` function returns the text after the first slash. |
+| fn | [`grok_id`](#function-grok_id) | The `grok_id` function returns the Grok model id. |
 | fn | [`short_model_name`](#function-short_model_name) | The `short_model_name` function returns the label under the bar. |
 | fn | [`outbound_target`](#function-outbound_target) | The `outbound_target` function returns the target that goes out. |
 | fn | [`no_model`](#function-no_model) | The `no_model` function reports Grok or llama-openapi with no model id. |
 | fn | [`number_text`](#function-number_text) | The `number_text` function prints a number for a field. |
+| fn | [`push_seat`](#function-push_seat) |  |
+| fn | [`esc_seat`](#function-esc_seat) |  |
+| fn | [`unesc_seat`](#function-unesc_seat) |  |
 | fn | [`grok_path`](#function-grok_path) | The `grok_path` function joins the settings path under `home`. |
 | fn | [`parse_doc`](#function-parse_doc) | The `parse_doc` function reads YAML text into a [`Parse`]. |
 | fn | [`version_one`](#function-version_one) | The `version_one` function reports version 1. |
@@ -114,6 +123,17 @@ pub const CONSOLE_CELL: &str = "00000000-0000-0000-0000-000000000000";
 
 The `CONSOLE_CELL` constant is the cell id of the console dialog.
 The text is the all-zero UUID.
+
+### GRAPH_CELL
+
+<a id="constant-graph_cell"></a>
+
+```rust
+pub const GRAPH_CELL: &str = "11111111-1111-4111-8111-111111111111";
+```
+
+The `GRAPH_CELL` constant is the cell id of the graph model dialog.
+Java calls this `GRAPH_CELL`. It is not a notebook card.
 
 ### OSC_HOLD_CAP
 
@@ -257,6 +277,17 @@ pub const GROK_THINK_TIP: &str = "The checkbox is on or off for this cell. It le
 pub const POOL_SENTENCE: &str = "This cell chats on the Heavy pool, with no API key, no model id, no effort, and no temperature.";
 ```
 
+### GRAPH_POOL_SENTENCE
+
+<a id="constant-graph_pool_sentence"></a>
+
+```rust
+pub const GRAPH_POOL_SENTENCE: &str =
+"This cell chats on the Heavy pool, with no API key, no model id, and no temperature.";
+```
+
+The sentence on the graph pool card. Java paints this line above the effort pull-down.
+
 ### POOL_THINK_TIP
 
 <a id="constant-pool_think_tip"></a>
@@ -264,6 +295,16 @@ pub const POOL_SENTENCE: &str = "This cell chats on the Heavy pool, with no API 
 ```rust
 pub const POOL_THINK_TIP: &str = "The text sits on the footer strip. It stays between sessions. It is not stored on the turn. Clear wipes the log.";
 ```
+
+### POOL_EFFORT_TIP
+
+<a id="constant-pool_effort_tip"></a>
+
+```rust
+pub const POOL_EFFORT_TIP: &str = "The level sent as reasoning_effort. The words are low, medium, high, and xhigh. High is the factory word.";
+```
+
+The hover text on the graph pool effort pull-down.
 
 ### RAW_CONSOLE
 
@@ -381,6 +422,16 @@ const ONE: &[&str] = &["high"];
 
 ## Function Detail
 
+### graph_cell
+
+<a id="function-graph_cell"></a>
+
+```rust
+pub fn graph_cell() -> [u8; 16]
+```
+
+The `graph_cell` function returns the sixteen bytes of [`GRAPH_CELL`](#constant-graph_cell).
+
 ### effort_rows
 
 <a id="function-effort_rows"></a>
@@ -424,6 +475,17 @@ pub fn normalize_effort(model: &str, value: &str) -> String
 
 The `normalize_effort` function keeps `value` when it is still a row for `model`.
 Any other value becomes the factory level `high`.
+
+### pool_level
+
+<a id="function-pool_level"></a>
+
+```rust
+pub fn pool_level(word: &str) -> String
+```
+
+The `pool_level` function keeps one of the four pool effort words.
+Any other word, including a blank word, becomes `high`.
 
 ### provider_id
 
@@ -488,6 +550,17 @@ pub fn model_after_slash(target: &str) -> String
 The `model_after_slash` function returns the text after the first slash.
 The rule matches Swing `modelAfterSlash`. A missing slash returns an empty string. A slash at the end returns an empty string.
 
+### grok_id
+
+<a id="function-grok_id"></a>
+
+```rust
+pub fn grok_id(target: &str) -> String
+```
+
+The `grok_id` function returns the Grok model id.
+A family other than grok returns an empty string. A grok word with no slash tail returns an empty string.
+
 ### short_model_name
 
 <a id="function-short_model_name"></a>
@@ -531,6 +604,30 @@ pub fn number_text(value: f64) -> String
 
 The `number_text` function prints a number for a field.
 A finite whole number whose absolute value is under `1e15` prints without a fraction. Every other value uses the default text. The wire does not use this function.
+
+### push_seat
+
+<a id="function-push_seat"></a>
+
+```rust
+fn push_seat(body: &mut String, key: &str, value: &str)
+```
+
+### esc_seat
+
+<a id="function-esc_seat"></a>
+
+```rust
+fn esc_seat(text: &str) -> String
+```
+
+### unesc_seat
+
+<a id="function-unesc_seat"></a>
+
+```rust
+fn unesc_seat(text: &str) -> String
+```
 
 ### grok_path
 

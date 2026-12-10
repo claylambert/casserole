@@ -14,6 +14,8 @@ package org.casserole.app.ui.ssh;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import javax.swing.UIManager;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -49,5 +51,36 @@ class AppleScrollBarTest {
         assertEquals(40, AppleScrollBar.thumbSpan(100));
         assertEquals(400, AppleScrollBar.thumbSpan(1000));
         assertEquals(0.40f, AppleScrollBar.THUMB_SHARE);
+    }
+
+    /**
+     * The method reads {@link AppleScrollBar#widePx()} and then calls {@link AppleScrollBar#setWidePx(int)}.
+     * The live width starts at {@link AppleScrollBar#BAR_PX}.
+     * A width of {@code 22} is stored as {@code 22}.
+     * The UI manager key {@code ScrollBar.width} is {@code 22} after that call.
+     * A width of {@code 0} is stored as {@code 1}.
+     * A width of {@code -3} is stored as {@code 1}.
+     * The prior live width is restored when the method ends.
+     * The prior UI manager value is restored when the method ends.
+     *
+     * @return The method returns nothing.
+     */
+    @Test
+    void theWideBarStartsAtThePresentWidth() {
+        int prior = AppleScrollBar.widePx();
+        Object priorKey = UIManager.get("ScrollBar.width");
+        try {
+            assertEquals(AppleScrollBar.BAR_PX, prior);
+            AppleScrollBar.setWidePx(22);
+            assertEquals(22, AppleScrollBar.widePx());
+            assertEquals(22, UIManager.getInt("ScrollBar.width"));
+            AppleScrollBar.setWidePx(0);
+            assertEquals(1, AppleScrollBar.widePx());
+            AppleScrollBar.setWidePx(-3);
+            assertEquals(1, AppleScrollBar.widePx());
+        } finally {
+            AppleScrollBar.setWidePx(prior < 1 ? AppleScrollBar.BAR_PX : prior);
+            UIManager.put("ScrollBar.width", priorKey);
+        }
     }
 }

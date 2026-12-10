@@ -12,6 +12,8 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 
 | | |
 | --- | --- |
+| **Specification** | L37 rust-aetheris-client.draft.001.md |
+| **Specification** | L40 aa-sdd-source-prose.md#RustSshDoor |
 | **Author** | clayl (2026-10-23) |
 
 ## Type Summary
@@ -33,12 +35,18 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 | const | [`REMEMBER_KEY`](#constant-remember_key) |  |
 | const | [`ACCOUNTS_KEY`](#constant-accounts_key) |  |
 | const | [`DIVIDER_KEY`](#constant-divider_key) |  |
+| const | [`GRAPH_DIVIDER_KEY`](#constant-graph_divider_key) |  |
+| const | [`GRAPH_MODEL_KEY`](#constant-graph_model_key) |  |
 | const | [`WRAP_KEY`](#constant-wrap_key) |  |
 | const | [`LINE_CHARS_KEY`](#constant-line_chars_key) |  |
 | const | [`VIEW_ROWS_KEY`](#constant-view_rows_key) |  |
 | const | [`PRODUCT_TAB_KEY`](#constant-product_tab_key) |  |
 | const | [`PRODUCT_TAB_SSH`](#constant-product_tab_ssh) |  |
 | const | [`PRODUCT_TAB_AETHERIS`](#constant-product_tab_aetheris) |  |
+| const | [`PRODUCT_TAB_GRAPH`](#constant-product_tab_graph) |  |
+| const | [`GRAPH_VIEW_X_KEY`](#constant-graph_view_x_key) |  |
+| const | [`GRAPH_VIEW_Y_KEY`](#constant-graph_view_y_key) |  |
+| const | [`GRAPH_LAYOUT_KEY`](#constant-graph_layout_key) |  |
 | const | [`PIN_BAR_KEY`](#constant-pin_bar_key) |  |
 | const | [`CHOOSER_X_KEY`](#constant-chooser_x_key) |  |
 | const | [`CHOOSER_Y_KEY`](#constant-chooser_y_key) |  |
@@ -76,6 +84,7 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 | fn | [`split_property`](#function-split_property) | The `split_property` function splits one properties line on `=` or `:`. |
 | fn | [`accounts_of`](#function-accounts_of) | The `accounts_of` function reads the `accounts` sequence. |
 | fn | [`touch_account`](#function-touch_account) | The `touch_account` function updates one account row in the map. |
+| fn | [`graph_view_px`](#function-graph_view_px) | A picture viewport coordinate. A missing or unreadable text is 0. A negative value is 0. |
 | fn | [`parse_view_rows`](#function-parse_view_rows) | The `parse_view_rows` function reads an open-card row count. |
 | fn | [`parse_wrap_columns`](#function-parse_wrap_columns) | The `parse_wrap_columns` function reads a wrap width. |
 | fn | [`parse_line_chars`](#function-parse_line_chars) | The `parse_line_chars` function reads an inspector line length. |
@@ -145,6 +154,22 @@ const ACCOUNTS_KEY: &str = "accounts";
 const DIVIDER_KEY: &str = "ui.aetheris.inspector.divider";
 ```
 
+### GRAPH_DIVIDER_KEY
+
+<a id="constant-graph_divider_key"></a>
+
+```rust
+const GRAPH_DIVIDER_KEY: &str = "ui.graph.divider";
+```
+
+### GRAPH_MODEL_KEY
+
+<a id="constant-graph_model_key"></a>
+
+```rust
+const GRAPH_MODEL_KEY: &str = "ui.graph.model";
+```
+
 ### WRAP_KEY
 
 <a id="constant-wrap_key"></a>
@@ -191,6 +216,38 @@ const PRODUCT_TAB_SSH: &str = "ssh";
 
 ```rust
 const PRODUCT_TAB_AETHERIS: &str = "aetheris";
+```
+
+### PRODUCT_TAB_GRAPH
+
+<a id="constant-product_tab_graph"></a>
+
+```rust
+const PRODUCT_TAB_GRAPH: &str = "graph";
+```
+
+### GRAPH_VIEW_X_KEY
+
+<a id="constant-graph_view_x_key"></a>
+
+```rust
+const GRAPH_VIEW_X_KEY: &str = "ui.graph.view.x";
+```
+
+### GRAPH_VIEW_Y_KEY
+
+<a id="constant-graph_view_y_key"></a>
+
+```rust
+const GRAPH_VIEW_Y_KEY: &str = "ui.graph.view.y";
+```
+
+### GRAPH_LAYOUT_KEY
+
+<a id="constant-graph_layout_key"></a>
+
+```rust
+const GRAPH_LAYOUT_KEY: &str = "ui.graph.layout";
 ```
 
 ### PIN_BAR_KEY
@@ -488,6 +545,16 @@ The `touch_account` function updates one account row in the map.
 An empty user name returns without a change. A matching row stores the password only when remember is on and the password is not empty. Otherwise the password key is removed from that row.
 
 No matching row appends a new row. The new row stores a password only under that same rule. Rows that are not mappings are left in the sequence.
+
+### graph_view_px
+
+<a id="function-graph_view_px"></a>
+
+```rust
+fn graph_view_px(text: Option<&str>) -> i32
+```
+
+A picture viewport coordinate. A missing or unreadable text is 0. A negative value is 0.
 
 ### parse_view_rows
 

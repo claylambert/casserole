@@ -36,10 +36,12 @@ The same key returns the same seat. A different user has a different seat.
 | fn | [`new`](#method-new) | The function `new` builds an empty manager. |
 | fn | [`canvas_key`](#method-canvas_key) | The function `canvas_key` joins a user and a canvas id. |
 | fn | [`ssh_key`](#method-ssh_key) | The function `ssh_key` joins a user and an SSH pane id. |
+| fn | [`graph_key`](#method-graph_key) | The function `graph_key` joins a user and a graph engine. |
 | fn | [`contains`](#method-contains) | The function `contains` reports whether `key` has a seat. |
 | fn | [`acquire_canvas`](#method-acquire_canvas) | The function `acquire_canvas` returns the canvas seat for `key`, creating it once. |
 | fn | [`acquire_ssh`](#method-acquire_ssh) | The function `acquire_ssh` returns the SSH seat for `key`, creating it once. |
 | fn | [`insert_canvas`](#method-insert_canvas) | The function `insert_canvas` stores a loaded canvas seat at `key`. |
+| fn | [`plant`](#method-plant) | The function `plant` stores `log` and `chrome` at `key`. |
 | fn | [`rekey`](#method-rekey) | The function `rekey` moves a seat from `from` to `to`. |
 | fn | [`blocks`](#method-blocks) | The function `blocks` copies the log blocks for `key`. |
 | fn | [`chrome_copy`](#method-chrome_copy) | The function `chrome_copy` copies the chrome for `key`. |
@@ -51,7 +53,7 @@ The same key returns the same seat. A different user has a different seat.
 | fn | [`release`](#method-release) | The function `release` drops the seat for `key`. |
 | fn | [`log_text`](#method-log_text) | The function `log_text` renders the log for `key`. |
 | fn | [`load_user`](#method-load_user) | The function `load_user` reads one user's thinking file the first time. |
-| fn | [`store_user`](#method-store_user) | The function `store_user` writes one user's canvas seats. |
+| fn | [`store_user`](#method-store_user) | The function `store_user` writes one user's canvas seats and graph seats. |
 
 ## Field Detail
 
@@ -139,6 +141,18 @@ The function `ssh_key` joins a user and an SSH pane id.
 `user` is the sanitized user. `surface_id` is the pane id.
 The separator is U+0001. The pane mark is `s:`.
 
+### graph_key
+
+<a id="method-graph_key"></a>
+
+```rust
+fn graph_key(user: &str, engine: &str) -> String
+```
+
+The function `graph_key` joins a user and a graph engine.
+`user` is the sanitized user. `engine` is the DSL engine word.
+The separator is U+0001. The scope is [`graph_think_scope`](../chrome.md#function-graph_think_scope).
+
 ### contains
 
 <a id="method-contains"></a>
@@ -180,6 +194,17 @@ fn insert_canvas(&mut self, key: &str, log: ThinkLog, chrome: ThinkChrome)
 
 The function `insert_canvas` stores a loaded canvas seat at `key`.
 A key that already has a seat keeps that seat.
+
+### plant
+
+<a id="method-plant"></a>
+
+```rust
+fn plant(&mut self, key: &str, log: ThinkLog, chrome: ThinkChrome)
+```
+
+The function `plant` stores `log` and `chrome` at `key`.
+A key that already has a seat takes the new log and the new chrome.
 
 ### rekey
 
@@ -316,11 +341,11 @@ A scope that is not a canvas seat is kept for the next write. An SSH seat is not
 fn store_user(&self, user: &str, home: &std::path::Path)
 ```
 
-The function `store_user` writes one user's canvas seats.
+The function `store_user` writes one user's canvas seats and graph seats.
 `user` is that user. `home` is the home directory.
 A name that is not a safe file name writes nothing. A blocked file writes nothing.
 A user whose file was not read writes nothing, so a missing read does not wipe the file.
-An empty log is omitted. Scopes that are not canvas seats stay. An SSH seat is not written.
+An empty log is omitted unless that graph scope is shut. Scopes that are not canvas or graph seats stay. An SSH seat is not written.
 
 ---
 

@@ -131,8 +131,9 @@ class GraphReferentMarkTest {
                 assertEquals("none", picture.referentLink("lane", "path"));
                 assertEquals(new java.awt.Color(0xFFC14D), picture.fill("house"));
                 int[] ink = sample(picture);
-                assertTrue(ink[0] > 8, "lilac " + ink[0] + " gap " + ink[1] + " rgb " + Integer.toHexString(ink[2]));
-                assertTrue(ink[1] > 8, "gap " + ink[1] + " lilac " + ink[0]);
+                int least = 8 * picture.zoomPercent() / GraphPicture.ZOOM_BASIS;
+                assertTrue(ink[0] > least, "lilac " + ink[0] + " gap " + ink[1] + " rgb " + Integer.toHexString(ink[2]));
+                assertTrue(ink[1] > least, "gap " + ink[1] + " lilac " + ink[0]);
                 pane.releaseFocus();
                 assertEquals(null, pane.focusId());
                 assertEquals(100, picture.zoomPercent());
@@ -153,11 +154,10 @@ class GraphReferentMarkTest {
         Graphics graphics = image.getGraphics();
         picture.paint(graphics);
         graphics.dispose();
-        int scale = picture.zoomPercent();
-        int x1 = picture.spotX("shelter") * scale / 100;
-        int y1 = picture.spotY("shelter") * scale / 100;
-        int x2 = picture.spotX("lane") * scale / 100;
-        int y2 = picture.spotY("lane") * scale / 100;
+        int x1 = picture.screen(picture.spotX("shelter"));
+        int y1 = picture.screen(picture.spotY("shelter"));
+        int x2 = picture.screen(picture.spotX("lane"));
+        int y2 = picture.screen(picture.spotY("lane"));
         double dx = x2 - x1;
         double dy = y2 - y1;
         double len = Math.hypot(dx, dy);

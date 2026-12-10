@@ -19,6 +19,7 @@ One row kept from a user's thinking file that is not a canvas seat.
 | String | [`text`](#member-text) |  |
 | String | [`cell`](#member-cell) |  |
 | String | [`model`](#member-model) |  |
+| bool | [`shut`](#member-shut) | The user closed this scope. A canvas row leaves this false. |
 
 ## Field Detail
 
@@ -53,6 +54,16 @@ cell: String
 ```rust
 model: String
 ```
+
+### shut
+
+<a id="member-shut"></a>
+
+```rust
+shut: bool
+```
+
+The user closed this scope. A canvas row leaves this false.
 
 ---
 

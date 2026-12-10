@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
+import java.util.Collections;
 import java.util.HashSet;
 
 import org.junit.jupiter.api.Test;
@@ -48,10 +49,13 @@ class GraphPaletteTest {
         Color last = picture.ink("n39");
         Color supports = picture.relationInk("supports");
         long elapsed = System.nanoTime() - started;
+        assertEquals(100, picture.paletteSpan());
         assertEquals(new Color(0x6B93FF), first);
-        assertEquals(new Color(0x73AEFF), seventh);
+        assertEquals(decode(GraphPicture.paletteHex(6, picture.paletteSpan())), seventh);
+        assertTrue(!seventh.equals(first));
         assertEquals(last, picture.ink("n39"));
         assertEquals(new Color(0xC0DEFF), supports);
+        assertEquals(new Color(0xC0DEFF), picture.relationInk("supports"));
         assertTrue(elapsed < 1000000000L);
     }
 
@@ -69,6 +73,7 @@ class GraphPaletteTest {
         }
         model.setColor("n04", "#112233");
         GraphPicture picture = pane.picture();
+        picture.paletteSpan(24);
         Color first = picture.ink("n00");
         Color second = picture.ink("n01");
         assertEquals(new Color(0x6B93FF), first);
@@ -87,5 +92,44 @@ class GraphPaletteTest {
         assertTrue(again < 59);
         assertEquals(second, picture.ink(String.format("n%02d", Integer.valueOf(again + 1))));
         assertTrue(!picture.ink(String.format("n%02d", Integer.valueOf(again + 2))).equals(first));
+    }
+
+    /**
+     * A later intent takes the next hue.
+     * A mood aim does not take a color.
+     * A stored index continues on the next picture.
+     * One hundred slots stay distinct.
+     */
+    @Test
+    void thePaletteRotatesAndStaysWithTheUser() {
+        HashSet<String> inks = new HashSet<String>();
+        for (int i = 0; i < 100; i++) {
+            inks.add(GraphPicture.paletteHex(i, 100));
+        }
+        assertEquals(100, inks.size());
+        assertEquals("#6B93FF", GraphPicture.paletteHex(0, 100));
+        assertEquals("#6B93FF", GraphPicture.paletteHex(100, 100));
+        GraphPane pane = GraphDesk.pane("rotate", "conversation");
+        GraphModel model = pane.model();
+        model.seatMood(Collections.singletonList("warm"), true, "warm");
+        model.addIntent("house");
+        model.addIntent("bird");
+        GraphPicture picture = pane.picture();
+        picture.paletteSpan(100);
+        assertEquals(new Color(0xFFC14D), picture.fill("warm"));
+        assertTrue(model.color("warm") == null);
+        assertEquals(decode(GraphPicture.paletteHex(0, 100)), picture.ink("house"));
+        assertEquals(decode(GraphPicture.paletteHex(1, 100)), picture.ink("bird"));
+        assertEquals(1, picture.paletteAt());
+        GraphPane next = GraphDesk.pane("rotate-next", "conversation");
+        next.model().addIntent("lane");
+        next.picture().paletteSpan(100);
+        next.showPalette(picture.paletteAt());
+        assertEquals(decode(GraphPicture.paletteHex(2, 100)), next.picture().ink("lane"));
+        assertEquals(2, next.paletteAt());
+    }
+
+    private static Color decode(String hex) {
+        return new Color(Integer.parseInt(hex.substring(1), 16));
     }
 }

@@ -47,6 +47,8 @@ final class GraphModelSeat {
     private int llamaMaxTokens;
     private boolean fast = true;
     private boolean fastHeld;
+    private boolean paletteHeld;
+    private int paletteAt = -1;
     private boolean dividerHeld;
     private int divider = -1;
 
@@ -112,6 +114,13 @@ final class GraphModelSeat {
             seat.fastHeld = true;
             seat.fast = flag(row.get("graph_fast"));
         }
+        if (row.get("graph_palette") instanceof Number) {
+            int at = ((Number) row.get("graph_palette")).intValue();
+            if (at >= 0 && at < 100) {
+                seat.paletteHeld = true;
+                seat.paletteAt = at;
+            }
+        }
         if (row.get("graph_divider") instanceof Number) {
             int share = ((Number) row.get("graph_divider")).intValue();
             if (share >= 0 && share <= 1000) {
@@ -135,13 +144,16 @@ final class GraphModelSeat {
             return null;
         }
         if (!kept) {
-            if (!fastHeld && !dividerHeld) {
+            if (!fastHeld && !paletteHeld && !dividerHeld) {
                 return engine.trim();
             }
             LinkedHashMap<String, Object> light = new LinkedHashMap<String, Object>();
             light.put("engine", engine.trim());
             if (fastHeld) {
                 light.put("graph_fast", Boolean.valueOf(fast));
+            }
+            if (paletteHeld) {
+                light.put("graph_palette", Integer.valueOf(paletteAt));
             }
             if (dividerHeld) {
                 light.put("graph_divider", Integer.valueOf(divider));
@@ -168,6 +180,9 @@ final class GraphModelSeat {
         }
         if (fastHeld) {
             row.put("graph_fast", Boolean.valueOf(fast));
+        }
+        if (paletteHeld) {
+            row.put("graph_palette", Integer.valueOf(paletteAt));
         }
         if (dividerHeld) {
             row.put("graph_divider", Integer.valueOf(divider));
@@ -314,6 +329,40 @@ final class GraphModelSeat {
     void keepFast(boolean on) {
         fast = on;
         fastHeld = true;
+    }
+
+    /**
+     * The method stores the last palette index.
+     * An index outside 0 through 99 is left unstored.
+     * The kept options stay as they are.
+     *
+     * @param at The index is the last color this user received.
+     */
+    void keepPalette(int at) {
+        if (at < 0 || at > 99) {
+            return;
+        }
+        paletteAt = at;
+        paletteHeld = true;
+    }
+
+    /**
+     * The method reports the last palette index.
+     * A seat that has not stored the index returns -1.
+     *
+     * @return The return value is the index, or -1.
+     */
+    int paletteAt() {
+        return paletteHeld ? paletteAt : -1;
+    }
+
+    /**
+     * The method reports whether the palette index was stored.
+     *
+     * @return The return value is true when the index is kept.
+     */
+    boolean paletteHeld() {
+        return paletteHeld;
     }
 
     /**
