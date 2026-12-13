@@ -13,7 +13,7 @@ enum Retry
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
 | u64, user: String, path: PathBuf, delay_ms: u64, at: Instant, } | [`Open`](#member-open) |  |
-| u64, user: String, canvas: String, delay_ms: u64, at: Instant, } | [`Pour`](#member-pour) |  |
+| u64, generation: u64, user: String, canvas: String, delay_ms: u64, at: Instant, } | [`Pour`](#member-pour) |  |
 | String, path: PathBuf, delay_ms: u64, at: Instant, } | [`Touch`](#member-touch) |  |
 
 ## Method Summary
@@ -46,6 +46,7 @@ Open {
 ```rust
 Pour {
     epoch: u64,
+    generation: u64,
     user: String,
     canvas: String,
     delay_ms: u64,

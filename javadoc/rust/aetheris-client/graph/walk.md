@@ -11,6 +11,7 @@ One graph load. The brief is the Java intent ask. A cold load sends the deep gra
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
 | struct | [`DslSession`](walk/struct.DslSession.md) | One DSL session. A cold ask sends the preamble once. A warm ask continues the hold. |
+| struct | [`ReadLine`](walk/struct.ReadLine.md) |  |
 | struct | [`GraphTurn`](walk/struct.GraphTurn.md) | The words of one conversation turn, oldest first. |
 | enum | [`SealAsk`](walk/enum.SealAsk.md) | The walk one sealed canvas chooses. |
 | struct | [`MoodToken`](walk/struct.MoodToken.md) | The first seat records the words and does not ask. A later change asks only while the mood is live. |
@@ -25,6 +26,8 @@ One graph load. The brief is the Java intent ask. A cold load sends the deep gra
 | const | [`SHIFTS`](#constant-shifts) |  |
 | const | [`MOOD_OPENER`](#constant-mood_opener) |  |
 | const | [`MOOD_CLOSER`](#constant-mood_closer) |  |
+| const | [`MOOD_GROUP`](#constant-mood_group) |  |
+| const | [`MAP_CHECK`](#constant-map_check) |  |
 | const | [`DEEP_PREAMBLE`](#constant-deep_preamble) | Java `GraphGrokDoor.deepPreamble`. One trailing newline is already gone. |
 | const | [`FAST_PREAMBLE`](#constant-fast_preamble) | Java `GraphGrokDoor.preamble`. One trailing newline is already gone. |
 
@@ -36,11 +39,20 @@ One graph load. The brief is the Java intent ask. A cold load sends the deep gra
 | fn | [`fast_preamble`](#function-fast_preamble) | The fast grammar. The whole grammar. Deep sends [`deep_preamble`]. |
 | fn | [`grammar_for`](#function-grammar_for) | The preamble for the walk flag. True is the fast preamble. False is the deep preamble. |
 | fn | [`boot_for`](#function-boot_for) | The pool boot for the walk flag. True keeps `dsl`. False keeps `dsl-deep`. |
+| fn | [`read_line`](#function-read_line) |  |
+| fn | [`ask_carries_mood`](#function-ask_carries_mood) | A line that is exactly `mood:` is the block this walk writes while the mood is live. |
+| fn | [`mood_block_end`](#function-mood_block_end) | The index just after the mood block. The shape is the block `step_ask` writes. |
+| fn | [`push_line`](#function-push_line) |  |
+| fn | [`drop_quiet_mood`](#function-drop_quiet_mood) | A quiet ask drops the mood block and a stored mapping check. |
 | fn | [`held_ask`](#function-held_ask) | A later round keeps the turn label and drops the words after it. |
 | fn | [`seal_ask`](#function-seal_ask) | Choose the seal. The caller still gates Enable Graph, the vault user, and a walk already in flight. |
 | fn | [`opening_window`](#function-opening_window) | The window for an opening of `turn`. Carried earlier turns, then the sealed turn. |
 | fn | [`step_window`](#function-step_window) | The window for one ask. A new mood intent hears every turn through this one. |
 | fn | [`turns_through`](#function-turns_through) | Every turn from the start through `newest`, including a turn that is not carried. |
+| fn | [`bare_aim`](#function-bare_aim) | A mood aim that is still a bare intent. |
+| fn | [`mood_open`](#function-mood_open) | An unborn aim is open. A bare mood intent on a graph that already holds another aim is open. |
+| fn | [`seated_bare_mood`](#function-seated_bare_mood) | Bare mood intents already on the graph. An unborn aim stays off this list. |
+| fn | [`mood_span`](#function-mood_span) | The turns this ask hears. A reactivated mood aim hears every turn through the one being asked. |
 | fn | [`turns_left`](#function-turns_left) | Turns still sitting after the ask at `index`. The last ask hears zero. |
 | fn | [`turn_ids`](#function-turn_ids) | One id for each turn. A card id wins. An empty card uses the label. |
 | fn | [`pending_count`](#function-pending_count) | Armed turns that are not in the live walk. |
@@ -118,6 +130,22 @@ const MOOD_OPENER: &str = "I'm opening a window with this atmosphere\u{2026} wou
 const MOOD_CLOSER: &str = "Shape your replies around this mood \u{2014} let it breathe through the words.";
 ```
 
+### MOOD_GROUP
+
+<a id="constant-mood_group"></a>
+
+```rust
+const MOOD_GROUP: &str = "Do not write a mood group in the reply.";
+```
+
+### MAP_CHECK
+
+<a id="constant-map_check"></a>
+
+```rust
+const MAP_CHECK: &str = "This is an intent mapping check.";
+```
+
 ### DEEP_PREAMBLE
 
 <a id="constant-deep_preamble"></a>
@@ -180,6 +208,54 @@ pub fn boot_for(fast: bool) -> &'static str
 
 The pool boot for the walk flag. True keeps `dsl`. False keeps `dsl-deep`.
 
+### read_line
+
+<a id="function-read_line"></a>
+
+```rust
+fn read_line(text: &str, at: usize) -> Option<ReadLine<'_>>
+```
+
+### ask_carries_mood
+
+<a id="function-ask_carries_mood"></a>
+
+```rust
+fn ask_carries_mood(ask: &str) -> bool
+```
+
+A line that is exactly `mood:` is the block this walk writes while the mood is live.
+
+### mood_block_end
+
+<a id="function-mood_block_end"></a>
+
+```rust
+fn mood_block_end(text: &str, mut at: usize) -> Option<usize>
+```
+
+The index just after the mood block. The shape is the block `step_ask` writes.
+A line that is not that shape returns none, and the caller keeps the line.
+
+### push_line
+
+<a id="function-push_line"></a>
+
+```rust
+fn push_line(out: &mut String, text: &str, at: usize, end: usize, nl: bool)
+```
+
+### drop_quiet_mood
+
+<a id="function-drop_quiet_mood"></a>
+
+```rust
+fn drop_quiet_mood(text: &str) -> String
+```
+
+A quiet ask drops the mood block and a stored mapping check.
+The assistant reply stays. A line outside that block stays.
+
 ### held_ask
 
 <a id="function-held_ask"></a>
@@ -231,6 +307,50 @@ pub fn turns_through(turns: &[GraphTurn], newest: usize) -> Vec<GraphTurn>
 ```
 
 Every turn from the start through `newest`, including a turn that is not carried.
+
+### bare_aim
+
+<a id="function-bare_aim"></a>
+
+```rust
+fn bare_aim(model: &GraphModel, id: &str) -> bool
+```
+
+A mood aim that is still a bare intent.
+Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
+
+### mood_open
+
+<a id="function-mood_open"></a>
+
+```rust
+pub fn mood_open(model: &GraphModel) -> bool
+```
+
+An unborn aim is open. A bare mood intent on a graph that already holds another aim is open.
+A quiet switch is closed. A mood aim that already carries meat, an edge, evidence, a carry, or a referent is closed.
+
+### seated_bare_mood
+
+<a id="function-seated_bare_mood"></a>
+
+```rust
+pub fn seated_bare_mood(model: &GraphModel) -> Vec<String>
+```
+
+Bare mood intents already on the graph. An unborn aim stays off this list.
+A quiet switch returns an empty list.
+
+### mood_span
+
+<a id="function-mood_span"></a>
+
+```rust
+fn mood_span(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], opening: &str) -> Vec<GraphTurn>
+```
+
+The turns this ask hears. A reactivated mood aim hears every turn through the one being asked.
+A mapping check keeps the window the caller built.
 
 ### turns_left
 

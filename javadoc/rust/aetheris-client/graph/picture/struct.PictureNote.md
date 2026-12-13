@@ -16,6 +16,10 @@ pub(crate) struct PictureNote
 | u64 | [`pub`](#member-pub) |  |
 | std::collections::HashMap<String | [`pub`](#member-pub) |  |
 | > | [`i32`](#member-i32) |  |
+| Option<(u64, Vec<FieldDraw>)> | [`pub`](#member-pub) |  |
+| Vec<HitMark> | [`pub`](#member-pub) |  |
+| Vec<HitEdge> | [`pub`](#member-pub) |  |
+| bool | [`pub`](#member-pub) |  |
 
 ## Field Detail
 
@@ -49,6 +53,38 @@ pub reach: std::collections::HashMap<String
 
 ```rust
 i32>
+```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub field: Option<(u64, Vec<FieldDraw>)>
+```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub hits: Vec<HitMark>
+```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub hit_edges: Vec<HitEdge>
+```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub hit_ready: bool
 ```
 
 ---

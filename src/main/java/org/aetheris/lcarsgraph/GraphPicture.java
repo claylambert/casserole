@@ -43,19 +43,30 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.yaml.snakeyaml.Yaml;
 
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JToolTip;
 import javax.swing.JViewport;
+import javax.swing.Popup;
+import javax.swing.PopupFactory;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.ToolTipManager;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseWheelListener;
 
 /**
  * The picture paints one graph back to front.
@@ -73,7 +84,7 @@ import java.awt.event.MouseEvent;
 // @aa-sdd L40 aetheris-plan-f-320.001.md FINESSE:f-320
 // @aa-sdd L40 aetheris-plan-f-321.001.md FINESSE:f-321
 // @aa-sdd L40 aetheris-plan-f-322.001.md FINESSE:f-322
-public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 PK-1492 PK-1493 PK-1494 PK-1499 PK-1502 PK-1503 PK-1506 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+public final class GraphPicture extends JComponent {
 
     private static final Color GROUND = new Color(0x0C0C0C);
     private static final Color FIELD = new Color(0x121212);
@@ -116,6 +127,24 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
     private String dragId;
     /** Ctrl or command on the press. That hold scrolls the picture. A plain press does not. */
     private boolean canvasHold;
+    /** Empty ground names this move. The words are the hint. */
+    static final String GROUND_TIP = "ctrl-drag to move canvas";
+    /** The hint stays up this long after the control hover delay, then it closes. */
+    private static final int GROUND_HOLD_MS = 1500;
+    /** A control delay this long, or longer, means the tips are off. */
+    private static final int GROUND_OFF_MS = 30000;
+    /** The empty-ground hint. Idle is the wait. Open is the short show. Spent stays quiet for this rest. */
+    private enum GroundTip {
+        IDLE, OPEN, SPENT
+    }
+    private GroundTip groundTip = GroundTip.IDLE;
+    private long groundSettled = Long.MIN_VALUE;
+    private long groundOpened;
+    private int groundX;
+    private int groundY;
+    private String groundPopupText;
+    private Popup groundPopup;
+    private Timer groundTimer;
     private int pressScreenX;
     private int pressScreenY;
     private int lastPhysicalX;
@@ -166,6 +195,22 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
     private volatile boolean plateDirty;
     /** How many plates this picture has painted. The event thread does not move this. */
     private volatile int platePaints;
+    /** How many plates this picture has queued. A wheel write does not move this. */
+    private volatile int plateAsks;
+    /** A bar write is moving the view. That write blits the plate and does not ask for one. */
+    private volatile boolean viewMoving;
+    /** User origin of the held plate. A full plate sits at zero. */
+    private volatile int plateX;
+    /** User origin of the held plate. A full plate sits at zero. */
+    private volatile int plateY;
+    /** User width of the held plate. Zero means the blit uses the component width. */
+    private volatile int plateUserWide;
+    /** User height of the held plate. Zero means the blit uses the component height. */
+    private volatile int plateUserHigh;
+    /** The viewport watch is seated. A second notify does not add another. */
+    private boolean viewWatch;
+    /** A newer paint wins. An older plate does not replace it. */
+    private final AtomicInteger plateEpoch = new AtomicInteger();
     /** One measure is already on the picture lane. Layout does not enqueue another. */
     private volatile boolean measureAsked;
     /** Counts a gather. The event thread does not move this. */
@@ -189,7 +234,16 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
     public GraphPicture(GraphPane pane) {
         this.pane = pane;
         setOpaque(true);
-        setToolTipText("The drop keeps the position");
+        setBackground(GROUND);
+        setToolTipText(GROUND_TIP);
+        groundTimer = new Timer(1, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                groundTimer.stop();
+                seatGround(groundX, groundY, System.currentTimeMillis(), false, false, true);
+            }
+        });
+        groundTimer.setRepeats(false);
         coast = new Timer(32, new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent event) {
@@ -232,6 +286,7 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         MouseAdapter pointer = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
+                seatGround(event.getX(), event.getY(), System.currentTimeMillis(), false, true, true);
                 if (SwingUtilities.isRightMouseButton(event)) {
                     String hit = intentAt(laid(event.getX()), laid(event.getY()));
                     if (hit == null) {
@@ -281,6 +336,7 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
 
             @Override
             public void mouseDragged(MouseEvent event) {
+                seatGround(event.getX(), event.getY(), System.currentTimeMillis(), false, true, true);
                 if (SwingUtilities.isRightMouseButton(event)) {
                     return;
                 }
@@ -341,6 +397,28 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
                 dragId = null;
                 dragging = false;
                 canvasHold = false;
+                seatGround(
+                        event.getX(),
+                        event.getY(),
+                        System.currentTimeMillis(),
+                        false,
+                        false,
+                        contains(event.getPoint()));
+            }
+
+            @Override
+            public void mouseEntered(MouseEvent event) {
+                seatGround(event.getX(), event.getY(), System.currentTimeMillis(), true, false, true);
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent event) {
+                seatGround(event.getX(), event.getY(), System.currentTimeMillis(), true, false, true);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent event) {
+                seatGround(event.getX(), event.getY(), System.currentTimeMillis(), true, false, false);
             }
         };
         addMouseListener(pointer);
@@ -471,6 +549,16 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         int maxY = Math.max(0, size.height - vph);
         int nx = port.getViewPosition().x - ddx;
         int ny = port.getViewPosition().y - ddy;
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+        // A closer picture grows when the drag meets the edge and a node is still outside.
+        if (pane.focused() && (nx < 0 || ny < 0 || nx > maxX || ny > maxY)) {
+            openOffView();
+            size = getPreferredSize();
+            maxX = Math.max(0, size.width - vpw);
+            maxY = Math.max(0, size.height - vph);
+            nx = port.getViewPosition().x - ddx;
+            ny = port.getViewPosition().y - ddy;
+        }
         if (nx < 0) {
             nx = 0;
         }
@@ -587,6 +675,9 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
      */
     private void openOffView() {
         JViewport port = port();
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+        // A node left of the origin moves onto the canvas before the scroll range is measured.
+        pullIntoCanvas();
         fit();
         int farX = canvasWide;
         int farY = canvasHigh;
@@ -643,6 +734,66 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         }
         if (vx != at.x || vy != at.y) {
             port.setViewPosition(new Point(vx, vy));
+        }
+    }
+
+    /**
+     * The method moves a closer-picture node that sits above or left of the canvas onto it.
+     * The stored layout seat stays.
+     * An open picture that already clears the pad stays where it is.
+     */
+    // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+    private void pullIntoCanvas() {
+        if (pane == null || !pane.focused()) {
+            return;
+        }
+        GraphModel model = pane.model();
+        if (model == null) {
+            return;
+        }
+        int edge = 32;
+        int minX = edge;
+        int minY = edge;
+        boolean any = false;
+        List<String> ids = model.intentIds();
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (pane.shown(id)) {
+                int x = spotX(id);
+                int y = spotY(id);
+                if (!any || x < minX) {
+                    minX = x;
+                }
+                if (!any || y < minY) {
+                    minY = y;
+                }
+                any = true;
+            }
+            List<String> words = model.meatWords(id);
+            for (int w = 0; w < words.size(); w++) {
+                String word = words.get(w);
+                if (!pane.shown(word)) {
+                    continue;
+                }
+                int x = spotX(word);
+                int y = spotY(word);
+                if (!any || x < minX) {
+                    minX = x;
+                }
+                if (!any || y < minY) {
+                    minY = y;
+                }
+                any = true;
+            }
+        }
+        if (!any) {
+            return;
+        }
+        if (minX < edge) {
+            panX = panX + (edge - minX);
+        }
+        if (minY < edge) {
+            panY = panY + (edge - minY);
         }
     }
 
@@ -751,27 +902,14 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         }
         JViewport port = port();
         if (port != null && port.getWidth() > 0 && port.getHeight() > 0) {
+            // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+            // The ring is seated before the canvas grows, so a door outside the view can be dragged in.
+            ensureClose();
+            openOffView();
             int zx = spotX(id) * zoomPercent / ZOOM_BASIS;
             int zy = spotY(id) * zoomPercent / ZOOM_BASIS;
-            int vx = zx - port.getWidth() / 2;
-            int vy = zy - port.getHeight() / 2;
-            if (vx < 0) {
-                panX = panX + (port.getWidth() / 2 - zx) * ZOOM_BASIS / zoomPercent;
-                zx = spotX(id) * zoomPercent / ZOOM_BASIS;
-                vx = zx - port.getWidth() / 2;
-            }
-            if (vy < 0) {
-                panY = panY + (port.getHeight() / 2 - zy) * ZOOM_BASIS / zoomPercent;
-                zy = spotY(id) * zoomPercent / ZOOM_BASIS;
-                vy = zy - port.getHeight() / 2;
-            }
-            if (vx < 0) {
-                vx = 0;
-            }
-            if (vy < 0) {
-                vy = 0;
-            }
-            port.setViewPosition(new Point(vx, vy));
+            placeView(port, zx - port.getWidth() / 2, zy - port.getHeight() / 2);
+            openOffView();
         }
         revalidate();
         repaint();
@@ -1832,6 +1970,11 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
             vy = 0;
         }
         port.setViewPosition(new Point(vx, vy));
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+        // A closer layout that leaves a node outside the view still leaves room to drag it in.
+        if (pane.focused()) {
+            openOffView();
+        }
     }
 
     /**
@@ -1980,15 +2123,178 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         return new Dimension(canvasWide, canvasHigh);
     }
 
+    /**
+     * The method gives the picture wheel to the scroll bars.
+     * The pane no longer scrolls by one pixel units.
+     * A wheel on the picture and a wheel on the pane both call this listener.
+     * A null pane returns.
+     *
+     * @param scroll the scroll pane around this picture
+     */
+    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+    void seatWheel(JScrollPane scroll) {
+        if (scroll == null) {
+            return;
+        }
+        scroll.setWheelScrollingEnabled(false);
+        MouseWheelListener wheel = new MouseWheelListener() {
+            @Override
+            public void mouseWheelMoved(MouseWheelEvent event) {
+                scrollByDrag(scroll, event);
+            }
+        };
+        addMouseWheelListener(wheel);
+        scroll.addMouseWheelListener(wheel);
+    }
+
+    /**
+     * The method moves one bar by one drag step.
+     * A null event or a null pane returns.
+     * A rotation of 0 returns.
+     * Shift uses the horizontal bar when that bar is showing.
+     * A hidden vertical bar uses the horizontal bar when that bar is showing.
+     * Any other wheel uses the vertical bar.
+     * The event is consumed.
+     * One write sets the bar. The view follows that write.
+     *
+     * @param scroll the scroll pane around this picture
+     * @param event the wheel event
+     */
+    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+    private void scrollByDrag(JScrollPane scroll, MouseWheelEvent event) {
+        if (event == null || scroll == null) {
+            return;
+        }
+        if (event.getWheelRotation() == 0 && event.getPreciseWheelRotation() == 0d) {
+            return;
+        }
+        JScrollBar bar = wheelBar(scroll, event);
+        if (bar == null) {
+            return;
+        }
+        int delta = dragDelta(bar, event);
+        if (delta == 0) {
+            return;
+        }
+        event.consume();
+        writeBar(bar, bar.getValue() + delta);
+    }
+
+    /**
+     * The method chooses the bar a wheel writes.
+     * Shift chooses the horizontal bar when that bar is showing.
+     * A hidden vertical bar chooses the horizontal bar when that bar is showing.
+     * Shift with a hidden horizontal bar returns null.
+     * Any other wheel returns the vertical bar.
+     *
+     * @param scroll the scroll pane around this picture
+     * @param event the wheel event
+     * @return the bar to write, or null
+     */
+    private static JScrollBar wheelBar(JScrollPane scroll, MouseWheelEvent event) {
+        JScrollBar vertical = scroll.getVerticalScrollBar();
+        if (vertical != null && vertical.isVisible() && !event.isShiftDown()) {
+            return vertical;
+        }
+        JScrollBar horizontal = scroll.getHorizontalScrollBar();
+        if (horizontal != null && horizontal.isVisible()) {
+            return horizontal;
+        }
+        if (event.isShiftDown()) {
+            return null;
+        }
+        return vertical;
+    }
+
+    /**
+     * The method reads one drag step from the bar the thumb uses.
+     * A block wheel uses the visible amount.
+     * Any other wheel uses one eighth of the visible amount.
+     * A step under 16 becomes 16, and then a shorter visible amount caps it.
+     * A non-positive step becomes 1.
+     * The precise rotation scales that step.
+     * A non-zero rotation that rounds to 0 still moves one pixel.
+     *
+     * @param bar the bar the wheel writes
+     * @param event the wheel event
+     * @return the signed distance in bar units
+     */
+    private static int dragDelta(JScrollBar bar, MouseWheelEvent event) {
+        double clicks = event.getPreciseWheelRotation();
+        if (clicks == 0d) {
+            clicks = event.getWheelRotation();
+        }
+        if (clicks == 0d) {
+            return 0;
+        }
+        int direction = clicks < 0d ? -1 : 1;
+        int span;
+        if (event.getScrollType() == MouseWheelEvent.WHEEL_BLOCK_SCROLL) {
+            span = bar.getVisibleAmount();
+            if (span < 1) {
+                span = bar.getBlockIncrement(direction);
+            }
+        } else {
+            int visible = bar.getVisibleAmount();
+            span = visible / 8;
+            if (span < 16) {
+                span = 16;
+            }
+            if (visible > 0 && span > visible) {
+                span = visible;
+            }
+        }
+        if (span < 1) {
+            span = 1;
+        }
+        int delta = (int) Math.round(clicks * span);
+        if (delta == 0) {
+            delta = direction;
+        }
+        return delta;
+    }
+
+    /**
+     * The method writes the bar the way a thumb drag writes it.
+     * The view moves with that value.
+     * The write does not ask for a plate.
+     *
+     * @param bar the bar to write
+     * @param next the next value
+     */
+    private void writeBar(JScrollBar bar, int next) {
+        viewMoving = true;
+        try {
+            bar.setValue(next);
+        } finally {
+            viewMoving = false;
+        }
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+        // A wheel that stays inside the margin blits the plate. A shift that leaves asks once.
+        if (plate != null && !coversView()) {
+            requestPortal();
+        }
+    }
+
     @Override
     public void repaint() {
         // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         // A later repaint asks for a new plate. The first plate comes from the load.
-        if (plate != null) {
+        // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+        // A bar write blits the plate it already holds.
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+        // A content repaint asks for the portal. It does not ask for the whole canvas.
+        if (plate != null && !viewMoving) {
             plateDirty = true;
-            requestPlate(plateWide(), plateHigh());
+            requestPortal();
         }
         super.repaint();
+    }
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        seatViewWatch();
     }
 
     @Override
@@ -2005,7 +2311,8 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
             graphics.setColor(GROUND);
             graphics.fillRect(0, 0, width, height);
             if (!shellHolding) {
-                requestPlate(plateWide(), plateHigh());
+                // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+                requestPortal();
             }
         }
         // @aa-sdd L40 aetheris-plan-f-405.001.md FINESSE:f-405
@@ -2039,6 +2346,64 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
     }
 
     /**
+     * The method counts plates this picture has queued.
+     * A wheel write does not add to this count.
+     *
+     * @return The return value is that count.
+     */
+    int plateAsks() {
+        return plateAsks;
+    }
+
+    /**
+     * The method reads one pixel of a plate seated away from the canvas origin.
+     * The corner of that plate is charcoal.
+     *
+     * @param x The plate origin in user pixels.
+     * @param y The plate origin in user pixels.
+     * @param wide The plate width in user pixels.
+     * @param high The plate height in user pixels.
+     * @param px The pixel column inside the plate.
+     * @param py The pixel row inside the plate.
+     * @return The return value is that pixel without the alpha byte.
+     */
+    // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+    int platePixel(int x, int y, int wide, int high, int px, int py) {
+        PlateDraw drawn = drawPlate(x, y, wide, high, 1d);
+        return drawn.image.getRGB(px, py) & 0xFFFFFF;
+    }
+
+    /**
+     * The method reads one pixel of this picture after a small plate is posted.
+     * A pixel outside that plate is the charcoal of the grown canvas.
+     *
+     * @param canvasW The canvas width in user pixels.
+     * @param canvasH The canvas height in user pixels.
+     * @param px The pixel column on the canvas.
+     * @param py The pixel row on the canvas.
+     * @return The return value is that pixel without the alpha byte.
+     */
+    // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+    int componentPixel(int canvasW, int canvasH, int px, int py) {
+        PlateDraw drawn = drawPlate(40, 30, 80, 60, 1d);
+        plateX = drawn.ox;
+        plateY = drawn.oy;
+        plateUserWide = drawn.wide;
+        plateUserHigh = drawn.high;
+        plateScale = drawn.scale;
+        plate = drawn.image;
+        setSize(canvasW, canvasH);
+        BufferedImage image = new BufferedImage(canvasW, canvasH, BufferedImage.TYPE_INT_RGB);
+        Graphics graphics = image.createGraphics();
+        try {
+            paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        return image.getRGB(px, py) & 0xFFFFFF;
+    }
+
+    /**
      * The method paints one plate from the model already in memory.
      * The event thread does not paint the field. It posts this call and returns.
      * The plate does not open the vault.
@@ -2051,12 +2416,46 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
         if (EventQueue.isDispatchThread()) {
-            final int askedWide = wide;
-            final int askedHigh = high;
-            requestPlate(askedWide, askedHigh);
+            requestPlate(0, 0, wide, high);
             return;
         }
-        paintPlate(wide, high, deviceScale());
+        paintPlateAt(0, 0, wide, high, deviceScale());
+    }
+
+    /**
+     * The method reads the user origin of the held plate.
+     *
+     * @return The return value is that x.
+     */
+    int plateOriginX() {
+        return plateX;
+    }
+
+    /**
+     * The method reads the user origin of the held plate.
+     *
+     * @return The return value is that y.
+     */
+    int plateOriginY() {
+        return plateY;
+    }
+
+    /**
+     * The method reads the user width of the held plate.
+     *
+     * @return The return value is that width.
+     */
+    int plateSpanWide() {
+        return plateUserWide;
+    }
+
+    /**
+     * The method reads the user height of the held plate.
+     *
+     * @return The return value is that height.
+     */
+    int plateSpanHigh() {
+        return plateUserHigh;
     }
 
     /**
@@ -2070,32 +2469,113 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
      */
     // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     void paintPlate(int wide, int high, double scale) {
+        paintPlateAt(0, 0, wide, high, scale);
+    }
+
+    /**
+     * The method paints one plate at a device scale.
+     * The origin is the plate's user seat on the canvas.
+     * The buffer is that seat, not the whole canvas.
+     * A later blit draws the image at that origin.
+     *
+     * @param x The plate origin in user pixels.
+     * @param y The plate origin in user pixels.
+     * @param wide The plate width in user pixels.
+     * @param high The plate height in user pixels.
+     * @param scale The scale is device pixels per user pixel.
+     */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private void paintPlateAt(int x, int y, int wide, int high, double scale) {
+        int epoch = plateEpoch.incrementAndGet();
+        PlateDraw drawn = drawPlate(x, y, wide, high, scale);
+        if (epoch != plateEpoch.get()) {
+            return;
+        }
+        holdPlate(drawn);
+    }
+
+    /**
+     * The method paints one plate that was queued at an epoch.
+     * The call does not move the epoch.
+     * A later plate that moved the epoch keeps its image.
+     *
+     * @param x The plate origin in user pixels.
+     * @param y The plate origin in user pixels.
+     * @param wide The plate width in user pixels.
+     * @param high The plate height in user pixels.
+     * @param scale The scale is device pixels per user pixel.
+     * @param queued The epoch this plate was queued at.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private void paintPlatePinned(int x, int y, int wide, int high, double scale, int queued) {
+        if (plateEpoch.get() != queued) {
+            return;
+        }
+        PlateDraw drawn = drawPlate(x, y, wide, high, scale);
+        if (plateEpoch.get() != queued) {
+            return;
+        }
+        holdPlate(drawn);
+    }
+
+    /**
+     * The method draws one plate into an image.
+     * The caller decides whether that image is posted.
+     *
+     * @param x The plate origin in user pixels.
+     * @param y The plate origin in user pixels.
+     * @param wide The plate width in user pixels.
+     * @param high The plate height in user pixels.
+     * @param scale The scale is device pixels per user pixel.
+     * @return The return value is the drawn plate.
+     */
+    private PlateDraw drawPlate(int x, int y, int wide, int high, double scale) {
         int w = Math.max(1, wide);
         int h = Math.max(1, high);
+        int ox = x < 0 ? 0 : x;
+        int oy = y < 0 ? 0 : y;
         double used = scale;
         if (!(used > 0d)) {
             used = 1d;
         }
         int pw = Math.max(1, (int) Math.ceil(w * used));
         int ph = Math.max(1, (int) Math.ceil(h * used));
-        plateDirty = false;
         BufferedImage image = new BufferedImage(pw, ph, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         try {
             if (used != 1d) {
                 g.scale(used, used);
             }
+            if (ox != 0 || oy != 0) {
+                g.translate(-ox, -oy);
+            }
             openPalette();
             try {
-                paintField(g, w, h);
+                // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+                // The fill is the plate rectangle. A canvas translate does not leave the buffer black.
+                paintField(g, ox, oy, w, h);
             } finally {
                 closePalette();
             }
         } finally {
             g.dispose();
         }
-        plateScale = used;
-        plate = image;
+        return new PlateDraw(image, ox, oy, w, h, used);
+    }
+
+    /**
+     * The method posts one drawn plate and asks the event thread to blit it.
+     *
+     * @param drawn The drawn plate.
+     */
+    private void holdPlate(final PlateDraw drawn) {
+        plateX = drawn.ox;
+        plateY = drawn.oy;
+        plateUserWide = drawn.wide;
+        plateUserHigh = drawn.high;
+        plateScale = drawn.scale;
+        plate = drawn.image;
         platePaints = platePaints + 1;
         SwingUtilities.invokeLater(new Runnable() {
             @Override
@@ -2103,6 +2583,27 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
                 showPlate();
             }
         });
+    }
+
+    /**
+     * One drawn plate. The caller posts it or drops it.
+     */
+    private static final class PlateDraw {
+        private final BufferedImage image;
+        private final int ox;
+        private final int oy;
+        private final int wide;
+        private final int high;
+        private final double scale;
+
+        private PlateDraw(BufferedImage image, int ox, int oy, int wide, int high, double scale) {
+            this.image = image;
+            this.ox = ox;
+            this.oy = oy;
+            this.wide = wide;
+            this.high = high;
+            this.scale = scale;
+        }
     }
 
     /**
@@ -2116,8 +2617,18 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
      */
     // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     private void blitPlate(Graphics graphics, BufferedImage held, int width, int height) {
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+        // A portal plate is drawn at its origin. It is not stretched across the canvas.
+        int ox = plateX;
+        int oy = plateY;
+        int pw = plateUserWide > 0 ? plateUserWide : width;
+        int ph = plateUserHigh > 0 ? plateUserHigh : height;
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
+        // A grown canvas paints charcoal on every pixel the plate does not cover.
+        graphics.setColor(GROUND);
+        graphics.fillRect(0, 0, width, height);
         if (!(graphics instanceof Graphics2D)) {
-            graphics.drawImage(held, 0, 0, width, height, null);
+            graphics.drawImage(held, ox, oy, pw, ph, null);
             return;
         }
         Graphics2D g2 = (Graphics2D) graphics.create();
@@ -2126,19 +2637,19 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
             double sx = tx.getScaleX();
             double sy = tx.getScaleY();
             double used = plateScale;
-            int expectW = (int) Math.ceil(width * used);
-            int expectH = (int) Math.ceil(height * used);
+            int expectW = (int) Math.ceil(pw * used);
+            int expectH = (int) Math.ceil(ph * used);
             boolean device = used > 1.01d
                     && Math.abs(sx - used) < 0.05d
                     && Math.abs(sy - used) < 0.05d
                     && held.getWidth() == expectW
                     && held.getHeight() == expectH;
             if (!device) {
-                g2.drawImage(held, 0, 0, width, height, null);
+                g2.drawImage(held, ox, oy, pw, ph, null);
                 return;
             }
             AffineTransform place = new AffineTransform();
-            place.translate(tx.getTranslateX(), tx.getTranslateY());
+            place.translate(tx.getTranslateX() + ox * sx, tx.getTranslateY() + oy * sy);
             g2.setTransform(place);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                     RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
@@ -2185,37 +2696,179 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         super.repaint();
     }
 
-    private int plateWide() {
-        return Math.max(1, Math.max(getWidth(), canvasWide));
-    }
-
-    private int plateHigh() {
-        return Math.max(1, Math.max(getHeight(), canvasHigh));
+    /**
+     * The method queues the portal plate.
+     * A plate that is already queued is marked dirty and is not queued again.
+     * The queue is the portal plus one viewport of margin. It is not the whole canvas.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private void requestPortal() {
+        if (plateAsked) {
+            plateDirty = true;
+            return;
+        }
+        int[] box = portalBox();
+        requestPlate(box[0], box[1], box[2], box[3]);
     }
 
     /**
      * The method queues one plate on the picture lane.
-     * A plate that is already queued is not queued again.
+     * A plate that is already queued is marked dirty and is not queued again.
+     * The event thread does not paint the field and does not allocate the image.
      *
-     * @param wide The plate width in pixels.
-     * @param high The plate height in pixels.
+     * @param x The plate origin in user pixels.
+     * @param y The plate origin in user pixels.
+     * @param wide The plate width in user pixels.
+     * @param high The plate height in user pixels.
      */
-    private void requestPlate(final int wide, final int high) {
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private void requestPlate(final int x, final int y, final int wide, final int high) {
         if (plateAsked) {
+            plateDirty = true;
             return;
         }
         plateAsked = true;
+        plateDirty = false;
+        plateAsks = plateAsks + 1;
+        final int queued = plateEpoch.get();
         final GraphPicture picture = this;
         GraphDesk.place(pane, new Runnable() {
             @Override
             public void run() {
                 try {
-                    picture.paintPlate(wide, high);
+                    picture.paintPlatePinned(x, y, wide, high, picture.deviceScale(), queued);
                 } finally {
                     plateAsked = false;
                     if (plateDirty) {
-                        requestPlate(plateWide(), plateHigh());
+                        plateDirty = false;
+                        requestPortal();
                     }
+                }
+            }
+        });
+    }
+
+    /**
+     * The method reads the portal plus one viewport of margin.
+     * A sized viewport clips that seat to the canvas.
+     * A viewport that is not sized uses the component. It does not use the whole canvas.
+     *
+     * @return The return value is origin x, origin y, width, and height.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private int[] portalBox() {
+        int canvasW = Math.max(1, canvasWide);
+        int canvasH = Math.max(1, canvasHigh);
+        JViewport port = port();
+        if (port != null && port.getWidth() > 1 && port.getHeight() > 1) {
+            int vx = port.getViewPosition().x;
+            int vy = port.getViewPosition().y;
+            if (vx < 0) {
+                vx = 0;
+            }
+            if (vy < 0) {
+                vy = 0;
+            }
+            int vw = port.getWidth();
+            int vh = port.getHeight();
+            int x = vx - vw;
+            int y = vy - vh;
+            if (x < 0) {
+                x = 0;
+            }
+            if (y < 0) {
+                y = 0;
+            }
+            int right = vx + vw + vw;
+            int bottom = vy + vh + vh;
+            if (right > canvasW) {
+                right = canvasW;
+            }
+            if (bottom > canvasH) {
+                bottom = canvasH;
+            }
+            if (right < x + 1) {
+                right = x + 1;
+            }
+            if (bottom < y + 1) {
+                bottom = y + 1;
+            }
+            return new int[] {x, y, right - x, bottom - y};
+        }
+        int w = getWidth();
+        int h = getHeight();
+        if (w < 1) {
+            w = 1;
+        }
+        if (h < 1) {
+            h = 1;
+        }
+        if (w > canvasW) {
+            w = canvasW;
+        }
+        if (h > canvasH) {
+            h = canvasH;
+        }
+        return new int[] {0, 0, w, h};
+    }
+
+    /**
+     * The method reports whether the visible rect sits inside the held plate.
+     * A missing plate returns false.
+     * A viewport that is not sized uses the component.
+     *
+     * @return The return value is true when the view is inside the plate.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private boolean coversView() {
+        if (plate == null) {
+            return false;
+        }
+        int vx;
+        int vy;
+        int vw;
+        int vh;
+        JViewport port = port();
+        if (port != null && port.getWidth() > 1 && port.getHeight() > 1) {
+            vx = port.getViewPosition().x;
+            vy = port.getViewPosition().y;
+            vw = port.getWidth();
+            vh = port.getHeight();
+        } else {
+            vx = 0;
+            vy = 0;
+            vw = Math.max(1, getWidth());
+            vh = Math.max(1, getHeight());
+        }
+        int pw = plateUserWide > 0 ? plateUserWide : Math.max(1, getWidth());
+        int ph = plateUserHigh > 0 ? plateUserHigh : Math.max(1, getHeight());
+        return vx >= plateX && vy >= plateY && vx + vw <= plateX + pw && vy + vh <= plateY + ph;
+    }
+
+    /**
+     * The method watches the viewport.
+     * A scroll that stays inside the plate blits it.
+     * A shift that leaves the plate asks once.
+     * A wheel write is already moving the view, so this watch stays quiet.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private void seatViewWatch() {
+        if (viewWatch) {
+            return;
+        }
+        if (!(getParent() instanceof JViewport)) {
+            return;
+        }
+        viewWatch = true;
+        JViewport port = (JViewport) getParent();
+        port.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent event) {
+                if (viewMoving || plate == null) {
+                    return;
+                }
+                if (!coversView()) {
+                    requestPortal();
                 }
             }
         });
@@ -2226,10 +2879,12 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
      * The caller is off the event thread. The pixels land on a plate.
      *
      * @param graphics The graphics is the plate.
+     * @param x The x is the plate origin in canvas pixels.
+     * @param y The y is the plate origin in canvas pixels.
      * @param width The field width in pixels.
      * @param height The field height in pixels.
      */
-    private void paintField(Graphics graphics, int width, int height) {
+    private void paintField(Graphics graphics, int x, int y, int width, int height) {
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
@@ -2244,10 +2899,12 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
                     g.getRenderingHint(RenderingHints.KEY_ANTIALIASING));
             textAntialias = RenderingHints.VALUE_TEXT_ANTIALIAS_ON.equals(
                     g.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING));
+            int rw = width < 1 ? 1 : width;
+            int rh = height < 1 ? 1 : height;
             g.setColor(GROUND);
-            g.fillRect(0, 0, width, height);
+            g.fillRect(x, y, rw, rh);
             g.setColor(FIELD);
-            g.fillRoundRect(8, 8, Math.max(1, width - 16), Math.max(1, height - 16), 16, 16);
+            g.fillRoundRect(x + 8, y + 8, Math.max(1, rw - 16), Math.max(1, rh - 16), 16, 16);
             Graphics2D nodes = (Graphics2D) g.create();
             try {
                 double scale = zoomPercent / (double) ZOOM_BASIS;
@@ -3167,6 +3824,21 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
      * @param source The snapshot the model thread handed over.
      */
     void measure(GraphModel source) {
+        measureSeat(source);
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
+        // The plate paints the model this measure already holds. It does not open the vault.
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+        // The first plate is the portal plus one viewport of margin.
+        paintPortalPlate();
+    }
+
+    /**
+     * The picture thread stores the reach this measure gathered.
+     * The plate is a separate post. A queued measure can skip that post.
+     *
+     * @param source The snapshot the model thread handed over.
+     */
+    private void measureSeat(GraphModel source) {
         // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
         shellHolding = false;
         GraphModel model = source == null ? pane.model() : source;
@@ -3181,9 +3853,39 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
         }
         fit(model, reach);
         postedReach = reach;
-        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
-        // The plate paints the model this measure already holds. It does not open the vault.
-        paintPlate(canvasWide, canvasHigh);
+    }
+
+    /**
+     * The method measures a generation that was queued at an epoch.
+     * The reach is stored. The plate is posted only when that epoch is still current.
+     * The call does not move the epoch.
+     *
+     * @param queued The epoch this measure was queued at.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private void measurePinned(int queued) {
+        measureSeat(null);
+        if (plateEpoch.get() != queued) {
+            return;
+        }
+        int[] box = portalBox();
+        paintPlatePinned(box[0], box[1], box[2], box[3], deviceScale(), queued);
+    }
+
+    /**
+     * The method paints the portal plate off the event thread.
+     * The event thread queues that plate and returns.
+     * A sized viewport paints the portal plus one viewport of margin.
+     * A viewport that is not sized paints the component. It does not paint the whole canvas.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private void paintPortalPlate() {
+        int[] box = portalBox();
+        if (EventQueue.isDispatchThread()) {
+            requestPlate(box[0], box[1], box[2], box[3]);
+            return;
+        }
+        paintPlateAt(box[0], box[1], box[2], box[3], deviceScale());
     }
 
     /**
@@ -3265,19 +3967,22 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
             return;
         }
         measureAsked = true;
+        final int queued = plateEpoch.get();
         final GraphPicture picture = this;
         GraphDesk.place(pane, new Runnable() {
             @Override
             public void run() {
                 try {
-                    picture.measure(null);
+                    picture.measurePinned(queued);
                 } finally {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
                             measureAsked = false;
                             revalidate();
-                            repaint();
+                            // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+                            // The measure already painted its plate. This blit does not ask again.
+                            showPlate();
                         }
                     });
                 }
@@ -3454,25 +4159,190 @@ public final class GraphPicture extends JComponent { // @aa-sdd PK-1486 PK-1487 
      * That row lists every canvas turn the intent cites.
      * An excluded intent lists the canvas turns marked excluded.
      * A meat word reports its word.
-     * Empty ground keeps the sentence The drop keeps the position.
+     * Empty ground names the canvas move.
+     * That hint waits the control hover delay, shows, and then leaves.
+     * The manager does not keep the empty-ground hint.
      * Each row stays on one line.
      *
      * @param event The event is the pointer.
-     * @return The return value is the node, or that sentence.
+     * @return The return value is the node. Empty ground returns null.
      */
     @Override
     public String getToolTipText(MouseEvent event) {
         if (event == null || pane == null || pane.model() == null) {
             return getToolTipText();
         }
-        String hit = nodeAt(laid(event.getX()), laid(event.getY()));
+        String words = hoverWords(event.getX(), event.getY());
+        if (GROUND_TIP.equals(words)) {
+            return null;
+        }
+        return words;
+    }
+
+    /**
+     * The method names the node under the pointer.
+     * Empty ground names the canvas move.
+     *
+     * @param x The x is a screen pixel on this picture.
+     * @param y The y is a screen pixel on this picture.
+     * @return The node tip, or the canvas hint.
+     */
+    String hoverWords(int x, int y) {
+        if (pane == null || pane.model() == null) {
+            return GROUND_TIP;
+        }
+        String hit = nodeAt(laid(x), laid(y));
         if (hit == null) {
-            return getToolTipText();
+            return GROUND_TIP;
         }
         if (!pane.model().hasIntent(hit)) {
             return hit;
         }
         return intentTip(hit, turnWords(pane.model(), hit, pane.turnRows()));
+    }
+
+    /**
+     * Empty ground waits the same hover delay as a control, shows the hint, then closes.
+     * The hint stays down until the pointer leaves the empty ground.
+     * A press hides the hint. The wait starts again after the release.
+     * A node leaves this hint idle.
+     *
+     * @param x The x is a screen pixel on this picture.
+     * @param y The y is a screen pixel on this picture.
+     * @param now The now is the clock in milliseconds.
+     * @param moved True when the pointer moved on this call.
+     * @param pressed True when a button is down.
+     * @param inside True when the pointer is on this picture.
+     */
+    // @aa-sdd L40 aetheris-plan-f-422.001.md FINESSE:f-422
+    void seatGround(int x, int y, long now, boolean moved, boolean pressed, boolean inside) {
+        groundX = x;
+        groundY = y;
+        if (!inside) {
+            groundTip = GroundTip.IDLE;
+            groundSettled = Long.MIN_VALUE;
+            stopGroundTimer();
+            publishGround(null, x, y);
+            return;
+        }
+        if (pressed) {
+            if (groundTip != GroundTip.SPENT) {
+                groundTip = GroundTip.IDLE;
+                groundSettled = Long.MIN_VALUE;
+            }
+            stopGroundTimer();
+            publishGround(null, x, y);
+            return;
+        }
+        if (pane != null && pane.model() != null && nodeAt(laid(x), laid(y)) != null) {
+            groundTip = GroundTip.IDLE;
+            groundSettled = Long.MIN_VALUE;
+            stopGroundTimer();
+            publishGround(null, x, y);
+            return;
+        }
+        ToolTipManager tips = ToolTipManager.sharedInstance();
+        int delay = tips.getInitialDelay();
+        if (!tips.isEnabled() || delay >= GROUND_OFF_MS) {
+            groundTip = GroundTip.IDLE;
+            groundSettled = Long.MIN_VALUE;
+            stopGroundTimer();
+            publishGround(null, x, y);
+            return;
+        }
+        if (groundTip == GroundTip.SPENT) {
+            stopGroundTimer();
+            publishGround(null, x, y);
+            return;
+        }
+        if (groundTip == GroundTip.IDLE) {
+            if (moved || groundSettled == Long.MIN_VALUE) {
+                groundSettled = now;
+            }
+            long quiet = now - groundSettled;
+            if (quiet < delay) {
+                armGround(delay - quiet);
+                publishGround(null, x, y);
+                return;
+            }
+            groundTip = GroundTip.OPEN;
+            groundOpened = now;
+        }
+        long held = now - groundOpened;
+        if (held >= GROUND_HOLD_MS) {
+            groundTip = GroundTip.SPENT;
+            stopGroundTimer();
+            publishGround(null, x, y);
+            return;
+        }
+        armGround(GROUND_HOLD_MS - held);
+        publishGround(GROUND_TIP, x, y);
+    }
+
+    /**
+     * The method returns the hint currently shown on empty ground.
+     * Null means the hint is down.
+     *
+     * @return The hint, or null.
+     */
+    String groundShown() {
+        return groundPopupText;
+    }
+
+    /**
+     * The method asks for another look after the wait that remains.
+     * A picture that is not on screen leaves the clock to the caller.
+     *
+     * @param waitMs The wait is the remaining milliseconds.
+     */
+    private void armGround(long waitMs) {
+        if (groundTimer == null || !isDisplayable()) {
+            return;
+        }
+        int delay = (int) Math.max(1L, Math.min(waitMs, Integer.MAX_VALUE));
+        groundTimer.setInitialDelay(delay);
+        groundTimer.restart();
+    }
+
+    private void stopGroundTimer() {
+        if (groundTimer != null) {
+            groundTimer.stop();
+        }
+    }
+
+    /**
+     * The method shows the hint, or takes it down.
+     * A picture that is not on screen keeps the words and skips the window.
+     *
+     * @param text The hint. Null takes the window down.
+     * @param x The x is a screen pixel on this picture.
+     * @param y The y is a screen pixel on this picture.
+     */
+    private void publishGround(String text, int x, int y) {
+        if (text == null) {
+            groundPopupText = null;
+            if (groundPopup != null) {
+                groundPopup.hide();
+                groundPopup = null;
+            }
+            return;
+        }
+        if (text.equals(groundPopupText) && (groundPopup != null || !isShowing())) {
+            return;
+        }
+        if (groundPopup != null) {
+            groundPopup.hide();
+            groundPopup = null;
+        }
+        groundPopupText = text;
+        if (!isShowing()) {
+            return;
+        }
+        JToolTip tip = createToolTip();
+        tip.setTipText(text);
+        Point screen = getLocationOnScreen();
+        groundPopup = PopupFactory.getSharedInstance().getPopup(this, tip, screen.x + x, screen.y + y + 20);
+        groundPopup.show();
     }
 
     /**

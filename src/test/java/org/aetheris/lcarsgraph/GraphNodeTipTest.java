@@ -13,19 +13,22 @@
 package org.aetheris.lcarsgraph;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * A hover names the intent or the meat word.
  * The same name remains when the zoom has shrunk the letters.
- * Empty ground keeps the sentence The drop keeps the position.
+ * Empty ground names ctrl-drag to move canvas.
+ * That hint waits the control hover delay, shows, and then leaves.
  * The window stayed closed.
  *
  * @author clayl (2026-12-07)
@@ -45,19 +48,22 @@ class GraphNodeTipTest {
                 pane.forceLayout().seat("bird", 400, 200);
                 GraphPicture picture = pane.picture();
                 picture.seatZoom(100);
-                assertEquals("The drop keeps the position", picture.getToolTipText());
+                assertEquals(GraphPicture.GROUND_TIP, picture.getToolTipText());
                 assertEquals(GraphPicture.intentTip("house", ""), tip(picture, picture.spotX("house"), picture.spotY("house")));
                 assertEquals(GraphPicture.intentTip("house", ""), tip(picture, picture.spotX("house") + 40, picture.spotY("house") - 10));
                 assertEquals("bird", tip(picture, picture.spotX("bird"), picture.spotY("bird")));
                 int midX = (picture.spotX("house") + picture.spotX("bird")) / 2;
                 int midY = (picture.spotY("house") + picture.spotY("bird")) / 2;
-                assertEquals("The drop keeps the position", tip(picture, midX, midY));
-                assertEquals("The drop keeps the position", tip(picture, picture.spotX("house") + 800, picture.spotY("house") + 800));
+                assertEquals(GraphPicture.GROUND_TIP, picture.hoverWords(picture.screen(midX), picture.screen(midY)));
+                assertNull(tip(picture, midX, midY));
+                assertEquals(GraphPicture.GROUND_TIP, picture.hoverWords(picture.screen(picture.spotX("house") + 800), picture.screen(picture.spotY("house") + 800)));
+                assertNull(tip(picture, picture.spotX("house") + 800, picture.spotY("house") + 800));
                 picture.seatZoom(25);
                 assertEquals(GraphPicture.intentTip("house", ""), tip(picture, picture.spotX("house"), picture.spotY("house")));
                 assertEquals("bird", tip(picture, picture.spotX("bird"), picture.spotY("bird")));
-                assertEquals("The drop keeps the position", picture.getToolTipText());
-                assertEquals("The drop keeps the position", tip(picture, picture.spotX("house") + 800, picture.spotY("house") + 800));
+                assertEquals(GraphPicture.GROUND_TIP, picture.getToolTipText());
+                assertEquals(GraphPicture.GROUND_TIP, picture.hoverWords(picture.screen(picture.spotX("house") + 800), picture.screen(picture.spotY("house") + 800)));
+                assertNull(tip(picture, picture.spotX("house") + 800, picture.spotY("house") + 800));
             }
         });
     }
@@ -98,6 +104,65 @@ class GraphNodeTipTest {
                         GraphPicture.intentTip("house", "Turn 2, Turn 4"),
                         tip(picture, picture.spotX("house"), picture.spotY("house")));
                 assertEquals("bird", tip(picture, picture.spotX("bird"), picture.spotY("bird")));
+            }
+        });
+    }
+
+    @Test
+    void theEmptyCanvasTipShowsAndLeaves() throws Exception {
+        ToolTipManager tips = ToolTipManager.sharedInstance();
+        boolean enabled = tips.isEnabled();
+        int delayWas = tips.getInitialDelay();
+        GraphModel model = new GraphModel("ground");
+        final GraphPane pane = pane(model);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                tips.setEnabled(true);
+                tips.setInitialDelay(550);
+                try {
+                GraphPicture picture = pane.picture();
+                picture.setSize(800, 600);
+                int x = 400;
+                int y = 300;
+                picture.seatGround(x, y, 0L, true, false, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(x, y, 400L, false, false, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(x, y, 550L, false, false, true);
+                assertEquals(GraphPicture.GROUND_TIP, picture.groundShown());
+                picture.seatGround(x, y, 600L, false, true, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(x, y, 600L, false, false, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(x, y, 1149L, false, false, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(x, y, 1150L, false, false, true);
+                assertEquals(GraphPicture.GROUND_TIP, picture.groundShown());
+                picture.seatGround(x, y, 2600L, false, false, true);
+                assertEquals(GraphPicture.GROUND_TIP, picture.groundShown());
+                picture.seatGround(x, y, 2650L, false, false, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(x, y, 3000L, false, false, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(-10, -10, 3100L, true, false, false);
+                picture.seatGround(x, y, 3200L, true, false, true);
+                assertNull(picture.groundShown());
+                picture.seatGround(x, y, 3750L, false, false, true);
+                assertEquals(GraphPicture.GROUND_TIP, picture.groundShown());
+                tips.setEnabled(false);
+                picture.seatGround(x, y, 3800L, false, false, true);
+                assertNull(picture.groundShown());
+                tips.setEnabled(true);
+                tips.setInitialDelay(30000);
+                picture.seatGround(-10, -10, 3900L, true, false, false);
+                picture.seatGround(x, y, 4000L, true, false, true);
+                picture.seatGround(x, y, 40000L, false, false, true);
+                assertNull(picture.groundShown());
+                } finally {
+                    tips.setEnabled(enabled);
+                    tips.setInitialDelay(delayWas);
+                }
             }
         });
     }

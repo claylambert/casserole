@@ -174,6 +174,8 @@ pub struct GraphPicture {
     coast_left: i32,
     coast_dx: i32,
     coast_dy: i32,
+    /// The last coast step, in seconds. Zero means the timer is not running.
+    coast_at: f64,
     /// The intent the closer picture is seated on.
     close_for: Option<String>,
     close: Vec<CloseNode>,
@@ -193,9 +195,36 @@ pub struct GraphPicture {
     reach_stamp: u64,
     /// Shapes from the last walk. A quiet show paints these.
     keep_stamp: u64,
+    /// Screen origin those shapes were painted at. A moved origin is not quiet.
+    keep_at: egui::Pos2,
     keep_shapes: Option<Vec<egui::Shape>>,
     /// Walks that called `paint_nodes`. A quiet show leaves this still.
     paint_walks: u64,
+    /// The UI thread replays the last plate until the field lane posts.
+    defer_field: bool,
+    field_asked: u64,
+    /// The outstanding ask is a field change. A view move leaves this clear.
+    content_ask: bool,
+    /// A view ask is in flight. The next pixel inside its margin does not ask again.
+    view_open: bool,
+    asked_rect: egui::Rect,
+    asked_clip: egui::Rect,
+    field_ask: Option<FieldAsk>,
+    field_plate: Option<FieldPlate>,
+    /// The empty-ground hint for this rest of the pointer.
+    ground_tip: GroundTip,
+    /// REICHENBACH is the lens. The picture draws the lost ring. The model stays.
+    reichenbach: bool,
+    /// Ids the host allowed. A missing id wears the lost ring on that lens.
+    allowed: Vec<String>,
+    /// The last fit inputs. The same picture skips the seat walk.
+    fit_key: Option<u64>,
+    /// Glyphs the picture lane posted. The UI thread reads this list.
+    hits: Vec<HitMark>,
+    /// Edges the picture lane posted. The UI thread reads this list.
+    hit_edges: Vec<HitEdge>,
+    /// True after a hit list has landed. An empty list is a real post.
+    hit_ready: bool,
 }
 
 impl Default for GraphPicture {
@@ -219,6 +248,7 @@ impl Default for GraphPicture {
             coast_left: 0,
             coast_dx: 0,
             coast_dy: 0,
+            coast_at: 0.0,
             close_for: None,
             close: Vec::new(),
             frame_held: false,
@@ -234,8 +264,24 @@ impl Default for GraphPicture {
             reach: std::collections::HashMap::new(),
             reach_stamp: 0,
             keep_stamp: 0,
+            keep_at: egui::Pos2::ZERO,
             keep_shapes: None,
             paint_walks: 0,
+            defer_field: false,
+            field_asked: 0,
+            content_ask: false,
+            view_open: false,
+            asked_rect: egui::Rect::ZERO,
+            asked_clip: egui::Rect::ZERO,
+            field_ask: None,
+            field_plate: None,
+            ground_tip: GroundTip::Idle,
+            reichenbach: false,
+            allowed: Vec::new(),
+            fit_key: None,
+            hits: Vec::new(),
+            hit_edges: Vec::new(),
+            hit_ready: false,
         }
     }
 }
@@ -249,10 +295,42 @@ pub struct TurnSeat {
     pub excluded: bool,
 }
 
+/// Java's coast timer is 32ms. One step is 16 viewport pixels.
+const COAST_GAP: f64 = 0.032;
+const COAST_PX: f32 = 16.0;
+/// Empty ground names this move. The words are the hint.
+const GROUND_TIP: &str = "ctrl-drag to move canvas";
+/// The hint stays up this long after the control hover delay, then it closes.
+const GROUND_TIP_HOLD: f64 = 1.5;
+
+/// The empty-ground hint. Idle is the wait. Open is the short show. Spent stays quiet for this rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum GroundTip {
+    Idle,
+    Open { at: f64 },
+    Spent,
+}
+
 /// A screen pixel becomes layout units, rounded.
 pub fn drag_units(pixel: f32, zoom: i32) -> i32 {
     let zoom = zoom.max(1) as f32;
     (pixel * ZOOM_BASIS as f32 / zoom).round() as i32
+}
+
+/// The pointer on this field, in picture space.
+/// A higher layer keeps the press. The bars sit outside the clip.
+fn place_in_picture(ui: &egui::Ui, rect: egui::Rect) -> Option<egui::Pos2> {
+    let global = ui.input(|input| input.pointer.latest_pos())?;
+    match ui.ctx().layer_id_at(global) {
+        Some(layer) if layer != ui.layer_id() => return None,
+        _ => {}
+    }
+    let mut pos = global;
+    if let Some(from_global) = ui.ctx().layer_transform_from_global(ui.layer_id()) {
+        pos = from_global * pos;
+    }
+    let visible = rect.intersect(ui.clip_rect());
+    if visible.contains(pos) { Some(pos) } else { None }
 }
 
 /// What one frame of the picture pointer did.
@@ -266,6 +344,8 @@ pub struct Stroke {
     pub pan: Option<(f32, f32)>,
     /// Layout place under the pointer, on this canvas. A plain primary click reports it.
     pub place: Option<(i32, i32)>,
+    /// A node drag ended on the wide picture. The desk writes that layout.
+    pub keep: bool,
 }
 
 /// One row of a graph tip. The words do not wrap.
@@ -353,11 +433,18 @@ impl GraphPicture {
         self.armed || self.drag_id.is_some() || self.coast_left > 0
     }
 
+    /// Java `stopCoast` zeros the coast and stops the timer. The drag identity stays.
     pub fn stop_coast(&mut self) {
         self.coast_id = None;
         self.coast_left = 0;
         self.coast_dx = 0;
         self.coast_dy = 0;
+        self.coast_at = 0.0;
+    }
+
+    /// The gesture is over. Reset Layout uses this. A release clears the same fields after the keep.
+    pub fn end_drag(&mut self) {
+        self.stop_coast();
         self.drag_id = None;
         self.press_seen = false;
         self.canvas_hold = false;
@@ -560,6 +647,11 @@ impl GraphPicture {
         let scale = scale_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
+        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+        // The posted list names the intent. This thread does not walk the model.
+        if self.posted_reads() {
+            return self.posted_node(x, y, true);
+        }
         let mut found: Option<(String, i32)> = None;
         for node in model.intent_ids() {
             if !model.shown(self.close_for.as_deref(), &node) {
@@ -598,36 +690,18 @@ impl GraphPicture {
 
     /// The canvas is at least the viewport and at least the seats. It does not shrink below the grown size.
     /// A seat above or left of the margin grows the shift, so the virtual space includes that drag.
+    /// A wide picture reads each seat once. The same inputs keep the canvas already fitted.
+    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     pub fn fit_canvas(&mut self, model: &GraphModel, seats: &[Seat], view: egui::Vec2) {
-        let mut min_left = 0;
-        let mut min_top = 0;
-        let mut max_right = 0;
-        let mut max_bottom = 0;
-        for seat in seats {
-            let Some((x, y)) = self.draw_at(model, seats, &seat.id) else {
-                continue;
-            };
-            let d = self.glyph_span(model, &seat.id);
-            let name = seat.id.len() as i32 * 12;
-            let sx = ORIGIN_X as i32 + self.pan_x + x as i32;
-            let sy = ORIGIN_Y as i32 + self.pan_y + y as i32;
-            let left = sx - d / 2;
-            let top = sy - d / 2;
-            let right = sx + d / 2 + 8 + name;
-            let bottom = sy + d / 2 + 24;
-            if left < min_left {
-                min_left = left;
-            }
-            if top < min_top {
-                min_top = top;
-            }
-            if right > max_right {
-                max_right = right;
-            }
-            if bottom > max_bottom {
-                max_bottom = bottom;
-            }
+        let key = self.fit_stamp(model, seats, view);
+        if self.fit_key == Some(key) {
+            return;
         }
+        let (min_left, min_top, max_right, max_bottom) = if self.close_for.is_none() && self.close.is_empty() {
+            self.fit_wide(model, seats)
+        } else {
+            self.fit_close(model, seats)
+        };
         let need_x = if min_left < 32 { 32 - min_left } else { 0 };
         let need_y = if min_top < 32 { 32 - min_top } else { 0 };
         if need_x > self.shift_x {
@@ -655,6 +729,127 @@ impl GraphPicture {
         let view_h = if view.y.is_finite() { view.y.max(1.0) as i32 } else { 1 };
         self.canvas_wide = self.grown_wide.max(view_w);
         self.canvas_high = self.grown_high.max(view_h);
+        self.fit_key = Some(self.fit_stamp(model, seats, view));
+    }
+
+    /// The wide picture draws every seat at its own coordinates. The first row wins a repeated id.
+    fn fit_wide(&self, model: &GraphModel, seats: &[Seat]) -> (i32, i32, i32, i32) {
+        let intents: std::collections::HashSet<String> = model.intent_ids().into_iter().collect();
+        let mut at: std::collections::HashMap<&str, i32> = std::collections::HashMap::with_capacity(seats.len());
+        let mut ay: std::collections::HashMap<&str, i32> = std::collections::HashMap::with_capacity(seats.len());
+        for seat in seats {
+            at.entry(seat.id.as_str()).or_insert(seat.x);
+            ay.entry(seat.id.as_str()).or_insert(seat.y);
+        }
+        let mut min_left = 0;
+        let mut min_top = 0;
+        let mut max_right = 0;
+        let mut max_bottom = 0;
+        for seat in seats {
+            let Some(&x) = at.get(seat.id.as_str()) else {
+                continue;
+            };
+            let Some(&y) = ay.get(seat.id.as_str()) else {
+                continue;
+            };
+            let d = self.span_known(model, &intents, &seat.id);
+            self.grow_bounds(seat.id.len() as i32, x, y, d, &mut min_left, &mut min_top, &mut max_right, &mut max_bottom);
+        }
+        (min_left, min_top, max_right, max_bottom)
+    }
+
+    fn fit_close(&self, model: &GraphModel, seats: &[Seat]) -> (i32, i32, i32, i32) {
+        let intents: std::collections::HashSet<String> = model.intent_ids().into_iter().collect();
+        let mut min_left = 0;
+        let mut min_top = 0;
+        let mut max_right = 0;
+        let mut max_bottom = 0;
+        for seat in seats {
+            let Some((x, y)) = self.draw_at(model, seats, &seat.id) else {
+                continue;
+            };
+            let d = self.span_known(model, &intents, &seat.id);
+            self.grow_bounds(
+                seat.id.len() as i32,
+                x as i32,
+                y as i32,
+                d,
+                &mut min_left,
+                &mut min_top,
+                &mut max_right,
+                &mut max_bottom,
+            );
+        }
+        (min_left, min_top, max_right, max_bottom)
+    }
+
+    fn grow_bounds(
+        &self,
+        name: i32,
+        x: i32,
+        y: i32,
+        d: i32,
+        min_left: &mut i32,
+        min_top: &mut i32,
+        max_right: &mut i32,
+        max_bottom: &mut i32,
+    ) {
+        let wide = name * 12;
+        let sx = ORIGIN_X as i32 + self.pan_x + x;
+        let sy = ORIGIN_Y as i32 + self.pan_y + y;
+        let left = sx - d / 2;
+        let top = sy - d / 2;
+        let right = sx + d / 2 + 8 + wide;
+        let bottom = sy + d / 2 + 24;
+        if left < *min_left {
+            *min_left = left;
+        }
+        if top < *min_top {
+            *min_top = top;
+        }
+        if right > *max_right {
+            *max_right = right;
+        }
+        if bottom > *max_bottom {
+            *max_bottom = bottom;
+        }
+    }
+
+    /// A meat word stays 28. An intent uses the posted reach. The wide picture does not scan the model per seat.
+    fn span_known(&self, model: &GraphModel, intents: &std::collections::HashSet<String>, id: &str) -> i32 {
+        if !intents.contains(id) {
+            return 28;
+        }
+        if let Some(count) = self.reach.get(id) {
+            return intent_diameter(*count);
+        }
+        if crate::lane::on_ui() {
+            return intent_diameter(0);
+        }
+        intent_diameter(crate::graph::layout::gather(model, id))
+    }
+
+    fn fit_stamp(&self, model: &GraphModel, seats: &[Seat], view: egui::Vec2) -> u64 {
+        let mut hash = mix(model.edited(), self.reach_stamp);
+        hash = mix_i(hash, self.zoom);
+        hash = mix_i(hash, self.pan_x);
+        hash = mix_i(hash, self.pan_y);
+        hash = mix_i(hash, self.shift_x);
+        hash = mix_i(hash, self.shift_y);
+        hash = mix_f(hash, view.x);
+        hash = mix_f(hash, view.y);
+        hash = mix_str(hash, self.close_for.as_deref().unwrap_or(""));
+        for row in &self.close {
+            hash = mix_str(hash, &row.id);
+            hash = mix_i(hash, row.x);
+            hash = mix_i(hash, row.y);
+        }
+        for seat in seats {
+            hash = mix_str(hash, &seat.id);
+            hash = mix_i(hash, seat.x);
+            hash = mix_i(hash, seat.y);
+        }
+        hash
     }
 
     /// Keeps the dragged node inside the viewport.
@@ -740,12 +935,45 @@ impl GraphPicture {
         painter.rect_filled(rect.shrink(8.0), FRAME_RADIUS, rgb(FIELD));
         // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
         // The quiet show paints the keep. A new stamp walks the field once.
-        let stamp = self.field_stamp(model, seats, picked, rect, painter.clip_rect());
-        let quiet = self.keep_shapes.is_some() && self.keep_stamp == stamp;
+        let clip = painter.clip_rect();
+        let stamp = self.field_stamp(model, seats, picked, rect, clip);
+        // A drag frame is not quiet. The kept shapes would sit on the old seats.
+        let quiet = self.drag_id.is_none()
+            && self.keep_shapes.is_some()
+            && self.keep_stamp == stamp
+            && self.keep_at == rect.min;
         if quiet {
             if let Some(shapes) = &self.keep_shapes {
                 for shape in shapes {
                     painter.add(shape.clone());
+                }
+            }
+        } else if self.defer_field && crate::lane::on_ui() {
+            // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
+            // A stamp miss paints the last plate. The field lane walks. This thread emits.
+            // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
+            // A view move shifts that plate. The lane walks when the field changes.
+            // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
+            // A node drag shifts the marks it owns. The lane walks when the drag ends.
+            let same = self.field_plate.as_ref().is_some_and(|plate| plate.stamp == stamp);
+            let dragged = self.drag_plate(model, seats, picked, rect, clip);
+            if same || dragged {
+                self.paint_plate(&painter, stamp, rect, clip, seats, dragged);
+                if dragged {
+                    if !self.moving_inside(model, seats) && !self.view_ask_covers(rect) {
+                        self.post_field_ask(stamp, rect, clip, seats, picked, false);
+                    }
+                } else if !self.within_plate_margin(rect) && !self.view_ask_covers(rect) {
+                    self.post_field_ask(stamp, rect, clip, seats, picked, false);
+                }
+            } else {
+                if let Some(shapes) = &self.keep_shapes {
+                    for shape in shapes {
+                        painter.add(shape.clone());
+                    }
+                }
+                if self.field_asked != stamp {
+                    self.post_field_ask(stamp, rect, clip, seats, picked, true);
                 }
             }
         } else {
@@ -753,99 +981,86 @@ impl GraphPicture {
             self.paint_nodes(&painter, rect, model, seats, picked);
             self.paint_walks = self.paint_walks.saturating_add(1);
             self.keep_stamp = stamp;
+            self.keep_at = rect.min;
             self.keep_shapes = Some(harvest_shapes(&painter, before));
         }
+        // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
+        // The lost ring is read when the picture paints. It stays off the kept plate.
+        self.paint_lost(&painter, rect, model, seats, picked);
         let mut nudge = None;
         let mut pan = None;
-        // The disk that was painted is the drag target.
-        // A discarded pass lays that disk out in the wrong place and used to freeze an empty id.
-        let claimed = self.claim_glyph(ui, rect, model, seats);
-        let active = claimed
-            .as_ref()
-            .map(|(_, glyph)| glyph.clone())
-            .unwrap_or_else(|| response.clone());
+        let mut dragged = false;
+        let mut keep = false;
+        // @aa-sdd L40 aetheris-plan-f-413.001.md FINESSE:f-413
+        // Java keeps one listener on the picture. The canvas is that sensor.
+        // A glyph is a painted disk. It is not its own drag widget.
+        let active = response;
         let primary_down = ui.input(|input| input.pointer.button_down(egui::PointerButton::Primary));
-        if primary_down && active.is_pointer_button_down_on() && !self.press_seen {
-            self.stop_coast();
-            self.press_seen = true;
-            // Ctrl and command are the same key the pick already uses.
-            // That press scrolls the picture for the whole hold, glyph or empty ground.
-            let canvas = ui.input(|input| input.modifiers.ctrl || input.modifiers.command);
-            self.canvas_hold = canvas;
-            if canvas {
-                self.drag_id = None;
-            } else if let Some((id, _)) = &claimed {
-                self.drag_id = Some(id.clone());
-            } else {
-                self.drag_id = self.sample_glyph(ui, &active, rect, model, seats, picked);
+        let primary_pressed = ui.input(|input| input.pointer.primary_pressed());
+        // A discarded pass consumes the press event. The pointer is still on that point.
+        let still_on_press = ui.input(|input| {
+            match (input.pointer.press_origin(), input.pointer.latest_pos()) {
+                (Some(origin), Some(latest)) => origin.distance(latest) <= 0.5,
+                _ => false,
             }
-        } else if primary_down
-            && active.is_pointer_button_down_on()
-            && !self.canvas_hold
-            && self.drag_id.is_none()
-            && !self.armed
-        {
-            // The first pass can miss. Keep looking until the drag arms.
-            if let Some((id, _)) = &claimed {
-                self.drag_id = Some(id.clone());
-            } else {
-                self.drag_id = self.sample_glyph(ui, &active, rect, model, seats, picked);
+        });
+        // @aa-sdd L40 aetheris-plan-f-412.001.md FINESSE:f-412
+        // Java records the press hit and follows that node.
+        // A widget that takes the drag is not that hit, so the picture reads the pointer.
+        if !self.armed && primary_down && (primary_pressed || still_on_press) {
+            if let Some(pos) = place_in_picture(ui, rect) {
+                if !self.press_seen {
+                    self.stop_coast();
+                    self.press_seen = true;
+                }
+                // Ctrl and command are the same key the pick already uses.
+                // That press scrolls the picture for the whole hold, glyph or empty ground.
+                let canvas = ui.input(|input| input.modifiers.ctrl || input.modifiers.command);
+                self.canvas_hold = canvas;
+                if canvas {
+                    self.drag_id = None;
+                } else {
+                    self.drag_id = self.hit(rect, pos, model, seats, picked);
+                }
             }
         }
-        if active.dragged() {
-            let delta = active.drag_delta();
+        // The press frame is the origin. Travel starts on the later moves.
+        if primary_down && self.press_seen && !primary_pressed {
+            let delta = ui.input(|input| input.pointer.delta());
             self.travel += delta.x.abs() + delta.y.abs();
             if self.travel > 3.0 {
                 self.armed = true;
             }
             if self.armed {
                 if self.canvas_hold {
+                    self.stop_coast();
                     if delta.x != 0.0 || delta.y != 0.0 {
                         pan = Some((delta.x, delta.y));
                     }
                 } else if let Some(id) = self.drag_id.clone() {
-                    let dx = drag_units(delta.x, self.zoom);
-                    let dy = drag_units(delta.y, self.zoom);
+                    let (cx, cy) = self.coast_step(ui);
+                    let dx = drag_units(delta.x, self.zoom) + cx;
+                    let dy = drag_units(delta.y, self.zoom) + cy;
                     if dx != 0 || dy != 0 {
                         nudge = Some((id, dx, dy));
                     }
                 }
             }
         }
-        if active.drag_stopped() {
-            if self.armed {
-                if let Some(id) = self.drag_id.clone() {
-                    let sign_x = if nudge.as_ref().is_some_and(|(_, dx, _)| *dx < 0) { -16 } else { 16 };
-                    let sign_y = if nudge.as_ref().is_some_and(|(_, _, dy)| *dy < 0) { -16 } else { 16 };
-                    if nudge.as_ref().is_some_and(|(_, dx, _)| *dx != 0) {
-                        self.coast_dx = sign_x;
-                    }
-                    if nudge.as_ref().is_some_and(|(_, _, dy)| *dy != 0) {
-                        self.coast_dy = sign_y;
-                    }
-                    if self.coast_dx != 0 || self.coast_dy != 0 {
-                        self.coast_id = Some(id);
-                        self.coast_left = 6;
-                    }
-                }
-            }
-            self.drag_id = None;
-            self.travel = 0.0;
-            self.armed = false;
-        }
         if !primary_down {
+            // Java mouseReleased calls stopCoast before the seat write.
+            // The release does not slide the node.
+            let node = self.drag_id.is_some();
+            let canvas = self.canvas_hold;
+            dragged = self.armed;
+            self.stop_coast();
+            // @aa-sdd L40 aetheris-plan-f-416.001.md FINESSE:f-416
+            keep = dragged && node && !canvas;
+            self.drag_id = None;
             self.press_seen = false;
             self.canvas_hold = false;
-        }
-        if nudge.is_none() && self.coast_left > 0 {
-            if let Some(id) = self.coast_id.clone() {
-                nudge = Some((id, self.coast_dx, self.coast_dy));
-                self.coast_left -= 1;
-                ui.ctx().request_repaint_after(std::time::Duration::from_millis(32));
-            }
-        }
-        if self.coast_left <= 0 {
-            self.coast_id = None;
+            self.travel = 0.0;
+            self.armed = false;
         }
         let more = ui.input(|input| input.modifiers.ctrl || input.modifiers.command);
         let pointer = active.interact_pointer_pos();
@@ -858,13 +1073,11 @@ impl GraphPicture {
         if focus_name.is_some() {
             nudge = None;
             pan = None;
+            keep = false;
+            self.stop_coast();
             self.drag_id = None;
             self.armed = false;
             self.travel = 0.0;
-            self.coast_id = None;
-            self.coast_left = 0;
-            self.coast_dx = 0;
-            self.coast_dy = 0;
         }
         // Exclude and Color belong to an intent. A meat word and empty ground do not open that menu.
         let menu = if active.secondary_clicked() {
@@ -872,26 +1085,26 @@ impl GraphPicture {
         } else {
             None
         };
-        let named = if let Some((id, _)) = &claimed {
-            Some(id.clone())
-        } else {
-            pointer.and_then(|pos| self.hit(rect, pos, model, seats, picked))
-        };
+        let named = pointer.and_then(|pos| self.hit(rect, pos, model, seats, picked));
         let select = if focus_name.is_some() {
             focus_name.clone()
-        } else if active.clicked() && !self.armed && menu.is_none() {
+        } else if active.clicked() && !dragged && menu.is_none() {
             named.clone()
         } else {
             None
         };
         // A plain click reports the place on this canvas. A double-click leaves that place empty.
-        let place = if active.clicked() && !self.armed && focus_name.is_none() && menu.is_none() {
+        // A drag is not that click. Java reads `dragging` before it clears the gesture.
+        let place = if active.clicked() && !dragged && focus_name.is_none() && menu.is_none() {
             pointer.map(|pos| self.canvas_at(rect, pos))
         } else {
             None
         };
         if !primary_down {
             self.tip_node(ui, rect, model, seats);
+        } else if self.ground_tip != GroundTip::Spent {
+            // A press hides the hint. The wait starts again after the release.
+            self.ground_tip = GroundTip::Idle;
         }
         Stroke {
             select,
@@ -901,7 +1114,56 @@ impl GraphPicture {
             nudge,
             pan,
             place,
+            keep,
         }
+    }
+
+    /// Java arms the coast when the pointer leaves the viewport, then steps 16 pixels.
+    /// The first step waits one timer. A pointer inside the viewport stops the timer.
+    fn coast_step(&mut self, ui: &egui::Ui) -> (i32, i32) {
+        let Some(pos) = ui.input(|input| input.pointer.latest_pos()) else {
+            self.stop_coast();
+            return (0, 0);
+        };
+        let clip = ui.clip_rect();
+        let mut sx = 0;
+        let mut sy = 0;
+        if clip.width() > 0.0 {
+            if pos.x < clip.min.x {
+                sx = -1;
+            } else if pos.x >= clip.max.x {
+                sx = 1;
+            }
+        }
+        if clip.height() > 0.0 {
+            if pos.y < clip.min.y {
+                sy = -1;
+            } else if pos.y >= clip.max.y {
+                sy = 1;
+            }
+        }
+        if sx == 0 && sy == 0 {
+            self.stop_coast();
+            return (0, 0);
+        }
+        self.coast_dx = sx;
+        self.coast_dy = sy;
+        self.coast_left = 1;
+        self.coast_id = self.drag_id.clone();
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(32));
+        let now = ui.input(|input| input.time);
+        if self.coast_at == 0.0 {
+            self.coast_at = now;
+            return (0, 0);
+        }
+        if now - self.coast_at < COAST_GAP {
+            return (0, 0);
+        }
+        self.coast_at = now;
+        (
+            drag_units(COAST_PX * sx as f32, self.zoom),
+            drag_units(COAST_PX * sy as f32, self.zoom),
+        )
     }
 
     /// The pointer, as a layout place on this canvas. The origin and the pan leave the seat.
@@ -910,95 +1172,6 @@ impl GraphPicture {
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
         (x.round() as i32, y.round() as i32)
-    }
-
-    /// The press point, then the interaction point. The press point is where the button went down.
-    fn sample_glyph(
-        &self,
-        ui: &egui::Ui,
-        response: &egui::Response,
-        rect: egui::Rect,
-        model: &GraphModel,
-        seats: &[Seat],
-        picked: &[String],
-    ) -> Option<String> {
-        if let Some(mut pos) = ui.input(|input| input.pointer.press_origin()) {
-            if let Some(from_global) = response.ctx.layer_transform_from_global(response.layer_id) {
-                pos = from_global * pos;
-            }
-            if let Some(id) = self.hit(rect, pos, model, seats, picked) {
-                return Some(id);
-            }
-        }
-        response
-            .interact_pointer_pos()
-            .and_then(|pos| self.hit(rect, pos, model, seats, picked))
-    }
-
-    fn hot_square(&self, rect: egui::Rect, x: f32, y: f32, half_layout: f32) -> egui::Rect {
-        let center = self.map(rect, x, y);
-        let half = half_layout * scale_of(self.zoom);
-        egui::Rect::from_center_size(center, egui::vec2(half * 2.0, half * 2.0))
-    }
-
-    /// Each painted disk and meat stone is its own drag target.
-    /// A larger disk is registered first, so a smaller one on top keeps the pointer.
-    fn claim_glyph(
-        &self,
-        ui: &egui::Ui,
-        rect: egui::Rect,
-        model: &GraphModel,
-        seats: &[Seat],
-    ) -> Option<(String, egui::Response)> {
-        let mut spots: Vec<(String, egui::Rect, i32)> = Vec::new();
-        for node in model.intent_ids() {
-            let Some((sx, sy)) = self.draw_at(model, seats, &node) else {
-                continue;
-            };
-            let d = self.glyph_span(model, &node);
-            let reach = d as f32 / 2.0 + 5.0;
-            spots.push((node.clone(), self.hot_square(rect, sx, sy, reach), d * d));
-            let Some(intent) = model.intent(&node) else {
-                continue;
-            };
-            for word in &intent.words {
-                if spots.iter().any(|(id, _, _)| id == &word.word) {
-                    continue;
-                }
-                let Some((wx, wy)) = self.draw_at(model, seats, &word.word) else {
-                    continue;
-                };
-                let hot = self.hot_square(rect, wx, wy, 24.0);
-                let tall = egui::Rect::from_center_size(
-                    hot.center(),
-                    egui::vec2(hot.width(), 32.0 * scale_of(self.zoom)),
-                );
-                spots.push((word.word.clone(), tall, 28 * 28));
-            }
-        }
-        spots.sort_by(|left, right| right.2.cmp(&left.2));
-        let mut claimed = None;
-        for (id, hot, _) in spots {
-            if !hot.is_finite() {
-                continue;
-            }
-            let response = ui.interact(
-                hot,
-                ui.scope_id().with(("glyph", id.as_str())),
-                egui::Sense::click_and_drag(),
-            );
-            if response.dragged()
-                || response.drag_started()
-                || response.drag_stopped()
-                || response.is_pointer_button_down_on()
-                || response.clicked()
-                || response.secondary_clicked()
-                || response.double_clicked()
-            {
-                claimed = Some((id, response));
-            }
-        }
-        claimed
     }
 
     fn hit(
@@ -1020,6 +1193,11 @@ impl GraphPicture {
         let scale = scale_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
+        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+        // The posted list names the glyph. This thread does not walk the model.
+        if self.posted_reads() {
+            return self.posted_node(x, y, false);
+        }
         let mut found: Option<(String, i32)> = None;
         for node in model.intent_ids() {
             let Some((sx, sy)) = self.draw_at(model, seats, &node) else {
@@ -1058,25 +1236,77 @@ impl GraphPicture {
         None
     }
 
-    /// A hover names the node. Empty ground shows the drop sentence. A drag leaves the tip down.
+    /// A hover names the node. Empty ground shows the canvas hint, then the hint leaves.
+    /// A drag leaves the tip down.
     /// An intent adds the row turns:. Each row stays on one line. The words do not wrap.
-    fn tip_node(&self, ui: &mut egui::Ui, rect: egui::Rect, model: &GraphModel, seats: &[Seat]) {
+    fn tip_node(&mut self, ui: &mut egui::Ui, rect: egui::Rect, model: &GraphModel, seats: &[Seat]) {
         let Some(mut pos) = ui.input(|input| input.pointer.hover_pos()) else {
+            self.ground_tip = GroundTip::Idle;
             return;
         };
         if let Some(from_global) = ui.ctx().layer_transform_from_global(ui.layer_id()) {
             pos = from_global * pos;
         }
+        if !rect.contains(pos) || self.node_tip(rect, pos, model, seats).is_some() {
+            self.ground_tip = GroundTip::Idle;
+        }
         if !rect.contains(pos) {
             return;
         }
         let name = self.hover_label(rect, pos, model, seats);
-        egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), ui.scope_id().with("node-tip"), pos)
+        if self.node_tip(rect, pos, model, seats).is_none() {
+            self.ground_hint(ui, pos);
+            return;
+        }
+        self.paint_tip(ui, pos, ui.scope_id().with("node-tip"), &name);
+    }
+
+    /// Empty ground waits the same hover delay as a control, shows the hint, then closes.
+    /// The hint stays down until the pointer leaves the empty ground.
+    /// @aa-sdd L40 aetheris-plan-f-421.001.md FINESSE:f-421
+    fn ground_hint(&mut self, ui: &mut egui::Ui, pos: egui::Pos2) {
+        let delay = ui.style().interaction.tooltip_delay;
+        if !(delay.is_finite() && delay < 30.0) {
+            self.ground_tip = GroundTip::Idle;
+            return;
+        }
+        let now = ui.input(|input| input.time);
+        let still = ui.input(|input| input.pointer.time_since_last_movement()) as f64;
+        let since_scroll = ui.input(|input| input.time_since_last_scroll()) as f64;
+        let since_click = ui.input(|input| input.pointer.time_since_last_click()) as f64;
+        let quiet = still.min(since_scroll).min(since_click);
+        let delay = delay as f64;
+        match self.ground_tip {
+            GroundTip::Spent => {}
+            GroundTip::Open { at } => {
+                let held = now - at;
+                if held >= GROUND_TIP_HOLD {
+                    self.ground_tip = GroundTip::Spent;
+                } else {
+                    ui.ctx().request_repaint_after_secs((GROUND_TIP_HOLD - held) as f32);
+                    self.paint_tip(ui, pos, ui.scope_id().with("ground-tip"), GROUND_TIP);
+                }
+            }
+            GroundTip::Idle => {
+                if quiet < delay {
+                    ui.ctx().request_repaint_after_secs((delay - quiet) as f32);
+                } else {
+                    self.ground_tip = GroundTip::Open { at: now };
+                    ui.ctx().request_repaint_after_secs(GROUND_TIP_HOLD as f32);
+                    self.paint_tip(ui, pos, ui.scope_id().with("ground-tip"), GROUND_TIP);
+                }
+            }
+        }
+    }
+
+    /// One graph tip at the pointer. The words do not wrap.
+    fn paint_tip(&self, ui: &egui::Ui, pos: egui::Pos2, id: egui::Id, text: &str) {
+        egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), id, pos)
             .at_pointer()
             .gap(12.0)
             .show(|tip| {
                 tip.spacing_mut().item_spacing.y = 2.0;
-                for row in name.split('\n') {
+                for row in text.split('\n') {
                     line_tip(tip, row);
                 }
             });
@@ -1084,7 +1314,7 @@ impl GraphPicture {
 
     /// The words under the pointer.
     /// An intent names itself, then the row turns:.
-    /// A meat word names itself. Empty ground names the drop.
+    /// A meat word names itself. Empty ground names the canvas move.
     fn hover_label(&self, rect: egui::Rect, pos: egui::Pos2, model: &GraphModel, seats: &[Seat]) -> String {
         match self.node_tip(rect, pos, model, seats) {
             Some(name) if model.has_intent(&name) => {
@@ -1096,7 +1326,7 @@ impl GraphPicture {
                 }
             }
             Some(name) => name,
-            None => "The drop keeps the position".to_string(),
+            None => GROUND_TIP.to_string(),
         }
     }
 
@@ -1110,6 +1340,11 @@ impl GraphPicture {
         seats: &[Seat],
         picked: &[String],
     ) -> Option<String> {
+        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+        // The posted edges name the press. This thread does not walk the model.
+        if self.posted_reads() {
+            return self.posted_edge(rect, pos);
+        }
         let mut best: Option<(String, f32)> = None;
         let mut consider = |from_id: &str, to_id: &str, from: (f32, f32), to: (f32, f32)| {
             let start = self.map(rect, from.0, from.1);
@@ -1210,6 +1445,85 @@ impl GraphPicture {
     }
 
     /// The stamp of one painted field. A later show with the same stamp paints the keep.
+    /// The host allow-list for this frame. REICHENBACH reads it. WHOLE clears the lens.
+    pub(crate) fn seat_filter(&mut self, reichenbach: bool, allowed: Vec<String>) {
+        self.reichenbach = reichenbach;
+        self.allowed = allowed;
+    }
+
+    /// An orange oval three layout units outside a node the sink will not carry.
+    /// A selected node draws the electric blue stroke on that same oval.
+    /// The stroke stays one screen pixel. The model stays.
+    // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
+    fn paint_lost(
+        &self,
+        painter: &egui::Painter,
+        rect: egui::Rect,
+        model: &GraphModel,
+        seats: &[Seat],
+        picked: &[String],
+    ) {
+        if !self.reichenbach {
+            return;
+        }
+        let lens = self.field_lens();
+        let scale = scale_of(lens.zoom);
+        for node in model.intent_ids() {
+            self.stroke_lost(painter, &lens, rect, model, seats, picked, &node, scale);
+            if let Some(intent) = model.intent(&node) {
+                for word in &intent.words {
+                    self.stroke_lost(painter, &lens, rect, model, seats, picked, &word.word, scale);
+                }
+            }
+        }
+    }
+
+    fn stroke_lost(
+        &self,
+        painter: &egui::Painter,
+        lens: &FieldLens,
+        rect: egui::Rect,
+        model: &GraphModel,
+        seats: &[Seat],
+        picked: &[String],
+        id: &str,
+        scale: f32,
+    ) {
+        if self.allowed.iter().any(|kept| kept == id) {
+            return;
+        }
+        let Some((sx, sy)) = lens.draw_at(model, seats, id) else {
+            return;
+        };
+        let d = if model.has_intent(id) {
+            lens.glyph_span(model, id) as f32
+        } else {
+            28.0
+        };
+        let d_px = d * scale;
+        let center = lens.map(rect, sx, sy);
+        let alpha = if model.excluded(id) || model.disabled(id) {
+            1.0
+        } else if model.quiet(id) {
+            0.28
+        } else {
+            1.0
+        };
+        let radius = d_px / 2.0 + 3.0 * scale;
+        painter.circle_stroke(
+            center,
+            radius,
+            egui::Stroke::new(1.0, with_alpha(rgb(FRAME), alpha)),
+        );
+        if picked.iter().any(|held| held == id) {
+            painter.circle_stroke(
+                center,
+                radius,
+                egui::Stroke::new(2.0 * scale, with_alpha(rgb(SELECT), alpha)),
+            );
+        }
+    }
+
     fn field_stamp(
         &self,
         model: &GraphModel,
@@ -1218,43 +1532,36 @@ impl GraphPicture {
         rect: egui::Rect,
         clip: egui::Rect,
     ) -> u64 {
+        let close = self.close_snaps();
+        self.field_stamp_at(model, seats, &close, picked, rect, clip, true)
+    }
+
+    /// The field stamp. `omit` leaves out the coordinates of the dragged group.
+    fn field_stamp_at(
+        &self,
+        model: &GraphModel,
+        seats: &[Seat],
+        close: &[CloseSnap],
+        picked: &[String],
+        rect: egui::Rect,
+        clip: egui::Rect,
+        omit: bool,
+    ) -> u64 {
         // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
-        let mut hash = model_stamp(model);
-        hash = mix(hash, self.reach_stamp);
-        hash = mix(hash, if model.mood_live() { 1 } else { 0 });
-        for id in model.intent_ids() {
-            hash = mix_str(hash, &id);
-            hash = mix(hash, flag_bits(model, &id));
-            hash = mix_str(hash, model.color(&id).unwrap_or(""));
-            if let Some(intent) = model.intent(&id) {
-                for word in &intent.words {
-                    hash = mix_str(hash, &word.word);
-                    hash = mix_str(hash, &word.referent);
-                    hash = mix_str(hash, model.tether(&word.word).unwrap_or(""));
-                    for end in model.word_edges(&word.word) {
-                        hash = mix_str(hash, &end);
-                    }
-                }
-            }
-            for relation in crate::graph::model::RELATIONS {
-                hash = mix_str(hash, relation);
-                for target in model.targets(&id, relation) {
-                    hash = mix_str(hash, &target);
-                }
-            }
-            for mate in model.referent_mates(&id) {
-                hash = mix_str(hash, &mate);
-            }
-        }
-        for (from_name, relation, to_name) in model.held_edges() {
-            hash = mix_str(hash, &from_name);
-            hash = mix_str(hash, &relation);
-            hash = mix_str(hash, &to_name);
-        }
+        // @aa-sdd L40 aetheris-plan-f-413.001.md FINESSE:f-413
+        // One pass reads the node. The quiet show does not walk mates per intent.
+        // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
+        // The model portion is the generation. A quiet frame does not walk the nodes.
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
+        // A node drag leaves the moving coordinates out of the stamp.
+        let mut hash = self.reach_stamp;
+        hash = mix(hash, model.edited());
         for seat in seats {
             hash = mix_str(hash, &seat.id);
-            hash = mix_i(hash, seat.x);
-            hash = mix_i(hash, seat.y);
+            if !(omit && self.drags(model, &seat.id)) {
+                hash = mix_i(hash, seat.x);
+                hash = mix_i(hash, seat.y);
+            }
         }
         hash = mix_i(hash, self.zoom);
         hash = mix_i(hash, self.pan_x);
@@ -1262,175 +1569,310 @@ impl GraphPicture {
         hash = mix_i(hash, self.shift_x);
         hash = mix_i(hash, self.shift_y);
         hash = mix_str(hash, self.close_for.as_deref().unwrap_or(""));
-        for node in &self.close {
+        for node in close {
             hash = mix_str(hash, &node.id);
-            hash = mix_i(hash, node.x);
-            hash = mix_i(hash, node.y);
+            if !(omit && self.drags(model, &node.id)) {
+                hash = mix_i(hash, node.x);
+                hash = mix_i(hash, node.y);
+            }
             hash = mix(hash, if node.held { 1 } else { 0 });
         }
         for id in picked {
             hash = mix_str(hash, id);
         }
-        hash = mix_rect(hash, rect);
-        mix_rect(hash, clip)
+        // The screen origin is the scroll. The width and the height stay in the stamp.
+        hash = mix_span(hash, rect);
+        mix_span(hash, clip)
+    }
+
+    fn close_snaps(&self) -> Vec<CloseSnap> {
+        self.close
+            .iter()
+            .map(|node| CloseSnap {
+                id: node.id.clone(),
+                x: node.x,
+                y: node.y,
+                held: node.held,
+            })
+            .collect()
+    }
+
+    /// The dragged id, and its meat words when that id is an intent.
+    fn drags(&self, model: &GraphModel, id: &str) -> bool {
+        let Some(drag) = &self.drag_id else {
+            return false;
+        };
+        if drag == id {
+            return true;
+        }
+        model
+            .intent(drag)
+            .is_some_and(|node| node.words.iter().any(|word| word.word == id))
+    }
+
+    /// The plate and the live field differ only by the dragged coordinates.
+    fn drag_plate(
+        &self,
+        model: &GraphModel,
+        seats: &[Seat],
+        picked: &[String],
+        rect: egui::Rect,
+        clip: egui::Rect,
+    ) -> bool {
+        if self.drag_id.is_none() {
+            return false;
+        }
+        let Some(plate) = &self.field_plate else {
+            return false;
+        };
+        if plate.seats.is_empty() && plate.close.is_empty() {
+            return false;
+        }
+        let live_close = self.close_snaps();
+        let full = self.field_stamp_at(model, &plate.seats, &plate.close, picked, rect, clip, false);
+        let held = self.field_stamp_at(model, &plate.seats, &plate.close, picked, rect, clip, true);
+        let live = self.field_stamp_at(model, seats, &live_close, picked, rect, clip, true);
+        (plate.stamp == full || plate.stamp == held) && held == live
+    }
+
+    fn live_place(&self, id: &str, seats: &[Seat]) -> Option<(i32, i32)> {
+        if let Some(node) = self.close.iter().find(|node| node.id == id) {
+            return Some((node.x, node.y));
+        }
+        seats.iter().find(|seat| seat.id == id).map(|seat| (seat.x, seat.y))
+    }
+
+    /// Screen pixels from the gathered seat to the live seat. An unknown id stays put.
+    fn seat_delta(&self, id: &str, seats: &[Seat]) -> egui::Vec2 {
+        if id.is_empty() {
+            return egui::Vec2::ZERO;
+        }
+        let Some(plate) = &self.field_plate else {
+            return egui::Vec2::ZERO;
+        };
+        let Some(gathered) = held_place(id, &plate.seats, &plate.close) else {
+            return egui::Vec2::ZERO;
+        };
+        let Some(live) = self.live_place(id, seats) else {
+            return egui::Vec2::ZERO;
+        };
+        let scale = scale_of(self.zoom);
+        egui::vec2((live.0 - gathered.0) as f32 * scale, (live.1 - gathered.1) as f32 * scale)
+    }
+
+    /// The dragged group is still inside the gathered clip plus one viewport.
+    fn moving_inside(&self, model: &GraphModel, seats: &[Seat]) -> bool {
+        let Some(plate) = &self.field_plate else {
+            return true;
+        };
+        let Some(id) = &self.drag_id else {
+            return true;
+        };
+        let margin = expand_clip(plate.clip);
+        let mut ids = vec![id.clone()];
+        if let Some(node) = model.intent(id) {
+            for word in &node.words {
+                ids.push(word.word.clone());
+            }
+        }
+        for id in ids {
+            let Some((x, y)) = self.live_place(&id, seats) else {
+                continue;
+            };
+            let at = self.map(plate.rect, x as f32, y as f32);
+            let mark = egui::Rect::from_center_size(at, egui::vec2(4.0, 4.0));
+            if !margin.intersects(mark) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The UI thread replays until this is set. A test leaves it off and walks here.
+    pub(crate) fn arm_field(&mut self, on: bool) {
+        self.defer_field = on;
+    }
+
+    pub(crate) fn take_field_ask(&mut self) -> Option<FieldAsk> {
+        self.field_ask.take()
+    }
+
+    /// The picture lane posted this list. The UI thread reads it and does not walk the model.
+    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+    pub(crate) fn store_hits(&mut self, hits: Vec<HitMark>, edges: Vec<HitEdge>) {
+        self.hits = hits;
+        self.hit_edges = edges;
+        self.hit_ready = true;
+    }
+
+    fn posted_reads(&self) -> bool {
+        self.defer_field && self.hit_ready && crate::lane::on_ui()
+    }
+
+    fn posted_node(&self, x: f32, y: f32, intents_only: bool) -> Option<String> {
+        let mut found: Option<(String, i32)> = None;
+        for mark in &self.hits {
+            if mark.meat {
+                continue;
+            }
+            let on_glyph = (x - mark.x).abs() <= mark.reach && (y - mark.y).abs() <= mark.reach;
+            let on_name = Self::intent_name_hits(mark.x, mark.y, &mark.id, x, y);
+            if on_glyph || on_name {
+                let area = (mark.reach as i32).saturating_mul(mark.reach as i32);
+                if found.as_ref().is_none_or(|(_, prior)| area < *prior) {
+                    found = Some((mark.id.clone(), area));
+                }
+            }
+        }
+        if let Some((id, _)) = found {
+            return Some(id);
+        }
+        if intents_only {
+            return None;
+        }
+        for mark in &self.hits {
+            if !mark.meat {
+                continue;
+            }
+            let on_stone = (x - mark.x).abs() <= 24.0 && (y - mark.y).abs() <= 16.0;
+            let on_letters = Self::meat_letter_hits(mark.x, mark.y, &mark.id, x, y);
+            if on_stone || on_letters {
+                return Some(mark.id.clone());
+            }
+        }
+        None
+    }
+
+    fn posted_edge(&self, rect: egui::Rect, pos: egui::Pos2) -> Option<String> {
+        let mut best: Option<(String, f32)> = None;
+        for edge in &self.hit_edges {
+            let start = self.map(rect, edge.ax, edge.ay);
+            let end = self.map(rect, edge.bx, edge.by);
+            let Some(dist) = segment_near(pos, start, end, 2.0) else {
+                continue;
+            };
+            let id = if pos.distance(start) <= pos.distance(end) {
+                edge.from.clone()
+            } else {
+                edge.to.clone()
+            };
+            if best.as_ref().is_none_or(|(_, prior)| dist < *prior) {
+                best = Some((id, dist));
+            }
+        }
+        best.map(|(id, _)| id)
+    }
+
+    pub(crate) fn store_field(&mut self, stamp: u64, draws: Vec<FieldDraw>) {
+        let (rect, clip, draws, gathered, seats, close) = split_view(draws, self.asked_rect, self.asked_clip);
+        if self.view_open && (rect.min - self.asked_rect.min).length_sq() < 0.01 {
+            self.view_open = false;
+        }
+        self.field_plate = Some(FieldPlate {
+            stamp,
+            rect,
+            clip,
+            draws,
+            gathered,
+            seats,
+            close,
+        });
+    }
+
+    /// The field lane still owes this stamp. A view move does not spin the shell.
+    pub(crate) fn field_waiting(&self) -> bool {
+        self.defer_field
+            && self.content_ask
+            && self.field_asked != 0
+            && self.keep_stamp != self.field_asked
+            && self.field_plate.as_ref().map(|plate| plate.stamp) != Some(self.field_asked)
+    }
+
+    /// The kept plate moves with the screen origin. A dragged seat moves its own marks.
+    fn paint_plate(
+        &mut self,
+        painter: &egui::Painter,
+        stamp: u64,
+        rect: egui::Rect,
+        clip: egui::Rect,
+        seats: &[Seat],
+        dragged: bool,
+    ) {
+        let Some((origin, gathered, draws)) = self.field_plate.as_ref().and_then(|plate| {
+            if plate.stamp != stamp && !dragged {
+                return None;
+            }
+            Some((rect.min - plate.rect.min, plate.gathered, plate.draws.clone()))
+        }) else {
+            return;
+        };
+        let fresh = self.drag_id.is_none() && origin == egui::Vec2::ZERO && self.keep_stamp != stamp;
+        let before = paint_len(painter);
+        emit_moved(painter, &draws, origin, clip, gathered, &|id| self.seat_delta(id, seats));
+        if fresh {
+            self.paint_walks = self.paint_walks.saturating_add(1);
+        }
+        self.keep_stamp = stamp;
+        self.keep_at = rect.min;
+        self.keep_shapes = Some(harvest_shapes(painter, before));
+    }
+
+    fn within_plate_margin(&self, rect: egui::Rect) -> bool {
+        let Some(plate) = &self.field_plate else {
+            return false;
+        };
+        within_margin(plate.rect, plate.clip, rect)
+    }
+
+    fn view_ask_covers(&self, rect: egui::Rect) -> bool {
+        self.view_open && within_margin(self.asked_rect, self.asked_clip, rect)
+    }
+
+    fn post_field_ask(
+        &mut self,
+        stamp: u64,
+        rect: egui::Rect,
+        clip: egui::Rect,
+        seats: &[Seat],
+        picked: &[String],
+        content: bool,
+    ) {
+        self.field_ask = Some(FieldAsk {
+            stamp,
+            lens: self.field_lens(),
+            rect,
+            clip,
+            seats: seats.to_vec(),
+            picked: picked.to_vec(),
+        });
+        self.asked_rect = rect;
+        self.asked_clip = clip;
+        if content {
+            self.field_asked = stamp;
+            self.content_ask = true;
+            self.view_open = false;
+        } else {
+            self.view_open = true;
+        }
+    }
+
+    fn field_lens(&self) -> FieldLens {
+        FieldLens {
+            zoom: self.zoom,
+            pan_x: self.pan_x,
+            pan_y: self.pan_y,
+            shift_x: self.shift_x,
+            shift_y: self.shift_y,
+            reach: self.reach.clone(),
+            close_for: self.close_for.clone(),
+            close: self.close.clone(),
+            as_ui: crate::lane::on_ui(),
+        }
     }
 
     fn paint_nodes(&self, painter: &egui::Painter, rect: egui::Rect, model: &GraphModel, seats: &[Seat], picked: &[String]) {
-        let clip = painter.clip_rect();
-        for (from_name, relation, to_name) in model.held_edges() {
-            if model.has_intent(&from_name) {
-                continue;
-            }
-            let Some(from) = self.draw_at(model, seats, &from_name) else {
-                continue;
-            };
-            let Some(to) = self.draw_at(model, seats, &to_name) else {
-                continue;
-            };
-            if !portal_holds(clip, self.segment_mark(rect, from, to)) {
-                continue;
-            }
-            let mut ink = relation_ink(&relation);
-            if model.excluded(&from_name) || model.disabled(&from_name) || model.excluded(&to_name) || model.disabled(&to_name)
-            {
-                ink = darker(ink);
-            }
-            self.paint_link(painter, rect, model, &from_name, &to_name, from, to, ink, false);
-        }
-        for node in model.intent_ids() {
-            let Some(from) = self.draw_at(model, seats, &node) else {
-                continue;
-            };
-            for relation in crate::graph::model::RELATIONS {
-                for target in model.targets(&node, relation) {
-                    let Some(to) = self.draw_at(model, seats, &target) else {
-                        continue;
-                    };
-                    if !portal_holds(clip, self.segment_mark(rect, from, to)) {
-                        continue;
-                    }
-                    let mut ink = relation_ink(relation);
-                    if model.excluded(&node) || model.disabled(&node) || model.excluded(&target) || model.disabled(&target)
-                    {
-                        ink = darker(ink);
-                    }
-                    self.paint_link(painter, rect, model, &node, &target, from, to, ink, false);
-                }
-            }
-            if let Some(intent) = model.intent(&node) {
-                for word in &intent.words {
-                    let mut ends = Vec::new();
-                    if let Some(tether) = model.tether(&word.word) {
-                        ends.push(tether.to_string());
-                    }
-                    for end in model.word_edges(&word.word) {
-                        if !ends.iter().any(|kept| kept == &end) {
-                            ends.push(end);
-                        }
-                    }
-                    let Some(from_word) = self.draw_at(model, seats, &word.word) else {
-                        continue;
-                    };
-                    for end in ends {
-                        let Some(to) = self.draw_at(model, seats, &end) else {
-                            continue;
-                        };
-                        if !portal_holds(clip, self.segment_mark(rect, from_word, to)) {
-                            continue;
-                        }
-                        let mut ink = ink_of(model, &end);
-                        if model.excluded(&end) || model.disabled(&end) {
-                            ink = darker(ink);
-                        }
-                        self.paint_link(painter, rect, model, &word.word, &end, from_word, to, ink, false);
-                    }
-                }
-            }
-            if picked.iter().any(|id| id == &node) {
-                for mate in model.referent_mates(&node) {
-                    let Some(to) = self.draw_at(model, seats, &mate) else {
-                        continue;
-                    };
-                    if !portal_holds(clip, self.segment_mark(rect, from, to)) {
-                        continue;
-                    }
-                    self.paint_link(painter, rect, model, &node, &mate, from, to, REFERENT, true);
-                }
-            }
-        }
-        for node in model.intent_ids() {
-            let Some((sx, sy)) = self.draw_at(model, seats, &node) else {
-                continue;
-            };
-            let d = self.glyph_span(model, &node) as f32;
-            let scale = scale_of(self.zoom);
-            let center = self.map(rect, sx, sy);
-            let d_px = d * scale;
-            let ink = ink_of(model, &node);
-            let chosen = picked.iter().any(|id| id == &node);
-            let alpha = if model.excluded(&node) {
-                1.0
-            } else if model.quiet(&node) {
-                0.28
-            } else {
-                1.0
-            };
-            if portal_holds(clip, self.intent_mark(rect, sx, sy, d, &node)) {
-                let left = center.x - d_px / 2.0;
-                let top = center.y - d_px / 2.0;
-                paint_ring(
-                    painter,
-                    left,
-                    top,
-                    d_px,
-                    scale,
-                    ink,
-                    chosen,
-                    model.pinned(&node),
-                    alpha,
-                );
-                if chosen {
-                    painter.circle_stroke(
-                        center,
-                        d_px / 2.0 + 3.0 * scale,
-                        egui::Stroke::new(2.0 * scale, with_alpha(rgb(SELECT), alpha)),
-                    );
-                }
-                if model.rejected(&node) {
-                    paint_slash(painter, center, d_px, d_px, scale);
-                }
-                let name_at = self.map(rect, sx + 8.0, sy - 8.0);
-                painter.text(
-                    name_at,
-                    egui::Align2::LEFT_TOP,
-                    &node,
-                    egui::FontId::proportional(INTENT_LETTER * scale),
-                    rgb(LETTER),
-                );
-            }
-            if let Some(intent) = model.intent(&node) {
-                for word in &intent.words {
-                    let Some((wx, wy)) = self.draw_at(model, seats, &word.word) else {
-                        continue;
-                    };
-                    if !portal_holds(clip, self.meat_mark(rect, wx, wy, &word.word)) {
-                        continue;
-                    }
-                    let at = self.map(rect, wx, wy);
-                    let word_px = 28.0 * scale;
-                    let box_rect = egui::Rect::from_center_size(at, egui::vec2(word_px, word_px));
-                    paint_stone(painter, box_rect, ink, chosen, scale);
-                    let text_at = self.map(rect, wx + 18.0, wy + 4.0);
-                    painter.text(
-                        text_at,
-                        egui::Align2::LEFT_TOP,
-                        &word.word,
-                        egui::FontId::proportional(MEAT_LETTER * scale),
-                        rgb(LETTER),
-                    );
-                }
-            }
-        }
+        let draws = gather_field(&self.field_lens(), rect, painter.clip_rect(), model, seats, picked);
+        emit_field(painter, &draws);
     }
 
     /// The intent ring and its name. A miss on both leaves the glyph out of the walk.
@@ -1473,53 +1915,6 @@ impl GraphPicture {
             )
     }
 
-    fn paint_link(
-        &self,
-        painter: &egui::Painter,
-        rect: egui::Rect,
-        model: &GraphModel,
-        from_id: &str,
-        to_id: &str,
-        from: (f32, f32),
-        to: (f32, f32),
-        ink: [u8; 3],
-        dotted: bool,
-    ) {
-        let start = self.map(rect, from.0, from.1);
-        let end = self.map(rect, to.0, to.1);
-        let delta = end - start;
-        let len = delta.length();
-        if len < 1.0 {
-            return;
-        }
-        let ux = delta.x / len;
-        let uy = delta.y / len;
-        let scale = scale_of(self.zoom);
-        let start_rim = self.glyph_span(model, from_id).max(16) as f32 * 0.5 * scale;
-        let stop_rim = self.glyph_span(model, to_id).max(16) as f32 * 0.5 * scale;
-        let near = egui::pos2(start.x + ux * start_rim, start.y + uy * start_rim);
-        let far = egui::pos2(end.x - ux * stop_rim, end.y - uy * stop_rim);
-        if dotted {
-            let span = far - near;
-            let steps = (span.length() / 14.0).max(1.0) as i32;
-            for step in 0..steps {
-                if step % 2 == 1 {
-                    continue;
-                }
-                let t0 = step as f32 / steps as f32;
-                let t1 = ((step + 1) as f32 / steps as f32).min(1.0);
-                painter.line_segment(
-                    [
-                        egui::pos2(near.x + span.x * t0, near.y + span.y * t0),
-                        egui::pos2(near.x + span.x * t1, near.y + span.y * t1),
-                    ],
-                    egui::Stroke::new(2.0, rgb(ink)),
-                );
-            }
-            return;
-        }
-        painter.line_segment([near, far], egui::Stroke::new(2.0, rgb(ink)));
-    }
 }
 
 /// Distance from a point to a segment, when that distance is inside `limit`.
@@ -1574,34 +1969,20 @@ fn mix_f(hash: u64, value: f32) -> u64 {
     mix(hash, value.to_bits() as u64)
 }
 
-fn mix_rect(mut hash: u64, rect: egui::Rect) -> u64 {
-    hash = mix_f(hash, rect.min.x);
-    hash = mix_f(hash, rect.min.y);
-    hash = mix_f(hash, rect.max.x);
-    mix_f(hash, rect.max.y)
+fn mix_span(mut hash: u64, rect: egui::Rect) -> u64 {
+    hash = mix_f(hash, rect.width());
+    mix_f(hash, rect.height())
 }
 
-fn flag_bits(model: &GraphModel, id: &str) -> u64 {
-    let mut bits = 0_u64;
-    if model.excluded(id) {
-        bits |= 1;
-    }
-    if model.disabled(id) {
-        bits |= 2;
-    }
-    if model.pinned(id) {
-        bits |= 4;
-    }
-    if model.rejected(id) {
-        bits |= 8;
-    }
-    if model.quiet(id) {
-        bits |= 16;
-    }
-    if model.mood_aim(id) {
-        bits |= 32;
-    }
-    bits
+/// One viewport on each side. A zero clip keeps a zero margin.
+fn within_margin(origin: egui::Rect, clip: egui::Rect, rect: egui::Rect) -> bool {
+    let dx = (rect.min.x - origin.min.x).abs();
+    let dy = (rect.min.y - origin.min.y).abs();
+    dx <= clip.width() && dy <= clip.height()
+}
+
+fn expand_clip(clip: egui::Rect) -> egui::Rect {
+    clip.expand2(egui::vec2(clip.width(), clip.height()))
 }
 
 /// A glyph or a stroke that meets the portal is in the walk.
@@ -1910,17 +2291,663 @@ pub fn rgb(c: [u8; 3]) -> egui::Color32 {
     egui::Color32::from_rgb(c[0], c[1], c[2])
 }
 
+/// One glyph the picture lane posted. The UI thread tests the pointer against this list.
+// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+#[derive(Clone)]
+pub(crate) struct HitMark {
+    pub id: String,
+    pub x: f32,
+    pub y: f32,
+    pub reach: f32,
+    pub meat: bool,
+}
+
+/// One edge the picture lane posted. The ends are layout places.
+#[derive(Clone)]
+pub(crate) struct HitEdge {
+    pub from: String,
+    pub to: String,
+    pub ax: f32,
+    pub ay: f32,
+    pub bx: f32,
+    pub by: f32,
+}
+
+/// The view the field lane walks. The UI thread copies it. The lane does not borrow the picture.
+#[derive(Clone)]
+pub(crate) struct FieldLens {
+    zoom: i32,
+    pan_x: i32,
+    pan_y: i32,
+    shift_x: i32,
+    shift_y: i32,
+    reach: std::collections::HashMap<String, i32>,
+    close_for: Option<String>,
+    close: Vec<CloseNode>,
+    /// True when the copy was taken on the UI thread. A missing reach stays at diameter zero.
+    as_ui: bool,
+}
+
+/// A closer-picture place the lane gathered. The drag shifts from this place.
+#[derive(Clone)]
+pub(crate) struct CloseSnap {
+    id: String,
+    x: i32,
+    y: i32,
+    held: bool,
+}
+
+/// One painted mark. The lane builds these. The UI thread emits them.
+#[derive(Clone)]
+pub(crate) enum FieldDraw {
+    /// The gather place. The UI shifts the other marks by the live origin.
+    View { rect: egui::Rect, clip: egui::Rect },
+    /// The seats the lane gathered. A drag shifts a mark by the live seat.
+    Held { seats: Vec<Seat>, close: Vec<CloseSnap> },
+    Line {
+        a: egui::Pos2,
+        b: egui::Pos2,
+        ink: [u8; 3],
+        from_id: String,
+        to_id: String,
+        /// 0 sits on `from_id`. 1 sits on `to_id`. A dash keeps its place along that span.
+        t_a: f32,
+        t_b: f32,
+    },
+    Ring {
+        left: f32,
+        top: f32,
+        d: f32,
+        scale: f32,
+        ink: [u8; 3],
+        chosen: bool,
+        pinned: bool,
+        alpha: f32,
+        seat: String,
+    },
+    Select { center: egui::Pos2, radius: f32, width: f32, color: egui::Color32, seat: String },
+    Slash { center: egui::Pos2, w: f32, h: f32, scale: f32, seat: String },
+    Stone { rect: egui::Rect, ink: [u8; 3], chosen: bool, scale: f32, seat: String },
+    Label { at: egui::Pos2, text: String, size: f32, seat: String },
+}
+
+/// Marks gathered for one content stamp, at one screen origin.
+struct FieldPlate {
+    stamp: u64,
+    rect: egui::Rect,
+    clip: egui::Rect,
+    draws: Vec<FieldDraw>,
+    /// The lane gathered these. A stored test plate blits every mark.
+    gathered: bool,
+    /// The seats the marks were gathered from. Empty means a seat delta of zero.
+    seats: Vec<Seat>,
+    close: Vec<CloseSnap>,
+}
+
+/// One field the picture lane should walk.
+pub(crate) struct FieldAsk {
+    pub stamp: u64,
+    pub lens: FieldLens,
+    pub rect: egui::Rect,
+    pub clip: egui::Rect,
+    pub seats: Vec<Seat>,
+    pub picked: Vec<String>,
+}
+
+impl FieldLens {
+    fn glyph_span(&self, model: &GraphModel, id: &str) -> i32 {
+        if !model.has_intent(id) {
+            return 28;
+        }
+        if let Some(count) = self.reach.get(id) {
+            return intent_diameter(*count);
+        }
+        if self.as_ui {
+            return intent_diameter(0);
+        }
+        intent_diameter(crate::graph::layout::gather(model, id))
+    }
+
+    fn draw_at(&self, model: &GraphModel, seats: &[Seat], id: &str) -> Option<(f32, f32)> {
+        if !model.shown(self.close_for.as_deref(), id) {
+            return None;
+        }
+        if let Some(row) = self.close.iter().find(|row| row.id == id) {
+            return Some((row.x as f32, row.y as f32));
+        }
+        seat_of(seats, id)
+    }
+
+    fn map(&self, rect: egui::Rect, x: f32, y: f32) -> egui::Pos2 {
+        let scale = scale_of(self.zoom);
+        rect.min
+            + egui::vec2(
+                (ORIGIN_X + self.pan_x as f32 + self.shift_x as f32 + x) * scale,
+                (ORIGIN_Y + self.pan_y as f32 + self.shift_y as f32 + y) * scale,
+            )
+    }
+
+    fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect {
+        let scale = scale_of(self.zoom);
+        let center = self.map(rect, x, y);
+        let px = span * scale;
+        let disk = egui::Rect::from_center_size(center, egui::vec2(px, px));
+        let name_at = self.map(rect, x + 8.0, y - 8.0);
+        let wide = label.chars().count() as f32 * INTENT_LETTER * scale;
+        let name = egui::Rect::from_min_size(name_at, egui::vec2(wide.max(1.0), (INTENT_LETTER * scale).max(1.0)));
+        disk.union(name)
+    }
+
+    fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect {
+        let scale = scale_of(self.zoom);
+        let at = self.map(rect, x, y);
+        let word_px = 28.0 * scale;
+        let stone = egui::Rect::from_center_size(at, egui::vec2(word_px, word_px));
+        let text_at = self.map(rect, x + 18.0, y + 4.0);
+        let wide = label.chars().count() as f32 * MEAT_LETTER * scale;
+        let text = egui::Rect::from_min_size(text_at, egui::vec2(wide.max(1.0), (MEAT_LETTER * scale).max(1.0)));
+        stone.union(text)
+    }
+
+    fn segment_mark(&self, rect: egui::Rect, from: (f32, f32), to: (f32, f32)) -> egui::Rect {
+        let start = self.map(rect, from.0, from.1);
+        let end = self.map(rect, to.0, to.1);
+        egui::Rect::from_two_pos(start, end).expand(4.0)
+    }
+}
+
+fn push_edge(edges: &mut Vec<HitEdge>, from: &str, to: &str, a: (f32, f32), b: (f32, f32)) {
+    edges.push(HitEdge {
+        from: from.to_string(),
+        to: to.to_string(),
+        ax: a.0,
+        ay: a.1,
+        bx: b.0,
+        by: b.1,
+    });
+}
+
+/// The hit list for one field. The picture lane builds it. The UI thread reads it.
+// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+fn gather_hits(
+    lens: &FieldLens,
+    model: &GraphModel,
+    seats: &[Seat],
+    picked: &[String],
+) -> (Vec<HitMark>, Vec<HitEdge>) {
+    let mut hits = Vec::new();
+    let mut edges = Vec::new();
+    for id in model.intent_ids() {
+        let Some((x, y)) = lens.draw_at(model, seats, &id) else {
+            continue;
+        };
+        let d = lens.glyph_span(model, &id);
+        hits.push(HitMark {
+            id: id.clone(),
+            x,
+            y,
+            reach: d as f32 / 2.0 + 5.0,
+            meat: false,
+        });
+    }
+    for id in model.intent_ids() {
+        let Some(intent) = model.intent(&id) else {
+            continue;
+        };
+        for word in &intent.words {
+            let Some((x, y)) = lens.draw_at(model, seats, &word.word) else {
+                continue;
+            };
+            hits.push(HitMark {
+                id: word.word.clone(),
+                x,
+                y,
+                reach: 16.0,
+                meat: true,
+            });
+        }
+    }
+    for (from_name, _relation, to_name) in model.held_edges() {
+        if model.has_intent(&from_name) {
+            continue;
+        }
+        let Some(from) = lens.draw_at(model, seats, &from_name) else {
+            continue;
+        };
+        let Some(to) = lens.draw_at(model, seats, &to_name) else {
+            continue;
+        };
+        push_edge(&mut edges, &from_name, &to_name, from, to);
+    }
+    for node in model.intent_ids() {
+        let Some(from) = lens.draw_at(model, seats, &node) else {
+            continue;
+        };
+        for relation in crate::graph::model::RELATIONS {
+            for target in model.targets(&node, relation) {
+                let Some(to) = lens.draw_at(model, seats, &target) else {
+                    continue;
+                };
+                push_edge(&mut edges, &node, &target, from, to);
+            }
+        }
+        if let Some(intent) = model.intent(&node) {
+            for word in &intent.words {
+                let mut ends = Vec::new();
+                if let Some(tether) = model.tether(&word.word) {
+                    ends.push(tether.to_string());
+                }
+                for end in model.word_edges(&word.word) {
+                    if !ends.iter().any(|kept| kept == &end) {
+                        ends.push(end);
+                    }
+                }
+                let Some(from_word) = lens.draw_at(model, seats, &word.word) else {
+                    continue;
+                };
+                for end in ends {
+                    let Some(to) = lens.draw_at(model, seats, &end) else {
+                        continue;
+                    };
+                    push_edge(&mut edges, &word.word, &end, from_word, to);
+                }
+            }
+        }
+        if picked.iter().any(|id| id == &node) {
+            for mate in model.referent_mates(&node) {
+                let Some(to) = lens.draw_at(model, seats, &mate) else {
+                    continue;
+                };
+                push_edge(&mut edges, &node, &mate, from, to);
+            }
+        }
+    }
+    (hits, edges)
+}
+
+fn gather_field(
+    lens: &FieldLens,
+    rect: egui::Rect,
+    clip: egui::Rect,
+    model: &GraphModel,
+    seats: &[Seat],
+    picked: &[String],
+) -> Vec<FieldDraw> {
+    let mut draws = Vec::new();
+    for (from_name, relation, to_name) in model.held_edges() {
+        if model.has_intent(&from_name) {
+            continue;
+        }
+        let Some(from) = lens.draw_at(model, seats, &from_name) else {
+            continue;
+        };
+        let Some(to) = lens.draw_at(model, seats, &to_name) else {
+            continue;
+        };
+        if !portal_holds(clip, lens.segment_mark(rect, from, to)) {
+            continue;
+        }
+        let mut ink = relation_ink(&relation);
+        if model.excluded(&from_name) || model.disabled(&from_name) || model.excluded(&to_name) || model.disabled(&to_name)
+        {
+            ink = darker(ink);
+        }
+        push_link(&mut draws, lens, rect, model, &from_name, &to_name, from, to, ink, false);
+    }
+    for node in model.intent_ids() {
+        let Some(from) = lens.draw_at(model, seats, &node) else {
+            continue;
+        };
+        for relation in crate::graph::model::RELATIONS {
+            for target in model.targets(&node, relation) {
+                let Some(to) = lens.draw_at(model, seats, &target) else {
+                    continue;
+                };
+                if !portal_holds(clip, lens.segment_mark(rect, from, to)) {
+                    continue;
+                }
+                let mut ink = relation_ink(relation);
+                if model.excluded(&node) || model.disabled(&node) || model.excluded(&target) || model.disabled(&target)
+                {
+                    ink = darker(ink);
+                }
+                push_link(&mut draws, lens, rect, model, &node, &target, from, to, ink, false);
+            }
+        }
+        if let Some(intent) = model.intent(&node) {
+            for word in &intent.words {
+                let mut ends = Vec::new();
+                if let Some(tether) = model.tether(&word.word) {
+                    ends.push(tether.to_string());
+                }
+                for end in model.word_edges(&word.word) {
+                    if !ends.iter().any(|kept| kept == &end) {
+                        ends.push(end);
+                    }
+                }
+                let Some(from_word) = lens.draw_at(model, seats, &word.word) else {
+                    continue;
+                };
+                for end in ends {
+                    let Some(to) = lens.draw_at(model, seats, &end) else {
+                        continue;
+                    };
+                    if !portal_holds(clip, lens.segment_mark(rect, from_word, to)) {
+                        continue;
+                    }
+                    let mut ink = ink_of(model, &end);
+                    if model.excluded(&end) || model.disabled(&end) {
+                        ink = darker(ink);
+                    }
+                    push_link(&mut draws, lens, rect, model, &word.word, &end, from_word, to, ink, false);
+                }
+            }
+        }
+        if picked.iter().any(|id| id == &node) {
+            for mate in model.referent_mates(&node) {
+                let Some(to) = lens.draw_at(model, seats, &mate) else {
+                    continue;
+                };
+                if !portal_holds(clip, lens.segment_mark(rect, from, to)) {
+                    continue;
+                }
+                push_link(&mut draws, lens, rect, model, &node, &mate, from, to, REFERENT, true);
+            }
+        }
+    }
+    for node in model.intent_ids() {
+        let Some((sx, sy)) = lens.draw_at(model, seats, &node) else {
+            continue;
+        };
+        let d = lens.glyph_span(model, &node) as f32;
+        let scale = scale_of(lens.zoom);
+        let center = lens.map(rect, sx, sy);
+        let d_px = d * scale;
+        let ink = ink_of(model, &node);
+        let chosen = picked.iter().any(|id| id == &node);
+        let alpha = if model.excluded(&node) {
+            1.0
+        } else if model.quiet(&node) {
+            0.28
+        } else {
+            1.0
+        };
+        if portal_holds(clip, lens.intent_mark(rect, sx, sy, d, &node)) {
+            let left = center.x - d_px / 2.0;
+            let top = center.y - d_px / 2.0;
+            draws.push(FieldDraw::Ring {
+                left,
+                top,
+                d: d_px,
+                scale,
+                ink,
+                chosen,
+                pinned: model.pinned(&node),
+                alpha,
+                seat: node.clone(),
+            });
+            if chosen {
+                draws.push(FieldDraw::Select {
+                    center,
+                    radius: d_px / 2.0 + 3.0 * scale,
+                    width: 2.0 * scale,
+                    color: with_alpha(rgb(SELECT), alpha),
+                    seat: node.clone(),
+                });
+            }
+            if model.rejected(&node) {
+                draws.push(FieldDraw::Slash {
+                    center,
+                    w: d_px,
+                    h: d_px,
+                    scale,
+                    seat: node.clone(),
+                });
+            }
+            draws.push(FieldDraw::Label {
+                at: lens.map(rect, sx + 8.0, sy - 8.0),
+                text: node.clone(),
+                size: INTENT_LETTER * scale,
+                seat: node.clone(),
+            });
+        }
+        if let Some(intent) = model.intent(&node) {
+            for word in &intent.words {
+                let Some((wx, wy)) = lens.draw_at(model, seats, &word.word) else {
+                    continue;
+                };
+                if !portal_holds(clip, lens.meat_mark(rect, wx, wy, &word.word)) {
+                    continue;
+                }
+                let at = lens.map(rect, wx, wy);
+                let word_px = 28.0 * scale;
+                draws.push(FieldDraw::Stone {
+                    rect: egui::Rect::from_center_size(at, egui::vec2(word_px, word_px)),
+                    ink,
+                    chosen,
+                    scale,
+                    seat: word.word.clone(),
+                });
+                draws.push(FieldDraw::Label {
+                    at: lens.map(rect, wx + 18.0, wy + 4.0),
+                    text: word.word.clone(),
+                    size: MEAT_LETTER * scale,
+                    seat: word.word.clone(),
+                });
+            }
+        }
+    }
+    draws
+}
+
+fn push_link(
+    draws: &mut Vec<FieldDraw>,
+    lens: &FieldLens,
+    rect: egui::Rect,
+    model: &GraphModel,
+    from_id: &str,
+    to_id: &str,
+    from: (f32, f32),
+    to: (f32, f32),
+    ink: [u8; 3],
+    dotted: bool,
+) {
+    let start = lens.map(rect, from.0, from.1);
+    let end = lens.map(rect, to.0, to.1);
+    let delta = end - start;
+    let len = delta.length();
+    if len < 1.0 {
+        return;
+    }
+    let ux = delta.x / len;
+    let uy = delta.y / len;
+    let scale = scale_of(lens.zoom);
+    let start_rim = lens.glyph_span(model, from_id).max(16) as f32 * 0.5 * scale;
+    let stop_rim = lens.glyph_span(model, to_id).max(16) as f32 * 0.5 * scale;
+    let near = egui::pos2(start.x + ux * start_rim, start.y + uy * start_rim);
+    let far = egui::pos2(end.x - ux * stop_rim, end.y - uy * stop_rim);
+    if dotted {
+        let span = far - near;
+        let steps = (span.length() / 14.0).max(1.0) as i32;
+        for step in 0..steps {
+            if step % 2 == 1 {
+                continue;
+            }
+            let t0 = step as f32 / steps as f32;
+            let t1 = ((step + 1) as f32 / steps as f32).min(1.0);
+            draws.push(FieldDraw::Line {
+                a: egui::pos2(near.x + span.x * t0, near.y + span.y * t0),
+                b: egui::pos2(near.x + span.x * t1, near.y + span.y * t1),
+                ink,
+                from_id: from_id.to_string(),
+                to_id: to_id.to_string(),
+                t_a: t0,
+                t_b: t1,
+            });
+        }
+        return;
+    }
+    draws.push(FieldDraw::Line {
+        a: near,
+        b: far,
+        ink,
+        from_id: from_id.to_string(),
+        to_id: to_id.to_string(),
+        t_a: 0.0,
+        t_b: 1.0,
+    });
+}
+
+fn split_view(
+    draws: Vec<FieldDraw>,
+    fallback_rect: egui::Rect,
+    fallback_clip: egui::Rect,
+) -> (egui::Rect, egui::Rect, Vec<FieldDraw>, bool, Vec<Seat>, Vec<CloseSnap>) {
+    let mut rect = fallback_rect;
+    let mut clip = fallback_clip;
+    let mut gathered = false;
+    let mut seats = Vec::new();
+    let mut close = Vec::new();
+    let mut out = Vec::new();
+    for draw in draws {
+        match draw {
+            FieldDraw::View { rect: next, clip: next_clip } => {
+                rect = next;
+                clip = next_clip;
+                gathered = true;
+            }
+            FieldDraw::Held { seats: next, close: next_close } => {
+                seats = next;
+                close = next_close;
+            }
+            other => out.push(other),
+        }
+    }
+    (rect, clip, out, gathered, seats, close)
+}
+
+fn held_place(id: &str, seats: &[Seat], close: &[CloseSnap]) -> Option<(i32, i32)> {
+    if let Some(node) = close.iter().find(|node| node.id == id) {
+        return Some((node.x, node.y));
+    }
+    seats.iter().find(|seat| seat.id == id).map(|seat| (seat.x, seat.y))
+}
+
+/// The origin shift plus the seat shift. `t` is 0 on `from` and 1 on `to`.
+fn along<F: Fn(&str) -> egui::Vec2>(origin: egui::Vec2, from: &str, to: &str, t: f32, seat_at: &F) -> egui::Vec2 {
+    let start = seat_at(from);
+    let end = if to.is_empty() { egui::Vec2::ZERO } else { seat_at(to) };
+    origin + start * (1.0 - t) + end * t
+}
+
+fn draw_bounds<F: Fn(&str) -> egui::Vec2>(draw: &FieldDraw, origin: egui::Vec2, seat_at: &F) -> Option<egui::Rect> {
+    match draw {
+        FieldDraw::View { .. } | FieldDraw::Held { .. } => None,
+        FieldDraw::Line { a, b, from_id, to_id, t_a, t_b, .. } => {
+            let left = along(origin, from_id, to_id, *t_a, seat_at);
+            let right = along(origin, from_id, to_id, *t_b, seat_at);
+            Some(egui::Rect::from_two_pos(*a + left, *b + right).expand(2.0))
+        }
+        FieldDraw::Ring { left, top, d, seat, .. } => {
+            let delta = along(origin, seat, "", 0.0, seat_at);
+            Some(egui::Rect::from_min_size(egui::pos2(*left, *top) + delta, egui::vec2(*d, *d)))
+        }
+        FieldDraw::Select { center, radius, seat, .. } => {
+            let delta = along(origin, seat, "", 0.0, seat_at);
+            Some(egui::Rect::from_center_size(*center + delta, egui::vec2(*radius * 2.0, *radius * 2.0)))
+        }
+        FieldDraw::Slash { center, w, h, seat, .. } => {
+            let delta = along(origin, seat, "", 0.0, seat_at);
+            Some(egui::Rect::from_center_size(*center + delta, egui::vec2(*w, *h)))
+        }
+        FieldDraw::Stone { rect, seat, .. } => {
+            let delta = along(origin, seat, "", 0.0, seat_at);
+            Some(egui::Rect::from_min_max(rect.min + delta, rect.max + delta))
+        }
+        FieldDraw::Label { at, text, size, seat } => {
+            let delta = along(origin, seat, "", 0.0, seat_at);
+            let wide = text.chars().count().max(1) as f32 * *size;
+            Some(egui::Rect::from_min_size(*at + delta, egui::vec2(wide, *size)))
+        }
+    }
+}
+
+fn emit_field(painter: &egui::Painter, draws: &[FieldDraw]) {
+    emit_moved(painter, draws, egui::Vec2::ZERO, egui::Rect::ZERO, false, &|_| egui::Vec2::ZERO);
+}
+
+fn emit_moved<F: Fn(&str) -> egui::Vec2>(
+    painter: &egui::Painter,
+    draws: &[FieldDraw],
+    origin: egui::Vec2,
+    clip: egui::Rect,
+    filter: bool,
+    seat_at: &F,
+) {
+    for draw in draws {
+        if filter {
+            let Some(bounds) = draw_bounds(draw, origin, seat_at) else {
+                continue;
+            };
+            if !portal_holds(clip, bounds) {
+                continue;
+            }
+        }
+        match draw {
+            FieldDraw::View { .. } | FieldDraw::Held { .. } => {}
+            FieldDraw::Line { a, b, ink, from_id, to_id, t_a, t_b } => {
+                let left = along(origin, from_id, to_id, *t_a, seat_at);
+                let right = along(origin, from_id, to_id, *t_b, seat_at);
+                painter.line_segment([*a + left, *b + right], egui::Stroke::new(2.0, rgb(*ink)));
+            }
+            FieldDraw::Ring { left, top, d, scale, ink, chosen, pinned, alpha, seat } => {
+                let at = egui::pos2(*left, *top) + along(origin, seat, "", 0.0, seat_at);
+                paint_ring(painter, at.x, at.y, *d, *scale, *ink, *chosen, *pinned, *alpha);
+            }
+            FieldDraw::Select { center, radius, width, color, seat } => {
+                painter.circle_stroke(
+                    *center + along(origin, seat, "", 0.0, seat_at),
+                    *radius,
+                    egui::Stroke::new(*width, *color),
+                );
+            }
+            FieldDraw::Slash { center, w, h, scale, seat } => {
+                paint_slash(painter, *center + along(origin, seat, "", 0.0, seat_at), *w, *h, *scale);
+            }
+            FieldDraw::Stone { rect, ink, chosen, scale, seat } => {
+                let delta = along(origin, seat, "", 0.0, seat_at);
+                let moved = egui::Rect::from_min_max(rect.min + delta, rect.max + delta);
+                paint_stone(painter, moved, *ink, *chosen, *scale);
+            }
+            FieldDraw::Label { at, text, size, seat } => {
+                painter.text(
+                    *at + along(origin, seat, "", 0.0, seat_at),
+                    egui::Align2::LEFT_TOP,
+                    text,
+                    egui::FontId::proportional(*size),
+                    rgb(LETTER),
+                );
+            }
+        }
+    }
+}
+
 /// One measure the picture lane runs. The stamp drops a stale map.
 pub(crate) struct PictureJob {
     pub epoch: u64,
     pub stamp: u64,
-    pub model: GraphModel,
+    pub model: std::sync::Arc<GraphModel>,
+    pub field: Option<FieldAsk>,
 }
 
 pub(crate) struct PictureNote {
     pub epoch: u64,
     pub stamp: u64,
     pub reach: std::collections::HashMap<String, i32>,
+    pub field: Option<(u64, Vec<FieldDraw>)>,
+    pub hits: Vec<HitMark>,
+    pub hit_edges: Vec<HitEdge>,
+    pub hit_ready: bool,
 }
 
 pub(crate) struct PictureLane {
@@ -1956,10 +2983,51 @@ fn picture_worker(
         for id in job.model.intent_ids() {
             reach.insert(id.clone(), crate::graph::layout::gather(&job.model, &id));
         }
+        let field = job.field.as_ref().map(|ask| {
+            let mut draws = gather_field(
+                &ask.lens,
+                ask.rect,
+                expand_clip(ask.clip),
+                &job.model,
+                &ask.seats,
+                &ask.picked,
+            );
+            let close = ask
+                .lens
+                .close
+                .iter()
+                .map(|node| CloseSnap {
+                    id: node.id.clone(),
+                    x: node.x,
+                    y: node.y,
+                    held: node.held,
+                })
+                .collect();
+            draws.insert(
+                0,
+                FieldDraw::Held {
+                    seats: ask.seats.clone(),
+                    close,
+                },
+            );
+            draws.insert(0, FieldDraw::View { rect: ask.rect, clip: ask.clip });
+            (ask.stamp, draws)
+        });
+        let (hits, hit_edges, hit_ready) = match job.field.as_ref() {
+            Some(ask) => {
+                let (hits, edges) = gather_hits(&ask.lens, &job.model, &ask.seats, &ask.picked);
+                (hits, edges, true)
+            }
+            None => (Vec::new(), Vec::new(), false),
+        };
         let _ = notes.send(PictureNote {
             epoch: job.epoch,
             stamp: job.stamp,
             reach,
+            field,
+            hits,
+            hit_edges,
+            hit_ready,
         });
     }
 }
@@ -1993,6 +3061,44 @@ mod tests {
         assert_eq!(picture.reach_stamp(), 7);
         crate::lane::set_ui(false);
         assert_eq!(picture.diameter_of(&model, "bird"), intent_diameter(1));
+    }
+
+    #[test]
+    fn a_hit_reads_the_posted_list() {
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let mut picture = GraphPicture::default();
+        picture.arm_field(true);
+        picture.store_hits(
+            vec![HitMark {
+                id: "house".to_string(),
+                x: 0.0,
+                y: 0.0,
+                reach: 20.0,
+                meat: false,
+            }],
+            Vec::new(),
+        );
+        let model = GraphModel::new("hit");
+        assert_eq!(model.intent_count(), 0);
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let pos = egui::pos2(110.0, 80.0);
+        assert_eq!(picture.node_tip(rect, pos, &model, &[]).as_deref(), Some("house"));
+        picture.store_hits(Vec::new(), Vec::new());
+        let mut housed = GraphModel::new("hit");
+        housed.add_intent("house");
+        let seats = vec![Seat {
+            id: "house".to_string(),
+            x: 0,
+            y: 0,
+        }];
+        assert!(picture.node_tip(rect, pos, &housed, &seats).is_none());
     }
 
     #[test]
@@ -2225,6 +3331,539 @@ mod tests {
         crate::lane::set_ui(false);
     }
 
+    /// A stamp miss paints the last plate. The walk waits until a plate is stored.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_stamp_miss_paints_the_last_plate() {
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let mut model = GraphModel::new("talk");
+        assert!(model.add_intent("house"));
+        assert!(model.add_intent("lane"));
+        assert!(model.add_edge("house", "supports", "lane"));
+        let mut seats = vec![
+            Seat {
+                id: "house".to_string(),
+                x: 0,
+                y: 0,
+            },
+            Seat {
+                id: "lane".to_string(),
+                x: 220,
+                y: 0,
+            },
+        ];
+        let mut picture = GraphPicture::default();
+        picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
+        let ink = rgb([0x3D, 0xDC, 0x97]);
+        let first = show_field(&mut picture, &model, &seats);
+        assert_eq!(picture.paint_walks, 1);
+        assert_eq!(count_ink(&first, ink), 1);
+        picture.arm_field(true);
+        seats[1].x = 400;
+        picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
+        let second = show_field(&mut picture, &model, &seats);
+        assert_eq!(picture.paint_walks, 1);
+        assert_eq!(count_ink(&second, ink), 1);
+        let stamp = picture.field_asked;
+        picture.store_field(
+            stamp,
+            vec![FieldDraw::Line {
+                a: egui::pos2(1.0, 1.0),
+                b: egui::pos2(40.0, 1.0),
+                ink: [0x3D, 0xDC, 0x97],
+                from_id: String::new(),
+                to_id: String::new(),
+                t_a: 0.0,
+                t_b: 1.0,
+            }],
+        );
+        let third = show_field(&mut picture, &model, &seats);
+        assert_eq!(picture.paint_walks, 2);
+        assert_eq!(count_ink(&third, ink), 1);
+        crate::lane::set_ui(false);
+    }
+
+    /// A rect shift with the same field sets no field ask.
+    /// Crossing the margin asks once. The next pixel inside that ask does not ask again.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_rect_shift_sets_no_field_ask() {
+        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let (mut picture, model, seats) = scrolled_field();
+        picture.arm_field(true);
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let ask = picture.take_field_ask().expect("the first show asks");
+        let mut draws = gather_field(&ask.lens, ask.rect, expand_clip(ask.clip), &model, &seats, &[]);
+        draws.insert(0, FieldDraw::View { rect: ask.rect, clip: ask.clip });
+        picture.store_field(ask.stamp, draws);
+        let settled = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let walks = picture.paint_walks;
+        let origin = picture.keep_at;
+        assert!(!settled.is_empty());
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::vec2(0.0, 40.0));
+        assert!(picture.keep_at.y < origin.y);
+        assert!(picture.take_field_ask().is_none());
+        assert!(!picture.field_waiting());
+        assert_eq!(picture.paint_walks, walks);
+        let far = ask.clip.height() + 80.0;
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::vec2(0.0, far));
+        assert!(picture.take_field_ask().is_some());
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::vec2(0.0, far + 12.0));
+        assert!(picture.take_field_ask().is_none());
+        assert!(!picture.field_waiting());
+        crate::lane::set_ui(false);
+    }
+
+    /// A seat change still sets a field ask.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_seat_change_still_asks() {
+        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let (mut picture, model, mut seats) = scrolled_field();
+        picture.arm_field(true);
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let ask = picture.take_field_ask().expect("the first show asks");
+        let mut draws = gather_field(&ask.lens, ask.rect, expand_clip(ask.clip), &model, &seats, &[]);
+        draws.insert(0, FieldDraw::View { rect: ask.rect, clip: ask.clip });
+        picture.store_field(ask.stamp, draws);
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        assert!(picture.take_field_ask().is_none());
+        seats[1].x = 480;
+        picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        assert!(picture.take_field_ask().is_some());
+        assert!(picture.field_waiting());
+        crate::lane::set_ui(false);
+    }
+
+    /// A glyph that sits in the margin is on the picture after the shift brings it into the portal.
+    /// The shift does not ask the lane.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_margin_glyph_enters_on_the_shift() {
+        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let (mut picture, model, seats) = scrolled_field();
+        picture.arm_field(true);
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let ask = picture.take_field_ask().expect("the first show asks");
+        let at = egui::pos2(ask.clip.min.x + 36.0, ask.clip.max.y + 12.0);
+        picture.store_field(
+            ask.stamp,
+            vec![
+                FieldDraw::View { rect: ask.rect, clip: ask.clip },
+                FieldDraw::Label {
+                    at,
+                    text: "barn".to_string(),
+                    size: 16.0,
+                    seat: String::new(),
+                },
+            ],
+        );
+        let hidden = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        assert_eq!(count_word(&hidden, "barn"), 0);
+        assert!(picture.take_field_ask().is_none());
+        let shown = show_scrolled(&mut picture, &model, &seats, egui::vec2(0.0, 48.0));
+        assert_eq!(count_word(&shown, "barn"), 1);
+        assert!(picture.take_field_ask().is_none());
+        assert!(!picture.field_waiting());
+        crate::lane::set_ui(false);
+    }
+
+    fn scrolled_field() -> (GraphPicture, GraphModel, Vec<Seat>) {
+        let mut model = GraphModel::new("talk");
+        assert!(model.add_intent("house"));
+        assert!(model.add_intent("lane"));
+        assert!(model.add_intent("south"));
+        let seats = vec![
+            Seat {
+                id: "house".to_string(),
+                x: 0,
+                y: 0,
+            },
+            Seat {
+                id: "lane".to_string(),
+                x: 220,
+                y: 0,
+            },
+            Seat {
+                id: "south".to_string(),
+                x: 0,
+                y: 4000,
+            },
+        ];
+        let mut picture = GraphPicture::default();
+        picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
+        (picture, model, seats)
+    }
+
+    fn show_scrolled(
+        picture: &mut GraphPicture,
+        model: &GraphModel,
+        seats: &[Seat],
+        offset: egui::Vec2,
+    ) -> Vec<egui::epaint::ClippedShape> {
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 700.0),
+                )),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    egui::ScrollArea::both()
+                        .scroll_offset(offset)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            let _ = picture.ui(ui, model, seats, &[]);
+                        });
+                });
+            },
+        );
+        let shapes = std::mem::take(&mut output.shapes);
+        output.textures_delta.clear();
+        shapes
+    }
+
+    /// A node drag shifts the mark it owns. The lane is not asked.
+    /// The release asks once. The shifted mark stays until that plate lands.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_drag_shifts_the_mark_it_owns() {
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let (mut picture, model, mut seats) = meat_field();
+        picture.arm_field(true);
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let ask = picture.take_field_ask().expect("the first show asks");
+        let lane_at = egui::pos2(ask.clip.min.x + 80.0, ask.clip.min.y + 48.0);
+        let barn_at = egui::pos2(ask.clip.min.x + 120.0, ask.clip.min.y + 80.0);
+        picture.store_field(
+            ask.stamp,
+            vec![
+                FieldDraw::View { rect: ask.rect, clip: ask.clip },
+                FieldDraw::Held {
+                    seats: seats.clone(),
+                    close: Vec::new(),
+                },
+                FieldDraw::Label {
+                    at: lane_at,
+                    text: "lane".to_string(),
+                    size: 16.0,
+                    seat: "lane".to_string(),
+                },
+                FieldDraw::Label {
+                    at: barn_at,
+                    text: "barn".to_string(),
+                    size: 16.0,
+                    seat: "barn".to_string(),
+                },
+            ],
+        );
+        let settled = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let lane_before = word_at(&settled, "lane").expect("lane");
+        let barn_before = word_at(&settled, "barn").expect("barn");
+        assert!(picture.take_field_ask().is_none());
+        picture.drag_id = Some("lane".to_string());
+        seat_by(&mut seats, "lane").x -= 40;
+        seat_by(&mut seats, "barn").x -= 40;
+        let moved = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let expect = -40.0 * scale_of(picture.zoom);
+        let lane_delta = word_at(&moved, "lane").expect("lane") - lane_before;
+        let barn_delta = word_at(&moved, "barn").expect("barn") - barn_before;
+        assert!((lane_delta.x - expect).abs() < 0.6);
+        assert!(lane_delta.y.abs() < 0.6);
+        assert!((barn_delta.x - expect).abs() < 0.6);
+        assert!(barn_delta.y.abs() < 0.6);
+        assert!(picture.take_field_ask().is_none());
+        assert!(!picture.field_waiting());
+        assert!(!picture.view_open);
+        picture.drag_id = None;
+        let held = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let stayed = word_at(&held, "lane").expect("lane") - lane_before;
+        assert!((stayed.x - expect).abs() < 0.6);
+        assert!(picture.take_field_ask().is_some());
+        assert!(picture.field_waiting());
+        assert!(!picture.view_open);
+        crate::lane::set_ui(false);
+    }
+
+    /// One end of an edge follows the drag. The other end stays.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_drag_shifts_one_end() {
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let (mut picture, model, mut seats) = scrolled_field();
+        picture.arm_field(true);
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let ask = picture.take_field_ask().expect("the first show asks");
+        let ink = [0x11, 0x22, 0x33];
+        let from = egui::pos2(ask.clip.min.x + 80.0, ask.clip.min.y + 40.0);
+        let to = egui::pos2(ask.clip.min.x + 24.0, ask.clip.min.y + 40.0);
+        picture.store_field(
+            ask.stamp,
+            vec![
+                FieldDraw::View { rect: ask.rect, clip: ask.clip },
+                FieldDraw::Held {
+                    seats: seats.clone(),
+                    close: Vec::new(),
+                },
+                FieldDraw::Line {
+                    a: from,
+                    b: to,
+                    ink,
+                    from_id: "lane".to_string(),
+                    to_id: "house".to_string(),
+                    t_a: 0.0,
+                    t_b: 1.0,
+                },
+            ],
+        );
+        let settled = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let before = ink_line(&settled, rgb(ink)).expect("edge");
+        picture.drag_id = Some("lane".to_string());
+        seat_by(&mut seats, "lane").x -= 40;
+        let moved = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let after = ink_line(&moved, rgb(ink)).expect("edge");
+        let expect = -40.0 * scale_of(picture.zoom);
+        assert!((after[0].x - before[0].x - expect).abs() < 0.6);
+        assert!((after[0].y - before[0].y).abs() < 0.6);
+        assert!((after[1] - before[1]).length() < 0.6);
+        assert!(picture.take_field_ask().is_none());
+        assert!(!picture.field_waiting());
+        crate::lane::set_ui(false);
+    }
+
+    /// A drag that leaves the gathered margin asks once. The next pixel does not ask again.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_drag_past_the_margin_asks_once() {
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        crate::lane::set_ui(true);
+        let (mut picture, model, mut seats) = scrolled_field();
+        picture.arm_field(true);
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        let ask = picture.take_field_ask().expect("the first show asks");
+        picture.store_field(
+            ask.stamp,
+            vec![
+                FieldDraw::View { rect: ask.rect, clip: ask.clip },
+                FieldDraw::Held {
+                    seats: seats.clone(),
+                    close: Vec::new(),
+                },
+            ],
+        );
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        assert!(picture.take_field_ask().is_none());
+        picture.drag_id = Some("lane".to_string());
+        seat_by(&mut seats, "lane").x += 20_000;
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        assert!(picture.take_field_ask().is_some());
+        assert!(!picture.field_waiting());
+        assert!(picture.view_open);
+        picture.drag_id = Some("lane".to_string());
+        seat_by(&mut seats, "lane").x += 12;
+        let _ = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
+        assert!(picture.take_field_ask().is_none());
+        assert!(!picture.field_waiting());
+        crate::lane::set_ui(false);
+    }
+
+    fn meat_field() -> (GraphPicture, GraphModel, Vec<Seat>) {
+        let mut model = GraphModel::new("talk");
+        assert!(model.add_intent("house"));
+        assert!(model.add_intent("lane"));
+        assert!(model.add_word("lane", "barn"));
+        let seats = vec![
+            Seat {
+                id: "house".to_string(),
+                x: 0,
+                y: 0,
+            },
+            Seat {
+                id: "lane".to_string(),
+                x: 220,
+                y: 0,
+            },
+            Seat {
+                id: "barn".to_string(),
+                x: 200,
+                y: 36,
+            },
+        ];
+        let mut picture = GraphPicture::default();
+        picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
+        (picture, model, seats)
+    }
+
+    fn seat_by<'a>(seats: &'a mut [Seat], id: &str) -> &'a mut Seat {
+        seats.iter_mut().find(|seat| seat.id == id).expect(id)
+    }
+
+    fn word_at(shapes: &[egui::epaint::ClippedShape], word: &str) -> Option<egui::Pos2> {
+        fn walk(shape: &egui::Shape, word: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(painted) if painted.galley.text() == word => Some(painted.pos),
+                egui::Shape::Vec(list) => {
+                    for child in list {
+                        if let Some(pos) = walk(child, word) {
+                            return Some(pos);
+                        }
+                    }
+                    None
+                }
+                _ => None,
+            }
+        }
+        shapes.iter().find_map(|clipped| walk(&clipped.shape, word))
+    }
+
+    fn ink_line(shapes: &[egui::epaint::ClippedShape], ink: egui::Color32) -> Option<[egui::Pos2; 2]> {
+        fn walk(shape: &egui::Shape, ink: egui::Color32) -> Option<[egui::Pos2; 2]> {
+            match shape {
+                egui::Shape::LineSegment { points, stroke } if stroke.color == ink => Some(*points),
+                egui::Shape::Vec(list) => {
+                    for child in list {
+                        if let Some(points) = walk(child, ink) {
+                            return Some(points);
+                        }
+                    }
+                    None
+                }
+                _ => None,
+            }
+        }
+        shapes.iter().find_map(|clipped| walk(&clipped.shape, ink))
+    }
+
+    /// A quiet picture keeps one sensor. A glyph is not its own drag widget.
+    /// The test opens no socket and calls no model.
+    #[test]
+    fn a_large_picture_keeps_one_sensor() {
+        let mut model = GraphModel::new("talk");
+        let mut seats = Vec::new();
+        for index in 0..36 {
+            let name = format!("intent-{index}");
+            let word = format!("meat-{index}");
+            assert!(model.add_intent(&name));
+            assert!(model.add_word(&name, &word));
+            let col = (index % 6) as i32;
+            let row = (index / 6) as i32;
+            seats.push(Seat {
+                id: name,
+                x: col * 48,
+                y: row * 48,
+            });
+            seats.push(Seat {
+                id: word,
+                x: col * 48 + 24,
+                y: row * 48 + 16,
+            });
+        }
+        let mut picture = GraphPicture::default();
+        picture.fit_canvas(&model, &seats, egui::vec2(900.0, 700.0));
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 700.0),
+                )),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let _ = picture.ui(ui, &model, &seats, &[]);
+                });
+            },
+        );
+        output.textures_delta.clear();
+        let sensors = ctx.interactive_rects_last_pass().len();
+        assert_eq!(
+            sensors, 1,
+            "a quiet picture registered {sensors} sensors for 36 intents and 36 meat words"
+        );
+    }
+
+    /// A stored color misses the keep. The next quiet show paints that keep.
+    /// The test opens no socket and calls no model.
+    #[test]
+    fn a_color_change_walks_the_field_again() {
+        let mut model = GraphModel::new("talk");
+        assert!(model.add_intent("house"));
+        let seats = vec![Seat {
+            id: "house".to_string(),
+            x: 0,
+            y: 0,
+        }];
+        let mut picture = GraphPicture::default();
+        picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
+        let _ = show_field(&mut picture, &model, &seats);
+        let _ = show_field(&mut picture, &model, &seats);
+        assert_eq!(picture.paint_walks, 1);
+        model.set_color("house", Some("#112233".to_string()));
+        let _ = show_field(&mut picture, &model, &seats);
+        assert_eq!(picture.paint_walks, 2);
+        let _ = show_field(&mut picture, &model, &seats);
+        assert_eq!(picture.paint_walks, 2);
+    }
+
     /// A glyph outside the portal stays out of the walk.
     /// The test opens no socket and calls no model.
     #[test]
@@ -2423,11 +4062,11 @@ mod tests {
         assert!(picture.hit(rect, along, &model, &seats, &[]).is_some());
         assert_eq!(
             picture.hover_label(rect, along, &model, &seats),
-            "The drop keeps the position"
+            GROUND_TIP
         );
         let far = tip_at(&picture, rect, 900, 900);
         assert_eq!(picture.node_tip(rect, far, &model, &seats), None);
-        assert_eq!(picture.hover_label(rect, far, &model, &seats), "The drop keeps the position");
+        assert_eq!(picture.hover_label(rect, far, &model, &seats), GROUND_TIP);
         picture.zoom = 25;
         assert_eq!(
             picture.node_tip(rect, tip_at(&picture, rect, 0, 0), &model, &seats).as_deref(),
@@ -2445,8 +4084,67 @@ mod tests {
         assert_eq!(picture.node_tip(rect, far_small, &model, &seats), None);
         assert_eq!(
             picture.hover_label(rect, far_small, &model, &seats),
-            "The drop keeps the position"
+            GROUND_TIP
         );
+    }
+
+    fn paint_ground(
+        picture: &mut GraphPicture,
+        ctx: &egui::Context,
+        rect: egui::Rect,
+        at: egui::Pos2,
+        time: f64,
+        moved: bool,
+    ) -> Vec<egui::epaint::ClippedShape> {
+        let mut events = Vec::new();
+        if moved {
+            events.push(egui::Event::PointerMoved(at));
+        }
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_max(egui::pos2(-40.0, -40.0), egui::pos2(900.0, 700.0))),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.style_mut().interaction.tooltip_delay = 0.55;
+                    let model = GraphModel::new("ground");
+                    picture.tip_node(ui, rect, &model, &[]);
+                });
+            },
+        );
+        let shapes = std::mem::take(&mut output.shapes);
+        output.textures_delta.clear();
+        shapes
+    }
+
+    #[test]
+    fn the_empty_canvas_tip_shows_and_leaves() {
+        let ctx = egui::Context::default();
+        ctx.all_styles_mut(|style| {
+            style.interaction.tooltip_delay = 0.55;
+        });
+        let mut picture = GraphPicture::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let at = egui::pos2(400.0, 300.0);
+        let shows = |shapes: &[egui::epaint::ClippedShape]| tip_rows(shapes, GROUND_TIP).is_some();
+        assert!(!shows(&paint_ground(&mut picture, &ctx, rect, at, 0.0, true)));
+        assert!(!shows(&paint_ground(&mut picture, &ctx, rect, at, 0.40, false)));
+        assert!(!shows(&paint_ground(&mut picture, &ctx, rect, at, 0.55, false)));
+        assert_eq!(picture.ground_tip, GroundTip::Open { at: 0.55 });
+        assert!(shows(&paint_ground(&mut picture, &ctx, rect, at, 0.70, false)));
+        assert!(shows(&paint_ground(&mut picture, &ctx, rect, at, 2.00, false)));
+        assert!(!shows(&paint_ground(&mut picture, &ctx, rect, at, 2.10, false)));
+        assert_eq!(picture.ground_tip, GroundTip::Spent);
+        assert!(!shows(&paint_ground(&mut picture, &ctx, rect, at, 3.00, false)));
+        let _ = paint_ground(&mut picture, &ctx, rect, egui::pos2(-10.0, -10.0), 3.10, true);
+        assert_eq!(picture.ground_tip, GroundTip::Idle);
+        assert!(!shows(&paint_ground(&mut picture, &ctx, rect, at, 3.20, true)));
+        assert!(!shows(&paint_ground(&mut picture, &ctx, rect, at, 3.75, false)));
+        assert_eq!(picture.ground_tip, GroundTip::Open { at: 3.75 });
+        assert!(shows(&paint_ground(&mut picture, &ctx, rect, at, 3.90, false)));
     }
 
     fn tip_rows(shapes: &[egui::epaint::ClippedShape], text: &str) -> Option<(usize, f32, bool)> {

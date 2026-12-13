@@ -115,15 +115,25 @@ impl GraphDivider {
         if !response.dragged() && (picture_hot || inspector_hot) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
+        let mut moved = false;
         if hide_picture.clicked() {
             self.press_arrow(true);
+            moved = true;
         } else if hide_inspector.clicked() {
             self.press_arrow(false);
+            moved = true;
         } else if response.dragged() {
             self.drag_by(response.drag_delta().x, span);
+            moved = true;
         }
         if response.drag_stopped() {
             self.note_save();
+            moved = true;
+        }
+        if moved {
+            // The click frame still shows the seat from before the arrow. The next paint seats the bar.
+            // @aa-sdd L40 aetheris-plan-f-420.001.md FINESSE:f-420
+            ui.ctx().request_repaint();
         }
         hover_line(hide_picture, "Hide the picture. The inspector takes the width.");
         hover_line(hide_inspector, "Hide the inspector. The picture takes the width.");

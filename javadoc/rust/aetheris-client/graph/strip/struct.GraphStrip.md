@@ -141,7 +141,7 @@ The opening ring marks none of the three layout buttons.
 <a id="method-ui"></a>
 
 ```rust
-pub fn ui(&mut self, ui: &mut egui::Ui)
+pub fn ui(&mut self, ui: &mut egui::Ui, filter: &str)
 ```
 
 The north panel keeps the full width. BB1 is the first row. BB2 is the row under it.
@@ -151,7 +151,7 @@ The north panel keeps the full width. BB1 is the first row. BB2 is the row under
 <a id="method-paint_bb1"></a>
 
 ```rust
-fn paint_bb1(&mut self, ui: &mut egui::Ui, opened_now: bool)
+fn paint_bb1(&mut self, ui: &mut egui::Ui, opened_now: bool, filter: &str)
 ```
 
 ### paint_bb2

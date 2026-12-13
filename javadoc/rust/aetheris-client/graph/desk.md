@@ -10,6 +10,11 @@ The desk. Bar on the north, share row in the center.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
+| struct | [`SeatJob`](desk/struct.SeatJob.md) |  |
+| struct | [`SinkJob`](desk/struct.SinkJob.md) |  |
+| enum | [`DeskJob`](desk/enum.DeskJob.md) |  |
+| enum | [`DeskNote`](desk/enum.DeskNote.md) |  |
+| struct | [`SeatLane`](desk/struct.SeatLane.md) |  |
 | struct | [`GraphDesk`](desk/struct.GraphDesk.md) |  |
 | struct | [`GraphShelf`](desk/struct.GraphShelf.md) | The shelf of graphs. The key is the username. |
 
@@ -28,8 +33,14 @@ The desk. Bar on the north, share row in the center.
 | fn | [`graph_user_tip`](#function-graph_user_tip) | Hover text for the graph user pull-down. |
 | fn | [`distinct_users`](#function-distinct_users) |  |
 | fn | [`seats_cover`](#function-seats_cover) |  |
+| fn | [`hits`](#function-hits) |  |
+| fn | [`kept_meat`](#function-kept_meat) | A word moves with its intent. A word whose home stayed shifts by the home's kept delta. |
 | fn | [`overlay_seats`](#function-overlay_seats) |  |
 | fn | [`painted_ids`](#function-painted_ids) |  |
+| fn | [`covered_seats`](#function-covered_seats) | `None` keeps the seats. `Some` is the picture the lane posts. |
+| fn | [`focus_for`](#function-focus_for) |  |
+| fn | [`open_seat_lane`](#function-open_seat_lane) |  |
+| fn | [`seat_worker`](#function-seat_worker) |  |
 
 ## Constant Detail
 
@@ -92,6 +103,30 @@ fn distinct_users(names: &[String]) -> Vec<String>
 fn seats_cover(seats: &[Seat], ids: &[String]) -> bool
 ```
 
+### hits
+
+<a id="function-hits"></a>
+
+```rust
+fn hits(one: [i32; 4], two: [i32; 4]) -> bool
+```
+
+### kept_meat
+
+<a id="function-kept_meat"></a>
+
+```rust
+fn kept_meat(
+    model: &GraphModel,
+    prior: &[Seat],
+    fresh: &[Seat],
+    move_ids: &[String],
+    row: &Seat,
+) -> Seat
+```
+
+A word moves with its intent. A word whose home stayed shifts by the home's kept delta.
+
 ### overlay_seats
 
 <a id="function-overlay_seats"></a>
@@ -106,6 +141,47 @@ fn overlay_seats(mut fresh: Vec<Seat>, stored: &[Seat]) -> Vec<Seat>
 
 ```rust
 fn painted_ids(model: &GraphModel) -> Vec<String>
+```
+
+### covered_seats
+
+<a id="function-covered_seats"></a>
+
+```rust
+fn covered_seats(
+    model: &GraphModel,
+    kind: layout::LayoutKind,
+    focus: Option<&str>,
+    seats: &[Seat],
+    stored: &[Seat],
+) -> Option<Vec<Seat>>
+```
+
+`None` keeps the seats. `Some` is the picture the lane posts.
+An empty vector clears a picture that no longer has ids.
+
+### focus_for
+
+<a id="function-focus_for"></a>
+
+```rust
+fn focus_for(model: &GraphModel, picked: &[String], kind: layout::LayoutKind) -> Option<String>
+```
+
+### open_seat_lane
+
+<a id="function-open_seat_lane"></a>
+
+```rust
+fn open_seat_lane() -> SeatLane
+```
+
+### seat_worker
+
+<a id="function-seat_worker"></a>
+
+```rust
+fn seat_worker(rx: std::sync::mpsc::Receiver<DeskJob>, tx: std::sync::mpsc::Sender<DeskNote>)
 ```
 
 ---

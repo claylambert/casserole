@@ -156,7 +156,9 @@ import org.yaml.snakeyaml.Yaml;
 
 import org.aetheris.config.AetherisYaml;
 import org.aetheris.lcarsgraph.GraphDesk;
+import org.aetheris.lcarsgraph.GraphModel;
 import org.aetheris.lcarsgraph.GraphModelListener;
+import org.aetheris.lcarsgraph.GraphSinkView;
 import org.aetheris.lcarsgraph.GraphPane;
 import org.aetheris.lcarsgraph.GraphPicture;
 import org.aetheris.lcarsgraph.GraphTurn;
@@ -294,6 +296,7 @@ import org.casserole.app.ui.ssh.Vt100StatusLine;
  * The panel does not draw a graph of that conversation.
  * A caller builds the panel with a theme, a worker, a yaml file, a {@link Host}, and a point size.
  * The {@link Host} is the application side that owns the focused session and the saved shell numbers.
+ * // @aa-sdd S1-09 G-12 G-17 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-09-02)
  */
@@ -3707,13 +3710,16 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * Another pane keeps the band it already wears.
      * A quiet checkbox for that user drops the text.
      * The picture is not painted here.
-     * The log is not written here.
+     * The chunk is written on the live path.
+     * That path opens a flat strip and leaves the log alone.
+     * A later chunk does not lay the picture out again.
      *
      * @param login the login that owns the walk
      */
     // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
     private void paintGraphThought(String login) {
         // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
+        // @aa-sdd L40 aetheris-plan-f-410.001.md FINESSE:f-410
         String chunk = graphLanes.take(login);
         if (chunk == null || chunk.length() == 0) {
             return;
@@ -3729,6 +3735,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         }
         pane.foot(strip);
         String engine = graphEngine(user);
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         thinkPanes.stream().offerLive(strip, GRAPH_CELL, ThinkSeats.word(shortModelName(engine)), chunk);
     }
 
@@ -3768,9 +3775,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The pane stays open or folded as the user left it.
      * A missing graph pane returns without a call.
      * A call off the event thread posts itself and returns.
-     * Any text still waiting for that login is written once before the block closes.
+     * Any text still waiting for that login is written on the live path.
      * The checkbox may already be off. The block still closes.
-     * The log is written once, under that user, off the event thread.
+     * The live path leaves the log alone. The stored copy is written once off the event thread.
      *
      * @param login the login that owns the walk
      */
@@ -3800,6 +3807,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             }
             if (strip != null) {
                 pane.foot(strip);
+                // @aa-sdd L40 aetheris-plan-f-410.001.md FINESSE:f-410
+                // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
                 thinkPanes.stream().offerLive(strip, GRAPH_CELL, ThinkSeats.word(shortModelName(engine)), rest);
             }
         }
@@ -3979,6 +3988,82 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             carried[turnAt.get(at).intValue()] = true;
         }
         return carried;
+    }
+
+    /**
+     * The method fills the Reichenbach allow list from the selected cell.
+     * The window is that cell's model window.
+     * A managed token count does not replace the window.
+     * The click does not post.
+     *
+     * @param pane The pane is the graph that is showing.
+     */
+    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
+    public void fillReichenbach(GraphPane pane) {
+        if (pane == null) {
+            return;
+        }
+        pane.allow(reichenbachIds(pane.model()));
+    }
+
+    /**
+     * The method returns the intents the selected cell window keeps.
+     * The seats are the focused canvas, oldest first.
+     *
+     * @param model The model is the graph.
+     * @return The ids the lens lists.
+     */
+    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
+    public List<String> reichenbachIds(GraphModel model) {
+        return GraphSinkView.ids(model, modelHeatWindow(focusedTargetText()), sinkSeats());
+    }
+
+    /**
+     * The method reads the focused canvas as sink seats.
+     * An ephemeral card is skipped. A card with no graph words is skipped.
+     * The oldest card is first. The head flag is that card's lock.
+     *
+     * @return the seats the lens can measure
+     */
+    private List<GraphSinkView.Seat> sinkSeats() {
+        List<GraphSinkView.Seat> seats = new ArrayList<GraphSinkView.Seat>();
+        CanvasRecord canvas = currentCanvas();
+        if (canvas == null) {
+            return seats;
+        }
+        List<CellRecord> ordered = orderedCells(canvas);
+        for (int i = 0; i < ordered.size(); i++) {
+            CellRecord cell = ordered.get(i);
+            if (cell == null || cell.ephemeral || !cell.readable) {
+                continue;
+            }
+            if (graphTurnWords(cell.state, cell.userText, cell.assistantText).length() == 0) {
+                continue;
+            }
+            String card = cell.id == null ? "" : cell.id;
+            String user = "";
+            String reply = "";
+            if (cell.state == null || cell.state == CellState.INCLUDED || cell.state == CellState.INPUT_ONLY) {
+                user = cell.userText == null ? "" : cell.userText;
+            }
+            if (cell.state == null || cell.state == CellState.INCLUDED || cell.state == CellState.OUTPUT_ONLY) {
+                reply = cell.assistantText == null ? "" : cell.assistantText;
+            }
+            seats.add(new GraphSinkView.Seat(card, user, reply, cell.headLock));
+        }
+        return seats;
+    }
+
+    /**
+     * The method fills the lens when it is already showing.
+     * A quiet lens returns. A missing pane returns.
+     */
+    private void noteReichenbach() {
+        GraphPane pane = GraphDesk.held(openUsername());
+        if (pane == null || !"REICHENBACH".equals(pane.filter())) {
+            return;
+        }
+        fillReichenbach(pane);
     }
 
     private static void appendGraphWords(StringBuilder sb, String text) {
@@ -12311,10 +12396,12 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             /**
              * The method clears {@code inspectorViewQueued}.
              * The method then calls {@link #paintInspectorView()}.
+             * A showing Reichenbach lens reads the selected cell again.
              */
             @Override
             public void run() {
                 inspectorViewQueued = false;
+                noteReichenbach();
                 paintInspectorView();
             }
         });
@@ -24337,10 +24424,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     @Override
                     public void relayout() {
                         // The strip is not in the manager until create returns.
-                        if (born[0] != null && born[0].getParent() != null) {
-                            born[0].getParent().revalidate();
-                            born[0].getParent().repaint();
-                        }
+                        // @aa-sdd L40 aetheris-plan-f-415.001.md FINESSE:f-415
+                        ThinkStrip.liftParent(born[0]);
                     }
 
                     @Override
@@ -24784,6 +24869,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             thinkFocus.put(user, id);
         }
         seatArmedThink(user);
+        noteReichenbach();
     }
 
     /**

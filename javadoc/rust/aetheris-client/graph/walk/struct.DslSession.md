@@ -10,6 +10,7 @@ pub struct DslSession
 
 One DSL session. A cold ask sends the preamble once. A warm ask continues the hold.
 An ask in flight keeps the text that ask sent. A quiet session keeps the hold.
+A quiet ask leaves a stored mood block off the hold. An ask that carries the block leaves it.
 
 ## Field Summary
 
@@ -128,6 +129,7 @@ pub fn compose(&mut self, preamble: &str, ask: &str) -> String
 A cold session is the preamble, a newline, and the ask.
 A warm session is the held text and the ask.
 That text is the window while the ask is in flight.
+A quiet ask leaves a stored mood block off that text.
 
 ### context
 
@@ -150,6 +152,7 @@ pub fn land(&mut self, sent: &str, reply: &str)
 
 A finished ask stays. The window labels stay. The words on those lines leave.
 A thrown ask does not call this method.
+A quiet ask leaves a stored mood block off the hold.
 
 ## impl Default for DslSession
 

@@ -45,7 +45,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * @author clayl (2026-12-03)
  */
 // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
-final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+final class GraphOllamaDoor implements GraphDoor {
 
     /** The mapper reads and writes the chat JSON. */
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -169,6 +169,8 @@ final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs
             String ask = brief == null ? "" : brief;
             String grammar = GraphGrokDoor.grammarFor(fast);
             String text = session.compose(grammar, ask);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+            session.note(text);
             List<Message> messages = GraphGrokDoor.seatedMessages(grammar, session.rounds(), ask);
             // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
             DslTrafficLog.request(user, text);
@@ -176,6 +178,8 @@ final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs
             String got = wire.complete(model, new Prompt(messages), think, slot, sink);
             message = got == null ? "" : got;
             session.land(text, message);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+            session.note(session.face());
             return message;
         } catch (Exception ex) {
             failed = ex;
@@ -224,6 +228,42 @@ final class GraphOllamaDoor implements GraphDoor { // @aa-sdd PK-1514 docs/specs
     @Override
     public String context() {
         return session.context();
+    }
+
+    /**
+     * The method returns the published token count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heat() {
+        return session.heat();
+    }
+
+    /**
+     * The method returns the published character count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heatChars() {
+        return session.heatChars();
+    }
+
+    /**
+     * The method returns the published row count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heatBlocks() {
+        return session.heatBlocks();
     }
 
     /**

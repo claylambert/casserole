@@ -99,7 +99,7 @@ impl Default for GraphStrip {
 
 impl GraphStrip {
     /// The north panel keeps the full width. BB1 is the first row. BB2 is the row under it.
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
+    pub fn ui(&mut self, ui: &mut egui::Ui, filter: &str) {
         // The folded mark is the previous frame's parent. Its click opens the
         // rows in this pass. The folded branch would otherwise leave BB2 out
         // while the flag is already open, and the user pull-down would show alone.
@@ -135,7 +135,7 @@ impl GraphStrip {
                 ui.spacing_mut().button_padding = egui::vec2(10.0, 4.0);
                 if self.bars_open {
                     let row_w = ui.available_width();
-                    let bb1 = full_row(ui, row_w, |ui| self.paint_bb1(ui, opened_now));
+                    let bb1 = full_row(ui, row_w, |ui| self.paint_bb1(ui, opened_now, filter));
                     self.bb1_rect = Some(bb1);
                     if self.tools_open {
                         let bb2 = full_row(ui, row_w, |ui| self.paint_bb2(ui));
@@ -147,7 +147,7 @@ impl GraphStrip {
             });
     }
 
-    fn paint_bb1(&mut self, ui: &mut egui::Ui, opened_now: bool) {
+    fn paint_bb1(&mut self, ui: &mut egui::Ui, opened_now: bool, filter: &str) {
         let parent = face(ui, "v", true, false);
         self.parent_rect = Some(parent.rect);
         if parent.clicked() && !opened_now {
@@ -164,11 +164,23 @@ impl GraphStrip {
             if matches!(*name, "LAYERED" | "FORCE" | "RADIAL") && !layout_visible(self.page) {
                 continue;
             }
-            let selected = !self.layout_quiet
+            let layout_on = !self.layout_quiet
                 && (*name == "FORCE" && self.page == 12
                     || *name == "LAYERED" && self.page == 11
                     || *name == "RADIAL" && self.page == 13);
-            if face(ui, name, true, selected).clicked() {
+            // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
+            // WHOLE and REICHENBACH wear the selected face. The click leaves the page.
+            let filter_on = (*name == "WHOLE" && filter == "WHOLE")
+                || (*name == "REICHENBACH" && filter == "REICHENBACH");
+            let response = face(ui, name, true, layout_on || filter_on);
+            let response = match *name {
+                "WHOLE" => response.on_hover_text("WHOLE. Show every intent."),
+                "REICHENBACH" => {
+                    response.on_hover_text("REICHENBACH. Show the intents the sink allows.")
+                }
+                _ => response,
+            };
+            if response.clicked() {
                 self.pressed = Some((*name).to_string());
             }
         }
@@ -282,7 +294,14 @@ fn face(ui: &mut egui::Ui, label: &str, bb1: bool, selected: bool) -> egui::Resp
     } else {
         BB2_REST
     };
-    let edge = if bb1 { EDGE_BB1 } else { EDGE_BB2 };
+    let filter_face = selected && (label == "WHOLE" || label == "REICHENBACH");
+    let edge = if filter_face {
+        EDGE_BB2
+    } else if bb1 {
+        EDGE_BB1
+    } else {
+        EDGE_BB2
+    };
     let button = egui::Button::new(egui::RichText::new(label).color(egui::Color32::WHITE))
         .fill(egui::Color32::from_rgb(fill[0], fill[1], fill[2]))
         .corner_radius(CORNER);
@@ -332,7 +351,7 @@ mod tests {
         assert_eq!(zoom_step(100, 25), 125);
     }
 
-    fn paint_bar() -> Vec<egui::epaint::ClippedShape> {
+    fn paint_bar(filter: &str) -> Vec<egui::epaint::ClippedShape> {
         let ctx = egui::Context::default();
         let mut strip = GraphStrip::default();
         strip.tools_open = true;
@@ -345,7 +364,7 @@ mod tests {
                 ..Default::default()
             },
             |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| strip.ui(ui));
+                egui::CentralPanel::default().show(ctx, |ui| strip.ui(ui, filter));
             },
         );
         let shapes = std::mem::take(&mut output.shapes);
@@ -390,9 +409,35 @@ mod tests {
     }
 
     #[test]
+    fn reichenbach_wears_the_selected_face() {
+        let whole = paint_bar("WHOLE");
+        let (whole_face, _) = face_of(&whole, "WHOLE");
+        let (rest_face, _) = face_of(&whole, "REICHENBACH");
+        assert_eq!(
+            [whole_face.fill.r(), whole_face.fill.g(), whole_face.fill.b()],
+            SELECTED
+        );
+        assert_eq!(
+            [rest_face.fill.r(), rest_face.fill.g(), rest_face.fill.b()],
+            BB1_REST
+        );
+        let lens = paint_bar("REICHENBACH");
+        let (whole_face, _) = face_of(&lens, "WHOLE");
+        let (lens_face, _) = face_of(&lens, "REICHENBACH");
+        assert_eq!(
+            [whole_face.fill.r(), whole_face.fill.g(), whole_face.fill.b()],
+            BB1_REST
+        );
+        assert_eq!(
+            [lens_face.fill.r(), lens_face.fill.g(), lens_face.fill.b()],
+            SELECTED
+        );
+    }
+
+    #[test]
     fn a_graph_button_wears_the_canvas_corner() {
         assert_eq!(CORNER, 6);
-        let shapes = paint_bar();
+        let shapes = paint_bar("WHOLE");
         for word in ["LOAD", "v", "RESET LAYOUT", "+"] {
             let (fill, text) = face_of(&shapes, word);
             assert_eq!(

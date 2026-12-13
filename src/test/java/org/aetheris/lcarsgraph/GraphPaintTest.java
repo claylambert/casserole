@@ -237,6 +237,55 @@ class GraphPaintTest {
     }
 
     @Test
+    void theGraphBarsPaintTheAskedColors() throws Exception {
+        GraphPane pane = fixture("ft-paint");
+        pane.showPage(1);
+        pane.strip().sync();
+        SshClientTheme theme = new SshClientTheme(new SshClientProperties());
+        Method seat = SshClientTheme.class.getDeclaredMethod("seatPlateFace", AbstractButton.class);
+        seat.setAccessible(true);
+        JButton whole = buttonText(pane.strip(), "WHOLE");
+        JButton reich = buttonText(pane.strip(), "REICHENBACH");
+        JButton reset = buttonText(pane.strip(), "RESET LAYOUT");
+        JButton pin = buttonText(pane.strip(), "PIN");
+        JButton fold = (JButton) named(pane.strip(), "graph-bb1-fold");
+        JButton tools = (JButton) named(pane.strip(), "graph-bb2-fold");
+        JButton minus = (JButton) named(pane.strip(), "graph-zoom-minus");
+        JButton plus = (JButton) named(pane.strip(), "graph-zoom-plus");
+        JButton[] bars = {whole, reich, reset, pin, fold, tools, minus, plus};
+        for (int i = 0; i < bars.length; i++) {
+            assertTrue(Boolean.TRUE.equals(bars[i].getClientProperty("aetheris.graph")));
+            seat.invoke(theme, bars[i]);
+            assertFalse(bars[i].isOpaque());
+            assertTrue(bars[i].getUI() instanceof BasicButtonUI);
+            assertEquals(new Color(0xFFFFFF), bars[i].getForeground());
+        }
+        assertEquals(0x547AAA, fillPixel(whole));
+        assertEquals(0x7A447A, fillPixel(reich));
+        assertEquals(0x7A447A, fillPixel(fold));
+        assertEquals(0x7A447A, fillPixel(tools));
+        assertEquals(0x7A4444, fillPixel(reset));
+        assertEquals(0x7A4444, fillPixel(minus));
+        assertEquals(0x7A4444, fillPixel(plus));
+        assertTrue(wearsWhite(reich));
+        assertTrue(wearsWhite(reset));
+        assertEquals(new Color(0xFFF8E8), ((JLabel) named(pane.strip(), "graph-zoom-label")).getForeground());
+        pane.select("house");
+        pane.strip().sync();
+        seat.invoke(theme, pin);
+        assertEquals(new Color(0x522E2E), pin.getBackground());
+        assertEquals(0x522E2E, fillPixel(pin));
+        assertTrue(wearsWhite(pin));
+        JButton plain = new JButton("Command");
+        plain.setOpaque(true);
+        plain.setBackground(Color.MAGENTA);
+        plain.setForeground(Color.MAGENTA);
+        seat.invoke(theme, plain);
+        assertEquals(new Color(0x323232), plain.getBackground());
+        assertTrue(plain.getUI().getClass().getName().endsWith("PlateFaceUi"));
+    }
+
+    @Test
     void pt10DividerKeepsItsShare() throws Exception {
         GraphPane pane = fixture("pt10");
         GraphDivider divider = pane.divider();

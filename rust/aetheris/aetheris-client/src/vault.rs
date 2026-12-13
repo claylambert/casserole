@@ -12,6 +12,7 @@
 //!
 //! Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The file is `aetheris.db` beside the Java `vault` directory. This module does not open `vault.mv.db`. Cloud sync stays off. `push` stays off. `pull` stays off.
 //!
+//! @aa-sdd G-12 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-27)
 
 use std::path::{Path, PathBuf};
@@ -139,7 +140,7 @@ pub(crate) struct CanvasRow {
 /// @aa-sdd PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222
 /// The [`Vault`] struct is the open file for one sanitized SSH user.
 /// The connection stays until this value drops. `_db` is held so the file stays open until that drop.
-pub(crate) struct Vault { // @aa-sdd PK-1164 docs/specs/java/org/aetheris/swing/swing.spec.md
+pub(crate) struct Vault {
     conn: turso::Connection,
     /// The `_db` field is held so the file stays open until this vault drops.
     /// The connection used for queries is `conn`.
@@ -623,7 +624,10 @@ impl Vault {
     }
 
     /// Write the graph for one canvas. Children are deleted before the nodes.
-    /// The statements are one transaction. A failure rolls that transaction back.
+    /// A picture that still matches the stored nodes writes seats only.
+    /// A painted color still matches. Word order and edge order still match.
+    /// That seat write is what a later open reads.
+    /// That fault leaves the picture. A structural save rolls the transaction back.
     pub(crate) async fn save_graph(
         &self,
         canvas_id: &str,
@@ -631,6 +635,10 @@ impl Vault {
         layout: &str,
         seats: &[(String, i32, i32)],
     ) -> Result<(), String> {
+        if self.same_stored_picture(canvas_id, model).await {
+            let _ = self.keep_seats(canvas_id, layout, seats).await;
+            return Ok(());
+        }
         self.exec("BEGIN IMMEDIATE", ()).await?;
         match self.insert_graph(canvas_id, model, layout, seats).await {
             Ok(()) => match self.exec("COMMIT", ()).await {
@@ -645,6 +653,72 @@ impl Vault {
                 Err(err)
             }
         }
+    }
+
+    /// Replace the seats of one layout. A length fault returns before the delete.
+    /// A failure rolls the transaction back. The caller leaves the picture.
+    pub(crate) async fn keep_seats(
+        &self,
+        canvas_id: &str,
+        layout: &str,
+        seats: &[(String, i32, i32)],
+    ) -> Result<(), String> {
+        if canvas_id.is_empty() || canvas_id.len() > 36 || layout.is_empty() || layout.len() > 16 {
+            return Err("length".to_string());
+        }
+        for (name, _, _) in seats {
+            if name.len() > 64 {
+                return Err("length".to_string());
+            }
+        }
+        self.exec("BEGIN IMMEDIATE", ()).await?;
+        match self.write_kept_seats(canvas_id, layout, seats).await {
+            Ok(()) => match self.exec("COMMIT", ()).await {
+                Ok(_) => Ok(()),
+                Err(err) => {
+                    let _ = self.exec("ROLLBACK", ()).await;
+                    Err(err)
+                }
+            },
+            Err(err) => {
+                let _ = self.exec("ROLLBACK", ()).await;
+                Err(err)
+            }
+        }
+    }
+
+    /// One layout's seats. The same layout under another case is the same layout.
+    async fn write_kept_seats(
+        &self,
+        canvas_id: &str,
+        layout: &str,
+        seats: &[(String, i32, i32)],
+    ) -> Result<(), String> {
+        self.exec(
+            "DELETE FROM graph_seat WHERE canvas_id=?1 AND LOWER(layout)=LOWER(?2)",
+            turso::params![canvas_id.to_string(), layout.to_string()],
+        )
+        .await?;
+        let mut folded: Vec<(String, i32, i32)> = Vec::new();
+        for (name, x, y) in seats {
+            if name.is_empty() {
+                continue;
+            }
+            if let Some(found) = folded.iter_mut().find(|row| row.0 == *name) {
+                found.1 = *x;
+                found.2 = *y;
+            } else {
+                folded.push((name.clone(), *x, *y));
+            }
+        }
+        for (name, x, y) in folded {
+            self.exec(
+                "INSERT INTO graph_seat (canvas_id, layout, node_name, x, y) VALUES (?1, ?2, ?3, ?4, ?5)",
+                turso::params![canvas_id.to_string(), layout.to_string(), name, x as i64, y as i64],
+            )
+            .await?;
+        }
+        Ok(())
     }
 
     /// Insert one canvas graph. The caller owns the transaction.
@@ -750,6 +824,18 @@ impl Vault {
             .await?;
         }
         Ok(())
+    }
+
+    /// The stored nodes still match. A drag has not changed the picture.
+    async fn same_stored_picture(
+        &self,
+        canvas_id: &str,
+        model: &crate::graph::model::GraphModel,
+    ) -> bool {
+        let Ok((stored, _)) = self.load_graph(canvas_id).await else {
+            return false;
+        };
+        same_picture(&stored, model)
     }
 
     /// Read the graph for one canvas. An empty canvas returns an empty model.
@@ -910,6 +996,80 @@ impl Vault {
             .await
             .map_err(|err| err.to_string())
     }
+}
+
+/// The nodes, words, edges, pins, and referents still match.
+/// A painted color is the same picture. Word order and edge order are the same picture.
+/// Mood fields stay out of this compare.
+// @aa-sdd L40 aetheris-plan-f-417.001.md FINESSE:f-417
+fn same_picture(stored: &crate::graph::model::GraphModel, live: &crate::graph::model::GraphModel) -> bool {
+    let mut left = stored.intent_ids();
+    let mut right = live.intent_ids();
+    left.sort();
+    right.sort();
+    if left != right {
+        return false;
+    }
+    for id in &left {
+        let (Some(stored_node), Some(live_node)) = (stored.intent(id), live.intent(id)) else {
+            return false;
+        };
+        if !intent_holds(stored_node, live_node) {
+            return false;
+        }
+    }
+    let mut carry_left = stored.carry_rows();
+    let mut carry_right = live.carry_rows();
+    carry_left.sort();
+    carry_right.sort();
+    if carry_left != carry_right {
+        return false;
+    }
+    let mut ref_left = stored.referent_rows();
+    let mut ref_right = live.referent_rows();
+    for row in ref_left.iter_mut().chain(ref_right.iter_mut()) {
+        row.2.sort();
+    }
+    ref_left.sort();
+    ref_right.sort();
+    ref_left == ref_right
+}
+
+/// One intent still holds the same picture. Color is paint. Row order is storage.
+fn intent_holds(stored: &crate::graph::model::IntentNode, live: &crate::graph::model::IntentNode) -> bool {
+    stored.mark == live.mark
+        && stored.quiet == live.quiet
+        && stored.excluded == live.excluded
+        && stored.disabled == live.disabled
+        && stored.rejected == live.rejected
+        && stored.pinned == live.pinned
+        && same_words(&stored.words, &live.words)
+        && same_pairs(&stored.edges, &live.edges)
+        && same_pairs(&stored.evidence, &live.evidence)
+}
+
+/// Speech order and the SQL order are the same words.
+fn same_words(left: &[crate::graph::model::MeatWord], right: &[crate::graph::model::MeatWord]) -> bool {
+    let mut stored: Vec<(&str, &str)> = left
+        .iter()
+        .map(|meat| (meat.word.as_str(), meat.referent.as_str()))
+        .collect();
+    let mut live: Vec<(&str, &str)> = right
+        .iter()
+        .map(|meat| (meat.word.as_str(), meat.referent.as_str()))
+        .collect();
+    stored.sort_unstable();
+    live.sort_unstable();
+    stored == live
+}
+
+/// Speech order and the SQL order are the same pairs.
+fn same_pairs(left: &[(String, String)], right: &[(String, String)]) -> bool {
+    let mut stored = left.to_vec();
+    let mut live = right.to_vec();
+    stored.sort_unstable();
+    live.sort_unstable();
+    stored == live
 }
 
 /// A stored seat stays when the node is still painted. An intent and a meat word both count.
@@ -1297,6 +1457,118 @@ mod tests {
         }));
         assert!(seats.iter().any(|(layout, name, x, y)| {
             layout == "LAYERED" && name == "bird" && *x == 90 && *y == 100
+        }));
+    }
+
+    /// A poured drop writes the seats. A painted color stays off the node row.
+    /// The next open of the file reads the new coordinates.
+    #[tokio::test]
+    async fn a_sealed_drop_keeps_the_seat_across_a_restart() {
+        let (_guard, path) = scratch("restart-seat");
+        let vault = Vault::open(&path, "hannibal").await.unwrap();
+        let canvases = vault.load_or_create().await.unwrap();
+        let canvas = canvases[0].id.clone();
+        let mut model = crate::graph::model::GraphModel::new("vault");
+        model.add_intent("house");
+        model.add_intent("bird");
+        model.add_intent("lane");
+        assert!(model.set_quiet("house", true));
+        assert!(model.set_color("house", Some("#112233".to_string())));
+        model.referent("ref-lane", "house", &["zeta", "alpha"]);
+        assert!(model.add_edge("house", "supports", "lane"));
+        assert!(model.add_edge("house", "supports", "bird"));
+        vault
+            .save_graph(
+                &canvas,
+                &model,
+                "FORCE",
+                &[
+                    ("house".to_string(), 10, 20),
+                    ("bird".to_string(), 30, 40),
+                    ("lane".to_string(), 50, 60),
+                ],
+            )
+            .await
+            .unwrap();
+        crate::graph::picture::seal_palette(&mut model, -1, 6);
+        assert!(model.set_color("house", Some("#AABBCC".to_string())));
+        vault
+            .save_graph(
+                &canvas,
+                &model,
+                "FORCE",
+                &[
+                    ("house".to_string(), 400, 500),
+                    ("bird".to_string(), 30, 40),
+                    ("lane".to_string(), 50, 60),
+                ],
+            )
+            .await
+            .unwrap();
+        drop(vault);
+
+        let again = Vault::open(&path, "hannibal").await.unwrap();
+        let (loaded, seats) = again.load_graph(&canvas).await.unwrap();
+        assert_eq!(loaded.color("house"), Some("#112233"));
+        assert!(loaded.color("bird").is_none());
+        assert!(loaded.color("lane").is_none());
+        assert!(loaded.quiet("house"));
+        assert!(!loaded.pinned("house"));
+        assert!(loaded.targets("house", "supports").iter().any(|name| name == "bird"));
+        assert!(loaded.targets("house", "supports").iter().any(|name| name == "lane"));
+        assert_eq!(loaded.tether("zeta"), Some("house"));
+        assert_eq!(loaded.tether("alpha"), Some("house"));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "house" && *x == 400 && *y == 500
+        }));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "bird" && *x == 30 && *y == 40
+        }));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "lane" && *x == 50 && *y == 60
+        }));
+    }
+
+    /// A pin is a picture change. The next open reads the pin, the color, and the seat.
+    #[tokio::test]
+    async fn a_pin_still_writes_the_picture_across_a_restart() {
+        let (_guard, path) = scratch("restart-pin");
+        let vault = Vault::open(&path, "hannibal").await.unwrap();
+        let canvases = vault.load_or_create().await.unwrap();
+        let canvas = canvases[0].id.clone();
+        let mut model = crate::graph::model::GraphModel::new("vault");
+        model.add_intent("house");
+        model.add_intent("bird");
+        assert!(model.set_color("house", Some("#112233".to_string())));
+        vault
+            .save_graph(
+                &canvas,
+                &model,
+                "FORCE",
+                &[("house".to_string(), 10, 20), ("bird".to_string(), 30, 40)],
+            )
+            .await
+            .unwrap();
+        crate::graph::picture::seal_palette(&mut model, -1, 6);
+        assert!(model.set_color("house", Some("#AABBCC".to_string())));
+        assert!(model.set_pinned("house", true));
+        vault
+            .save_graph(
+                &canvas,
+                &model,
+                "FORCE",
+                &[("house".to_string(), 70, 80), ("bird".to_string(), 30, 40)],
+            )
+            .await
+            .unwrap();
+        drop(vault);
+
+        let again = Vault::open(&path, "hannibal").await.unwrap();
+        let (loaded, seats) = again.load_graph(&canvas).await.unwrap();
+        assert!(loaded.pinned("house"));
+        assert_eq!(loaded.color("house"), Some("#AABBCC"));
+        assert!(seats.iter().any(|(layout, name, x, y)| {
+            layout == "FORCE" && name == "house" && *x == 70 && *y == 80
         }));
     }
 

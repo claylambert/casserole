@@ -26,6 +26,7 @@ The conversation graph. Positions stay on the layout and on `graph_seat`.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
+| fn | [`next_edit`](#function-next_edit) |  |
 | fn | [`mood_words`](#function-mood_words) |  |
 | fn | [`mood_edge`](#function-mood_edge) |  |
 | fn | [`is_glue`](#function-is_glue) |  |
@@ -55,6 +56,14 @@ pub const RELATIONS: &[&str] = &["supports", "refines", "contains", "pulls again
 Directed relations. Pulls against has no return edge.
 
 ## Function Detail
+
+### next_edit
+
+<a id="function-next_edit"></a>
+
+```rust
+fn next_edit() -> u64
+```
 
 ### mood_words
 

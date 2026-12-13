@@ -16,11 +16,11 @@ One posted vault job. The epoch on the note drops a stale result.
 | --- | --- | --- |
 | u64, user: String, path: PathBuf, } | [`Open`](#member-open) |  |
 | String, path: PathBuf, } | [`Touch`](#member-touch) |  |
-| u64, user: String, canvas: String, } | [`Pour`](#member-pour) |  |
-| u64, user: String, canvas: String, model: GraphModel, layout: String, seats: Vec<(String, i32, i32)>, } | [`SaveGraph`](#member-savegraph) |  |
+| u64, generation: u64, user: String, canvas: String, } | [`Pour`](#member-pour) |  |
+| u64, generation: u64, user: String, canvas: String, model: GraphModel, layout: String, seats: Vec<(String, i32, i32)>, } | [`SaveGraph`](#member-savegraph) |  |
 | u64, user: String, canvas: String, cells: Vec<CellRow>, hold: Vec<String>, stamp: u64, } | [`Sync`](#member-sync) |  |
 | u64, user: String, canvas: String, needle: String, } | [`Search`](#member-search) |  |
-| u64, user: String, canvas: String, } | [`Clear`](#member-clear) |  |
+| u64, generation: u64, user: String, canvas: String, } | [`Clear`](#member-clear) |  |
 | Shutdown | [`Shutdown`](#member-shutdown) |  |
 
 ## Enum Constant Detail
@@ -55,6 +55,7 @@ Touch {
 ```rust
 Pour {
     epoch: u64,
+    generation: u64,
     user: String,
     canvas: String,
 }
@@ -67,6 +68,7 @@ Pour {
 ```rust
 SaveGraph {
     epoch: u64,
+    generation: u64,
     user: String,
     canvas: String,
     model: GraphModel,
@@ -110,6 +112,7 @@ Search {
 ```rust
 Clear {
     epoch: u64,
+    generation: u64,
     user: String,
     canvas: String,
 }

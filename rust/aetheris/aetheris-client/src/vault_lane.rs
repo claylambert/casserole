@@ -23,11 +23,13 @@ pub(crate) enum VaultJob {
     },
     Pour {
         epoch: u64,
+        generation: u64,
         user: String,
         canvas: String,
     },
     SaveGraph {
         epoch: u64,
+        generation: u64,
         user: String,
         canvas: String,
         model: GraphModel,
@@ -50,6 +52,7 @@ pub(crate) enum VaultJob {
     },
     Clear {
         epoch: u64,
+        generation: u64,
         user: String,
         canvas: String,
     },
@@ -70,17 +73,20 @@ pub(crate) enum VaultNote {
     },
     Poured {
         epoch: u64,
+        generation: u64,
         canvas: String,
         model: GraphModel,
         seats: Vec<(String, String, i32, i32)>,
     },
     GraphSaved {
         epoch: u64,
+        generation: u64,
         canvas: String,
         ok: bool,
     },
     Recalled {
         epoch: u64,
+        generation: u64,
         canvas: String,
         model: GraphModel,
         seats: Vec<(String, String, i32, i32)>,
@@ -96,6 +102,7 @@ pub(crate) enum VaultNote {
     },
     Cleared {
         epoch: u64,
+        generation: u64,
         canvas: String,
         ok: bool,
     },
@@ -133,6 +140,7 @@ enum Retry {
     },
     Pour {
         epoch: u64,
+        generation: u64,
         user: String,
         canvas: String,
         delay_ms: u64,
@@ -156,7 +164,18 @@ impl Retry {
     fn next(self) -> VaultJob {
         match self {
             Self::Open { epoch, user, path, .. } => VaultJob::Open { epoch, user, path },
-            Self::Pour { epoch, user, canvas, .. } => VaultJob::Pour { epoch, user, canvas },
+            Self::Pour {
+                epoch,
+                generation,
+                user,
+                canvas,
+                ..
+            } => VaultJob::Pour {
+                epoch,
+                generation,
+                user,
+                canvas,
+            },
             Self::Touch { user, path, .. } => VaultJob::Touch { user, path },
         }
     }
@@ -219,7 +238,12 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                     Err(_) => retry = Some(arm_touch(prior, user, path)),
                 }
             }
-            VaultJob::Pour { epoch, user, canvas } => {
+            VaultJob::Pour {
+                epoch,
+                generation,
+                user,
+                canvas,
+            } => {
                 let prior = pour_delay(&retry);
                 match open.get(&user) {
                     Some(vault) => match rt.block_on(vault.load_graph(&canvas)) {
@@ -227,6 +251,7 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                             retry = None;
                             let _ = notes.send(VaultNote::Poured {
                                 epoch,
+                                generation,
                                 canvas,
                                 model,
                                 seats,
@@ -234,7 +259,7 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                         }
                         Err(_) => {
                             if !matches!(retry, Some(Retry::Open { .. } | Retry::Touch { .. })) {
-                                retry = Some(arm_pour(prior, epoch, user, canvas));
+                                retry = Some(arm_pour(prior, epoch, generation, user, canvas));
                             }
                         }
                     },
@@ -243,6 +268,7 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
             }
             VaultJob::SaveGraph {
                 epoch,
+                generation,
                 user,
                 canvas,
                 model,
@@ -252,6 +278,7 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                 let Some(vault) = open.get(&user) else {
                     let _ = notes.send(VaultNote::GraphSaved {
                         epoch,
+                        generation,
                         canvas,
                         ok: false,
                     });
@@ -261,6 +288,7 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                     Ok(()) => {
                         let _ = notes.send(VaultNote::GraphSaved {
                             epoch,
+                            generation,
                             canvas,
                             ok: true,
                         });
@@ -269,6 +297,7 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                         Ok((model, seats)) => {
                             let _ = notes.send(VaultNote::Recalled {
                                 epoch,
+                                generation,
                                 canvas,
                                 model,
                                 seats,
@@ -277,6 +306,7 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                         Err(_) => {
                             let _ = notes.send(VaultNote::GraphSaved {
                                 epoch,
+                                generation,
                                 canvas,
                                 ok: false,
                             });
@@ -313,12 +343,22 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                 };
                 let _ = notes.send(VaultNote::Searched { epoch, hits });
             }
-            VaultJob::Clear { epoch, user, canvas } => {
+            VaultJob::Clear {
+                epoch,
+                generation,
+                user,
+                canvas,
+            } => {
                 let ok = match open.get(&user) {
                     Some(vault) => rt.block_on(vault.clear_graph(&canvas)).is_ok(),
                     None => false,
                 };
-                let _ = notes.send(VaultNote::Cleared { epoch, canvas, ok });
+                let _ = notes.send(VaultNote::Cleared {
+                    epoch,
+                    generation,
+                    canvas,
+                    ok,
+                });
             }
         }
     }
@@ -340,10 +380,17 @@ fn arm_open(prior: Option<u64>, epoch: u64, user: String, path: PathBuf) -> Retr
     }
 }
 
-fn arm_pour(prior: Option<u64>, epoch: u64, user: String, canvas: String) -> Retry {
+fn arm_pour(
+    prior: Option<u64>,
+    epoch: u64,
+    generation: u64,
+    user: String,
+    canvas: String,
+) -> Retry {
     let (delay_ms, at) = arm_delay(prior);
     Retry::Pour {
         epoch,
+        generation,
         user,
         canvas,
         delay_ms,
@@ -426,6 +473,145 @@ mod tests {
                 assert!(!canvas.cells.is_empty());
             }
             other => panic!("open note {other:?}"),
+        }
+        lane.jobs.send(VaultJob::Shutdown).unwrap();
+        let _ = lane.done.recv_timeout(Duration::from_secs(2));
+    }
+
+    /// A second save of the same picture writes seats. A length fault does not recall.
+    #[test]
+    fn a_kept_seat_returns_on_the_next_pour() {
+        let lane = spawn();
+        lane.jobs
+            .send(VaultJob::Open {
+                epoch: 1,
+                user: "ada".to_string(),
+                path: PathBuf::from(":memory:"),
+            })
+            .unwrap();
+        let canvas = match lane.notes.recv_timeout(Duration::from_secs(8)).unwrap() {
+            VaultNote::Opened { canvas, .. } => canvas.id,
+            other => panic!("open note {other:?}"),
+        };
+        let mut model = GraphModel::new("vault");
+        model.add_intent("house");
+        model.add_intent("bird");
+        let send_save = |layout: &str, seats: Vec<(String, i32, i32)>, picture: GraphModel| {
+            lane.jobs
+                .send(VaultJob::SaveGraph {
+                    epoch: 1,
+                    generation: 1,
+                    user: "ada".to_string(),
+                    canvas: canvas.clone(),
+                    model: picture,
+                    layout: layout.to_string(),
+                    seats,
+                })
+                .unwrap();
+            match lane.notes.recv_timeout(Duration::from_secs(8)).unwrap() {
+                VaultNote::GraphSaved { ok: true, .. } => {}
+                other => panic!("save note {other:?}"),
+            }
+        };
+        send_save(
+            "LAYERED",
+            vec![("house".to_string(), 1, 2)],
+            model.clone(),
+        );
+        send_save(
+            "force",
+            vec![
+                ("house".to_string(), 10, 20),
+                ("bird".to_string(), 30, 40),
+            ],
+            model.clone(),
+        );
+        send_save(
+            "FORCE",
+            vec![
+                ("house".to_string(), 90, 35),
+                ("house".to_string(), 91, 36),
+                (String::new(), 7, 7),
+                ("bird".to_string(), 30, 40),
+            ],
+            model.clone(),
+        );
+        lane.jobs
+            .send(VaultJob::Pour {
+                epoch: 1,
+                generation: 1,
+                user: "ada".to_string(),
+                canvas: canvas.clone(),
+            })
+            .unwrap();
+        let seats = match lane.notes.recv_timeout(Duration::from_secs(8)).unwrap() {
+            VaultNote::Poured { model, seats, .. } => {
+                assert!(model.has_intent("house"));
+                assert!(model.has_intent("bird"));
+                assert!(!model.pinned("house"));
+                seats
+            }
+            other => panic!("pour {other:?}"),
+        };
+        let house_force: Vec<_> = seats
+            .iter()
+            .filter(|row| row.1 == "house" && row.0.eq_ignore_ascii_case("force"))
+            .collect();
+        assert_eq!(house_force.len(), 1, "force rows {seats:?}");
+        assert_eq!(house_force[0].0, "FORCE");
+        assert_eq!((house_force[0].2, house_force[0].3), (91, 36));
+        assert!(seats
+            .iter()
+            .any(|row| row.0 == "LAYERED" && row.1 == "house" && row.2 == 1 && row.3 == 2));
+        assert!(seats
+            .iter()
+            .any(|row| row.0 == "FORCE" && row.1 == "bird" && row.2 == 30 && row.3 == 40));
+        send_save(
+            "FORCE",
+            vec![("n".repeat(65), 1, 1), ("house".to_string(), 1, 1)],
+            model.clone(),
+        );
+        lane.jobs
+            .send(VaultJob::Pour {
+                epoch: 1,
+                generation: 1,
+                user: "ada".to_string(),
+                canvas: canvas.clone(),
+            })
+            .unwrap();
+        let seats = match lane.notes.recv_timeout(Duration::from_secs(8)).unwrap() {
+            VaultNote::Poured { seats, .. } => seats,
+            other => panic!("fault pour {other:?}"),
+        };
+        assert!(seats
+            .iter()
+            .any(|row| row.0 == "FORCE" && row.1 == "house" && row.2 == 91 && row.3 == 36));
+        assert!(seats.iter().all(|row| row.1.len() <= 64));
+        assert!(model.set_pinned("house", true));
+        send_save(
+            "FORCE",
+            vec![
+                ("house".to_string(), 91, 36),
+                ("bird".to_string(), 30, 40),
+            ],
+            model,
+        );
+        lane.jobs
+            .send(VaultJob::Pour {
+                epoch: 1,
+                generation: 1,
+                user: "ada".to_string(),
+                canvas,
+            })
+            .unwrap();
+        match lane.notes.recv_timeout(Duration::from_secs(8)).unwrap() {
+            VaultNote::Poured { model, seats, .. } => {
+                assert!(model.pinned("house"), "a pin did not store");
+                assert!(seats
+                    .iter()
+                    .any(|row| row.0 == "LAYERED" && row.1 == "house" && row.2 == 1 && row.3 == 2));
+            }
+            other => panic!("pin pour {other:?}"),
         }
         lane.jobs.send(VaultJob::Shutdown).unwrap();
         let _ = lane.done.recv_timeout(Duration::from_secs(2));

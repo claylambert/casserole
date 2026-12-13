@@ -23,6 +23,7 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 | enum | [`DoorError`](door/enum.DoorError.md) | The [`DoorError`] enum is why a [`Door`] read or write stopped. |
 | struct | [`Account`](door/struct.Account.md) | The `Account` struct is one stored user name and password. |
 | struct | [`Door`](door/struct.Door.md) | The [`Door`] type is the SSH client settings store. |
+| enum | [`DoorMsg`](door/enum.DoorMsg.md) |  |
 
 ## Constant Summary
 
@@ -95,6 +96,14 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 | fn | [`put_str`](#function-put_str) |  |
 | fn | [`dump_map`](#function-dump_map) | The `dump_map` function writes the map as YAML text. |
 | fn | [`replace_file`](#function-replace_file) | The `replace_file` function replaces `path` by writing a temporary file and renaming it. |
+| fn | [`write_file`](#function-write_file) |  |
+| fn | [`door_sender`](#function-door_sender) |  |
+| fn | [`queue_door`](#function-queue_door) |  |
+| fn | [`flush_door_lane`](#function-flush_door_lane) | The last queued door bytes are on disk when this returns. |
+| fn | [`hold_door_lane`](#function-hold_door_lane) | While held, a UI write stays queued. `false` lets the lane rename again. |
+| fn | [`door_worker`](#function-door_worker) |  |
+| fn | [`door_apply`](#function-door_apply) |  |
+| fn | [`door_write`](#function-door_write) |  |
 
 ## Constant Detail
 
@@ -664,6 +673,80 @@ fn replace_file(path: &Path, bytes: &[u8]) -> Result<(), ()>
 
 The `replace_file` function replaces `path` by writing a temporary file and renaming it.
 The temporary name ends in `yaml.writing`. A failed rename deletes `path` and tries the rename again. A failed write returns `Err`. A second failed rename returns `Err`.
+On the UI thread the bytes wait on the door lane. The caller returns before the rename. A test thread writes in this call.
+
+### write_file
+
+<a id="function-write_file"></a>
+
+```rust
+fn write_file(path: &Path, bytes: &[u8]) -> Result<(), ()>
+```
+
+### door_sender
+
+<a id="function-door_sender"></a>
+
+```rust
+fn door_sender() -> &'static std::sync::mpsc::Sender<DoorMsg>
+```
+
+### queue_door
+
+<a id="function-queue_door"></a>
+
+```rust
+fn queue_door(path: PathBuf, bytes: Vec<u8>) -> Result<(), ()>
+```
+
+### flush_door_lane
+
+<a id="function-flush_door_lane"></a>
+
+```rust
+pub(crate) fn flush_door_lane()
+```
+
+The last queued door bytes are on disk when this returns.
+
+### hold_door_lane
+
+<a id="function-hold_door_lane"></a>
+
+```rust
+pub(crate) fn hold_door_lane(held: bool)
+```
+
+While held, a UI write stays queued. `false` lets the lane rename again.
+
+### door_worker
+
+<a id="function-door_worker"></a>
+
+```rust
+fn door_worker(rx: std::sync::mpsc::Receiver<DoorMsg>)
+```
+
+### door_apply
+
+<a id="function-door_apply"></a>
+
+```rust
+fn door_apply(
+    held: &mut bool,
+    pending: &mut std::collections::HashMap<PathBuf, Vec<u8>>,
+    msg: DoorMsg,
+    rx: &std::sync::mpsc::Receiver<DoorMsg>,
+)
+```
+
+### door_write
+
+<a id="function-door_write"></a>
+
+```rust
+fn door_write(pending: &mut std::collections::HashMap<PathBuf, Vec<u8>>)
+```
 
 ---
 

@@ -38,7 +38,7 @@ import org.yaml.snakeyaml.Yaml;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1477 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-public final class GraphGrokDoor implements GraphDoor { // @aa-sdd PK-1483 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+public final class GraphGrokDoor implements GraphDoor {
 
     /** The frontier model Model Config already names. */
     static final String FRONTIER = "grok-4.7";
@@ -151,6 +151,8 @@ public final class GraphGrokDoor implements GraphDoor { // @aa-sdd PK-1483 docs/
             String ask = brief == null ? "" : brief;
             String grammar = teaching();
             String text = session.compose(grammar, ask);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+            session.note(text);
             List<Message> messages = seatedMessages(grammar, session.rounds(), ask);
             GrokCallOptions options = seatedOptions();
             // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
@@ -161,11 +163,15 @@ public final class GraphGrokDoor implements GraphDoor { // @aa-sdd PK-1483 docs/
             if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
                 message = "";
                 session.land(text, message);
+                // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+                session.note(session.face());
                 return "";
             }
             String got = response.getResult().getOutput().getText();
             message = got == null ? "" : got;
             session.land(text, message);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+            session.note(session.face());
             return message;
         } catch (Exception ex) {
             failed = ex;
@@ -214,6 +220,42 @@ public final class GraphGrokDoor implements GraphDoor { // @aa-sdd PK-1483 docs/
     @Override
     public String context() {
         return session.context();
+    }
+
+    /**
+     * The method returns the published token count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heat() {
+        return session.heat();
+    }
+
+    /**
+     * The method returns the published character count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heatChars() {
+        return session.heatChars();
+    }
+
+    /**
+     * The method returns the published row count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heatBlocks() {
+        return session.heatBlocks();
     }
 
     /**

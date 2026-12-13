@@ -68,6 +68,8 @@ pub struct GraphModel {
     loose_edges: Vec<(String, String, String)>,
     /// Card id and the mark exclude or include spoke. Load and vacant leave this empty.
     notices: Vec<(String, NoticeMark)>,
+    /// One number for this picture. A mutation takes the next number. A clone keeps the number it copied.
+    edited: u64,
 }
 
 impl GraphModel {
@@ -90,7 +92,17 @@ impl GraphModel {
             carries: Vec::new(),
             loose_edges: Vec::new(),
             notices: Vec::new(),
+            edited: next_edit(),
         }
+    }
+
+    /// The picture generation. The field stamp reads this and does not walk the nodes.
+    pub fn edited(&self) -> u64 {
+        self.edited
+    }
+
+    fn touch(&mut self) {
+        self.edited = next_edit();
     }
 
     pub fn conversation(&self) -> &str {
@@ -112,9 +124,51 @@ impl GraphModel {
         self.intents.len()
     }
 
+    /// A mood aim that is still a bare intent.
+    /// Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    pub fn bare_aim(&self, id: &str) -> bool {
+        let Some(node) = self.intent(id) else {
+            return false;
+        };
+        if !node.words.is_empty() || !node.edges.is_empty() || !node.evidence.is_empty() {
+            return false;
+        }
+        if self
+            .held_edges()
+            .iter()
+            .any(|(from, _, to)| from == id || to == id)
+        {
+            return false;
+        }
+        if self.evidence_rows().iter().any(|(aim, _, _)| aim == id) {
+            return false;
+        }
+        if self.carry_rows().iter().any(|(aim, _)| aim == id) {
+            return false;
+        }
+        if self.referent_rows().iter().any(|(_, intent, _)| intent == id) {
+            return false;
+        }
+        true
+    }
+
     /// LOAD clears the intents. Pins on those intents leave with them.
     /// The mood line stays. Its aims return as intents. No onset edge is seated.
+    /// A new mood keeps each aim that was still a bare intent. An unborn aim stays off.
     pub fn vacant(&mut self) {
+        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
+        self.touch();
+        let aims = self.mood_aims.clone();
+        let live = self.mood_live;
+        let mut seated = Vec::new();
+        if self.mood_new {
+            for aim in &aims {
+                if self.bare_aim(aim) {
+                    seated.push(aim.clone());
+                }
+            }
+        }
         self.intents.clear();
         self.acts.clear();
         self.word_intent.clear();
@@ -124,10 +178,14 @@ impl GraphModel {
         self.evidence.clear();
         self.carries.clear();
         self.loose_edges.clear();
-        let aims = self.mood_aims.clone();
-        let live = self.mood_live;
         // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if self.mood_new {
+            for aim in &seated {
+                self.add_intent(aim);
+                if !live {
+                    self.set_excluded(aim, true);
+                }
+            }
             return;
         }
         for aim in &aims {
@@ -155,6 +213,7 @@ impl GraphModel {
     }
 
     pub fn intent_mut(&mut self, name: &str) -> Option<&mut IntentNode> {
+        self.touch();
         self.intents.iter_mut().find(|n| n.name == name)
     }
 
@@ -176,6 +235,7 @@ impl GraphModel {
             edges: Vec::new(),
             evidence: Vec::new(),
         });
+        self.touch();
         true
     }
 
@@ -188,6 +248,7 @@ impl GraphModel {
             return false;
         }
         self.intents.retain(|n| n.name != name);
+        self.touch();
         true
     }
 
@@ -266,6 +327,7 @@ impl GraphModel {
         if referent_id.is_empty() || !self.has_intent(intent_id) {
             return;
         }
+        self.touch();
         if let Some(row) = self.referents.iter_mut().find(|row| row.0 == referent_id) {
             row.1 = intent_id.to_string();
         } else {
@@ -496,9 +558,11 @@ impl GraphModel {
         }
         self.loose_edges
             .push((from.to_string(), relation.to_string(), to.to_string()));
+        self.touch();
     }
 
     fn tether_word(&mut self, word: &str, intent: &str) {
+        self.touch();
         if let Some(pair) = self.word_intent.iter_mut().find(|(held, _)| held == word) {
             pair.1 = intent.to_string();
         } else {
@@ -515,6 +579,7 @@ impl GraphModel {
             return;
         }
         self.word_links.push((word.to_string(), end.to_string()));
+        self.touch();
     }
 
     /// Two surface words stay one referent on the same intent.
@@ -1152,6 +1217,7 @@ impl GraphModel {
     /// A quiet switch disables a mood intent that is already painted.
     /// A mood word that is not painted yet stays excluded.
     pub fn seat_mood(&mut self, aims: &[String], on: bool, line: &str) {
+        self.touch();
         let mut next = Vec::new();
         for aim in aims {
             if aim.is_empty() {
@@ -1221,6 +1287,7 @@ impl GraphModel {
 
     /// A quiet Load arms the next live seat. The words stay off the graph until that turn.
     pub fn arm_mood_turn(&mut self) {
+        self.touch();
         self.mood_turn = true;
         self.mood_new = false;
     }
@@ -1245,6 +1312,7 @@ impl GraphModel {
     /// Drops the mood seat. A graph load calls this before the stored rows pour.
     /// The stored rows stay as they were saved. The call does not speak.
     pub fn ignore_mood(&mut self) {
+        self.touch();
         self.mood_aims.clear();
         self.mood_spent.clear();
         self.mood_live = false;
@@ -1252,6 +1320,12 @@ impl GraphModel {
         self.mood_new = false;
         self.mood_turn = false;
     }
+}
+
+fn next_edit() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 pub fn mood_words(line: &str) -> Vec<String> {
@@ -1711,5 +1785,27 @@ mod tests {
         model.vacant();
         assert!(model.excluded("warm"));
         assert!(model.take_notices().is_empty());
+    }
+
+    /// A new mood keeps a bare aim that is already an intent. An unborn aim stays off.
+    #[test]
+    fn vacant_keeps_a_bare_mood_intent() {
+        let mut model = GraphModel::new("talk");
+        model.add_intent("house");
+        model.add_intent("warm");
+        model.arm_mood_turn();
+        model.seat_mood(
+            &["warm".to_string(), "hearth".to_string()],
+            true,
+            "warm hearth",
+        );
+        assert!(model.mood_new());
+        assert!(model.bare_aim("warm"));
+        assert!(!model.has_intent("hearth"));
+        model.vacant();
+        assert!(model.has_intent("warm"));
+        assert!(!model.has_intent("hearth"));
+        assert!(!model.has_intent("house"));
+        assert!(model.mood_live());
     }
 }

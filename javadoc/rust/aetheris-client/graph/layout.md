@@ -45,14 +45,14 @@ The formulas are the Java packs. Seats are zero-based. The picture adds the orig
 | fn | [`touches`](#function-touches) |  |
 | fn | [`shares`](#function-shares) |  |
 | fn | [`java_round`](#function-java_round) |  |
-| fn | [`nudge`](#function-nudge) | Moves one id. A pan does not call this. An intent drag uses [`nudge_group`]. |
+| fn | [`nudge`](#function-nudge) | Moves one id. A missing id is seated at the delta. A pan does not call this. |
 | fn | [`nudge_group`](#function-nudge_group) | An intent takes its meat words. A meat word moves alone. The gaps stay. |
 
 ## Re-export Summary
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| use | `span` | pub use span::{gather, TYPE_POINTS}; |
+| use | `span` | pub use span::{box_of, gather, TYPE_POINTS}; |
 
 ## Function Detail
 
@@ -290,17 +290,18 @@ fn java_round(value: f64) -> i32
 <a id="function-nudge"></a>
 
 ```rust
-pub fn nudge(seats: &mut [Seat], id: &str, dx: i32, dy: i32) -> bool
+pub fn nudge(seats: &mut Vec<Seat>, id: &str, dx: i32, dy: i32) -> bool
 ```
 
-Moves one id. A pan does not call this. An intent drag uses [`nudge_group`](#function-nudge_group).
+Moves one id. A missing id is seated at the delta. A pan does not call this.
+An intent drag uses [`nudge_group`](#function-nudge_group).
 
 ### nudge_group
 
 <a id="function-nudge_group"></a>
 
 ```rust
-pub fn nudge_group(seats: &mut [Seat], model: &GraphModel, id: &str, dx: i32, dy: i32) -> bool
+pub fn nudge_group(seats: &mut Vec<Seat>, model: &GraphModel, id: &str, dx: i32, dy: i32) -> bool
 ```
 
 An intent takes its meat words. A meat word moves alone. The gaps stay.

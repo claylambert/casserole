@@ -31,16 +31,20 @@ One conversation. A later update does not replace the instance.
 | Vec<(String, String)> | [`carries`](#member-carries) | Intent, card. |
 | Vec<(String, String, String)> | [`loose_edges`](#member-loose_edges) | Edges whose source is no longer an intent. |
 | Vec<(String, NoticeMark)> | [`notices`](#member-notices) | Card id and the mark exclude or include spoke. Load and vacant leave this empty. |
+| u64 | [`edited`](#member-edited) | One number for this picture. A mutation takes the next number. A clone keeps the number it copied. |
 
 ## Method Summary
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
 | fn | [`new`](#method-new) |  |
+| fn | [`edited`](#method-edited) | The picture generation. The field stamp reads this and does not walk the nodes. |
+| fn | [`touch`](#method-touch) |  |
 | fn | [`conversation`](#method-conversation) |  |
 | fn | [`bind_conversation`](#method-bind_conversation) | The first login names an empty conversation. A named conversation stays. |
 | fn | [`intent_ids`](#method-intent_ids) |  |
 | fn | [`intent_count`](#method-intent_count) |  |
+| fn | [`bare_aim`](#method-bare_aim) | A mood aim that is still a bare intent. |
 | fn | [`vacant`](#method-vacant) | LOAD clears the intents. Pins on those intents leave with them. |
 | fn | [`set_quiet`](#method-set_quiet) |  |
 | fn | [`has_intent`](#method-has_intent) |  |
@@ -286,6 +290,16 @@ notices: Vec<(String, NoticeMark)>
 
 Card id and the mark exclude or include spoke. Load and vacant leave this empty.
 
+### edited
+
+<a id="member-edited"></a>
+
+```rust
+edited: u64
+```
+
+One number for this picture. A mutation takes the next number. A clone keeps the number it copied.
+
 ## Method Detail
 
 ### new
@@ -294,6 +308,24 @@ Card id and the mark exclude or include spoke. Load and vacant leave this empty.
 
 ```rust
 pub fn new(conversation: impl Into<String>) -> Self
+```
+
+### edited
+
+<a id="method-edited"></a>
+
+```rust
+pub fn edited(&self) -> u64
+```
+
+The picture generation. The field stamp reads this and does not walk the nodes.
+
+### touch
+
+<a id="method-touch"></a>
+
+```rust
+fn touch(&mut self)
 ```
 
 ### conversation
@@ -330,6 +362,17 @@ pub fn intent_ids(&self) -> Vec<String>
 pub fn intent_count(&self) -> usize
 ```
 
+### bare_aim
+
+<a id="method-bare_aim"></a>
+
+```rust
+pub fn bare_aim(&self, id: &str) -> bool
+```
+
+A mood aim that is still a bare intent.
+Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
+
 ### vacant
 
 <a id="method-vacant"></a>
@@ -340,6 +383,7 @@ pub fn vacant(&mut self)
 
 LOAD clears the intents. Pins on those intents leave with them.
 The mood line stays. Its aims return as intents. No onset edge is seated.
+A new mood keeps each aim that was still a bare intent. An unborn aim stays off.
 
 ### set_quiet
 

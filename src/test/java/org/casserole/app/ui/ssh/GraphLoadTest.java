@@ -82,6 +82,39 @@ class GraphLoadTest {
         }
     }
 
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    @Test
+    void theEventThreadSeatsTheShellAndReturns() throws Exception {
+        final List<String> order = new ArrayList<String>();
+        final AtomicReference<String> readThread = new AtomicReference<String>();
+        final CountDownLatch read = new CountDownLatch(1);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                long start = System.nanoTime();
+                SshClientApp.seatShellThenRead(new Runnable() {
+                    @Override
+                    public void run() {
+                        order.add(Thread.currentThread().getName());
+                    }
+                }, new Runnable() {
+                    @Override
+                    public void run() {
+                        readThread.set(Thread.currentThread().getName());
+                        read.countDown();
+                    }
+                });
+                long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+                assertTrue(elapsedMs < 500);
+                assertEquals(1, order.size());
+                assertTrue(order.get(0).startsWith("AWT-EventQueue"), order.get(0));
+                assertNull(readThread.get());
+            }
+        });
+        assertTrue(read.await(2, TimeUnit.SECONDS));
+        assertEquals("graph-load", readThread.get());
+    }
+
     @Test
     void theShellReturnsBeforeTheRead() throws Exception {
         final List<String> order = new ArrayList<String>();

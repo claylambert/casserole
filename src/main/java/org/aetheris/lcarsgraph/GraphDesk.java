@@ -35,7 +35,7 @@ import javax.swing.SwingUtilities;
 // @aa-sdd L40 aetheris-plan-f-308.001.md FINESSE:f-308
 // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
 // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
-public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+public final class GraphDesk {
 
     private static final Map<String, GraphPane> PANES = new LinkedHashMap<>();
     private static final List<String> USERS_KNOWN = new ArrayList<String>();
@@ -1134,6 +1134,50 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
     }
 
     /**
+     * The method carries the sealed turn onto the model lane.
+     * The event thread calls {@link #turns()} and {@link #door()} on that lane.
+     * The caller returns before either call.
+     */
+    public interface Sealed {
+        /**
+         * The method copies the cards.
+         * The model lane calls it. The event thread does not.
+         *
+         * @return The turns are the conversation, oldest first.
+         */
+        List<GraphTurn> turns();
+
+        /**
+         * The method returns the door for this seal.
+         *
+         * @return The door sends one brief.
+         */
+        GraphDoor door();
+    }
+
+    /**
+     * The method posts one sealed turn and returns.
+     * The card copy runs on the model lane.
+     * The caller does not wait.
+     * The ask runs after that copy.
+     *
+     * @param username The login that owns the graph.
+     * @param sealed The sealed turn supplies the cards and the door. A null value returns.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    public static void sealPosted(final String username, final Sealed sealed) {
+        if (username == null || username.isEmpty() || sealed == null) {
+            return;
+        }
+        submit(lanes(username).model, "model", new Runnable() {
+            @Override
+            public void run() {
+                seal(username, sealed.turns(), sealed.door());
+            }
+        });
+    }
+
+    /**
      * The method chooses the walk for one sealed turn.
      * A cleared canvas keeps the fresh walk.
      * A settled graph asks for the newest turn.
@@ -1421,18 +1465,75 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         if (lanes == null) {
             return "";
         }
+        GraphDoor door = null;
+        String quiet;
         synchronized (lanes) {
             if (lanes.walking && lanes.liveDoor != null) {
-                String live = lanes.liveDoor.context();
-                if (live != null) {
-                    return live;
-                }
+                door = lanes.liveDoor;
             }
-            if (lanes.dslWindow == null) {
-                return "";
-            }
-            return lanes.dslWindow;
+            quiet = lanes.dslWindow == null ? "" : lanes.dslWindow;
         }
+        if (door != null) {
+            String live = door.context();
+            if (live != null) {
+                return live;
+            }
+        }
+        return quiet;
+    }
+
+    /**
+     * The method returns the published token count for this login.
+     * The model lane wrote it. The caller does not take the session lock.
+     * The caller does not count the window.
+     * An empty name returns zero.
+     * A login that has not walked returns zero.
+     *
+     * @param username The login that owns the graph.
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    public static int dslHeat(String username) {
+        return dslPulse(username)[0];
+    }
+
+    /**
+     * The method returns the published token count, character count, and row count.
+     * The three ints are one read. The caller does not take the session lock.
+     * The caller does not count the window.
+     * A walk in flight reads the door. A quiet graph reads the last walk.
+     * An empty name returns three zeros.
+     *
+     * @param username The login that owns the graph.
+     * @return The return value is tokens, then characters, then rows.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    public static int[] dslPulse(String username) {
+        int[] quiet = new int[] {0, 0, 0};
+        if (username == null || username.isEmpty()) {
+            return quiet;
+        }
+        Lanes lanes;
+        synchronized (LANES) {
+            lanes = LANES.get(username);
+        }
+        if (lanes == null) {
+            return quiet;
+        }
+        GraphDoor door = null;
+        synchronized (lanes) {
+            if (lanes.walking && lanes.liveDoor != null) {
+                door = lanes.liveDoor;
+            } else {
+                quiet[0] = lanes.dslTokens;
+                quiet[1] = lanes.dslChars;
+                quiet[2] = lanes.dslBlocks;
+            }
+        }
+        if (door != null) {
+            return new int[] {door.heat(), door.heatChars(), door.heatBlocks()};
+        }
+        return quiet;
     }
 
     private static void pass(final String username, final List<GraphTurn> turns, final GraphDoor door,
@@ -1657,13 +1758,33 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
             // a door that does not send leaves the graph as it stands
         } finally {
             int settle = -1;
+            GraphDoor ended = null;
             synchronized (lanes) {
                 if (lanes.walker == Thread.currentThread()) {
                     lanes.walker = null;
                 }
                 if (lanes.liveDoor == door) {
-                    String window = door.context();
-                    lanes.dslWindow = window == null ? "" : window;
+                    ended = door;
+                }
+            }
+            String window = "";
+            int tokens = 0;
+            int chars = 0;
+            int blocks = 0;
+            if (ended != null) {
+                // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+                String read = ended.context();
+                window = read == null ? "" : read;
+                tokens = ended.heat();
+                chars = ended.heatChars();
+                blocks = ended.heatBlocks();
+            }
+            synchronized (lanes) {
+                if (ended != null && lanes.liveDoor == door) {
+                    lanes.dslWindow = window;
+                    lanes.dslTokens = tokens;
+                    lanes.dslChars = chars;
+                    lanes.dslBlocks = blocks;
                     lanes.liveDoor = null;
                 }
                 lanes.walking = false;
@@ -2185,10 +2306,17 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         if (pane == null || pane.model() == null || turns == null || door == null) {
             return;
         }
+        if (GraphDslDriver.mapWindow(turns).isEmpty()) {
+            return;
+        }
+        // @aa-sdd L40 aetheris-plan-f-419.001.md FINESSE:f-419
+        pane.rendering(true);
         try {
             GraphDslDriver.mapCheck(pane.model(), turns, door, null, pane.fast());
         } catch (Exception ex) {
             // a door that does not send leaves the graph as it stands
+        } finally {
+            pane.rendering(false);
         }
         paintMood(username);
     }
@@ -2457,6 +2585,10 @@ public final class GraphDesk { // @aa-sdd PK-1488 PK-1500 PK-1501 PK-1510 docs/s
         private Thread walker;
         private GraphDoor liveDoor;
         private String dslWindow = "";
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+        private int dslTokens;
+        private int dslChars;
+        private int dslBlocks;
         private boolean loading;
         private boolean seatPending;
         private List<GraphTurn> armedTurns;

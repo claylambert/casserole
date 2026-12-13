@@ -72,7 +72,13 @@ fn arm_open(prior: Option<u64>, epoch: u64, user: String, path: PathBuf) -> Retr
 <a id="function-arm_pour"></a>
 
 ```rust
-fn arm_pour(prior: Option<u64>, epoch: u64, user: String, canvas: String) -> Retry
+fn arm_pour(
+    prior: Option<u64>,
+    epoch: u64,
+    generation: u64,
+    user: String,
+    canvas: String,
+) -> Retry
 ```
 
 ### arm_touch

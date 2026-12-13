@@ -15,17 +15,22 @@ package org.casserole.app.ui.ssh;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.casserole.mood.MoodDesk;
+import org.roux.token.HeuristicTokenCounter;
+
 /**
  * The class keeps one DSL session.
  * A cold session starts with the preamble.
  * A later ask continues the text the session already holds.
  * A later round keeps each window label.
  * The words on that window line stay on the current ask.
+ * A quiet ask leaves a stored mood block off the later round.
+ * An ask that carries the mood block leaves that block.
  * The shell chat and the canvas chat are not this session.
  *
  * @author clayl (2026-11-30)
  */
-final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+final class DslSession {
 
     /** The boot id for the fast DSL session. An empty boot does not keep a hold. */
     static final String BOOT = "dsl";
@@ -40,9 +45,23 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
     private String sent = "";
     private boolean warm;
     private boolean flying;
+    /** The window the event thread may read. The read does not take this session's lock. */
+    private volatile String face = "";
+    /** The token count of {@link #face}. The model lane writes it. */
+    private volatile int heatTokens;
+    /** The character count of {@link #face}. The model lane writes it. */
+    private volatile int heatChars;
+    /** The row count of {@link #face}. The model lane writes it. */
+    private volatile int heatBlocks;
     /** Deep is the grammar until a walk selects Fast. A later door of this session keeps that choice. */
     private boolean grammarSet = true;
     private boolean fastGrammar;
+
+    /** The sentence that follows the mood closer in the block this walk writes. */
+    private static final String MOOD_GROUP = "Do not write a mood group in the reply.";
+
+    /** The mapping check this walk writes after a live mood block. */
+    private static final String MAP_CHECK = "This is an intent mapping check.";
 
     /**
      * The method opens a new session.
@@ -57,6 +76,11 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
         warm = false;
         flying = false;
         rounds.clear();
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+        face = "";
+        heatTokens = 0;
+        heatChars = 0;
+        heatBlocks = 0;
     }
 
     /**
@@ -78,15 +102,21 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
      * The method builds the text this ask sends.
      * A cold session is the preamble, a newline, and the ask.
      * A warm session is the held text and the ask.
+     * A quiet ask leaves a stored mood block off that text.
      *
      * @param preamble The preamble is the session grammar.
      * @param ask The ask is this brief. A null ask is empty.
      * @return The return value is the session text.
      */
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
     synchronized String compose(String preamble, String ask) {
         String grammar = preamble == null ? "" : preamble;
         pending = ask == null ? "" : ask;
+        if (warm && !askCarriesMood(pending)) {
+            held = dropQuietMood(held);
+            quietRounds();
+        }
         String body;
         if (!warm) {
             body = grammar + "\n" + pending;
@@ -95,6 +125,8 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
         }
         sent = body;
         flying = true;
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+        face = body;
         return body;
     }
 
@@ -105,12 +137,14 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
      * A thrown ask does not call this method.
      * The stored ask keeps each window label.
      * The words on that window line stay off the later round.
+     * A quiet ask leaves a stored mood block off that round.
      *
      * @param sent The sent text is the session text this ask used.
      * @param reply The reply is the assistant text. The value may be empty.
      */
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
+    // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
     synchronized void land(String sent, String reply) {
         String body = sent == null ? "" : sent;
         String answer = reply == null ? "" : reply;
@@ -124,11 +158,110 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
         if (ask.length() > 0 && body.endsWith(ask)) {
             prefix = body.substring(0, body.length() - ask.length());
         }
+        if (!askCarriesMood(ask)) {
+            prefix = dropQuietMood(prefix);
+            kept = dropQuietMood(kept);
+        }
         held = prefix + kept + block;
         rounds.add(new String[] {kept, answer});
         warm = true;
         flying = false;
         this.sent = "";
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+        face = held;
+    }
+
+    /**
+     * The method returns the window last published.
+     * The caller does not take this session's lock.
+     *
+     * @return The return value is that window. It may be empty.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    String face() {
+        String text = face;
+        return text == null ? "" : text;
+    }
+
+    /**
+     * The method publishes the heat of one window.
+     * The caller is the model lane. The count runs here.
+     * The event thread reads {@link #heat()} and does not take this session's lock.
+     *
+     * @param text The text is the window. A null text counts as empty.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    void note(String text) {
+        String body = text == null ? "" : text;
+        heatChars = body.length();
+        heatBlocks = rows(body);
+        heatTokens = new HeuristicTokenCounter().count(body);
+    }
+
+    /**
+     * The method returns the published token count.
+     * The caller does not take this session's lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    int heat() {
+        return heatTokens;
+    }
+
+    /**
+     * The method returns the published character count.
+     * The caller does not take this session's lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    int heatChars() {
+        return heatChars;
+    }
+
+    /**
+     * The method returns the published row count.
+     * The caller does not take this session's lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    int heatBlocks() {
+        return heatBlocks;
+    }
+
+    /**
+     * The method counts the non-blank rows in one window.
+     * A null text returns zero. An empty text returns zero.
+     *
+     * @param text The text is the window.
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    private static int rows(String text) {
+        if (text == null || text.length() == 0) {
+            return 0;
+        }
+        int count = 0;
+        int start = 0;
+        for (int i = 0; i <= text.length(); i++) {
+            if (i == text.length() || text.charAt(i) == '\n') {
+                int left = start;
+                int right = i;
+                while (left < right && text.charAt(left) <= ' ') {
+                    left++;
+                }
+                while (right > left && text.charAt(right - 1) <= ' ') {
+                    right--;
+                }
+                if (right > left) {
+                    count++;
+                }
+                start = i + 1;
+            }
+        }
+        return count;
     }
 
     /**
@@ -145,6 +278,213 @@ final class DslSession { // @aa-sdd PK-1480 PK-1512 docs/specs/java/org/aetheris
             return sent == null ? "" : sent;
         }
         return held == null ? "" : held;
+    }
+
+    /**
+     * The method reports whether this ask carries the mood block.
+     * A line that is exactly {@code mood:} carries it.
+     * A quiet ask does not.
+     *
+     * @param ask The ask is this brief. The value may be empty.
+     * @return The return value is true when that line is present.
+     */
+    static boolean askCarriesMood(String ask) {
+        int at = 0;
+        if (ask == null || ask.length() == 0) {
+            return false;
+        }
+        while (at < ask.length()) {
+            Mark line = readLine(ask, at);
+            if (line == null) {
+                break;
+            }
+            if ("mood:".equals(line.text)) {
+                return true;
+            }
+            if (line.next <= at) {
+                break;
+            }
+            at = line.next;
+        }
+        return false;
+    }
+
+    /**
+     * The method drops a stored mood block from one quiet conversation.
+     * The assistant reply stays.
+     * A line outside that block stays.
+     * A stored mapping check leaves with the block.
+     *
+     * @param text The text is the held conversation. The value may be empty.
+     * @return The return value is that conversation. An unchanged text is the same string.
+     */
+    static String dropQuietMood(String text) {
+        if (text == null || text.length() == 0) {
+            return text == null ? "" : text;
+        }
+        if (text.indexOf("mood:") < 0 && text.indexOf(MAP_CHECK) < 0) {
+            return text;
+        }
+        StringBuilder sb = new StringBuilder(text.length());
+        boolean changed = false;
+        boolean assistant = false;
+        int at = 0;
+        while (at < text.length()) {
+            int end = text.indexOf('\n', at);
+            boolean nl = end >= 0;
+            if (!nl) {
+                end = text.length();
+            }
+            String raw = text.substring(at, end);
+            String line = raw.endsWith("\r") ? raw.substring(0, raw.length() - 1) : raw;
+            int next = nl ? end + 1 : end;
+            if (assistant) {
+                if ("intent-ask: 1".equals(line)) {
+                    assistant = false;
+                } else {
+                    sb.append(raw);
+                    if (nl) {
+                        sb.append('\n');
+                    }
+                    at = next;
+                    continue;
+                }
+            }
+            if ("assistant".equals(line)) {
+                assistant = true;
+                sb.append(raw);
+                if (nl) {
+                    sb.append('\n');
+                }
+                at = next;
+                continue;
+            }
+            if ("mood:".equals(line)) {
+                int skip = moodBlockEnd(text, next);
+                if (skip >= 0) {
+                    changed = true;
+                    at = skip;
+                    continue;
+                }
+            }
+            if (line.startsWith(MAP_CHECK)) {
+                changed = true;
+                at = next;
+                continue;
+            }
+            sb.append(raw);
+            if (nl) {
+                sb.append('\n');
+            }
+            if (next <= at) {
+                break;
+            }
+            at = next;
+        }
+        if (!changed) {
+            return text;
+        }
+        return sb.toString();
+    }
+
+    /**
+     * The method finds the end of the mood block this walk writes.
+     * The line after {@code mood:} is where the read starts.
+     * A line that is not that shape returns -1.
+     *
+     * @param text The text is the conversation that holds the block.
+     * @param at The index is the first character after the {@code mood:} line.
+     * @return The return value is the index just after the block. A miss is -1.
+     */
+    private static int moodBlockEnd(String text, int at) {
+        int cursor = at;
+        while (cursor < text.length()) {
+            Mark line = readLine(text, cursor);
+            if (line == null) {
+                return -1;
+            }
+            if (line.text.startsWith("- ")) {
+                if (line.next <= cursor) {
+                    return -1;
+                }
+                cursor = line.next;
+                continue;
+            }
+            if (!MoodDesk.OPENER.equals(line.text)) {
+                return -1;
+            }
+            cursor = line.next;
+            break;
+        }
+        if (cursor >= text.length() && (cursor == at || cursor == 0)) {
+            return -1;
+        }
+        Mark moodLine = readLine(text, cursor);
+        if (moodLine == null) {
+            return -1;
+        }
+        cursor = moodLine.next;
+        Mark closer = readLine(text, cursor);
+        if (closer == null || !MoodDesk.CLOSER.equals(closer.text)) {
+            return -1;
+        }
+        cursor = closer.next;
+        Mark tail = readLine(text, cursor);
+        if (tail != null && tail.text.indexOf(MOOD_GROUP) >= 0) {
+            cursor = tail.next;
+        }
+        return cursor;
+    }
+
+    /**
+     * The method reads one line.
+     * A carriage return at the end of the line stays off the text.
+     *
+     * @param text The text is the conversation.
+     * @param at The index is the first character of the line.
+     * @return The return value is that line. The end of the text returns null.
+     */
+    private static Mark readLine(String text, int at) {
+        if (text == null || at < 0 || at >= text.length()) {
+            return null;
+        }
+        int end = text.indexOf('\n', at);
+        if (end < 0) {
+            end = text.length();
+        }
+        String line = text.substring(at, end);
+        if (line.endsWith("\r")) {
+            line = line.substring(0, line.length() - 1);
+        }
+        int next = end < text.length() ? end + 1 : end;
+        return new Mark(line, next);
+    }
+
+    /**
+     * The method leaves the mood block off each finished ask.
+     * The reply on that round stays.
+     */
+    private void quietRounds() {
+        for (int i = 0; i < rounds.size(); i++) {
+            String[] round = rounds.get(i);
+            if (round == null || round.length == 0 || round[0] == null) {
+                continue;
+            }
+            round[0] = dropQuietMood(round[0]);
+        }
+    }
+
+    /**
+     * One line and the index of the next line.
+     */
+    private static final class Mark {
+        private final String text;
+        private final int next;
+
+        private Mark(String text, int next) {
+            this.text = text;
+            this.next = next;
+        }
     }
 
     /**

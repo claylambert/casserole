@@ -16,10 +16,12 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -41,6 +43,8 @@ public final class GraphInspector extends JComponent {
 
     private final GraphPane pane;
     private int typePoints = 20;
+    /** Rows the last paint drew. A clip keeps this inside the clip. */
+    private int rowsDrawn;
 
     public GraphInspector(GraphPane pane) {
         this.pane = pane;
@@ -138,42 +142,117 @@ public final class GraphInspector extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        int lines = Math.max(1, names().size());
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+        // The height is the intent count the model lane already stored.
+        // This call does not walk the names.
+        int lines = Math.max(1, pane.model().intentCount());
         int step = lineStep();
         int wide = Math.max(180, typePoints * 12);
         int high = Math.max(240, 8 + lines * step);
         return new Dimension(wide, high);
     }
 
+    /**
+     * The method counts the rows the last paint drew.
+     * A clip keeps the count inside the clip.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    int rowsDrawn() {
+        return rowsDrawn;
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+        // The paint draws the rows inside the clip. It does not copy the key set.
         graphics.setColor(PANE);
         graphics.fillRect(0, 0, Math.max(1, getWidth()), Math.max(1, getHeight()));
         graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, typePoints));
-        List<String> shown = names();
-        int y = typePoints + 4;
         int step = lineStep();
-        int wide = Math.max(1, getWidth());
-        for (int index = 0; index < shown.size(); index++) {
-            String name = shown.get(index);
-            if (pane.picked(name)) {
-                // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
-                // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
-                graphics.setColor(SELECT);
-                int rowTop = 4 + index * step;
-                int rowHigh = step - 1;
-                graphics.drawRoundRect(2, rowTop, Math.max(1, wide - 5), Math.max(1, rowHigh - 1), 8, 8);
-            }
-            if (pane.model().disabled(name)) {
-                // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
-                graphics.setColor(Color.DARK_GRAY);
-            } else if (pane.model().moodAim(name)) {
-                graphics.setColor(SAPPHIRE);
-            } else {
-                graphics.setColor(INK);
-            }
-            graphics.drawString(name, 8, y);
-            y = y + step;
+        if (step < 1) {
+            rowsDrawn = 0;
+            return;
         }
+        Rectangle clip = graphics.getClipBounds();
+        int first = 0;
+        int last = Integer.MAX_VALUE;
+        if (clip != null) {
+            int top = clip.y - 4;
+            if (top < 0) {
+                top = 0;
+            }
+            first = top / step;
+            int bottom = clip.y + clip.height;
+            if (bottom <= 4) {
+                rowsDrawn = 0;
+                return;
+            }
+            last = (bottom - 4) / step;
+            if (last < first) {
+                rowsDrawn = 0;
+                return;
+            }
+        }
+        int wide = Math.max(1, getWidth());
+        int[] row = new int[] {0};
+        int[] drawn = new int[] {0};
+        int firstRow = first;
+        int lastRow = last;
+        pane.model().eachIntentUntil(new Predicate<String>() {
+            @Override
+            public boolean test(String name) {
+                if (row[0] > lastRow) {
+                    return false;
+                }
+                if (!listed(name)) {
+                    return true;
+                }
+                int index = row[0];
+                row[0] = index + 1;
+                if (index > lastRow) {
+                    return false;
+                }
+                if (index < firstRow) {
+                    return true;
+                }
+                drawn[0] = drawn[0] + 1;
+                if (pane.picked(name)) {
+                    // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
+                    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
+                    graphics.setColor(SELECT);
+                    int rowTop = 4 + index * step;
+                    int rowHigh = step - 1;
+                    graphics.drawRoundRect(2, rowTop, Math.max(1, wide - 5), Math.max(1, rowHigh - 1), 8, 8);
+                }
+                if (pane.model().disabled(name)) {
+                    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
+                    graphics.setColor(Color.DARK_GRAY);
+                } else if (pane.model().moodAim(name)) {
+                    graphics.setColor(SAPPHIRE);
+                } else {
+                    graphics.setColor(INK);
+                }
+                graphics.drawString(name, 8, typePoints + 4 + index * step);
+                return index < lastRow;
+            }
+        });
+        rowsDrawn = drawn[0];
+    }
+
+    /**
+     * The method reports whether one intent is a row in this list.
+     * A Reichenbach picture keeps an allowed intent.
+     *
+     * @param id The id is one intent.
+     * @return The return value is true when the row is listed.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    private boolean listed(String id) {
+        if ("REICHENBACH".equals(pane.filter()) && !pane.allowed(id)) {
+            return false;
+        }
+        return true;
     }
 }

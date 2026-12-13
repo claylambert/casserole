@@ -44,20 +44,26 @@ public final class ThinkStream {
      * @param model the banner word
      * @param text the chunk
      */
-    public synchronized void offer(ThinkStrip pane, String cellId, String model, String text) {
+    public void offer(ThinkStrip pane, String cellId, String model, String text) {
         if (pane == null || text == null || text.length() == 0) {
             return;
         }
         String word = model == null ? "" : model;
         String cell = cellId == null ? "" : cellId;
-        Block block = live.get(pane);
-        boolean fresh = block == null || !block.live || !cell.equals(block.cell) || !word.equals(block.word);
+        boolean fresh;
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+        synchronized (live) {
+            Block block = live.get(pane);
+            fresh = block == null || !block.live || !cell.equals(block.cell) || !word.equals(block.word);
+            if (fresh) {
+                Block opened = new Block();
+                opened.cell = cell;
+                opened.word = word;
+                opened.live = true;
+                live.put(pane, opened);
+            }
+        }
         if (fresh) {
-            Block opened = new Block();
-            opened.cell = cell;
-            opened.word = word;
-            opened.live = true;
-            live.put(pane, opened);
             pane.begin(word, text);
             return;
         }
@@ -78,21 +84,27 @@ public final class ThinkStream {
      * @param model the banner word
      * @param text the chunk
      */
-    synchronized void offerLive(ThinkStrip pane, String cellId, String model, String text) {
+    void offerLive(ThinkStrip pane, String cellId, String model, String text) {
         // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
         if (pane == null || text == null || text.length() == 0) {
             return;
         }
         String word = model == null ? "" : model;
         String cell = cellId == null ? "" : cellId;
-        Block block = live.get(pane);
-        boolean fresh = block == null || !block.live || !cell.equals(block.cell) || !word.equals(block.word);
+        boolean fresh;
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+        synchronized (live) {
+            Block block = live.get(pane);
+            fresh = block == null || !block.live || !cell.equals(block.cell) || !word.equals(block.word);
+            if (fresh) {
+                Block opened = new Block();
+                opened.cell = cell;
+                opened.word = word;
+                opened.live = true;
+                live.put(pane, opened);
+            }
+        }
         if (fresh) {
-            Block opened = new Block();
-            opened.cell = cell;
-            opened.word = word;
-            opened.live = true;
-            live.put(pane, opened);
             pane.beginLive(word, text);
             return;
         }
@@ -107,13 +119,16 @@ public final class ThinkStream {
      *
      * @param pane the thinking pane whose block ended
      */
-    public synchronized void finish(ThinkStrip pane) {
+    public void finish(ThinkStrip pane) {
         if (pane == null) {
             return;
         }
-        Block block = live.get(pane);
-        if (block != null) {
-            block.live = false;
+        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+        synchronized (live) {
+            Block block = live.get(pane);
+            if (block != null) {
+                block.live = false;
+            }
         }
         pane.finish();
     }
@@ -128,11 +143,13 @@ public final class ThinkStream {
      *
      * @param pane the pane whose surface was destroyed
      */
-    public synchronized void drop(ThinkStrip pane) {
+    public void drop(ThinkStrip pane) {
         if (pane == null) {
             return;
         }
-        live.remove(pane);
+        synchronized (live) {
+            live.remove(pane);
+        }
     }
 
     /**

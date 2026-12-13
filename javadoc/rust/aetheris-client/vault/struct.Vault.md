@@ -45,7 +45,10 @@ The connection stays until this value drops. `_db` is held so the file stays ope
 | fn | [`load_cells`](#method-load_cells) | The `load_cells` method reads the cells of one canvas. |
 | fn | [`insert_cell`](#method-insert_cell) | The `insert_cell` method inserts one cell row. |
 | fn | [`save_graph`](#method-save_graph) | Write the graph for one canvas. Children are deleted before the nodes. |
+| fn | [`keep_seats`](#method-keep_seats) | Replace the seats of one layout. A length fault returns before the delete. |
+| fn | [`write_kept_seats`](#method-write_kept_seats) | One layout's seats. The same layout under another case is the same layout. |
 | fn | [`insert_graph`](#method-insert_graph) | Insert one canvas graph. The caller owns the transaction. |
+| fn | [`same_stored_picture`](#method-same_stored_picture) | The stored nodes still match. A drag has not changed the picture. |
 | fn | [`load_graph`](#method-load_graph) | Read the graph for one canvas. An empty canvas returns an empty model. |
 | fn | [`clear_graph`](#method-clear_graph) | Delete one canvas graph. The cell rows stay. |
 | fn | [`insert_act`](#method-insert_act) |  |
@@ -295,7 +298,41 @@ pub(crate) async fn save_graph(
 ```
 
 Write the graph for one canvas. Children are deleted before the nodes.
-The statements are one transaction. A failure rolls that transaction back.
+A picture that still matches the stored nodes writes seats only.
+A painted color still matches. Word order and edge order still match.
+That seat write is what a later open reads.
+That fault leaves the picture. A structural save rolls the transaction back.
+
+### keep_seats
+
+<a id="method-keep_seats"></a>
+
+```rust
+pub(crate) async fn keep_seats(
+    &self,
+    canvas_id: &str,
+    layout: &str,
+    seats: &[(String, i32, i32)],
+) -> Result<(), String>
+```
+
+Replace the seats of one layout. A length fault returns before the delete.
+A failure rolls the transaction back. The caller leaves the picture.
+
+### write_kept_seats
+
+<a id="method-write_kept_seats"></a>
+
+```rust
+async fn write_kept_seats(
+    &self,
+    canvas_id: &str,
+    layout: &str,
+    seats: &[(String, i32, i32)],
+) -> Result<(), String>
+```
+
+One layout's seats. The same layout under another case is the same layout.
 
 ### insert_graph
 
@@ -313,6 +350,20 @@ async fn insert_graph(
 
 Insert one canvas graph. The caller owns the transaction.
 Seats for the layout being written come from `seats`. The other layouts stay.
+
+### same_stored_picture
+
+<a id="method-same_stored_picture"></a>
+
+```rust
+async fn same_stored_picture(
+    &self,
+    canvas_id: &str,
+    model: &crate::graph::model::GraphModel,
+) -> bool
+```
+
+The stored nodes still match. A drag has not changed the picture.
 
 ### load_graph
 

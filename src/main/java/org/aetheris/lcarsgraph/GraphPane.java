@@ -65,7 +65,7 @@ import org.casserole.chat.ReasonSpinner;
 // @aa-sdd L40 aetheris-plan-f-331.001.md FINESSE:f-331
 // @aa-sdd L40 aetheris-plan-f-333.001.md FINESSE:f-333
 // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
-public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+public final class GraphPane extends JPanel {
 
     public static final String LABEL = "INTENT SHAPE GRAPH";
 
@@ -85,6 +85,7 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     private JComponent foot;
     private Runnable modelAsk;
     private Runnable reloadAsk;
+    private Runnable sinkAsk;
     private Runnable fastAsk;
     private GraphPicture.TurnRoll turnRoll;
     private Runnable dividerAsk;
@@ -202,6 +203,19 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
      */
     public void hearReload(Runnable ask) {
         reloadAsk = ask;
+    }
+
+    /**
+     * The method keeps the reader for the REICHENBACH control.
+     * A null reader leaves the allow list alone.
+     * The reader fills the list from the selected cell window.
+     * The click does not post.
+     *
+     * @param ask The ask reads the selected cell and fills the allow list.
+     */
+    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
+    public void hearSink(Runnable ask) {
+        sinkAsk = ask;
     }
 
     /**
@@ -1410,15 +1424,19 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
     }
 
     public void allow(List<String> ids) {
-        allowed.clear();
-        if (ids == null) {
-            return;
-        }
-        for (String id : ids) {
-            if (id != null && !allowed.contains(id)) {
-                allowed.add(id);
+        ArrayList<String> next = new ArrayList<String>();
+        if (ids != null) {
+            for (String id : ids) {
+                if (id != null && !next.contains(id)) {
+                    next.add(id);
+                }
             }
         }
+        if (next.equals(allowed)) {
+            return;
+        }
+        allowed.clear();
+        allowed.addAll(next);
         inspector.repaint();
         picture.repaint();
     }
@@ -1884,6 +1902,9 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
             filter = "WHOLE";
         } else if ("REICHENBACH".equals(name)) {
             filter = "REICHENBACH";
+            if (sinkAsk != null) {
+                sinkAsk.run();
+            }
         } else if ("MODEL".equals(name)) {
             if (modelAsk != null) {
                 modelAsk.run();
@@ -2630,6 +2651,8 @@ public final class GraphPane extends JPanel { // @aa-sdd PK-1489 PK-1491 docs/sp
             pictureScroll.setOpaque(false);
             pictureScroll.getViewport().setOpaque(true);
             pictureScroll.getViewport().setBackground(new Color(0x0C0C0C));
+            // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+            picture.seatWheel(pictureScroll);
             inspectorScroll = new JScrollPane(inspector);
             inspectorScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
             inspectorScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);

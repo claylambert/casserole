@@ -13,6 +13,7 @@
 package org.aetheris.lcarsgraph;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -150,6 +151,82 @@ class GraphFocusLayoutTest {
         assertEquals(radial.x("bird"), pane.layoutX("bird"));
         assertEquals(radial.y("barn"), pane.layoutY("barn"));
         assertEquals(radial.x("house"), pane.layoutX("house"));
+    }
+
+    /**
+     * A double-click from the working page keeps the layout buttons.
+     * Layered, force, and radial lay out that picture alone.
+     * The working page hides those buttons until the closer picture opens.
+     * Everything mode lays out the stored picture.
+     */
+    // @aa-sdd L40 aetheris-plan-f-426.001.md FINESSE:f-426
+    @Test
+    void aCloserPictureFromTheWorkingPageKeepsTheLayoutButtons() throws Exception {
+        GraphModel model = new GraphModel("focus-page");
+        model.addIntent("house");
+        model.addIntent("bird");
+        model.addIntent("barn");
+        model.relate("supports", "house", "bird");
+        model.takeWords("house", "home");
+        final GraphPane pane = new GraphPane(model);
+        pane.showPage(12);
+        pane.nudge("bird", 900, 0);
+        final int houseX = pane.layoutX("house");
+        final int houseY = pane.layoutY("house");
+        final int birdX = pane.layoutX("bird");
+        final int birdY = pane.layoutY("bird");
+        final int barnX = pane.layoutX("barn");
+        final int barnY = pane.layoutY("barn");
+        final int homeX = pane.layoutX("home");
+        final int homeY = pane.layoutY("home");
+        pane.showPage(1);
+        assertFalse(pane.strip().visible("LAYERED"));
+        assertFalse(pane.strip().visible("FORCE"));
+        assertFalse(pane.strip().visible("RADIAL"));
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.focusIntent("house");
+            }
+        });
+        assertEquals("house", pane.focusId());
+        assertEquals(12, pane.page());
+        assertEquals("force", pane.openLayout());
+        assertTrue(pane.strip().visible("LAYERED"));
+        assertTrue(pane.strip().visible("FORCE"));
+        assertTrue(pane.strip().visible("RADIAL"));
+        Color idle = pane.strip().fill("MODEL");
+        assertEquals(idle, pane.strip().fill("LAYERED"));
+        assertEquals(idle, pane.strip().fill("FORCE"));
+        assertEquals(idle, pane.strip().fill("RADIAL"));
+        assertSeats(pane, houseX, houseY, birdX, birdY, barnX, barnY, homeX, homeY);
+        press(pane, "LAYERED");
+        waitFor(pane.picture(), "house", pane.shownCopy(), "layered");
+        assertEquals("layered", pane.layoutName());
+        assertEquals("force", pane.openLayout());
+        assertEquals(11, pane.page());
+        assertSeats(pane, houseX, houseY, birdX, birdY, barnX, barnY, homeX, homeY);
+        press(pane, "EVERYTHING");
+        assertEquals(null, pane.focusId());
+        assertEquals(12, pane.page());
+        assertEquals("force", pane.layoutName());
+        assertSeats(pane, houseX, houseY, birdX, birdY, barnX, barnY, homeX, homeY);
+        press(pane, "RADIAL");
+        assertEquals(null, pane.focusId());
+        assertEquals("radial", pane.layoutName());
+        assertEquals(13, pane.page());
+    }
+
+    private static void assertSeats(GraphPane pane, int houseX, int houseY, int birdX, int birdY,
+            int barnX, int barnY, int homeX, int homeY) {
+        assertEquals(houseX, pane.layoutX("house"));
+        assertEquals(houseY, pane.layoutY("house"));
+        assertEquals(birdX, pane.layoutX("bird"));
+        assertEquals(birdY, pane.layoutY("bird"));
+        assertEquals(barnX, pane.layoutX("barn"));
+        assertEquals(barnY, pane.layoutY("barn"));
+        assertEquals(homeX, pane.layoutX("home"));
+        assertEquals(homeY, pane.layoutY("home"));
     }
 
     private static void press(final GraphPane pane, final String name) throws Exception {

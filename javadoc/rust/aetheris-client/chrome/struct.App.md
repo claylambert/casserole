@@ -56,6 +56,17 @@ struct App
 | String | [`graph_think_engine`](#member-graph_think_engine) | The engine whose graph log is showing. |
 | ThinkLog | [`graph_log`](#member-graph_log) |  |
 | ThinkChrome | [`graph_chrome`](#member-graph_chrome) |  |
+| Option<DeckLane> | [`deck_lane`](#member-deck_lane) | The deck lane. The UI thread copies a bounded slice and posts the finished deck. |
+| u64 | [`deck_feed_stamp`](#member-deck_feed_stamp) | The stamp the feed is building. A new stamp starts over. |
+| usize | [`deck_feed_at`](#member-deck_feed_at) | The next card index in the feed. |
+| usize | [`deck_prompt_at`](#member-deck_prompt_at) | Bytes of the current prompt already copied. |
+| usize | [`deck_reply_at`](#member-deck_reply_at) | Bytes of the current reply already copied. |
+| Vec<DeckPiece> | [`deck_feed`](#member-deck_feed) | Cards finished for the stamp in flight. |
+| Option<DeckPiece> | [`deck_part`](#member-deck_part) | The card whose text is still being copied. |
+| u64 | [`deck_flight`](#member-deck_flight) | The stamp posted to the deck lane. The same stamp does not post again. |
+| Option<Vec<crate::graph::sink::Seat>> | [`deck_seats`](#member-deck_seats) | Seats the deck lane posted. A focus change seats this list again. |
+| i32 | [`deck_window_applied`](#member-deck_window_applied) | The window last given to the sink. |
+| bool | [`deck_ready`](#member-deck_ready) | True after a deck note for the current stamp has landed. |
 | String | [`status`](#member-status) |  |
 | Option<ErrorNotice> | [`slide`](#member-slide) | Open error notice. Close drops it. A later miss replaces the body. |
 | Option<ViewPane> | [`view`](#member-view) | Open reply window. It floats above the canvas and takes the pointer. Close drops it. A second View waits. |
@@ -86,7 +97,21 @@ struct App
 | u64 | [`deck_inflight`](#member-deck_inflight) | The stamp of the save in flight. |
 | bool | [`deck_flying`](#member-deck_flying) | True while one save is posted. |
 | Option<crate::graph::picture::PictureLane> | [`picture_lane`](#member-picture_lane) | The picture thread. None until a measure is posted. |
-| u64 | [`picture_asked`](#member-picture_asked) | The model stamp already sent to the picture thread. |
+| u64 | [`picture_asked`](#member-picture_asked) | The model generation already sent to the picture thread. |
+| Option<std::sync::Arc<crate::graph::model::GraphModel>> | [`model_arc`](#member-model_arc) | Snapshot of the model at `model_arc_at`. A quiet tab clones the arc. |
+| u64 | [`model_arc_at`](#member-model_arc_at) |  |
+| Vec<String> | [`face_prompts`](#member-face_prompts) | Card faces kept across paints. A change copies that card. |
+| Vec<String> | [`face_replies`](#member-face_replies) |  |
+| Vec<String> | [`face_faults`](#member-face_faults) |  |
+| std::collections::HashMap<String | [`dsl_gen`](#member-dsl_gen) | DSL generation per vault user. The strip paints the stored triple. |
+| > | [`u64`](#member-u64) |  |
+| std::collections::HashMap<String | [`dsl_seen`](#member-dsl_seen) |  |
+| > | [`u64`](#member-u64) |  |
+| std::collections::HashMap<String | [`dsl_triple`](#member-dsl_triple) |  |
+| (i32, i32, i32)> | [`i32`](#member-i32) |  |
+| std::collections::HashMap<String | [`dsl_pending`](#member-dsl_pending) |  |
+| > | [`u64`](#member-u64) |  |
+| Option<DslLane> | [`dsl_lane`](#member-dsl_lane) |  |
 | Grid | [`grid`](#member-grid) |  |
 | bool | [`at_tail`](#member-at_tail) |  |
 | bool | [`jump_tail`](#member-jump_tail) |  |
@@ -368,7 +393,7 @@ struct App
 | fn | [`pour_graph`](#method-pour_graph) | Pour the stored graph once for this canvas. A missing file leaves the model. |
 | fn | [`store_showing_graph`](#method-store_showing_graph) | Write the showing graph when this canvas was poured. A desk that never loaded stays unread. |
 | fn | [`store_graph`](#method-store_graph) | Write the graph rows for the open canvas. |
-| fn | [`recall_committed_graph`](#method-recall_committed_graph) | Read the last committed graph back into the model. |
+| fn | [`recall_committed_graph`](#method-recall_committed_graph) | A failed save leaves the memory model. |
 | fn | [`delete_graph_rows`](#method-delete_graph_rows) | Drop the stored graph for one canvas. The cells stay. |
 | fn | [`clear_graph_rows`](#method-clear_graph_rows) | Drop the stored graph for the open canvas. The cells stay. |
 | fn | [`zero_graph`](#method-zero_graph) | Clear Turns zeros the showing login's graph for this canvas. |
@@ -392,7 +417,9 @@ struct App
 | fn | [`apply_vault_note`](#method-apply_vault_note) |  |
 | fn | [`ask_redraw`](#method-ask_redraw) |  |
 | fn | [`ensure_picture`](#method-ensure_picture) |  |
+| fn | [`model_arc`](#method-model_arc) |  |
 | fn | [`ask_picture`](#method-ask_picture) |  |
+| fn | [`post_field`](#method-post_field) | The field ask recorded by the picture goes out after the rect exists. |
 | fn | [`drain_picture`](#method-drain_picture) |  |
 | fn | [`store_vault`](#method-store_vault) | Write the open canvas from this thread. A missing file writes nothing. |
 | fn | [`search_vault`](#method-search_vault) | The method `search_vault` searches the open vault and returns a [`SearchSeat`]. |
@@ -425,8 +452,14 @@ struct App
 | fn | [`model_card`](#method-model_card) | The method `model_card` returns the stored target, the think snap, and the card index for one cell. The parameter `console` is true for the console dialog. The parameter `cell` is the card's sixteen-byte id. |
 | fn | [`open_model`](#method-open_model) | The method `open_model` opens the model dialog on the card at `index`. An index past the deck returns without a change. |
 | fn | [`graph_thinks`](#method-graph_thinks) | Pool, Ollama, or Grok thinking is on for the stored graph engine. |
+| fn | [`cell_model_window`](#method-cell_model_window) | The selected canvas cell's model window. |
+| fn | [`feed_graph_deck`](#method-feed_graph_deck) | Copy at most one budget of card text, then return. |
+| fn | [`feed_graph_deck_budget`](#method-feed_graph_deck_budget) |  |
+| fn | [`send_deck`](#method-send_deck) |  |
+| fn | [`take_deck_note`](#method-take_deck_note) | Apply the newest deck note for this stamp. A stale note drops. |
+| fn | [`refresh_deck_window`](#method-refresh_deck_window) |  |
+| fn | [`paint_graph_hold`](#method-paint_graph_hold) | The Graph body on the pass that landed here. Charcoal fills the host. The desk waits. |
 | fn | [`graph_turn_list`](#method-graph_turn_list) |  |
-| fn | [`canvas_turn_rows`](#method-canvas_turn_rows) | The canvas headings the intent tip can name. |
 | fn | [`graph_session_owner`](#method-graph_session_owner) | The vault user this graph walk belongs to. |
 | fn | [`graph_vault_user`](#method-graph_vault_user) | The login whose DSL window the graph heatbar reads. |
 | fn | [`graph_session_mut`](#method-graph_session_mut) | The DSL session for the walk's owner. An empty owner keeps no session. |
@@ -443,6 +476,11 @@ struct App
 | fn | [`land_graph_session`](#method-land_graph_session) | A finished ask stays on this user's hold. Another user's hold stays. |
 | fn | [`graph_dsl_context`](#method-graph_dsl_context) | The DSL window for the focused login. A different vault returns empty. |
 | fn | [`graph_dsl_counts`](#method-graph_dsl_counts) | The estimate, the character count, and the non-blank rows of this login's DSL window. |
+| fn | [`bump_dsl`](#method-bump_dsl) |  |
+| fn | [`ensure_dsl`](#method-ensure_dsl) |  |
+| fn | [`post_dsl_count`](#method-post_dsl_count) |  |
+| fn | [`flush_dsl`](#method-flush_dsl) |  |
+| fn | [`drain_dsl`](#method-drain_dsl) |  |
 | fn | [`graph_login_matches`](#method-graph_login_matches) | The focused login owns the open vault. A missing login does not ask. A different vault does not ask. |
 | fn | [`graph_opening`](#method-graph_opening) | Opening fresh is the first index of a fresh walk. A settled seal uses opening turn. |
 | fn | [`note_graph_mood`](#method-note_graph_mood) | A mood token change seats the words and may ask once. |
@@ -522,6 +560,7 @@ struct App
 | fn | [`paint_slide`](#method-paint_slide) | Body plus Close at the top of the Aetheris pane. It stays until Close. |
 | fn | [`take_prompt_undo`](#method-take_prompt_undo) | Ctrl-Z and Shift-Ctrl-Z on the prompt that held focus. The terminal does not see the chord. |
 | fn | [`paint_empty`](#method-paint_empty) | The method `paint_empty` paints the Aetheris canvas, the split bar, and the inspector, then applies the clicks from that paint. The parameter `ui` is the egui surface. Under test, the method clears the pin, grip, tab, and north-layer slots before it paints. |
+| fn | [`sync_faces`](#method-sync_faces) | Copy a card face when that card changed. A quiet frame keeps the stored lines. |
 | fn | [`saved_view_rect`](#method-saved_view_rect) | The method `saved_view_rect` reads a stored reply-window rectangle for the current user. The parameter `screen` is the rectangle the stored bounds must fit. A missing session returns `None`. |
 | fn | [`open_view`](#method-open_view) | The method `open_view` opens the reply window for one card. The parameter `index` is that card's place. The parameter `screen` is the content rectangle used to fit a saved window. An open view returns without a change. |
 | fn | [`store_closed_view`](#method-store_closed_view) | The method `store_closed_view` writes the reply window's last rectangle. The parameter `last` is that rectangle. A missing rectangle returns. A missing session returns. A missing home directory returns. A missing path from `view_bounds_path` returns. |
@@ -918,6 +957,116 @@ graph_log: ThinkLog
 graph_chrome: ThinkChrome
 ```
 
+### deck_lane
+
+<a id="member-deck_lane"></a>
+
+```rust
+deck_lane: Option<DeckLane>
+```
+
+The deck lane. The UI thread copies a bounded slice and posts the finished deck.
+
+### deck_feed_stamp
+
+<a id="member-deck_feed_stamp"></a>
+
+```rust
+deck_feed_stamp: u64
+```
+
+The stamp the feed is building. A new stamp starts over.
+
+### deck_feed_at
+
+<a id="member-deck_feed_at"></a>
+
+```rust
+deck_feed_at: usize
+```
+
+The next card index in the feed.
+
+### deck_prompt_at
+
+<a id="member-deck_prompt_at"></a>
+
+```rust
+deck_prompt_at: usize
+```
+
+Bytes of the current prompt already copied.
+
+### deck_reply_at
+
+<a id="member-deck_reply_at"></a>
+
+```rust
+deck_reply_at: usize
+```
+
+Bytes of the current reply already copied.
+
+### deck_feed
+
+<a id="member-deck_feed"></a>
+
+```rust
+deck_feed: Vec<DeckPiece>
+```
+
+Cards finished for the stamp in flight.
+
+### deck_part
+
+<a id="member-deck_part"></a>
+
+```rust
+deck_part: Option<DeckPiece>
+```
+
+The card whose text is still being copied.
+
+### deck_flight
+
+<a id="member-deck_flight"></a>
+
+```rust
+deck_flight: u64
+```
+
+The stamp posted to the deck lane. The same stamp does not post again.
+
+### deck_seats
+
+<a id="member-deck_seats"></a>
+
+```rust
+deck_seats: Option<Vec<crate::graph::sink::Seat>>
+```
+
+Seats the deck lane posted. A focus change seats this list again.
+
+### deck_window_applied
+
+<a id="member-deck_window_applied"></a>
+
+```rust
+deck_window_applied: i32
+```
+
+The window last given to the sink.
+
+### deck_ready
+
+<a id="member-deck_ready"></a>
+
+```rust
+deck_ready: bool
+```
+
+True after a deck note for the current stamp has landed.
+
 ### status
 
 <a id="member-status"></a>
@@ -1212,7 +1361,125 @@ The picture thread. None until a measure is posted.
 picture_asked: u64
 ```
 
-The model stamp already sent to the picture thread.
+The model generation already sent to the picture thread.
+
+### model_arc
+
+<a id="member-model_arc"></a>
+
+```rust
+model_arc: Option<std::sync::Arc<crate::graph::model::GraphModel>>
+```
+
+Snapshot of the model at `model_arc_at`. A quiet tab clones the arc.
+
+### model_arc_at
+
+<a id="member-model_arc_at"></a>
+
+```rust
+model_arc_at: u64
+```
+
+### face_prompts
+
+<a id="member-face_prompts"></a>
+
+```rust
+face_prompts: Vec<String>
+```
+
+Card faces kept across paints. A change copies that card.
+
+### face_replies
+
+<a id="member-face_replies"></a>
+
+```rust
+face_replies: Vec<String>
+```
+
+### face_faults
+
+<a id="member-face_faults"></a>
+
+```rust
+face_faults: Vec<String>
+```
+
+### dsl_gen
+
+<a id="member-dsl_gen"></a>
+
+```rust
+dsl_gen: std::collections::HashMap<String
+```
+
+DSL generation per vault user. The strip paints the stored triple.
+
+### u64
+
+<a id="member-u64"></a>
+
+```rust
+u64>
+```
+
+### dsl_seen
+
+<a id="member-dsl_seen"></a>
+
+```rust
+dsl_seen: std::collections::HashMap<String
+```
+
+### u64
+
+<a id="member-u64"></a>
+
+```rust
+u64>
+```
+
+### dsl_triple
+
+<a id="member-dsl_triple"></a>
+
+```rust
+dsl_triple: std::collections::HashMap<String
+```
+
+### i32
+
+<a id="member-i32"></a>
+
+```rust
+(i32, i32, i32)>
+```
+
+### dsl_pending
+
+<a id="member-dsl_pending"></a>
+
+```rust
+dsl_pending: std::collections::HashMap<String
+```
+
+### u64
+
+<a id="member-u64"></a>
+
+```rust
+u64>
+```
+
+### dsl_lane
+
+<a id="member-dsl_lane"></a>
+
+```rust
+dsl_lane: Option<DslLane>
+```
 
 ### grid
 
@@ -4121,11 +4388,11 @@ Write the graph rows for the open canvas.
 <a id="method-recall_committed_graph"></a>
 
 ```rust
-fn recall_committed_graph(&mut self, canvas_id: &str)
+fn recall_committed_graph(&mut self, _canvas_id: &str)
 ```
 
-Read the last committed graph back into the model.
-A failed save leaves the rows that commit held.
+A failed save leaves the memory model.
+The last committed rows stay in the vault. This call does not pour them back.
 
 ### delete_graph_rows
 
@@ -4339,6 +4606,14 @@ fn ask_redraw(&mut self)
 fn ensure_picture(&mut self)
 ```
 
+### model_arc
+
+<a id="method-model_arc"></a>
+
+```rust
+fn model_arc(&mut self) -> std::sync::Arc<crate::graph::model::GraphModel>
+```
+
 ### ask_picture
 
 <a id="method-ask_picture"></a>
@@ -4346,6 +4621,17 @@ fn ensure_picture(&mut self)
 ```rust
 fn ask_picture(&mut self)
 ```
+
+### post_field
+
+<a id="method-post_field"></a>
+
+```rust
+fn post_field(&mut self)
+```
+
+The field ask recorded by the picture goes out after the rect exists.
+The same snapshot carries the reach gather. The newest job wins.
 
 ### drain_picture
 
@@ -4768,6 +5054,74 @@ fn graph_thinks(&self) -> bool
 
 Pool, Ollama, or Grok thinking is on for the stored graph engine.
 
+### cell_model_window
+
+<a id="method-cell_model_window"></a>
+
+```rust
+fn cell_model_window(&self) -> i32
+```
+
+The selected canvas cell's model window.
+A managed token count does not replace that window.
+An empty target counts as ollama. The heat bar uses the same model table.
+
+### feed_graph_deck
+
+<a id="method-feed_graph_deck"></a>
+
+```rust
+fn feed_graph_deck(&mut self)
+```
+
+Copy at most one budget of card text, then return.
+A finished stamp posts the deck. `graph_line` runs on `aetheris-deck`.
+
+### feed_graph_deck_budget
+
+<a id="method-feed_graph_deck_budget"></a>
+
+```rust
+fn feed_graph_deck_budget(&mut self, budget: usize)
+```
+
+### send_deck
+
+<a id="method-send_deck"></a>
+
+```rust
+fn send_deck(&mut self, stamp: u64)
+```
+
+### take_deck_note
+
+<a id="method-take_deck_note"></a>
+
+```rust
+fn take_deck_note(&mut self)
+```
+
+Apply the newest deck note for this stamp. A stale note drops.
+A changed cell window seats the posted list again.
+
+### refresh_deck_window
+
+<a id="method-refresh_deck_window"></a>
+
+```rust
+fn refresh_deck_window(&mut self)
+```
+
+### paint_graph_hold
+
+<a id="method-paint_graph_hold"></a>
+
+```rust
+fn paint_graph_hold(&mut self, ui: &mut egui::Ui)
+```
+
+The Graph body on the pass that landed here. Charcoal fills the host. The desk waits.
+
 ### graph_turn_list
 
 <a id="method-graph_turn_list"></a>
@@ -4775,18 +5129,6 @@ Pool, Ollama, or Grok thinking is on for the stored graph engine.
 ```rust
 fn graph_turn_list(&self) -> Vec<crate::graph::walk::GraphTurn>
 ```
-
-### canvas_turn_rows
-
-<a id="method-canvas_turn_rows"></a>
-
-```rust
-fn canvas_turn_rows(&self) -> Vec<crate::graph::picture::TurnSeat>
-```
-
-The canvas headings the intent tip can name.
-The oldest card is first. The label is the heading that card paints.
-An excluded card keeps that mark.
 
 ### graph_session_owner
 
@@ -4963,11 +5305,57 @@ The DSL window for the focused login. A different vault returns empty.
 <a id="method-graph_dsl_counts"></a>
 
 ```rust
-fn graph_dsl_counts(&self) -> (i32, i32, i32)
+fn graph_dsl_counts(&mut self) -> (i32, i32, i32)
 ```
 
 The estimate, the character count, and the non-blank rows of this login's DSL window.
 An empty window counts as one token. The character count is the UTF-16 length.
+On the UI thread a changed window returns the last triple and counts on the lane.
+A test thread counts in this call.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-425.001.md FINESSE:f-425 |
+
+### bump_dsl
+
+<a id="method-bump_dsl"></a>
+
+```rust
+fn bump_dsl(&mut self)
+```
+
+### ensure_dsl
+
+<a id="method-ensure_dsl"></a>
+
+```rust
+fn ensure_dsl(&mut self)
+```
+
+### post_dsl_count
+
+<a id="method-post_dsl_count"></a>
+
+```rust
+fn post_dsl_count(&mut self, user: &str, generation: u64, text: &str)
+```
+
+### flush_dsl
+
+<a id="method-flush_dsl"></a>
+
+```rust
+fn flush_dsl(&mut self)
+```
+
+### drain_dsl
+
+<a id="method-drain_dsl"></a>
+
+```rust
+fn drain_dsl(&mut self)
+```
 
 ### graph_login_matches
 
@@ -5638,7 +6026,7 @@ The second row shows Connect, Disconnect, Reconnect, Clear Terminal, Load File, 
 
 A folded bar uses one row. That row shows the fold mark, the link status, and the product tabs. A docked menu follows a separator. The front tab's spinner is on the right when that seat has a clock. A present `door_note` is drawn under the row. A clicked fold mark steps `link_up` with [`ControlBeat::Mark`](enum.ControlBeat.md#member-mark) and then steps `control_open`. `step_product_tab` may arm console focus, replace `plate`, set `restore_aetheris`, set `land_newest`, and store a [`TabWord`](enum.TabWord.md).
 
-SSH, the Aetheris canvas, and the Graph tab each have an event thread. A pass whose drawn open flag differs from the previous pass, or whose mark changes the flag after the bar is drawn, posts the front plate and does not wait. The Graph plate is not painted on that pass, nor on the pass that first draws the new bar. The following pass paints the graph. SSH and the canvas still paint on the pass that draws the new bar. The fold returns before the graph paint.
+SSH, the Aetheris canvas, and the Graph tab each have an event thread. A pass whose drawn open flag differs from the previous pass, or whose mark changes the flag after the bar is drawn, posts the front plate and does not wait. The Graph plate is not painted on that pass, nor on the pass that first draws the new bar. The following pass paints the graph. SSH and the canvas still paint on the pass that draws the new bar. The fold returns before the graph paint. A pass that lands on Graph from another plate fills the body with the charcoal ground and returns. The deck copy runs on the deck lane, a bounded slice each pass. The next pass paints the desk.
 
 On [`Plate::Aetheris`](enum.Plate.md#member-aetheris), `paint_empty` paints the canvas, the inspector, and the button bar. The heat strip is the next band. It is 9 points and starts at the bottom of that notebook. The status text is the band under the heat strip. The strip budget is `managed_tokens` when that value is above zero. Otherwise the budget comes from `selected_heat_budget` using the session window, the card targets, the focused target, the completion cap, and the application budgets. The two status texts come from `aetheris_status_face`.
 
@@ -5976,6 +6364,16 @@ After the paint, think-strip close and height are stored when they changed. A cl
 Search uses `search_vault` when a vault is open, and `search_turn` otherwise. A hit moves focus. A vault error sets the status to `search failed`. Export, canvas import, pull, and terminal run their begin helpers. Pull of `PullAsk::Empty` sets `no terminal line`. `PullAsk::Seated` focuses the new card, asks for prompt focus, asks to land on it, and sets `pulled excluded`. Terminal quiet does nothing. A word becomes the status. A write sends `terminal_bytes` when a session is present and sets `sent to terminal`, or sets `terminal write failed: ` plus the error. Stop sets `stop_clicked` and clears `run_clicked`. A view click calls `open_view` with the content rectangle.
 
 Expanded checkboxes are written even while a view is open. A changed flag updates the expanded file. A user pick focuses that user's pane and may call `seat_canvas_user`. A model click calls `open_model`. The method then paints the view and the mood glass. An open-token hit sets `token_open` and clears `token_pick`. The heat counts are restored and `paint_token` runs. A primary press stores `scroll_seat` for the text pane under the pointer, unless the press is on the scrollbar. `grid_focus` becomes false.
+
+### sync_faces
+
+<a id="method-sync_faces"></a>
+
+```rust
+fn sync_faces(&mut self)
+```
+
+Copy a card face when that card changed. A quiet frame keeps the stored lines.
 
 ### saved_view_rect
 

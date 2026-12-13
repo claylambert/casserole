@@ -6,6 +6,8 @@ const ACTS: &[&str] = &["born", "reinforced", "revised", "retired"];
 const SHIFTS: &[&str] = &["added", "dropped", "changed"];
 const MOOD_OPENER: &str = "I'm opening a window with this atmosphere\u{2026} would you like to step in with me?";
 const MOOD_CLOSER: &str = "Shape your replies around this mood \u{2014} let it breathe through the words.";
+const MOOD_GROUP: &str = "Do not write a mood group in the reply.";
+const MAP_CHECK: &str = "This is an intent mapping check.";
 
 /// Java `GraphGrokDoor.deepPreamble`. One trailing newline is already gone.
 const DEEP_PREAMBLE: &str = include_str!("deep_preamble.txt");
@@ -43,6 +45,7 @@ pub fn boot_for(fast: bool) -> &'static str {
 
 /// One DSL session. A cold ask sends the preamble once. A warm ask continues the hold.
 /// An ask in flight keeps the text that ask sent. A quiet session keeps the hold.
+/// A quiet ask leaves a stored mood block off the hold. An ask that carries the block leaves it.
 pub struct DslSession {
     held: String,
     pending: String,
@@ -92,8 +95,13 @@ impl DslSession {
     /// A cold session is the preamble, a newline, and the ask.
     /// A warm session is the held text and the ask.
     /// That text is the window while the ask is in flight.
+    /// A quiet ask leaves a stored mood block off that text.
     pub fn compose(&mut self, preamble: &str, ask: &str) -> String {
         self.pending = ask.to_string();
+        if self.warm && !ask_carries_mood(ask) {
+            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
+            self.held = drop_quiet_mood(&self.held);
+        }
         let sent = if !self.warm {
             let mut sent = String::with_capacity(preamble.len() + 1 + ask.len());
             sent.push_str(preamble);
@@ -123,6 +131,7 @@ impl DslSession {
 
     /// A finished ask stays. The window labels stay. The words on those lines leave.
     /// A thrown ask does not call this method.
+    /// A quiet ask leaves a stored mood block off the hold.
     pub fn land(&mut self, sent: &str, reply: &str) {
         let block = if reply.is_empty() {
             String::new()
@@ -130,16 +139,155 @@ impl DslSession {
             format!("assistant\n{reply}\n\n")
         };
         let ask = self.pending.clone();
-        let kept = held_ask(&ask);
-        let prefix = if !ask.is_empty() && sent.ends_with(ask.as_str()) {
+        let mut kept = held_ask(&ask);
+        let mut prefix = if !ask.is_empty() && sent.ends_with(ask.as_str()) {
             sent[..sent.len() - ask.len()].to_string()
         } else {
             sent.to_string()
         };
+        if !ask_carries_mood(&ask) {
+            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
+            prefix = drop_quiet_mood(&prefix);
+            kept = drop_quiet_mood(&kept);
+        }
         self.held = prefix + &kept + &block;
         self.warm = true;
         self.flying = false;
         self.sent.clear();
+    }
+}
+
+struct ReadLine<'a> {
+    text: &'a str,
+    next: usize,
+}
+
+fn read_line(text: &str, at: usize) -> Option<ReadLine<'_>> {
+    if at >= text.len() {
+        return None;
+    }
+    let rest = &text[at..];
+    let end = rest.find('\n').map(|cut| at + cut).unwrap_or(text.len());
+    let mut line = &text[at..end];
+    if line.ends_with('\r') {
+        line = &line[..line.len() - 1];
+    }
+    let next = if end < text.len() { end + 1 } else { end };
+    Some(ReadLine { text: line, next })
+}
+
+/// A line that is exactly `mood:` is the block this walk writes while the mood is live.
+fn ask_carries_mood(ask: &str) -> bool {
+    let mut at = 0;
+    while let Some(line) = read_line(ask, at) {
+        if line.text == "mood:" {
+            return true;
+        }
+        if line.next <= at {
+            break;
+        }
+        at = line.next;
+    }
+    false
+}
+
+/// The index just after the mood block. The shape is the block `step_ask` writes.
+/// A line that is not that shape returns none, and the caller keeps the line.
+fn mood_block_end(text: &str, mut at: usize) -> Option<usize> {
+    loop {
+        let line = read_line(text, at)?;
+        if line.text.starts_with("- ") {
+            if line.next <= at {
+                return None;
+            }
+            at = line.next;
+            continue;
+        }
+        if line.text != MOOD_OPENER {
+            return None;
+        }
+        at = line.next;
+        break;
+    }
+    let mood_line = read_line(text, at)?;
+    at = mood_line.next;
+    let closer = read_line(text, at)?;
+    if closer.text != MOOD_CLOSER {
+        return None;
+    }
+    at = closer.next;
+    if let Some(tail) = read_line(text, at) {
+        if tail.text.contains(MOOD_GROUP) {
+            at = tail.next;
+        }
+    }
+    Some(at)
+}
+
+fn push_line(out: &mut String, text: &str, at: usize, end: usize, nl: bool) {
+    out.push_str(&text[at..end]);
+    if nl {
+        out.push('\n');
+    }
+}
+
+/// A quiet ask drops the mood block and a stored mapping check.
+/// The assistant reply stays. A line outside that block stays.
+fn drop_quiet_mood(text: &str) -> String {
+    if !text.contains("mood:") && !text.contains(MAP_CHECK) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut changed = false;
+    let mut assistant = false;
+    let mut at = 0;
+    while at < text.len() {
+        let rest = &text[at..];
+        let rel = rest.find('\n');
+        let end = rel.map(|cut| at + cut).unwrap_or(text.len());
+        let nl = rel.is_some();
+        let mut line = &text[at..end];
+        if line.ends_with('\r') {
+            line = &line[..line.len() - 1];
+        }
+        let next = if nl { end + 1 } else { end };
+        if assistant {
+            if line == "intent-ask: 1" {
+                assistant = false;
+            } else {
+                push_line(&mut out, text, at, end, nl);
+                at = next;
+                continue;
+            }
+        }
+        if line == "assistant" {
+            assistant = true;
+            push_line(&mut out, text, at, end, nl);
+            at = next;
+            continue;
+        }
+        if line == "mood:" {
+            if let Some(skip) = mood_block_end(text, next) {
+                changed = true;
+                at = skip;
+                continue;
+            }
+        }
+        if line.starts_with(MAP_CHECK) {
+            changed = true;
+            at = next;
+            continue;
+        }
+        push_line(&mut out, text, at, end, nl);
+        if next <= at {
+            break;
+        }
+        at = next;
+    }
+    if changed {
+        out
+    } else {
+        text.to_string()
     }
 }
 
@@ -254,6 +402,72 @@ pub fn turns_through(turns: &[GraphTurn], newest: usize) -> Vec<GraphTurn> {
     turns[..end].to_vec()
 }
 
+/// A mood aim that is still a bare intent.
+/// Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
+fn bare_aim(model: &GraphModel, id: &str) -> bool {
+    model.bare_aim(id)
+}
+
+/// An unborn aim is open. A bare mood intent on a graph that already holds another aim is open.
+/// A quiet switch is closed. A mood aim that already carries meat, an edge, evidence, a carry, or a referent is closed.
+pub fn mood_open(model: &GraphModel) -> bool {
+    if model.mood_new() {
+        return true;
+    }
+    if !model.mood_live() {
+        return false;
+    }
+    let mut bare = false;
+    let mut other = false;
+    for id in model.intent_ids() {
+        if model.mood_aim(&id) {
+            if bare_aim(model, &id) {
+                bare = true;
+            }
+        } else if !model.mood_spent(&id) {
+            other = true;
+        }
+    }
+    bare && other
+}
+
+/// Bare mood intents already on the graph. An unborn aim stays off this list.
+/// A quiet switch returns an empty list.
+// @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+pub fn seated_bare_mood(model: &GraphModel) -> Vec<String> {
+    if !model.mood_live() && !model.mood_new() {
+        return Vec::new();
+    }
+    model
+        .mood_aims()
+        .iter()
+        .filter(|aim| model.has_intent(aim) && bare_aim(model, aim))
+        .cloned()
+        .collect()
+}
+
+/// The turns this ask hears. A reactivated mood aim hears every turn through the one being asked.
+/// A mapping check keeps the window the caller built.
+fn mood_span(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], opening: &str) -> Vec<GraphTurn> {
+    if opening == "map" || !mood_open(model) || all.is_empty() || window.is_empty() {
+        return window.to_vec();
+    }
+    let newest = window.last().expect("window");
+    let index = all
+        .iter()
+        .rposition(|turn| turn.label == newest.label && turn.card == newest.card)
+        .or_else(|| all.iter().rposition(|turn| turn.label == newest.label));
+    let Some(index) = index else {
+        return window.to_vec();
+    };
+    let span = turns_through(all, index);
+    if span.is_empty() {
+        window.to_vec()
+    } else {
+        span
+    }
+}
+
 /// Turns still sitting after the ask at `index`. The last ask hears zero.
 pub fn turns_left(count: usize, index: usize) -> i32 {
     if index >= count {
@@ -336,16 +550,18 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
     if window.is_empty() {
         return String::new();
     }
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    let span = mood_span(model, all, window, opening);
     let mut body = String::from("intent-ask: 1\n");
     body.push_str("opening: ");
     body.push_str(opening);
     body.push('\n');
-    let newest = window.last().expect("window");
+    let newest = span.last().expect("window");
     body.push_str("turn: ");
     body.push_str(&newest.label);
     body.push('\n');
     body.push_str("window:\n");
-    for turn in window {
+    for turn in &span {
         body.push_str("- ");
         body.push_str(&turn.label);
         body.push(' ');
@@ -354,12 +570,12 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
     }
     if opening != "turn" && opening != "map" {
         let mut earlier = String::new();
-        if let Some(first) = window.first() {
+        if let Some(first) = span.first() {
             for turn in all {
                 if turn.label == first.label {
                     break;
                 }
-                if window.iter().any(|row| row.label == turn.label) {
+                if span.iter().any(|row| row.label == turn.label) {
                     continue;
                 }
                 earlier.push_str("- ");
@@ -449,6 +665,11 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
             body.push_str("An aim that is not on the graph yet is a new intent node. ");
             body.push_str("Insert each new aim through this ask. ");
             body.push_str("Resolve each new aim against the turns up to this point. ");
+            body.push_str("Do not write a mood group in the reply.\n");
+        } else if mood_open(model) {
+            // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+            body.push_str("Resolve each mood aim against the turns up to this point. ");
+            body.push_str("Do not retire them. Do not drop them. ");
             body.push_str("Do not write a mood group in the reply.\n");
         } else {
             body.push_str("These aims are already intents. Do not retire them. Do not drop them. ");
@@ -924,7 +1145,9 @@ fn fault_pass(
     if let Some(problem) = pairs(model, pass) {
         return Some(problem);
     }
-    if let Some(problem) = cites(pass, known, window) {
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    let span = mood_span(model, known, window, opening);
+    if let Some(problem) = cites(pass, known, &span) {
         return Some(problem);
     }
     echo(model, pass)
@@ -1325,6 +1548,93 @@ mod tests {
         assert_eq!(session.context(), "");
     }
 
+    /// A quiet ask leaves the mood block off the hold. An ask that carries the block leaves it.
+    /// The assistant reply stays. The window label stays. The graph roster stays.
+    #[test]
+    fn a_quiet_mood_leaves_the_dsl_conversation() {
+        let reply = format!(
+            "intent-pass: 1\nmood:\n- [harbor]\n{MOOD_OPENER}\necho rain\n{MOOD_CLOSER}\n{MOOD_GROUP}\n"
+        );
+        let mut session = DslSession::default();
+        let sent = session.compose("GRAMMAR", &mood_ask("rain on the glass", true, false));
+        assert!(sent.contains("rain on the glass"));
+        assert!(sent.contains(MOOD_OPENER));
+        session.land(&sent, &reply);
+        let held = session.context();
+        assert!(held.contains("rain on the glass"));
+        assert!(held.contains("This is an intent mapping check."));
+        assert!(held.contains("echo rain"));
+        assert!(!held.contains("porch"));
+        assert!(held.contains("- turn-1\n"));
+        let quiet = "intent-ask: 1\nopening: turn\nturn: turn-2\nwindow:\n- turn-2 lane\ngraph:\n- harbor stated\nquiet:\n- harbor\nconstraint:\n- none\n";
+        let next = session.compose("GRAMMAR", quiet);
+        assert_eq!(next.matches(MOOD_OPENER).count(), 1);
+        assert!(next.contains("echo rain"));
+        assert!(!next.contains("rain on the glass"));
+        assert!(!next.contains("Do not retire them"));
+        assert!(!next.contains("This is an intent mapping check."));
+        assert!(next.contains("- harbor stated"));
+        assert!(next.contains("quiet:\n- harbor\n"));
+        assert!(next.contains("- turn-1\n"));
+        assert!(!next.contains("porch"));
+        assert!(next.contains("- turn-2 lane"));
+        assert!(next.ends_with(quiet));
+        assert!(next.starts_with("GRAMMAR\n"));
+        session.land(&next, "intent-pass: 1\n");
+        let after = session.context();
+        assert!(!after.contains("rain on the glass"));
+        assert!(after.contains("echo rain"));
+        assert!(!after.contains("This is an intent mapping check."));
+
+        let mut live = DslSession::default();
+        let first = live.compose("GRAMMAR", &mood_ask("rain on the glass", true, false));
+        live.land(&first, &reply);
+        let second = mood_ask("snow on the step", false, false);
+        let again = live.compose("GRAMMAR", &second);
+        assert!(again.contains("rain on the glass"));
+        assert!(again.contains("snow on the step"));
+        assert!(again.contains("echo rain"));
+        assert!(again.contains("This is an intent mapping check."));
+        assert_eq!(again.matches(MOOD_OPENER).count(), 3);
+        assert!(again.ends_with(&second));
+
+        let mut born = DslSession::default();
+        let opened = born.compose("GRAMMAR", &mood_ask("mist on the pane", true, true));
+        born.land(&opened, "intent-pass: 1\n");
+        let left = born.compose("GRAMMAR", quiet);
+        assert!(!left.contains("An aim that is not on the graph yet"));
+        assert!(!left.contains("mist on the pane"));
+        assert!(left.contains("- harbor stated"));
+    }
+
+    fn mood_ask(line: &str, map: bool, born: bool) -> String {
+        let mut ask = String::from(
+            "intent-ask: 1\nopening: fresh\nturn: turn-1\nwindow:\n- turn-1 porch\ngraph:\n- harbor stated\nquiet:\n- harbor\nconstraint:\n- none\nmood:\n- [harbor]\n",
+        );
+        ask.push_str(MOOD_OPENER);
+        ask.push('\n');
+        ask.push_str(line);
+        ask.push('\n');
+        ask.push_str(MOOD_CLOSER);
+        ask.push('\n');
+        if born {
+            ask.push_str("An aim that is not on the graph yet is a new intent node. ");
+            ask.push_str("Insert each new aim through this ask. ");
+            ask.push_str("Resolve each new aim against the turns up to this point. ");
+        } else {
+            ask.push_str("These aims are already intents. Do not retire them. Do not drop them. ");
+            ask.push_str("Relate another aim when the cell sits with that mood. ");
+        }
+        ask.push_str(MOOD_GROUP);
+        ask.push('\n');
+        if map {
+            ask.push_str("This is an intent mapping check. The graph stays. Do not reload it. ");
+            ask.push_str("Re-read how the aims sit across this window against the mood. ");
+            ask.push_str("A relation may change. Omit a birth you are not sure of.\n");
+        }
+        ask
+    }
+
     #[test]
     fn a_fresh_turn_asks_and_a_pass_seats_the_intent() {
         let turns = vec![GraphTurn {
@@ -1679,6 +1989,44 @@ cell:\n\
         assert!(later.contains("These aims are already intents."));
         assert!(later.contains("- warm stated\n"));
         assert!(!later.contains("An aim that is not on the graph yet is a new intent node."));
+    }
+
+    /// Mood was off. The graph already holds an aim. Turning mood on seats the word.
+    /// The ask the caller built is the carried window. The brief still hears the earlier turn.
+    /// A birth that cites that turn passes. The mood intent stays.
+    #[test]
+    fn a_reactivated_mood_intent_hears_the_conversation() {
+        let mut model = GraphModel::new("talk");
+        model.add_intent("house");
+        model.seat_mood(&["warm".to_string()], true, "warm");
+        assert!(model.has_intent("warm"));
+        assert!(!model.mood_new());
+        assert!(mood_open(&model));
+        let mut earlier = turn("turn-1", "bird", "card-1");
+        earlier.carried = false;
+        let later = turn("turn-2", "lane", "card-2");
+        let turns = vec![earlier, later];
+        let at = turns.len() - 1;
+        let narrow = opening_window(&turns, at);
+        assert!(!narrow.iter().any(|row| row.label == "turn-1"));
+        let ask = step_ask(&model, &turns, &narrow, "turn");
+        assert!(ask.contains("opening: turn\n"));
+        assert!(ask.contains("- turn-1 bird\n"));
+        assert!(ask.contains("- turn-2 lane\n"));
+        assert!(ask.contains("Resolve each mood aim against the turns up to this point."));
+        assert!(ask.contains("Do not drop them."));
+        assert!(!ask.contains("An aim that is not on the graph yet is a new intent node."));
+        let reply = "intent-pass: 1\n\
+act:\n\
+- porch born stated\n\
+shift: none\n\
+cell:\n\
+- turn-1 porch\n";
+        assert!(fault(&model, &turns, &narrow, "turn", reply).is_none());
+        apply_pass(&mut model, reply, &turns, &narrow);
+        assert!(model.has_intent("porch"));
+        assert!(model.has_intent("warm"));
+        assert!(model.has_intent("house"));
     }
 
     #[test]

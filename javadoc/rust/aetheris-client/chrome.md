@@ -133,6 +133,11 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | struct | [`SinkPiece`](chrome/struct.SinkPiece.md) | The struct `SinkPiece` is one row while `sink_inspect` chooses what to keep. |
 | struct | [`TokenModel`](chrome/struct.TokenModel.md) | The struct `TokenModel` is one model row in the token window. |
 | struct | [`TokenBudgets`](chrome/struct.TokenBudgets.md) | The struct `TokenBudgets` holds the context windows read from `application.yaml`. |
+| struct | [`BudgetSlot`](chrome/struct.BudgetSlot.md) |  |
+| struct | [`BudgetState`](chrome/struct.BudgetState.md) |  |
+| struct | [`BudgetNote`](chrome/struct.BudgetNote.md) |  |
+| enum | [`BudgetMsg`](chrome/enum.BudgetMsg.md) |  |
+| struct | [`BudgetHub`](chrome/struct.BudgetHub.md) |  |
 | struct | [`MoodFit`](chrome/struct.MoodFit.md) | The struct `MoodFit` is the result of fitting one send into a frame. |
 | struct | [`ColumnNotice`](chrome/struct.ColumnNotice.md) | The struct `ColumnNotice` carries the heights the column paints in this frame. |
 | struct | [`ColumnBands`](chrome/struct.ColumnBands.md) | The struct `ColumnBands` holds the rectangles for one column frame. |
@@ -200,7 +205,14 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | struct | [`PasteDraft`](chrome/struct.PasteDraft.md) | The `PasteDraft` struct is the text open in the paste editor. |
 | struct | [`ShellNotice`](chrome/struct.ShellNotice.md) | The `ShellNotice` struct is one modal notice over the terminal. |
 | struct | [`GraphWalk`](chrome/struct.GraphWalk.md) | The `App` struct is the state of the client window. |
+| struct | [`DeckPiece`](chrome/struct.DeckPiece.md) | One card on its way to the deck lane. The prompt and the reply fill across passes. |
+| struct | [`DeckJob`](chrome/struct.DeckJob.md) |  |
+| struct | [`DeckNote`](chrome/struct.DeckNote.md) |  |
+| struct | [`DeckLane`](chrome/struct.DeckLane.md) |  |
 | struct | [`App`](chrome/struct.App.md) |  |
+| struct | [`DslLane`](chrome/struct.DslLane.md) |  |
+| enum | [`DslMsg`](chrome/enum.DslMsg.md) |  |
+| struct | [`DslNote`](chrome/struct.DslNote.md) |  |
 | struct | [`GraphKept`](chrome/struct.GraphKept.md) |  |
 | enum | [`ControlBeat`](chrome/enum.ControlBeat.md) | A beat on the connection bar. Connecting is not a beat. |
 | enum | [`TermStroke`](chrome/enum.TermStroke.md) | The enum `TermStroke` is one console input after the event list has been read. `Text` is characters to encode. `Key` is one terminal key. `Paste` is clipboard text that joins the unsent line. `Copy` copies the highlight and writes no byte. `Motion` is a console menu label that stays on this pane and writes no byte. |
@@ -641,6 +653,11 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | static | [`GRAPH_SWITCH_RECT`](#constant-graph_switch_rect) | `GRAPH_SWITCH_RECT` is the test slot for the Enable Graph knob. |
 | static | [`PLATE_CONTENT_ORIGIN`](#constant-plate_content_origin) | `PLATE_CONTENT_ORIGIN` is the test slot for the central-panel content origin. |
 | static | [`PLATE_PASSES`](#constant-plate_passes) | `PLATE_PASSES` counts paints of the front plate. |
+| static | [`GRAPH_HOLDS`](#constant-graph_holds) | `GRAPH_HOLDS` counts Graph passes that fill the ground and return. |
+| static | [`GRAPH_TAB_RECT`](#constant-graph_tab_rect) | `GRAPH_TAB_RECT` is the test slot for the Graph product tab. |
+| static | [`GRAPH_TAB_FLAGS`](#constant-graph_tab_flags) | Hover is bit 0. A click is bit 1. The tab writes this each pass. |
+| static | [`GRAPH_BUILDS`](#constant-graph_builds) | `GRAPH_BUILDS` counts Graph passes that paint the desk. |
+| static | [`DECK_COPIED`](#constant-deck_copied) | `DECK_COPIED` counts bytes the deck feed copied on the last calls. |
 | static | [`USER_COMBO_RECT`](#constant-user_combo_rect) | `USER_COMBO_RECT` is the test slot for the user combo. |
 | static | [`MODEL_FAMILY_RECT`](#constant-model_family_rect) | `MODEL_FAMILY_RECT` is the test slot for the Model Config family pull-down. |
 | static | [`USER_SPIN_RECT`](#constant-user_spin_rect) | `USER_SPIN_RECT` is the test slot for a user spinner rectangle. |
@@ -710,6 +727,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | const | [`SELECT_BG`](#constant-select_bg) | The constant `SELECT_BG` is the background of a selected terminal cell. |
 | const | [`SELECT_FG`](#constant-select_fg) | The constant `SELECT_FG` is the foreground of a selected terminal cell. |
 | const | [`CURSOR`](#constant-cursor) | The constant `CURSOR` is the cyan used for a 1-pixel inside stroke. |
+| const | [`DECK_BUDGET`](#constant-deck_budget) | Bytes of card text one UI pass may copy onto the deck lane. |
 | const | [`GRAPH_SWITCH_TIP`](#constant-graph_switch_tip) | SSH stays on. Aetheris waits for the mux. |
 
 ## Function Summary
@@ -928,6 +946,9 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`seat_vt_console`](#function-seat_vt_console) | The function `seat_vt_console` places the SSH console three pixels under the Clear button. |
 | fn | [`think_tail_pin`](#function-think_tail_pin) | The function `think_tail_pin` reports whether the thinking scroll should jump to the tail. |
 | fn | [`think_buffer_len`](#function-think_buffer_len) | The function `think_buffer_len` counts the bytes in the thinking log. |
+| fn | [`think_paint_budget`](#function-think_paint_budget) | The bytes of thought text one open strip lays out. |
+| fn | [`think_paint_span`](#function-think_paint_span) | Where the painted tail starts. |
+| fn | [`think_body_cut`](#function-think_body_cut) | The first byte of a body tail. |
 | fn | [`paint_think_row`](#function-paint_think_row) | The function `paint_think_row` paints the fold button, Close, and the thinking text. |
 | fn | [`button_outer_height`](#function-button_outer_height) | The function `button_outer_height` returns the painted height of a stock button. |
 | fn | [`button_lane_height`](#function-button_lane_height) | The function `button_lane_height` returns the lane that holds one stock button. |
@@ -1056,6 +1077,19 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`application_yaml_path`](#function-application_yaml_path) | The function `application_yaml_path` returns the path of the bundled `application.yaml`. |
 | fn | [`token_budgets_from_path`](#function-token_budgets_from_path) | The function `token_budgets_from_path` reads token budgets from one file. |
 | fn | [`application_yaml_budgets`](#function-application_yaml_budgets) | The function `application_yaml_budgets` reads the token budgets from the bundled YAML file. |
+| fn | [`budget_state`](#function-budget_state) |  |
+| fn | [`budget_lock`](#function-budget_lock) |  |
+| fn | [`note_budget_read`](#function-note_budget_read) |  |
+| fn | [`budget_reads`](#function-budget_reads) |  |
+| fn | [`budget_file_stamp`](#function-budget_file_stamp) |  |
+| fn | [`budget_hub`](#function-budget_hub) |  |
+| fn | [`cached_yaml_budgets`](#function-cached_yaml_budgets) |  |
+| fn | [`budget_publish`](#function-budget_publish) |  |
+| fn | [`budget_worker`](#function-budget_worker) |  |
+| fn | [`drain_budget_cache`](#function-drain_budget_cache) |  |
+| fn | [`budget_waiting`](#function-budget_waiting) |  |
+| fn | [`flush_budget_lane`](#function-flush_budget_lane) |  |
+| fn | [`hold_budget_lane`](#function-hold_budget_lane) |  |
 | fn | [`token_seen`](#function-token_seen) | The function `token_seen` reports whether a token-window label is already in the list. |
 | fn | [`add_grok_row`](#function-add_grok_row) | The function `add_grok_row` appends one Grok row when that label is new. |
 | fn | [`add_token_target`](#function-add_token_target) | The function `add_token_target` appends the token-window row for one stored target. |
@@ -1509,6 +1543,17 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`glass_run_pane`](#function-glass_run_pane) | The pane that carries this glass user's execute. |
 | fn | [`think_salt`](#function-think_salt) | Scroll id for one canvas user's thinking pane. |
 | fn | [`feed_parts`](#function-feed_parts) | Seat scope on one deck. The caller wires `frames` on the session that delivered the pieces. |
+| fn | [`budget_end`](#function-budget_end) | The end of a budget slice. The cut stays on a character boundary. |
+| fn | [`spawn_deck`](#function-spawn_deck) |  |
+| fn | [`deck_worker`](#function-deck_worker) |  |
+| fn | [`deck_seats`](#function-deck_seats) |  |
+| fn | [`deck_turns`](#function-deck_turns) |  |
+| fn | [`graph_wants_repaint`](#function-graph_wants_repaint) | A Graph pass wants another paint while its field is still walking. |
+| fn | [`reuse_column`](#function-reuse_column) |  |
+| fn | [`count_dsl_text`](#function-count_dsl_text) |  |
+| fn | [`spawn_dsl`](#function-spawn_dsl) |  |
+| fn | [`publish_dsl`](#function-publish_dsl) |  |
+| fn | [`dsl_worker`](#function-dsl_worker) |  |
 | fn | [`graph_carried`](#function-graph_carried) | A card still in the context window is carried. |
 | fn | [`seat_bar_font`](#function-seat_bar_font) | The master control bar uses the same point size as the panes. |
 | fn | [`control_mark`](#function-control_mark) | `v` while the connection bar is showing. `^` while it is folded. |
@@ -6610,6 +6655,62 @@ static PLATE_PASSES: std::cell::Cell<u32> = const
 A fold posts the plate and does not increment this count.
 The settled pass after the new bar increments it.
 
+### GRAPH_HOLDS
+
+<a id="constant-graph_holds"></a>
+
+```rust
+static GRAPH_HOLDS: std::cell::Cell<u32> = const
+```
+
+`GRAPH_HOLDS` counts Graph passes that fill the ground and return.
+A tab click onto Graph increments this count. That pass does not build the desk.
+
+### GRAPH_TAB_RECT
+
+<a id="constant-graph_tab_rect"></a>
+
+```rust
+static GRAPH_TAB_RECT: std::cell::Cell<Option<egui::Rect>> = const
+```
+
+`GRAPH_TAB_RECT` is the test slot for the Graph product tab.
+`GRAPH_TAB_FLAGS` is hover in bit 0 and click in bit 1.
+The slot is a thread-local cell, and it starts empty.
+The tab stores its rectangle when it is painted.
+
+### GRAPH_TAB_FLAGS
+
+<a id="constant-graph_tab_flags"></a>
+
+```rust
+static GRAPH_TAB_FLAGS: std::cell::Cell<u8> = const
+```
+
+Hover is bit 0. A click is bit 1. The tab writes this each pass.
+
+### GRAPH_BUILDS
+
+<a id="constant-graph_builds"></a>
+
+```rust
+static GRAPH_BUILDS: std::cell::Cell<u32> = const
+```
+
+`GRAPH_BUILDS` counts Graph passes that paint the desk.
+The pass that lands on Graph leaves this count still.
+
+### DECK_COPIED
+
+<a id="constant-deck_copied"></a>
+
+```rust
+static DECK_COPIED: std::cell::Cell<usize> = const
+```
+
+`DECK_COPIED` counts bytes the deck feed copied on the last calls.
+One pass stays inside [`DECK_BUDGET`](#constant-deck_budget) while the UI lane is current.
+
 ### USER_COMBO_RECT
 
 <a id="constant-user_combo_rect"></a>
@@ -7407,6 +7508,17 @@ const CURSOR: egui::Color32 = egui::Color32::from_rgb(0x00, 0xd7, 0xff);
 
 The constant `CURSOR` is the cyan used for a 1-pixel inside stroke.
 The red, green, and blue bytes are 0x00, 0xD7, and 0xFF. The focused pane wears that stroke when more than one pane is showing. The terminal cell under the cursor wears the same stroke.
+
+### DECK_BUDGET
+
+<a id="constant-deck_budget"></a>
+
+```rust
+const DECK_BUDGET: usize = 4096;
+```
+
+Bytes of card text one UI pass may copy onto the deck lane.
+The lane runs `graph_line`. This thread does not.
 
 ### GRAPH_SWITCH_TIP
 
@@ -10072,6 +10184,44 @@ The function `think_buffer_len` counts the bytes in the thinking log.
 | --- | --- |
 | **Specification** | PK-1073 docs/specs/common/formal-plan.spec.md FINESSE:f-219 |
 
+### think_paint_budget
+
+<a id="function-think_paint_budget"></a>
+
+```rust
+fn think_paint_budget(ui: &egui::Ui, width: f32, height: f32) -> usize
+```
+
+The bytes of thought text one open strip lays out.
+`width` and `height` are the scroll. A short strip still keeps two thousand bytes.
+A wide strip stops at twenty-four thousand, so a long log does not lay its head out.
+
+### think_paint_span
+
+<a id="function-think_paint_span"></a>
+
+```rust
+fn think_paint_span(blocks: &[ThinkBlock], budget: usize) -> (usize, usize)
+```
+
+Where the painted tail starts.
+`blocks` is the log. `budget` is the byte cap from `think_paint_budget`.
+The result is the first block index and the byte where that block's body starts.
+A log that fits returns `(0, 0)`. The latest block is kept whole when it fits.
+A body cut starts on a character boundary, and on a following newline when one sits within four hundred bytes.
+
+### think_body_cut
+
+<a id="function-think_body_cut"></a>
+
+```rust
+fn think_body_cut(body: &str, budget: usize) -> usize
+```
+
+The first byte of a body tail.
+`body` is the block text. `budget` is how many trailing bytes the strip can lay out.
+A body that fits returns 0. A cut lands on a character boundary.
+
 ### paint_think_row
 
 <a id="function-paint_think_row"></a>
@@ -10094,6 +10244,11 @@ The function `paint_think_row` paints the fold button, Close, and the thinking t
 The fold button shows `think_mark` for the current fold, and a click calls `fold_think`. Close sits on the right, and a click calls `close_think`. The tips match the VT100 strip or the notebook strip.
 Folded chrome paints no text. Open chrome paints a scroll whose height is `think_scroll_height`, cut to `cap`, when that height is at least 1. The field is the dark `THINK_FIELD`. The scroll sticks to the bottom. A longer buffer, from `think_tail_pin`, also jumps to the tail with no animation.
 Each block paints its tag in cyan and, when the body is not empty, the body in the lighter sapphire. A blank monospace row separates blocks. The notebook strip adds one more blank row so the latest line stays above the footer. The VT100 strip does not add that row. The function returns whether Close was clicked.
+A log longer than the strip paints the latest rows. The head stays in the log and is not laid out.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-438.001.md FINESSE:f-438 |
 
 ### button_outer_height
 
@@ -11956,7 +12111,119 @@ fn application_yaml_budgets() -> TokenBudgets
 ```
 
 The function `application_yaml_budgets` reads the token budgets from the bundled YAML file.
-The path comes from `application_yaml_path`. The read goes through `token_budgets_from_path`.
+The path comes from `application_yaml_path`. On the UI thread the last integers stay until the lane reloads.
+A test thread reads the file in this call.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-425.001.md FINESSE:f-425 |
+
+### budget_state
+
+<a id="function-budget_state"></a>
+
+```rust
+fn budget_state() -> &'static std::sync::Mutex<BudgetState>
+```
+
+### budget_lock
+
+<a id="function-budget_lock"></a>
+
+```rust
+fn budget_lock() -> std::sync::MutexGuard<'static, BudgetState>
+```
+
+### note_budget_read
+
+<a id="function-note_budget_read"></a>
+
+```rust
+fn note_budget_read(path: &std::path::Path)
+```
+
+### budget_reads
+
+<a id="function-budget_reads"></a>
+
+```rust
+fn budget_reads(path: &std::path::Path) -> u64
+```
+
+### budget_file_stamp
+
+<a id="function-budget_file_stamp"></a>
+
+```rust
+fn budget_file_stamp(path: &std::path::Path) -> Option<(u128, u64)>
+```
+
+### budget_hub
+
+<a id="function-budget_hub"></a>
+
+```rust
+fn budget_hub() -> &'static BudgetHub
+```
+
+### cached_yaml_budgets
+
+<a id="function-cached_yaml_budgets"></a>
+
+```rust
+fn cached_yaml_budgets(path: &std::path::Path) -> TokenBudgets
+```
+
+### budget_publish
+
+<a id="function-budget_publish"></a>
+
+```rust
+fn budget_publish(
+    pending: &mut std::collections::HashMap<std::path::PathBuf, (u128, u64)>,
+    notes: &std::sync::mpsc::Sender<BudgetNote>,
+)
+```
+
+### budget_worker
+
+<a id="function-budget_worker"></a>
+
+```rust
+fn budget_worker(rx: std::sync::mpsc::Receiver<BudgetMsg>, notes: std::sync::mpsc::Sender<BudgetNote>)
+```
+
+### drain_budget_cache
+
+<a id="function-drain_budget_cache"></a>
+
+```rust
+fn drain_budget_cache()
+```
+
+### budget_waiting
+
+<a id="function-budget_waiting"></a>
+
+```rust
+fn budget_waiting() -> bool
+```
+
+### flush_budget_lane
+
+<a id="function-flush_budget_lane"></a>
+
+```rust
+fn flush_budget_lane()
+```
+
+### hold_budget_lane
+
+<a id="function-hold_budget_lane"></a>
+
+```rust
+fn hold_budget_lane(held: bool)
+```
 
 ### token_seen
 
@@ -18063,6 +18330,106 @@ fn feed_parts(
 
 Seat scope on one deck. The caller wires `frames` on the session that delivered the pieces.
 A quiet mux fails the merge or the pipe and does not start the next card.
+
+### budget_end
+
+<a id="function-budget_end"></a>
+
+```rust
+fn budget_end(text: &str, start: usize, budget: usize) -> usize
+```
+
+The end of a budget slice. The cut stays on a character boundary.
+A character wider than the budget still moves, so the feed advances.
+
+### spawn_deck
+
+<a id="function-spawn_deck"></a>
+
+```rust
+fn spawn_deck() -> DeckLane
+```
+
+### deck_worker
+
+<a id="function-deck_worker"></a>
+
+```rust
+fn deck_worker(
+    jobs: std::sync::mpsc::Receiver<DeckJob>,
+    notes: std::sync::mpsc::Sender<DeckNote>,
+)
+```
+
+### deck_seats
+
+<a id="function-deck_seats"></a>
+
+```rust
+fn deck_seats(cards: &[DeckPiece]) -> Vec<crate::graph::sink::Seat>
+```
+
+### deck_turns
+
+<a id="function-deck_turns"></a>
+
+```rust
+fn deck_turns(cards: &[DeckPiece]) -> Vec<crate::graph::picture::TurnSeat>
+```
+
+### graph_wants_repaint
+
+<a id="function-graph_wants_repaint"></a>
+
+```rust
+fn graph_wants_repaint(plate: Plate, waiting: bool) -> bool
+```
+
+A Graph pass wants another paint while its field is still walking.
+SSH and the canvas do not wake for that walk.
+
+### reuse_column
+
+<a id="function-reuse_column"></a>
+
+```rust
+fn reuse_column(slot: &mut Vec<String>, texts: &[&str])
+```
+
+### count_dsl_text
+
+<a id="function-count_dsl_text"></a>
+
+```rust
+fn count_dsl_text(text: &str) -> (i32, i32, i32)
+```
+
+### spawn_dsl
+
+<a id="function-spawn_dsl"></a>
+
+```rust
+fn spawn_dsl() -> DslLane
+```
+
+### publish_dsl
+
+<a id="function-publish_dsl"></a>
+
+```rust
+fn publish_dsl(
+    batch: &mut std::collections::HashMap<String, (u64, String)>,
+    notes: &std::sync::mpsc::Sender<DslNote>,
+)
+```
+
+### dsl_worker
+
+<a id="function-dsl_worker"></a>
+
+```rust
+fn dsl_worker(rx: std::sync::mpsc::Receiver<DslMsg>, notes: std::sync::mpsc::Sender<DslNote>)
+```
 
 ### graph_carried
 

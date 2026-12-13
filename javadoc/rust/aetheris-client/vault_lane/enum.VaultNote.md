@@ -16,12 +16,12 @@ One result the paint thread applies.
 | --- | --- | --- |
 | u64, user: String, canvas: CanvasRow, } | [`Opened`](#member-opened) |  |
 | u64, user: String, } | [`OpenEmpty`](#member-openempty) |  |
-| u64, canvas: String, model: GraphModel, seats: Vec<(String, String, i32, i32)>, } | [`Poured`](#member-poured) |  |
-| u64, canvas: String, ok: bool, } | [`GraphSaved`](#member-graphsaved) |  |
-| u64, canvas: String, model: GraphModel, seats: Vec<(String, String, i32, i32)>, } | [`Recalled`](#member-recalled) |  |
+| u64, generation: u64, canvas: String, model: GraphModel, seats: Vec<(String, String, i32, i32)>, } | [`Poured`](#member-poured) |  |
+| u64, generation: u64, canvas: String, ok: bool, } | [`GraphSaved`](#member-graphsaved) |  |
+| u64, generation: u64, canvas: String, model: GraphModel, seats: Vec<(String, String, i32, i32)>, } | [`Recalled`](#member-recalled) |  |
 | u64, stamp: u64, ok: bool, } | [`Synced`](#member-synced) |  |
 | u64, hits: Result<Vec<String>, ()>, } | [`Searched`](#member-searched) |  |
-| u64, canvas: String, ok: bool, } | [`Cleared`](#member-cleared) |  |
+| u64, generation: u64, canvas: String, ok: bool, } | [`Cleared`](#member-cleared) |  |
 
 ## Enum Constant Detail
 
@@ -55,6 +55,7 @@ OpenEmpty {
 ```rust
 Poured {
     epoch: u64,
+    generation: u64,
     canvas: String,
     model: GraphModel,
     seats: Vec<(String, String, i32, i32)>,
@@ -68,6 +69,7 @@ Poured {
 ```rust
 GraphSaved {
     epoch: u64,
+    generation: u64,
     canvas: String,
     ok: bool,
 }
@@ -80,6 +82,7 @@ GraphSaved {
 ```rust
 Recalled {
     epoch: u64,
+    generation: u64,
     canvas: String,
     model: GraphModel,
     seats: Vec<(String, String, i32, i32)>,
@@ -116,6 +119,7 @@ Searched {
 ```rust
 Cleared {
     epoch: u64,
+    generation: u64,
     canvas: String,
     ok: bool,
 }

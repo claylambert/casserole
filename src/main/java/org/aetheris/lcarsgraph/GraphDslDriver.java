@@ -30,7 +30,7 @@ import org.casserole.mood.MoodDesk;
  */
 // @aa-sdd PK-1477 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
-public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+public final class GraphDslDriver {
 
     /** One step stays inside this many characters. A longer turn stands alone. */
     static final int STEP_CHARS = 12000;
@@ -227,7 +227,8 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
                 window.add(turn);
                 String opening = applied == 0 ? "fresh" : "turn";
                 // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
-                if (model.moodNew()) {
+                // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+                if (moodOpen(model)) {
                     window = moodThrough(turns, i);
                 } else if ("turn".equals(opening)) {
                     window = openingWindow(turns, turn);
@@ -252,7 +253,8 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
             remain.left(0);
         }
         // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
-        List<GraphTurn> window = model.moodNew()
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+        List<GraphTurn> window = moodOpen(model)
                 ? moodThrough(turns, indexOfTurn(turns, newest))
                 : openingWindow(turns, newest);
         return askOne(model, turns, window, "turn", door, land, fast);
@@ -268,6 +270,82 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
      * @return The return value is that span.
      */
     // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+    /**
+     * The method reports a live mood aim that the conversation still has to relate.
+     * An unborn aim is this case. A bare mood intent on a graph that already holds another aim is this case.
+     * A quiet switch is not this case. A mood aim that already has meat, an edge, evidence, a carry, or a referent is not this case.
+     *
+     * @param model The model is the graph already accepted.
+     * @return True when the ask hears every turn through the one being asked.
+     */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    static boolean moodOpen(GraphModel model) {
+        if (model == null) {
+            return false;
+        }
+        if (model.moodNew()) {
+            return true;
+        }
+        if (!model.moodLive()) {
+            return false;
+        }
+        boolean bare = false;
+        boolean other = false;
+        List<String> ids = model.intentIds();
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (model.moodAim(id)) {
+                if (model.bareAim(id)) {
+                    bare = true;
+                }
+            } else if (!model.moodSpent(id)) {
+                other = true;
+            }
+        }
+        return bare && other;
+    }
+
+    /**
+     * The method lists the turns this ask hears.
+     * A reactivated mood aim hears every turn through the one being asked.
+     * A carried mark does not drop an earlier turn in that case.
+     * A mapping check keeps the carried window.
+     *
+     * @param model The model is the graph already accepted.
+     * @param known The known list is the conversation, oldest first.
+     * @param window The window is the step the caller built.
+     * @param opening The opening is fresh, import, turn, or map.
+     * @return The return value is the span the brief and the cite check use.
+     */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    static List<GraphTurn> moodSpan(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
+            String opening) {
+        if (window == null) {
+            return new ArrayList<GraphTurn>();
+        }
+        if ("map".equals(opening) || !moodOpen(model) || known == null || window.isEmpty()) {
+            return window;
+        }
+        GraphTurn newest = window.get(window.size() - 1);
+        int index = indexOfTurn(known, newest);
+        if (index < 0 && newest != null) {
+            for (int i = 0; i < known.size(); i++) {
+                GraphTurn turn = known.get(i);
+                if (turn != null && newest.label().equals(turn.label()) && newest.card().equals(turn.card())) {
+                    index = i;
+                }
+            }
+        }
+        if (index < 0) {
+            return window;
+        }
+        List<GraphTurn> span = moodThrough(known, index);
+        if (span.isEmpty()) {
+            return window;
+        }
+        return span;
+    }
+
     static List<GraphTurn> moodThrough(List<GraphTurn> turns, int index) {
         List<GraphTurn> window = new ArrayList<GraphTurn>();
         if (turns == null || index < 0) {
@@ -519,11 +597,13 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
         if ("import".equals(opening)) {
             sb.append("step: ").append(step).append(" of ").append(count).append('\n');
         }
-        GraphTurn newest = window.get(window.size() - 1);
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+        List<GraphTurn> span = moodSpan(model, all, window, opening);
+        GraphTurn newest = span.get(span.size() - 1);
         sb.append("turn: ").append(newest.label()).append('\n');
         sb.append("window:\n");
-        for (int i = 0; i < window.size(); i++) {
-            GraphTurn turn = window.get(i);
+        for (int i = 0; i < span.size(); i++) {
+            GraphTurn turn = span.get(i);
             sb.append("- ").append(turn.label()).append(' ').append(turn.words()).append('\n');
         }
         appendAlreadyRead(sb, all, window, opening);
@@ -596,6 +676,11 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
                 sb.append("An aim that is not on the graph yet is a new intent node. ");
                 sb.append("Insert each new aim through this ask. ");
                 sb.append("Resolve each new aim against the turns up to this point. ");
+                sb.append("Do not write a mood group in the reply.\n");
+            } else if (moodOpen(model)) {
+                // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+                sb.append("Resolve each mood aim against the turns up to this point. ");
+                sb.append("Do not retire them. Do not drop them. ");
                 sb.append("Do not write a mood group in the reply.\n");
             } else {
                 sb.append("These aims are already intents. Do not retire them. Do not drop them. ");
@@ -777,7 +862,8 @@ public final class GraphDslDriver { // @aa-sdd PK-1481 docs/specs/java/org/aethe
         if (paired != null) {
             return paired;
         }
-        String cited = cites(pass, known, window);
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+        String cited = cites(pass, known, moodSpan(model, known, window, opening));
         if (cited != null) {
             return cited;
         }

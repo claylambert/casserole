@@ -83,6 +83,8 @@ impl GraphInspector {
             column.set_clip_rect(list.intersect(column.clip_rect()));
             column.painter().rect_filled(list, 0.0, PANE);
             // The viewport fills the column. The apple bar is the right strip of that viewport.
+            // The list is as tall as the intent count. Paint and sense only the rows inside the clip.
+            // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
             let shown = crate::chrome::show_apple(
                 &mut column,
                 egui::ScrollArea::both()
@@ -92,8 +94,29 @@ impl GraphInspector {
                 egui::Vec2b::TRUE,
                 |ui| {
                     let more = ui.input(|input| input.modifiers.ctrl || input.modifiers.command);
+                    let font = egui::TextStyle::Button.resolve(ui.style());
+                    let text_h = ui.fonts_mut(|fonts| fonts.row_height(&font));
+                    let row_h = text_h.max(ui.spacing().interact_size.y);
+                    let gap = ui.spacing().item_spacing.y;
+                    let stride = (row_h + gap).max(1.0);
+                    let count = names.len();
+                    let total = if count == 0 {
+                        0.0
+                    } else {
+                        count as f32 * stride - gap
+                    };
+                    let width = ui.available_width().max(1.0);
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, total), egui::Sense::hover());
+                    let clip = ui.clip_rect();
+                    let first = ((clip.top() - rect.top()) / stride).floor().max(0.0) as usize;
+                    let last = ((clip.bottom() - rect.top()) / stride).ceil().max(0.0) as usize;
+                    let last = last.min(count);
+                    let first = first.min(last);
                     let mut hit = None;
-                    for name in names {
+                    for index in first..last {
+                        let name = &names[index];
+                        let top = rect.top() + index as f32 * stride;
+                        let row = egui::Rect::from_min_size(egui::pos2(rect.left(), top), egui::vec2(rect.width(), row_h));
                         let chosen = picked.iter().any(|id| id == name);
                         let mood = moods.iter().any(|aim| aim == name);
                         let ink = if mood {
@@ -103,10 +126,14 @@ impl GraphInspector {
                         } else {
                             INK
                         };
-                        let text = egui::RichText::new(name.clone()).color(ink);
-                        let response = ui.selectable_label(chosen, text);
+                        if chosen {
+                            ui.painter().rect_filled(row, 0.0, ui.visuals().selection.bg_fill);
+                        }
+                        let galley = ui.painter().layout(name.clone(), font.clone(), ink, row.width().max(1.0));
+                        ui.painter().galley(egui::pos2(row.left() + 4.0, row.top()), galley, ink);
+                        let response = ui.interact(row, ui.scope_id().with(name), egui::Sense::click());
                         #[cfg(test)]
-                        self.rows.push((name.clone(), response.rect));
+                        self.rows.push((name.clone(), row));
                         if response.clicked() {
                             hit = Some((name.clone(), more));
                         }
@@ -239,5 +266,37 @@ mod tests {
         let mood_held = paint(&["house", "calm"], &["calm"], &["calm"]);
         assert_eq!(letter(&mood_held, "calm"), SAPPHIRE);
         assert_eq!(letter(&mood_held, "house"), INK);
+    }
+
+    fn texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<String> {
+        fn walk(shape: &egui::Shape, found: &mut Vec<String>) {
+            match shape {
+                egui::Shape::Text(text) => found.push(text.galley.text().to_string()),
+                egui::Shape::Vec(list) => {
+                    for child in list {
+                        walk(child, found);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut found = Vec::new();
+        for clipped in shapes {
+            walk(&clipped.shape, &mut found);
+        }
+        found
+    }
+
+    #[test]
+    fn a_long_list_paints_the_rows_inside_the_clip() {
+        let names: Vec<String> = (0..200).map(|index| format!("row-{index:03}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let shapes = paint(&refs, &[], &[]);
+        let lines = texts(&shapes);
+        let rows: Vec<&String> = lines.iter().filter(|line| line.starts_with("row-")).collect();
+        assert!(rows.iter().any(|line| line.as_str() == "row-000"), "the first row left the clip");
+        assert!(rows.iter().all(|line| line.as_str() != "row-199"), "the last row was painted");
+        assert!(rows.len() < 80, "painted {} of 200", rows.len());
+        assert!(!rows.is_empty());
     }
 }

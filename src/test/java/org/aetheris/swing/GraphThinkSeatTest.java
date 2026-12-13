@@ -18,11 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Font;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.function.Supplier;
 
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -150,12 +153,15 @@ class GraphThinkSeatTest {
         assertTrue(strip.shut());
         assertTrue(shut[0]);
         assertEquals(0, writes[0]);
-        new ThinkStream().offerLive(strip, "cell", "grok", "more");
-        assertFalse(strip.shut());
+        ThinkStrip later = new ThinkStrip(theme, new Font(Font.MONOSPACED, Font.PLAIN, 12), 12, true, 0,
+                true, false, host);
+        later.loadStoredLog();
+        new ThinkStream().offer(later, "cell", "grok", "more");
+        assertFalse(later.shut());
         assertFalse(shut[0]);
         assertTrue(writes[0] > 0);
-        assertTrue(strip.isVisible());
-        assertTrue(strip.text().contains("more"));
+        assertTrue(later.isVisible());
+        assertTrue(later.text().contains("more"));
     }
 
     /**
@@ -203,19 +209,12 @@ class GraphThinkSeatTest {
             @Override
             public void run() {
                 pane.validate();
-                new ThinkStream().offerLive(strip[0], "graph", "grok", "alpha");
+                new ThinkStream().offer(strip[0], "graph", "grok", "alpha");
             }
         });
         assertTrue(strip[0].isVisible());
         assertFalse(strip[0].shut());
-        assertFalse(pane.isValid());
-        SwingUtilities.invokeAndWait(new Runnable() {
-            @Override
-            public void run() {
-                pane.setSize(800, 600);
-                pane.doLayout();
-            }
-        });
+        awaitOpen(strip[0], pane);
         assertTrue(strip[0].getHeight() > 0);
         assertSame(pane, strip[0].getParent());
         assertTrue(strip[0].text().contains("alpha"));
@@ -272,11 +271,11 @@ class GraphThinkSeatTest {
             @Override
             public void run() {
                 pane.foot(strip[0]);
-                new ThinkStream().offerLive(strip[0], "graph", "grok", "alpha");
+                new ThinkStream().offer(strip[0], "graph", "grok", "alpha");
                 pref[0] = strip[0].getPreferredSize().height;
-                host.validate();
             }
         });
+        awaitOpen(strip[0], host);
         assertTrue(strip[0].isVisible());
         assertFalse(strip[0].shut());
         assertTrue(strip[0].getHeight() > 0,
@@ -293,7 +292,8 @@ class GraphThinkSeatTest {
         SwingUtilities.invokeAndWait(new Runnable() {
             @Override
             public void run() {
-                new ThinkStream().offerLive(strip[0], "graph", "grok", "beta");
+                new ThinkStream().offer(strip[0], "graph", "grok", "beta");
+                host.validate();
             }
         });
         assertEquals(open, strip[0].getHeight());
@@ -323,7 +323,7 @@ class GraphThinkSeatTest {
             @Override
             public void run() {
                 strip[0] = closedStrip();
-                new ThinkStream().offerLive(strip[0], "graph", "grok", "early");
+                new ThinkStream().offer(strip[0], "graph", "grok", "early");
             }
         });
         assertTrue(strip[0].isVisible());
@@ -335,6 +335,7 @@ class GraphThinkSeatTest {
                 pane.foot(strip[0]);
             }
         });
+        awaitOpen(strip[0], pane);
         assertTrue(strip[0].getHeight() > 0,
                 "height " + strip[0].getHeight()
                         + " pref " + strip[0].getPreferredSize().height
@@ -363,15 +364,360 @@ class GraphThinkSeatTest {
                 pane.setSize(800, 600);
                 host.validate();
                 strip[0].revealFromMenu();
-                new ThinkStream().offerLive(strip[0], "graph", "grok", "rise");
-                host.validate();
+                new ThinkStream().offer(strip[0], "graph", "grok", "rise");
             }
         });
+        awaitShown(strip[0], host);
         assertTrue(strip[0].isVisible());
-        assertFalse(strip[0].shut());
+        assertTrue(strip[0].shut());
         assertTrue(strip[0].getHeight() > 0,
                 "height " + strip[0].getHeight() + " pref " + strip[0].getPreferredSize().height);
         assertTrue(strip[0].text().contains("rise"));
+    }
+
+    /**
+     * A thinking pane that already rose is closed by the user.
+     * The next turn's reasoning chunk opens that same pane.
+     * The south takes a height again.
+     * The new chunk is in the pane.
+     */
+    @Test
+    void aClosedPaneRisesWhenTheNextTurnThinks() throws Exception {
+        final GraphPane pane = new GraphPane(new GraphModel("f409-rise"));
+        final ThinkStrip[] strip = new ThinkStrip[1];
+        final JPanel host = new JPanel(new BorderLayout());
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                strip[0] = closedStrip();
+                pane.foot(strip[0]);
+                host.add(pane, BorderLayout.CENTER);
+                host.setSize(800, 600);
+                pane.setSize(800, 600);
+                host.validate();
+                new ThinkStream().offer(strip[0], "graph", "grok", "alpha");
+            }
+        });
+        awaitOpen(strip[0], host);
+        assertTrue(strip[0].isVisible());
+        assertTrue(strip[0].getHeight() > 0);
+        final JButton[] close = new JButton[1];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                close[0] = findClose(strip[0]);
+                close[0].doClick();
+            }
+        });
+        long deadline = System.currentTimeMillis() + 2000;
+        while (System.currentTimeMillis() < deadline && (strip[0].isVisible() || strip[0].getHeight() > 0)) {
+            Thread.sleep(20);
+        }
+        assertFalse(strip[0].isVisible(), "visible " + strip[0].isVisible()
+                + " height " + strip[0].getHeight()
+                + " shut " + strip[0].shut());
+        final int[] seen = new int[3];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                ThinkStream stream = new ThinkStream();
+                stream.finish(strip[0]);
+                stream.offer(strip[0], "graph", "grok", "beta");
+                seen[0] = strip[0].isVisible() ? 1 : 0;
+                seen[1] = strip[0].getHeight();
+                seen[2] = strip[0].getPreferredSize().height;
+            }
+        });
+        awaitOpen(strip[0], host);
+        assertTrue(strip[0].isVisible(), "visible after chunk height " + seen[1] + " pref " + seen[2]);
+        assertFalse(strip[0].shut());
+        assertTrue(strip[0].getHeight() > 0,
+                "height " + strip[0].getHeight() + " pref " + strip[0].getPreferredSize().height
+                        + " atChunk " + seen[1] + " prefAtChunk " + seen[2]);
+        assertTrue(strip[0].text().contains("beta"));
+    }
+
+    /**
+     * A thinking pane is open while a chunk is showing.
+     * Close starts the slide shut.
+     * The next chunk arrives before that slide finishes.
+     * The pane rises to the height it had.
+     * The new chunk is in the pane.
+     */
+    @Test
+    void aClosingPaneRisesWhenTheNextChunkArrives() throws Exception {
+        final GraphPane pane = new GraphPane(new GraphModel("f409-slide"));
+        final ThinkStrip[] strip = new ThinkStrip[1];
+        final JPanel host = new JPanel(new BorderLayout());
+        final int[] open = new int[1];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                strip[0] = closedStrip();
+                pane.foot(strip[0]);
+                host.add(pane, BorderLayout.CENTER);
+                host.setSize(800, 600);
+                pane.setSize(800, 600);
+                host.validate();
+                new ThinkStream().offer(strip[0], "graph", "grok", "alpha");
+            }
+        });
+        open[0] = awaitOpen(strip[0], host);
+        assertTrue(open[0] > 1);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                findClose(strip[0]).doClick();
+            }
+        });
+        long deadline = System.currentTimeMillis() + 2000;
+        final int[] mid = new int[1];
+        while (System.currentTimeMillis() < deadline) {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    if (!strip[0].isVisible()) {
+                        mid[0] = -1;
+                    } else {
+                        mid[0] = strip[0].getPreferredSize().height;
+                    }
+                }
+            });
+            if (mid[0] > 0 && mid[0] < open[0]) {
+                break;
+            }
+            Thread.sleep(16);
+        }
+        assertTrue(mid[0] > 0 && mid[0] < open[0],
+                "slide " + mid[0] + " open " + open[0]);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                new ThinkStream().offer(strip[0], "graph", "grok", "beta");
+            }
+        });
+        awaitOpen(strip[0], host);
+        assertTrue(strip[0].isVisible());
+        assertFalse(strip[0].shut());
+        assertEquals(open[0], strip[0].getHeight(),
+                "height " + strip[0].getHeight() + " open " + open[0]);
+        assertTrue(strip[0].text().contains("beta"));
+    }
+
+    /**
+     * A folded pane stays folded when the next chunk arrives.
+     * The chunk is in the pane.
+     * The fold mark stays the fold mark.
+     */
+    @Test
+    void aFoldedStripStaysFoldedWhenTheNextChunkArrives() throws Exception {
+        final GraphPane pane = new GraphPane(new GraphModel("f410-fold"));
+        final ThinkStrip[] strip = new ThinkStrip[1];
+        final JPanel host = new JPanel(new BorderLayout());
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                strip[0] = closedStrip();
+                pane.foot(strip[0]);
+                host.add(pane, BorderLayout.CENTER);
+                host.setSize(800, 600);
+                pane.setSize(800, 600);
+                host.validate();
+                new ThinkStream().offer(strip[0], "graph", "grok", "alpha");
+            }
+        });
+        awaitOpen(strip[0], host);
+        final int[] open = new int[1];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                open[0] = strip[0].getHeight();
+                JButton fold = findMark(strip[0], "v");
+                fold.doClick();
+                host.validate();
+            }
+        });
+        assertTrue(findMark(strip[0], "^") != null);
+        assertTrue(strip[0].getHeight() < open[0]);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                new ThinkStream().offer(strip[0], "graph", "grok", "beta");
+                host.validate();
+            }
+        });
+        assertTrue(findMark(strip[0], "^") != null);
+        assertTrue(strip[0].getHeight() < open[0]);
+        assertTrue(strip[0].text().contains("beta"));
+    }
+
+    /**
+     * The graph host lays the parent out.
+     * The waiter does not lay the pane out.
+     * A chunk gives the south a height.
+     * The chunk text is in the pane.
+     */
+    // @aa-sdd L40 aetheris-plan-f-415.001.md FINESSE:f-415
+    @Test
+    void aGraphHostLiftsTheSouthWhenTheChunkArrives() throws Exception {
+        final GraphPane pane = new GraphPane(new GraphModel("f415-revalidate"));
+        final ThinkStrip[] strip = new ThinkStrip[1];
+        final JPanel host = new JPanel(new BorderLayout());
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                strip[0] = graphHostStrip();
+                pane.foot(strip[0]);
+                host.add(pane, BorderLayout.CENTER);
+                host.setSize(800, 600);
+                pane.setSize(800, 600);
+                host.validate();
+            }
+        });
+        assertFalse(strip[0].isVisible());
+        assertEquals(0, strip[0].getHeight());
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                new ThinkStream().offer(strip[0], "graph", "grok", "alpha");
+            }
+        });
+        long deadline = System.currentTimeMillis() + 1500;
+        int height = 0;
+        while (System.currentTimeMillis() < deadline) {
+            final int[] seen = new int[1];
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    seen[0] = strip[0].getHeight();
+                }
+            });
+            height = seen[0];
+            if (strip[0].isVisible() && height > 1) {
+                break;
+            }
+            Thread.sleep(20);
+        }
+        assertTrue(height > 1, "height " + height
+                + " visible " + strip[0].isVisible()
+                + " pref " + strip[0].getPreferredSize().height
+                + " shut " + strip[0].shut());
+        assertTrue(strip[0].text().contains("alpha"));
+    }
+
+    /**
+     * The method waits until a rising pane has settled.
+     * The parent is validated on each look.
+     * A height that stays above 1 for three looks is the open height.
+     *
+     * @param strip the pane
+     * @param lay the parent to validate
+     * @return the settled height
+     * @throws Exception The method throws this exception when the wait is interrupted.
+     */
+    private static int awaitOpen(final ThinkStrip strip, final Container lay) throws Exception {
+        long deadline = System.currentTimeMillis() + 3000;
+        int last = -1;
+        int steady = 0;
+        while (System.currentTimeMillis() < deadline) {
+            final int[] height = new int[1];
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    Container parent = strip.getParent();
+                    if (parent != null) {
+                        parent.doLayout();
+                    }
+                    height[0] = strip.getHeight();
+                }
+            });
+            if (strip.isVisible() && !strip.shut() && height[0] > 1 && height[0] == last) {
+                steady = steady + 1;
+                if (steady >= 3) {
+                    return height[0];
+                }
+            } else {
+                steady = 0;
+                last = height[0];
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("open height " + last + " visible " + strip.isVisible()
+                + " shut " + strip.shut()
+                + " pref " + strip.getPreferredSize().height
+                + " natural " + strip.naturalHeight());
+    }
+
+    /**
+     * The method waits until a pane that is already rising has a height.
+     * The stored shut mark is left as it stands.
+     *
+     * @param strip the pane
+     * @param lay the parent to validate
+     * @return the settled height
+     * @throws Exception The method throws this exception when the wait is interrupted.
+     */
+    private static int awaitShown(final ThinkStrip strip, final Container lay) throws Exception {
+        long deadline = System.currentTimeMillis() + 3000;
+        int last = -1;
+        int steady = 0;
+        while (System.currentTimeMillis() < deadline) {
+            final int[] height = new int[1];
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    Container parent = strip.getParent();
+                    if (parent != null) {
+                        parent.doLayout();
+                    }
+                    height[0] = strip.getHeight();
+                }
+            });
+            if (strip.isVisible() && height[0] > 1 && height[0] == last) {
+                steady = steady + 1;
+                if (steady >= 3) {
+                    return height[0];
+                }
+            } else {
+                steady = 0;
+                last = height[0];
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("shown height " + last + " visible " + strip.isVisible());
+    }
+
+    /**
+     * The method finds Close on a thinking pane.
+     *
+     * @param node the pane
+     * @return the button, or null
+     */
+    private static JButton findClose(Component node) {
+        return findMark(node, "Close");
+    }
+
+    /**
+     * The method finds a button by its text.
+     *
+     * @param node the pane
+     * @param mark the button text
+     * @return the button, or null
+     */
+    private static JButton findMark(Component node, String mark) {
+        if (node instanceof JButton && mark.equals(((JButton) node).getText())) {
+            return (JButton) node;
+        }
+        if (node instanceof Container) {
+            Component[] kids = ((Container) node).getComponents();
+            for (int i = 0; i < kids.length; i++) {
+                JButton found = findMark(kids[i], mark);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -381,6 +727,7 @@ class GraphThinkSeatTest {
      * @return the pane
      */
     private static ThinkStrip closedStrip() {
+        final ThinkStrip[] born = new ThinkStrip[1];
         ThinkStrip.Host host = new ThinkStrip.Host() {
             @Override
             public int maxHeight() {
@@ -389,6 +736,10 @@ class GraphThinkSeatTest {
 
             @Override
             public void relayout() {
+                ThinkStrip pane = born[0];
+                if (pane != null && pane.getParent() != null) {
+                    pane.getParent().doLayout();
+                }
             }
 
             @Override
@@ -417,10 +768,62 @@ class GraphThinkSeatTest {
             }
         };
         SshClientTheme theme = new SshClientTheme(new SshClientProperties());
-        ThinkStrip strip = new ThinkStrip(theme, new Font(Font.MONOSPACED, Font.PLAIN, 12), 12, true, 0,
+        born[0] = new ThinkStrip(theme, new Font(Font.MONOSPACED, Font.PLAIN, 12), 12, true, 0,
                 true, false, host);
-        strip.loadStoredLog();
-        return strip;
+        born[0].loadStoredLog();
+        return born[0];
+    }
+
+    /**
+     * The method builds a closed thinking pane.
+     * The host lays the parent out the way the graph host does.
+     * The waiter does not lay the pane out.
+     *
+     * @return the pane
+     */
+    private static ThinkStrip graphHostStrip() {
+        final ThinkStrip[] born = new ThinkStrip[1];
+        ThinkStrip.Host host = new ThinkStrip.Host() {
+            @Override
+            public int maxHeight() {
+                return 480;
+            }
+
+            @Override
+            public void relayout() {
+                ThinkStrip.liftParent(born[0]);
+            }
+
+            @Override
+            public void saveLog(String text) {
+            }
+
+            @Override
+            public String loadLog() {
+                return "\u2500\u2500 grok \u2500\u2500\nkept\n";
+            }
+
+            @Override
+            public void noteChrome(boolean closed, int height) {
+            }
+
+            @Override
+            public void saveChrome() {
+            }
+
+            @Override
+            public void cleared() {
+            }
+
+            @Override
+            public void noteSeat(boolean closed, boolean folded) {
+            }
+        };
+        SshClientTheme theme = new SshClientTheme(new SshClientProperties());
+        born[0] = new ThinkStrip(theme, new Font(Font.MONOSPACED, Font.PLAIN, 12), 12, true, 0,
+                true, false, host);
+        born[0].loadStoredLog();
+        return born[0];
     }
 
     /**

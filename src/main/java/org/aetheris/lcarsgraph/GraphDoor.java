@@ -56,6 +56,40 @@ public interface GraphDoor {
     }
 
     /**
+     * The method returns the published token count.
+     * The model lane writes it when the window changes.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    default int heat() {
+        return 0;
+    }
+
+    /**
+     * The method returns the published character count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    default int heatChars() {
+        return 0;
+    }
+
+    /**
+     * The method returns the published row count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    default int heatBlocks() {
+        return 0;
+    }
+
+    /**
      * The method cuts the ask already in flight.
      * A door that keeps no call returns.
      * The desk does not wait for the cut.

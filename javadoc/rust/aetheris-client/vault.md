@@ -10,6 +10,7 @@ Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The
 
 | | |
 | --- | --- |
+| **Specification** | G-12 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-27) |
 
 ## Type Summary
@@ -56,6 +57,10 @@ Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The
 | --- | --- | --- |
 | fn | [`sanitize_user`](#function-sanitize_user) | The `sanitize_user` function returns a path-safe folder name. |
 | fn | [`vault_file`](#function-vault_file) | The `vault_file` function returns `home/.aetheris/{user}/aetheris.db`. |
+| fn | [`same_picture`](#function-same_picture) | The nodes, words, edges, pins, and referents still match. |
+| fn | [`intent_holds`](#function-intent_holds) | One intent still holds the same picture. Color is paint. Row order is storage. |
+| fn | [`same_words`](#function-same_words) | Speech order and the SQL order are the same words. |
+| fn | [`same_pairs`](#function-same_pairs) | Speech order and the SQL order are the same pairs. |
 | fn | [`seat_still_shown`](#function-seat_still_shown) | A stored seat stays when the node is still painted. An intent and a meat word both count. |
 | fn | [`cell_from_row`](#function-cell_from_row) | The `cell_from_row` function builds a [`CellRow`] from one query row. |
 | fn | [`known_token`](#function-known_token) | The `known_token` function reports whether a context word is recognized. |
@@ -345,6 +350,48 @@ pub(crate) fn vault_file(home: &Path, username: &str) -> PathBuf
 
 The `vault_file` function returns `home/.aetheris/{user}/aetheris.db`.
 The user folder is `sanitize_user` of `username`. The Java H2 file stays in `vault/`.
+
+### same_picture
+
+<a id="function-same_picture"></a>
+
+```rust
+fn same_picture(stored: &crate::graph::model::GraphModel, live: &crate::graph::model::GraphModel) -> bool
+```
+
+The nodes, words, edges, pins, and referents still match.
+A painted color is the same picture. Word order and edge order are the same picture.
+Mood fields stay out of this compare.
+
+### intent_holds
+
+<a id="function-intent_holds"></a>
+
+```rust
+fn intent_holds(stored: &crate::graph::model::IntentNode, live: &crate::graph::model::IntentNode) -> bool
+```
+
+One intent still holds the same picture. Color is paint. Row order is storage.
+
+### same_words
+
+<a id="function-same_words"></a>
+
+```rust
+fn same_words(left: &[crate::graph::model::MeatWord], right: &[crate::graph::model::MeatWord]) -> bool
+```
+
+Speech order and the SQL order are the same words.
+
+### same_pairs
+
+<a id="function-same_pairs"></a>
+
+```rust
+fn same_pairs(left: &[(String, String)], right: &[(String, String)]) -> bool
+```
+
+Speech order and the SQL order are the same pairs.
 
 ### seat_still_shown
 

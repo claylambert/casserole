@@ -29,6 +29,7 @@ import org.aetheris.lcarsgraph.GraphDesk;
 import org.aetheris.lcarsgraph.GraphDoor;
 import org.aetheris.swing.AetherisStage2;
 import org.casserole.llm.GrokCallOptions;
+import org.casserole.mood.MoodDesk;
 import org.casserole.llm.GrokLlmService;
 import org.casserole.llm.LlamaCppCallOptions;
 import org.casserole.llm.LlamaCppLlmService;
@@ -760,6 +761,110 @@ class GraphGrokDoorTest {
         assertEquals("", GraphDesk.dslContext(""));
         assertEquals("", GraphDesk.dslContext("ada"));
         assertEquals("", GraphDesk.dslContext("bob"));
+    }
+
+    /**
+     * The method checks a quiet ask leaves the mood block off the conversation.
+     * An ask that carries the block leaves it.
+     * The assistant reply stays. The window label stays. The graph roster stays.
+     * The test does not open a socket.
+     */
+    // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
+    @Test
+    void aQuietMoodLeavesTheDslConversation() {
+        String reply = "intent-pass: 1\nmood:\n- [harbor]\n" + MoodDesk.OPENER + "\necho rain\n" + MoodDesk.CLOSER
+                + "\nDo not write a mood group in the reply.\n";
+        DslSession session = new DslSession();
+        String sent = session.compose("GRAMMAR", moodAsk("rain on the glass", true, false));
+        assertTrue(sent.contains("rain on the glass"));
+        assertTrue(sent.contains(MoodDesk.OPENER));
+        session.land(sent, reply);
+        String held = session.context();
+        assertTrue(held.contains("rain on the glass"));
+        assertTrue(held.contains("This is an intent mapping check."));
+        assertTrue(held.contains("echo rain"));
+        assertFalse(held.contains("porch"));
+        assertTrue(held.contains("- turn-1\n"));
+        String quiet = "intent-ask: 1\nopening: turn\nturn: turn-2\nwindow:\n- turn-2 lane\ngraph:\n"
+                + "- harbor stated\nquiet:\n- harbor\nconstraint:\n- none\n";
+        String next = session.compose("GRAMMAR", quiet);
+        assertEquals(1, times(next, MoodDesk.OPENER));
+        assertTrue(next.contains("echo rain"));
+        assertFalse(next.contains("rain on the glass"));
+        assertFalse(next.contains("Do not retire them"));
+        assertFalse(next.contains("This is an intent mapping check."));
+        assertTrue(next.contains("- harbor stated"));
+        assertTrue(next.contains("quiet:\n- harbor\n"));
+        assertTrue(next.contains("- turn-1\n"));
+        assertFalse(next.contains("porch"));
+        assertTrue(next.contains("- turn-2 lane"));
+        assertTrue(next.endsWith(quiet));
+        assertTrue(next.startsWith("GRAMMAR\n"));
+        assertEquals(1, session.rounds().size());
+        assertFalse(session.rounds().get(0)[0].contains("rain on the glass"));
+        assertFalse(session.rounds().get(0)[0].contains(MoodDesk.OPENER));
+        assertTrue(session.rounds().get(0)[1].contains("echo rain"));
+        List<Message> messages = GraphGrokDoor.seatedMessages("GRAMMAR", session.rounds(), quiet);
+        for (int i = 0; i < messages.size(); i++) {
+            Message message = messages.get(i);
+            if (message instanceof UserMessage) {
+                assertFalse(message.getText().contains("rain on the glass"));
+                assertFalse(message.getText().contains(MoodDesk.OPENER));
+                assertFalse(message.getText().contains("This is an intent mapping check."));
+            }
+            if (message instanceof AssistantMessage) {
+                assertTrue(message.getText().contains("echo rain"));
+                assertTrue(message.getText().contains(MoodDesk.OPENER));
+            }
+        }
+        session.land(next, "intent-pass: 1\n");
+        String after = session.context();
+        assertFalse(after.contains("rain on the glass"));
+        assertTrue(after.contains("echo rain"));
+        assertFalse(after.contains("This is an intent mapping check."));
+
+        DslSession live = new DslSession();
+        String first = live.compose("GRAMMAR", moodAsk("rain on the glass", true, false));
+        live.land(first, reply);
+        String second = moodAsk("snow on the step", false, false);
+        String again = live.compose("GRAMMAR", second);
+        assertTrue(again.contains("rain on the glass"));
+        assertTrue(again.contains("snow on the step"));
+        assertTrue(again.contains("echo rain"));
+        assertTrue(again.contains("This is an intent mapping check."));
+        assertEquals(3, times(again, MoodDesk.OPENER));
+        assertTrue(again.endsWith(second));
+        assertTrue(live.rounds().get(0)[0].contains("rain on the glass"));
+
+        DslSession born = new DslSession();
+        String opened = born.compose("GRAMMAR", moodAsk("mist on the pane", true, true));
+        born.land(opened, "intent-pass: 1\n");
+        String left = born.compose("GRAMMAR", quiet);
+        assertFalse(left.contains("An aim that is not on the graph yet"));
+        assertFalse(left.contains("mist on the pane"));
+        assertTrue(left.contains("- harbor stated"));
+    }
+
+    private static String moodAsk(String line, boolean map, boolean born) {
+        StringBuilder ask = new StringBuilder();
+        ask.append("intent-ask: 1\nopening: fresh\nturn: turn-1\nwindow:\n- turn-1 porch\ngraph:\n");
+        ask.append("- harbor stated\nquiet:\n- harbor\nconstraint:\n- none\nmood:\n- [harbor]\n");
+        ask.append(MoodDesk.OPENER).append('\n').append(line).append('\n').append(MoodDesk.CLOSER).append('\n');
+        if (born) {
+            ask.append("An aim that is not on the graph yet is a new intent node. ");
+            ask.append("Insert each new aim through this ask. ");
+            ask.append("Resolve each new aim against the turns up to this point. ");
+        } else {
+            ask.append("These aims are already intents. Do not retire them. Do not drop them. ");
+            ask.append("Relate another aim when the cell sits with that mood. ");
+        }
+        ask.append("Do not write a mood group in the reply.\n");
+        if (map) {
+            ask.append("This is an intent mapping check. The graph stays. Do not reload it. ");
+            ask.append("Re-read how the aims sit across this window against the mood. ");
+            ask.append("A relation may change. Omit a birth you are not sure of.\n");
+        }
+        return ask.toString();
     }
 
     /**

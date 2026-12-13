@@ -1637,6 +1637,153 @@ class GraphVaultTest {
     }
 
     /**
+     * Turning mood on for a poured graph asks once for the inserted aims.
+     * The reasoning spinner shows while that ask is in flight.
+     * The same words do not ask again. A quiet switch does not ask.
+     * A window that carries nothing does not show the spinner.
+     */
+    // @aa-sdd L40 aetheris-plan-f-419.001.md FINESSE:f-419
+    @Test
+    void aMoodUpdateSpinsWhileTheMapAsks() throws Exception {
+        Connection connection = open("mood-spin");
+        try {
+            GraphStore store = new GraphStore(connection);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-mood-spin");
+            GraphDesk.seat("mood-spin", connection, "canvas-mood-spin");
+            final GraphPane pane = GraphDesk.pane("mood-spin", "talk");
+            awaitModel("mood-spin");
+            assertTrue(pane.model().hasIntent("house"));
+            assertFalse(pane.model().moodLive());
+            assertFalse(pane.renderingOn());
+            List<GraphTurn> turns = new ArrayList<GraphTurn>();
+            turns.add(new GraphTurn("card-1", "turn-1", "bird on the lane", true));
+            final int[] asked = new int[1];
+            GraphDoor counter = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    asked[0]++;
+                    return "";
+                }
+            };
+            GraphDesk.mapMood("mood-spin", turns, counter);
+            awaitModel("mood-spin");
+            assertEquals(0, asked[0]);
+            assertFalse(pane.renderingOn());
+            final Object gate = new Object();
+            final boolean[] release = new boolean[] {false};
+            final String[] brief = new String[1];
+            GraphDoor door = new GraphDoor() {
+                @Override
+                public String ask(String text) throws Exception {
+                    brief[0] = text;
+                    synchronized (gate) {
+                        asked[0]++;
+                        while (!release[0]) {
+                            gate.wait();
+                        }
+                    }
+                    return "intent-pass: 1\n"
+                            + "act:\n- none\n"
+                            + "shift:\n- none\n";
+                }
+            };
+            GraphDesk.hearMood("mood-spin", true, "warm hearth");
+            awaitModel("mood-spin");
+            assertTrue(pane.model().moodLive());
+            assertTrue(pane.model().hasIntent("warm"));
+            assertTrue(pane.model().hasIntent("hearth"));
+            GraphDesk.mapMood("mood-spin", turns, door);
+            long end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end && asked[0] < 1) {
+                Thread.sleep(20L);
+            }
+            assertEquals(1, asked[0]);
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    // the spinner start posts onto the event thread
+                }
+            });
+            assertTrue(pane.renderingOn());
+            assertTrue(brief[0].contains("opening: map\n"));
+            assertTrue(brief[0].contains("This is an intent mapping check."));
+            assertTrue(brief[0].contains("- warm\n"));
+            synchronized (gate) {
+                release[0] = true;
+                gate.notifyAll();
+            }
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end && asked[0] < 1) {
+                Thread.sleep(20L);
+            }
+            awaitModel("mood-spin");
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    // the spinner stop posts onto the event thread
+                }
+            });
+            assertFalse(pane.renderingOn());
+            assertTrue(pane.model().hasIntent("house"));
+            assertTrue(pane.model().hasIntent("warm"));
+            GraphDesk.mapMood("mood-spin", turns, counter);
+            awaitModel("mood-spin");
+            assertEquals(1, asked[0]);
+            assertFalse(pane.renderingOn());
+            GraphDesk.hearMood("mood-spin", false, "warm hearth");
+            awaitModel("mood-spin");
+            GraphDesk.mapMood("mood-spin", turns, counter);
+            awaitModel("mood-spin");
+            assertEquals(1, asked[0]);
+            assertFalse(pane.renderingOn());
+            assertFalse(pane.model().moodLive());
+        } finally {
+            connection.close();
+        }
+        Connection parked = open("mood-spin-parked");
+        try {
+            GraphStore store = new GraphStore(parked);
+            GraphModel seed = new GraphModel("talk");
+            seed.addIntent("house");
+            store.save(seed, "canvas-mood-parked");
+            GraphDesk.seat("mood-spin-parked", parked, "canvas-mood-parked");
+            GraphPane pane = GraphDesk.pane("mood-spin-parked", "talk");
+            awaitModel("mood-spin-parked");
+            List<GraphTurn> held = new ArrayList<GraphTurn>();
+            held.add(new GraphTurn("card-1", "turn-1", "bird on the lane", true));
+            final int[] asked = new int[1];
+            GraphDoor counter = new GraphDoor() {
+                @Override
+                public String ask(String brief) {
+                    asked[0]++;
+                    return "";
+                }
+            };
+            GraphDesk.mapMood("mood-spin-parked", held, counter);
+            awaitModel("mood-spin-parked");
+            GraphDesk.hearMood("mood-spin-parked", true, "warm");
+            awaitModel("mood-spin-parked");
+            List<GraphTurn> quiet = new ArrayList<GraphTurn>();
+            quiet.add(new GraphTurn("card-1", "turn-1", "bird on the lane", false));
+            GraphDesk.mapMood("mood-spin-parked", quiet, counter);
+            awaitModel("mood-spin-parked");
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    // an empty window does not post a spinner
+                }
+            });
+            assertEquals(0, asked[0]);
+            assertFalse(pane.renderingOn());
+            assertTrue(pane.model().hasIntent("warm"));
+        } finally {
+            parked.close();
+        }
+    }
+
+    /**
      * A quiet mood line stays excluded after Clear turns.
      * The next sealed turn still walks opening fresh.
      * The old aim is gone.

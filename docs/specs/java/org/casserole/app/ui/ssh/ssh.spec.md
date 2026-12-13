@@ -167,7 +167,7 @@ An SSH terminal split sets the client property ssh.pane.split before applySplitP
 
 ## Font control sits after Close Pane
 
-SshConnectionPanel.layoutControls keeps the host row on Mode, Host, Port, Username, Password, and Remember password. The button row keeps Connect, Disconnect, Reconnect, Clear, Send file, New Term, and Close Pane. barRule follows Close Pane. The font label and the spinner follow the rule. FONT_TIP stays. [chrome.rs](../../../../../../../../rust/aetheris/aetheris-client/src/chrome.rs) paints the same order on the button row. A separator follows Close Pane. Font size, minus, the size, and plus follow that separator. The host row keeps the fields and the link status. The line between Connect and the SSH tab stays. the_folded_bar_sits_on_one_row seats Font size on the button row, after Close Pane. The folded row stays.
+SshConnectionPanel.layoutControls keeps the host row on Mode, Host, Port, Username, Password, and Remember password. The button row keeps Connect, Disconnect, Reconnect, Clear, Send file, New Term, and Close Pane. barRule follows Close Pane. The font label and the spinner follow the rule. FONT_TIP stays. [chrome.rs](../../../../../../../../rust/aetheris/aetheris-client/src/chrome.rs) paints the same order on the button row. A separator follows Close Pane. Font size, minus, the size, and plus follow that separator. The host row keeps the fields and the link status. The line between Connect and the SSH tab stays. the_folded_bar_sits_on_one_row seats Font size on the button row, after Close Pane. The folded row stays. The open window runs the same measure the font control runs, so the first paint shows the full word.
 **semantic-key:** PK-192
 
 ## One mood desk seats the canvas and the Roux session

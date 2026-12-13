@@ -158,6 +158,29 @@ public final class ThinkStrip extends JPanel {
         void noteSeat(boolean shut, boolean folded);
     }
 
+    /**
+     * The method lays the strip's parent out.
+     * A null strip returns.
+     * A strip with no parent returns.
+     * Revalidate alone leaves the south at height 0.
+     * The parent is laid out on this call.
+     *
+     * @param strip the thinking pane
+     */
+    // @aa-sdd L40 aetheris-plan-f-415.001.md FINESSE:f-415
+    static void liftParent(ThinkStrip strip) {
+        if (strip == null) {
+            return;
+        }
+        Container parent = strip.getParent();
+        if (parent == null) {
+            return;
+        }
+        parent.revalidate();
+        parent.doLayout();
+        parent.repaint();
+    }
+
     private final SshClientTheme theme;
     private final Host host;
     private final boolean keepsLog;
@@ -955,6 +978,7 @@ public final class ThinkStrip extends JPanel {
      * {@link Host#relayout} does not run.
      * A hidden strip becomes visible once.
      * A closed strip opens once.
+     * A strip that is still sliding shut opens once.
      * A stuck slide height is cleared before the parent is laid out.
      * A strip with no height lays its parent out now.
      * A strip that already has a height does not lay the parent out again.
@@ -963,6 +987,8 @@ public final class ThinkStrip extends JPanel {
     private void showLive() {
         // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
         sessionOpen = true;
+        // @aa-sdd L40 aetheris-plan-f-409.001.md FINESSE:f-409
+        boolean shutRise = closed || hiding || !isVisible() || getHeight() < 1;
         cancelHide();
         if (closed) {
             closed = false;
@@ -985,7 +1011,8 @@ public final class ThinkStrip extends JPanel {
         }
         // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
         // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
-        if (hidden || flat || stuck) {
+        // @aa-sdd L40 aetheris-plan-f-409.001.md FINESSE:f-409
+        if (shutRise || hidden || flat || stuck) {
             if (timer != null) {
                 timer.stop();
             }

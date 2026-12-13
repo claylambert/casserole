@@ -19,6 +19,7 @@ The model takes no painter. The layouts take no egui context.
 | module | [`model`](model.md) |  |
 | module | [`notice`](notice.md) |  |
 | module | [`picture`](picture.md) |  |
+| module | [`sink`](sink.md) |  |
 | module | [`store`](store.md) |  |
 | module | [`strip`](strip.md) |  |
 | module | [`walk`](walk.md) |  |

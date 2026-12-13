@@ -9,6 +9,7 @@ pub mod mark;
 pub mod model;
 pub mod notice;
 pub mod picture;
+pub mod sink;
 pub mod store;
 pub mod strip;
 pub mod walk;

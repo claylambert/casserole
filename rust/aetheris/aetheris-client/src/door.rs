@@ -1265,7 +1265,15 @@ fn dump_map(map: &Mapping) -> Result<String, ()> {
 
 /// The `replace_file` function replaces `path` by writing a temporary file and renaming it.
 /// The temporary name ends in `yaml.writing`. A failed rename deletes `path` and tries the rename again. A failed write returns `Err`. A second failed rename returns `Err`.
+/// On the UI thread the bytes wait on the door lane. The caller returns before the rename. A test thread writes in this call.
 fn replace_file(path: &Path, bytes: &[u8]) -> Result<(), ()> {
+    if crate::lane::on_ui() {
+        return queue_door(path.to_path_buf(), bytes.to_vec());
+    }
+    write_file(path, bytes)
+}
+
+fn write_file(path: &Path, bytes: &[u8]) -> Result<(), ()> {
     let tmp = path.with_extension("yaml.writing");
     fs::write(&tmp, bytes).map_err(|_| ())?;
     if fs::rename(&tmp, path).is_ok() {
@@ -1273,6 +1281,110 @@ fn replace_file(path: &Path, bytes: &[u8]) -> Result<(), ()> {
     }
     let _ = fs::remove_file(path);
     fs::rename(&tmp, path).map_err(|_| ())
+}
+
+enum DoorMsg {
+    Write { path: PathBuf, bytes: Vec<u8> },
+    Hold(bool),
+    Flush(std::sync::mpsc::Sender<()>),
+}
+
+fn door_sender() -> &'static std::sync::mpsc::Sender<DoorMsg> {
+    static SENDER: std::sync::OnceLock<std::sync::mpsc::Sender<DoorMsg>> = std::sync::OnceLock::new();
+    SENDER.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("aetheris-door".to_string())
+            .spawn(move || door_worker(rx));
+        tx
+    })
+}
+
+fn queue_door(path: PathBuf, bytes: Vec<u8>) -> Result<(), ()> {
+    door_sender()
+        .send(DoorMsg::Write { path, bytes })
+        .map_err(|_| ())
+}
+
+/// The last queued door bytes are on disk when this returns.
+pub(crate) fn flush_door_lane() {
+    let (ack_tx, ack_rx) = std::sync::mpsc::channel();
+    if door_sender().send(DoorMsg::Flush(ack_tx)).is_err() {
+        return;
+    }
+    let _ = ack_rx.recv();
+}
+
+/// While held, a UI write stays queued. `false` lets the lane rename again.
+pub(crate) fn hold_door_lane(held: bool) {
+    let _ = door_sender().send(DoorMsg::Hold(held));
+    flush_door_lane();
+}
+
+fn door_worker(rx: std::sync::mpsc::Receiver<DoorMsg>) {
+    let mut held = false;
+    let mut pending: std::collections::HashMap<PathBuf, Vec<u8>> = std::collections::HashMap::new();
+    while let Ok(msg) = rx.recv() {
+        door_apply(&mut held, &mut pending, msg, &rx);
+    }
+}
+
+fn door_apply(
+    held: &mut bool,
+    pending: &mut std::collections::HashMap<PathBuf, Vec<u8>>,
+    msg: DoorMsg,
+    rx: &std::sync::mpsc::Receiver<DoorMsg>,
+) {
+    match msg {
+        DoorMsg::Write { path, bytes } => {
+            pending.insert(path, bytes);
+            while let Ok(next) = rx.try_recv() {
+                match next {
+                    DoorMsg::Write { path, bytes } => {
+                        pending.insert(path, bytes);
+                    }
+                    other => {
+                        if !*held {
+                            door_write(pending);
+                        }
+                        door_apply(held, pending, other, rx);
+                        return;
+                    }
+                }
+            }
+            if !*held {
+                door_write(pending);
+            }
+        }
+        DoorMsg::Hold(on) => {
+            *held = on;
+            if !on {
+                door_write(pending);
+            }
+        }
+        DoorMsg::Flush(ack) => {
+            while let Ok(next) = rx.try_recv() {
+                match next {
+                    DoorMsg::Write { path, bytes } => {
+                        pending.insert(path, bytes);
+                    }
+                    DoorMsg::Hold(on) => *held = on,
+                    DoorMsg::Flush(extra) => {
+                        door_write(pending);
+                        let _ = extra.send(());
+                    }
+                }
+            }
+            door_write(pending);
+            let _ = ack.send(());
+        }
+    }
+}
+
+fn door_write(pending: &mut std::collections::HashMap<PathBuf, Vec<u8>>) {
+    for (path, bytes) in pending.drain() {
+        let _ = write_file(&path, &bytes);
+    }
 }
 
 #[cfg(test)]
@@ -2115,6 +2227,39 @@ mod tests {
         let mut memory = Door::memory_only();
         assert_eq!(memory.save_exit_pos(1, 2), Err(DoorError::Write));
         assert_eq!(memory.exit_pos(), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A tab store on the UI thread returns before the file changes. The flush writes the word.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_tab_store_waits_for_the_lane() {
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                super::hold_door_lane(false);
+                crate::lane::set_ui(false);
+            }
+        }
+        let _guard = Guard;
+        let dir = scratch("tab-lane");
+        let yaml = dir.join("ssh-client.yaml");
+        let legacy = dir.join("legacy.properties");
+        let mut door = Door::open(&yaml, &legacy).unwrap();
+        let before = fs::read_to_string(&yaml).unwrap();
+        assert!(before.contains("ui.product.tab:"));
+        assert!(!before.contains("ui.product.tab: graph"));
+        super::hold_door_lane(true);
+        crate::lane::set_ui(true);
+        door.save_product_tab("graph").unwrap();
+        assert_eq!(door.product_tab(), "graph");
+        let mid = fs::read_to_string(&yaml).unwrap();
+        assert_eq!(mid, before);
+        super::hold_door_lane(false);
+        super::flush_door_lane();
+        let after = fs::read_to_string(&yaml).unwrap();
+        assert!(after.contains("ui.product.tab: graph"));
+        crate::lane::set_ui(false);
         let _ = fs::remove_dir_all(&dir);
     }
 }

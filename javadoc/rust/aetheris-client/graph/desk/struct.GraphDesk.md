@@ -32,22 +32,27 @@ pub struct GraphDesk
 | bool | [`users_adjusting`](#member-users_adjusting) |  |
 | String | [`pub`](#member-pub) | The canvas whose rows this desk has poured. It travels with the login. |
 | bool | [`mood_held`](#member-mood_held) | A poured graph ignores the footer mood until the switch changes. |
+| u64 | [`generation`](#member-generation) | The graph generation. A vault note from an older generation does not land. |
 | Vec<String> | [`pub`](#member-pub) |  |
 | String | [`pub`](#member-pub) |  |
 | String | [`filter`](#member-filter) | WHOLE lists every intent. REICHENBACH lists the ids the host allowed. |
 | Vec<String> | [`allowed`](#member-allowed) |  |
+| i32 | [`sink_window`](#member-sink_window) | The selected cell's model window. Zero means the host has not seated one. |
+| Vec<crate::graph::sink::Seat> | [`sink_seats`](#member-sink_seats) | The canvas cards the slot walk measures. Oldest is first. |
+| bool | [`sink_seated`](#member-sink_seated) | True after the host seats the cell window. A quiet desk leaves the allow list alone. |
 | Vec<(String, String)> | [`palette`](#member-palette) |  |
 | i32 | [`palette_at`](#member-palette_at) | The last palette index handed to a non-mood intent. -1 means none yet. |
 | Option<String> | [`selected`](#member-selected) |  |
 | Vec<String> | [`words`](#member-words) |  |
 | String | [`caution`](#member-caution) |  |
 | bool | [`save_ask`](#member-save_ask) |  |
+| bool | [`keep_ask`](#member-keep_ask) | A node drag ended. The window writes this layout's seats and leaves the picture if that write misses. |
 | Option<(i32, i32, std::time::Instant)> | [`pending_place`](#member-pending_place) | A page-10 click on an intent waits, so a double-click can open the closer picture. |
 | bool | [`seat_hold`](#member-seat_hold) | The next frame keeps seats an act just wrote. |
 | Vec<(String, Vec<Seat>)> | [`held_seats`](#member-held_seats) | Seats kept for each layout. The picture draws `seats` for the open layout. |
 | bool | [`seat_dirty`](#member-seat_dirty) | A wide-picture drag has not been written yet. |
-| bool | [`relay`](#member-relay) | LOAD is laying the graph. The algorithm owns the seats until the walk ends. |
-| bool | [`fresh_once`](#member-fresh_once) | The walk ended. The next seat pass lays the whole graph once. |
+| bool | [`relay`](#member-relay) | LOAD is in flight. A frame keeps the seats the last landed turn wrote. |
+| Option<Vec<Seat>> | [`walk_seats`](#member-walk_seats) | Canonical places from the last landed turn. |
 | Option<(String, egui::Pos2)> | [`menu`](#member-menu) |  |
 | egui::Vec2 | [`view`](#member-view) |  |
 | layout::LayoutKind | [`layout_kind`](#member-layout_kind) |  |
@@ -64,6 +69,13 @@ pub struct GraphDesk
 | i32 | [`held_page`](#member-held_page) |  |
 | i32 | [`focus_wave`](#member-focus_wave) |  |
 | Option<String> | [`focus_layout`](#member-focus_layout) |  |
+| Option<u64> | [`seated_edit`](#member-seated_edit) | The model edition whose seats already cover the painted ids. |
+| Option<u64> | [`seat_posted`](#member-seat_posted) | The edition already posted. A later Graph frame does not post it again. |
+| u64 | [`seat_wave`](#member-seat_wave) | A load or a pour throws away an in-flight place. |
+| Option<u64> | [`sink_posted`](#member-sink_posted) | The sink stamp already posted. WHOLE does not post. |
+| bool | [`await_seat`](#member-await_seat) |  |
+| bool | [`await_sink`](#member-await_sink) |  |
+| Option<SeatLane> | [`lane`](#member-lane) |  |
 
 ## Method Summary
 
@@ -76,8 +88,8 @@ pub struct GraphDesk
 | fn | [`adopt_kind`](#method-adopt_kind) | The open layout, before any nodes are placed. An unknown word stays on the layout already open. |
 | fn | [`absorb_seats`](#method-absorb_seats) | Seats read from the vault. Each row is the layout word, the painted id, the x, and the y. |
 | fn | [`seat_rows`](#method-seat_rows) |  |
-| fn | [`begin_load`](#method-begin_load) | LOAD drops the stored seats. The algorithm owns the picture until [`Self::finish_load`]. |
-| fn | [`finish_load`](#method-finish_load) | The load walk ended. The next seat pass lays the whole graph once and asks to store it. |
+| fn | [`begin_load`](#method-begin_load) | LOAD clears the picture and remembers an empty generation. |
+| fn | [`finish_load`](#method-finish_load) | The load walk ended. The seats already landed stay. The window stores them. |
 | fn | [`take_divider_save`](#method-take_divider_save) | The share the operator just set, once. |
 | fn | [`seat_type`](#method-seat_type) | The control bar seats this size. The pending strip uses it. A size below 8 seats as 8. |
 | fn | [`show_users`](#method-show_users) | Fill the user pull-down. |
@@ -87,14 +99,21 @@ pub struct GraphDesk
 | fn | [`take_load_ask`](#method-take_load_ask) | LOAD was pressed, once. The walk starts from this ask. |
 | fn | [`take_stop_ask`](#method-take_stop_ask) | STOP was pressed, once. The walk stops from this ask. |
 | fn | [`take_save_ask`](#method-take_save_ask) | A completed act wrote the graph, once. The window saves that snap. |
+| fn | [`take_keep_ask`](#method-take_keep_ask) | A node drag ended, once. The window writes that layout's seats. |
 | fn | [`filter`](#method-filter) | The inspector filter. WHOLE is the opening filter. |
+| fn | [`seat_sink`](#method-seat_sink) | The selected cell window and the canvas cards the slot walk reads. |
 | fn | [`allow`](#method-allow) | The host allow-list. REICHENBACH lists these ids and no others. |
 | fn | [`allowed`](#method-allowed) |  |
+| fn | [`fill_reichenbach`](#method-fill_reichenbach) | The lens lists the intents the selected cell window keeps. |
 | fn | [`store`](#method-store) | Stores one palette ink. Color reads the intent group. PALETTE does not call this. |
 | fn | [`stored`](#method-stored) |  |
 | fn | [`caution_line`](#method-caution_line) | The yellow reason under the actions. An empty line is hidden. |
 | fn | [`listed_intents`](#method-listed_intents) |  |
 | fn | [`paint_user_combo`](#method-paint_user_combo) | The user pull-down under the intent label. |
+| fn | [`generation`](#method-generation) | The graph generation a pour, a save, a clear, and a recall must match. |
+| fn | [`advance_generation`](#method-advance_generation) | Load, a canvas read, Clear Turns, and a halt each take the next generation. |
+| fn | [`land_poured`](#method-land_poured) | A stored pour lands only for this generation. |
+| fn | [`recall_is_current`](#method-recall_is_current) | A failed save of this generation leaves the memory model. |
 | fn | [`hold_mood`](#method-hold_mood) | A poured graph keeps the stored rows. The footer mood stays off that graph. |
 | fn | [`release_mood`](#method-release_mood) | The footer switch changed. Later frames seat the mood again. |
 | fn | [`seat_footer_mood`](#method-seat_footer_mood) | The footer mood seats when this graph was not poured. |
@@ -147,7 +166,24 @@ pub struct GraphDesk
 | fn | [`show_page`](#method-show_page) | Pages 1 through 13, except 9. Layout pages 11, 12, and 13 place the graph. |
 | fn | [`seat_layout`](#method-seat_layout) |  |
 | fn | [`reset_layout`](#method-reset_layout) |  |
-| fn | [`reseat`](#method-reseat) | A known seat stays. A new id takes the fresh place. Reset Layout and Load do not use this path. |
+| fn | [`keep_open_mood`](#method-keep_open_mood) | A bare mood intent stays in the model and keeps a seat after Reset Layout. |
+| fn | [`land_walk`](#method-land_walk) | Places one landed turn. |
+| fn | [`separate_overlaps`](#method-separate_overlaps) | A family that still sits on its prior coordinate and now overlaps takes the fresh place. |
+| fn | [`seat_family`](#method-seat_family) |  |
+| fn | [`seat_on`](#method-seat_on) |  |
+| fn | [`overlaps_another`](#method-overlaps_another) |  |
+| fn | [`span_of`](#method-span_of) |  |
+| fn | [`reseat`](#method-reseat) | A known seat stays. A new id takes the fresh place. |
+| fn | [`seated_matches`](#method-seated_matches) |  |
+| fn | [`note_seated`](#method-note_seated) |  |
+| fn | [`drop_seat_post`](#method-drop_seat_post) |  |
+| fn | [`place_uncovered`](#method-place_uncovered) |  |
+| fn | [`post_seat`](#method-post_seat) |  |
+| fn | [`post_sink`](#method-post_sink) |  |
+| fn | [`sink_stamp`](#method-sink_stamp) |  |
+| fn | [`post_job`](#method-post_job) |  |
+| fn | [`poll_lane`](#method-poll_lane) |  |
+| fn | [`apply_note`](#method-apply_note) |  |
 | fn | [`settle_drag`](#method-settle_drag) |  |
 | fn | [`remember_active`](#method-remember_active) |  |
 | fn | [`forget_word`](#method-forget_word) |  |
@@ -334,6 +370,16 @@ mood_held: bool
 
 A poured graph ignores the footer mood until the switch changes.
 
+### generation
+
+<a id="member-generation"></a>
+
+```rust
+generation: u64
+```
+
+The graph generation. A vault note from an older generation does not land.
+
 ### pub
 
 <a id="member-pub"></a>
@@ -367,6 +413,36 @@ WHOLE lists every intent. REICHENBACH lists the ids the host allowed.
 ```rust
 allowed: Vec<String>
 ```
+
+### sink_window
+
+<a id="member-sink_window"></a>
+
+```rust
+sink_window: i32
+```
+
+The selected cell's model window. Zero means the host has not seated one.
+
+### sink_seats
+
+<a id="member-sink_seats"></a>
+
+```rust
+sink_seats: Vec<crate::graph::sink::Seat>
+```
+
+The canvas cards the slot walk measures. Oldest is first.
+
+### sink_seated
+
+<a id="member-sink_seated"></a>
+
+```rust
+sink_seated: bool
+```
+
+True after the host seats the cell window. A quiet desk leaves the allow list alone.
 
 ### palette
 
@@ -418,6 +494,16 @@ caution: String
 save_ask: bool
 ```
 
+### keep_ask
+
+<a id="member-keep_ask"></a>
+
+```rust
+keep_ask: bool
+```
+
+A node drag ended. The window writes this layout's seats and leaves the picture if that write misses.
+
 ### pending_place
 
 <a id="member-pending_place"></a>
@@ -466,17 +552,18 @@ A wide-picture drag has not been written yet.
 relay: bool
 ```
 
-LOAD is laying the graph. The algorithm owns the seats until the walk ends.
+LOAD is in flight. A frame keeps the seats the last landed turn wrote.
 
-### fresh_once
+### walk_seats
 
-<a id="member-fresh_once"></a>
+<a id="member-walk_seats"></a>
 
 ```rust
-fresh_once: bool
+walk_seats: Option<Vec<Seat>>
 ```
 
-The walk ended. The next seat pass lays the whole graph once.
+Canonical places from the last landed turn.
+Absent means the next landed turn keeps the seats already held.
 
 ### menu
 
@@ -608,6 +695,70 @@ focus_wave: i32
 focus_layout: Option<String>
 ```
 
+### seated_edit
+
+<a id="member-seated_edit"></a>
+
+```rust
+seated_edit: Option<u64>
+```
+
+The model edition whose seats already cover the painted ids.
+
+### seat_posted
+
+<a id="member-seat_posted"></a>
+
+```rust
+seat_posted: Option<u64>
+```
+
+The edition already posted. A later Graph frame does not post it again.
+
+### seat_wave
+
+<a id="member-seat_wave"></a>
+
+```rust
+seat_wave: u64
+```
+
+A load or a pour throws away an in-flight place.
+
+### sink_posted
+
+<a id="member-sink_posted"></a>
+
+```rust
+sink_posted: Option<u64>
+```
+
+The sink stamp already posted. WHOLE does not post.
+
+### await_seat
+
+<a id="member-await_seat"></a>
+
+```rust
+await_seat: bool
+```
+
+### await_sink
+
+<a id="member-await_sink"></a>
+
+```rust
+await_sink: bool
+```
+
+### lane
+
+<a id="member-lane"></a>
+
+```rust
+lane: Option<SeatLane>
+```
+
 ## Method Detail
 
 ### show_palette
@@ -685,7 +836,8 @@ pub fn seat_rows(&self) -> Vec<(String, i32, i32)>
 pub(crate) fn begin_load(&mut self)
 ```
 
-LOAD drops the stored seats. The algorithm owns the picture until `Self::finish_load`.
+LOAD clears the picture and remembers an empty generation.
+Each landed turn then places what changed.
 
 ### finish_load
 
@@ -695,7 +847,7 @@ LOAD drops the stored seats. The algorithm owns the picture until `Self::finish_
 pub(crate) fn finish_load(&mut self)
 ```
 
-The load walk ended. The next seat pass lays the whole graph once and asks to store it.
+The load walk ended. The seats already landed stay. The window stores them.
 
 ### take_divider_save
 
@@ -791,6 +943,16 @@ pub fn take_save_ask(&mut self) -> bool
 
 A completed act wrote the graph, once. The window saves that snap.
 
+### take_keep_ask
+
+<a id="method-take_keep_ask"></a>
+
+```rust
+pub fn take_keep_ask(&mut self) -> bool
+```
+
+A node drag ended, once. The window writes that layout's seats.
+
 ### filter
 
 <a id="method-filter"></a>
@@ -800,6 +962,19 @@ pub fn filter(&self) -> &str
 ```
 
 The inspector filter. WHOLE is the opening filter.
+
+### seat_sink
+
+<a id="method-seat_sink"></a>
+
+```rust
+pub fn seat_sink(&mut self, window: i32, seats: Vec<crate::graph::sink::Seat>)
+```
+
+The selected cell window and the canvas cards the slot walk reads.
+REICHENBACH fills the allow list from that window. WHOLE leaves the list.
+A later seat while the lens is on fills the list again.
+On the egui thread the last list stays. The seat lane posts the next one.
 
 ### allow
 
@@ -818,6 +993,18 @@ The host allow-list. REICHENBACH lists these ids and no others.
 ```rust
 pub fn allowed(&self, id: &str) -> bool
 ```
+
+### fill_reichenbach
+
+<a id="method-fill_reichenbach"></a>
+
+```rust
+fn fill_reichenbach(&mut self)
+```
+
+The lens lists the intents the selected cell window keeps.
+A desk the host has not seated leaves the allow list alone.
+On the egui thread the last list stays until the seat lane posts the next one.
 
 ### store
 
@@ -865,6 +1052,53 @@ fn paint_user_combo(&mut self, ui: &mut egui::Ui)
 
 The user pull-down under the intent label.
 It is allocated only while the parent bar and BB2 are both open.
+
+### generation
+
+<a id="method-generation"></a>
+
+```rust
+pub(crate) fn generation(&self) -> u64
+```
+
+The graph generation a pour, a save, a clear, and a recall must match.
+
+### advance_generation
+
+<a id="method-advance_generation"></a>
+
+```rust
+pub(crate) fn advance_generation(&mut self) -> u64
+```
+
+Load, a canvas read, Clear Turns, and a halt each take the next generation.
+
+### land_poured
+
+<a id="method-land_poured"></a>
+
+```rust
+pub(crate) fn land_poured(
+    &mut self,
+    generation: u64,
+    model: GraphModel,
+    seats: &[(String, String, i32, i32)],
+) -> bool
+```
+
+A stored pour lands only for this generation.
+A miss returns before the model replace, before ignore_mood, and before the footer hold.
+
+### recall_is_current
+
+<a id="method-recall_is_current"></a>
+
+```rust
+pub(crate) fn recall_is_current(&self, generation: u64) -> bool
+```
+
+A failed save of this generation leaves the memory model.
+An older generation is not this save.
 
 ### hold_mood
 
@@ -1152,7 +1386,9 @@ fn focus(&mut self, id: &str)
 ```
 
 The closer picture. The intent, its meat words, and each door intent.
-A door intent draws alone on a ring. The zoom stays. The stored seats stay.
+The opening picture uses the layout the wide picture already holds.
+A later button lays out this neighborhood only. The zoom stays. The stored seats stay.
+The bar shows that layout's page.
 
 ### zero_showing
 
@@ -1164,6 +1400,7 @@ pub(crate) fn zero_showing(&mut self)
 
 Clear Turns vacates this desk. Mood aims stay. Old seats go.
 The closer picture leaves. The zoom stays.
+A bare mood intent that was already seated stays. An unborn aim stays off the graph.
 
 ### release_focus
 
@@ -1341,6 +1578,72 @@ fn seat_layout(&mut self, kind: layout::LayoutKind, page: i32)
 fn reset_layout(&mut self)
 ```
 
+### keep_open_mood
+
+<a id="method-keep_open_mood"></a>
+
+```rust
+fn keep_open_mood(&mut self)
+```
+
+A bare mood intent stays in the model and keeps a seat after Reset Layout.
+
+### land_walk
+
+<a id="method-land_walk"></a>
+
+```rust
+pub(crate) fn land_walk(&mut self)
+```
+
+Places one landed turn.
+A new id takes a fresh place.
+A node moves when the correct place changed.
+A node that still fits stays, including a seat the operator moved.
+An empty generation clears the active seats.
+
+### separate_overlaps
+
+<a id="method-separate_overlaps"></a>
+
+```rust
+fn separate_overlaps(&mut self, prior: &[Seat], fresh: &[Seat])
+```
+
+A family that still sits on its prior coordinate and now overlaps takes the fresh place.
+
+### seat_family
+
+<a id="method-seat_family"></a>
+
+```rust
+fn seat_family(&mut self, id: &str, fresh: &[Seat])
+```
+
+### seat_on
+
+<a id="method-seat_on"></a>
+
+```rust
+fn seat_on(&mut self, id: &str, x: i32, y: i32)
+```
+
+### overlaps_another
+
+<a id="method-overlaps_another"></a>
+
+```rust
+fn overlaps_another(&self, id: &str) -> bool
+```
+
+### span_of
+
+<a id="method-span_of"></a>
+
+```rust
+fn span_of(&self, id: &str) -> Option<[i32; 4]>
+```
+
 ### reseat
 
 <a id="method-reseat"></a>
@@ -1349,7 +1652,90 @@ fn reset_layout(&mut self)
 fn reseat(&mut self)
 ```
 
-A known seat stays. A new id takes the fresh place. Reset Layout and Load do not use this path.
+A known seat stays. A new id takes the fresh place.
+While a load is in flight, a generation that is already seated stays.
+Reset Layout does not use this path.
+On the egui thread the last seats stay. The seat lane places the miss.
+
+### seated_matches
+
+<a id="method-seated_matches"></a>
+
+```rust
+fn seated_matches(&self) -> bool
+```
+
+### note_seated
+
+<a id="method-note_seated"></a>
+
+```rust
+fn note_seated(&mut self)
+```
+
+### drop_seat_post
+
+<a id="method-drop_seat_post"></a>
+
+```rust
+fn drop_seat_post(&mut self)
+```
+
+### place_uncovered
+
+<a id="method-place_uncovered"></a>
+
+```rust
+fn place_uncovered(&mut self)
+```
+
+### post_seat
+
+<a id="method-post_seat"></a>
+
+```rust
+fn post_seat(&mut self)
+```
+
+### post_sink
+
+<a id="method-post_sink"></a>
+
+```rust
+fn post_sink(&mut self)
+```
+
+### sink_stamp
+
+<a id="method-sink_stamp"></a>
+
+```rust
+fn sink_stamp(&self) -> u64
+```
+
+### post_job
+
+<a id="method-post_job"></a>
+
+```rust
+fn post_job(&mut self, job: DeskJob)
+```
+
+### poll_lane
+
+<a id="method-poll_lane"></a>
+
+```rust
+fn poll_lane(&mut self)
+```
+
+### apply_note
+
+<a id="method-apply_note"></a>
+
+```rust
+fn apply_note(&mut self, note: DeskNote)
+```
 
 ### settle_drag
 

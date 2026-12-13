@@ -14,7 +14,15 @@ The orange frame is the portal. The desk paints that border on the view.
 | struct | [`CloseNode`](picture/struct.CloseNode.md) |  |
 | struct | [`GraphPicture`](picture/struct.GraphPicture.md) |  |
 | struct | [`TurnSeat`](picture/struct.TurnSeat.md) | One canvas turn the tip can name. |
+| enum | [`GroundTip`](picture/enum.GroundTip.md) | The empty-ground hint. Idle is the wait. Open is the short show. Spent stays quiet for this rest. |
 | struct | [`Stroke`](picture/struct.Stroke.md) | What one frame of the picture pointer did. |
+| struct | [`HitMark`](picture/struct.HitMark.md) | One glyph the picture lane posted. The UI thread tests the pointer against this list. |
+| struct | [`HitEdge`](picture/struct.HitEdge.md) | One edge the picture lane posted. The ends are layout places. |
+| struct | [`FieldLens`](picture/struct.FieldLens.md) | The view the field lane walks. The UI thread copies it. The lane does not borrow the picture. |
+| struct | [`CloseSnap`](picture/struct.CloseSnap.md) | A closer-picture place the lane gathered. The drag shifts from this place. |
+| enum | [`FieldDraw`](picture/enum.FieldDraw.md) | One painted mark. The lane builds these. The UI thread emits them. |
+| struct | [`FieldPlate`](picture/struct.FieldPlate.md) | Marks gathered for one content stamp, at one screen origin. |
+| struct | [`FieldAsk`](picture/struct.FieldAsk.md) | One field the picture lane should walk. |
 | struct | [`PictureJob`](picture/struct.PictureJob.md) | One measure the picture lane runs. The stamp drops a stale map. |
 | struct | [`PictureNote`](picture/struct.PictureNote.md) |  |
 | struct | [`PictureLane`](picture/struct.PictureLane.md) |  |
@@ -38,6 +46,10 @@ The orange frame is the portal. The desk paints that border on the view.
 | const | [`RING`](#constant-ring) |  |
 | const | [`PALETTE_CAP`](#constant-palette_cap) |  |
 | const | [`REFERENT`](#constant-referent) |  |
+| const | [`COAST_GAP`](#constant-coast_gap) | Java's coast timer is 32ms. One step is 16 viewport pixels. |
+| const | [`COAST_PX`](#constant-coast_px) |  |
+| const | [`GROUND_TIP`](#constant-ground_tip) | Empty ground names this move. The words are the hint. |
+| const | [`GROUND_TIP_HOLD`](#constant-ground_tip_hold) | The hint stays up this long after the control hover delay, then it closes. |
 
 ## Function Summary
 
@@ -59,6 +71,7 @@ The orange frame is the portal. The desk paints that border on the view.
 | fn | [`model_stamp`](#function-model_stamp) | A content stamp for one model. A later model drops an older measure. |
 | fn | [`arc_point`](#function-arc_point) | Java arcs start at 3 o'clock and run counter-clockwise. |
 | fn | [`drag_units`](#function-drag_units) | A screen pixel becomes layout units, rounded. |
+| fn | [`place_in_picture`](#function-place_in_picture) | The pointer on this field, in picture space. |
 | fn | [`line_tip`](#function-line_tip) | One row of a graph tip. The words do not wrap. |
 | fn | [`hover_line`](#function-hover_line) | The hover tip is that same line. |
 | fn | [`turn_words`](#function-turn_words) | The turn labels for one intent. |
@@ -69,8 +82,9 @@ The orange frame is the portal. The desk paints that border on the view.
 | fn | [`mix_str`](#function-mix_str) |  |
 | fn | [`mix_i`](#function-mix_i) |  |
 | fn | [`mix_f`](#function-mix_f) |  |
-| fn | [`mix_rect`](#function-mix_rect) |  |
-| fn | [`flag_bits`](#function-flag_bits) |  |
+| fn | [`mix_span`](#function-mix_span) |  |
+| fn | [`within_margin`](#function-within_margin) | One viewport on each side. A zero clip keeps a zero margin. |
+| fn | [`expand_clip`](#function-expand_clip) |  |
 | fn | [`portal_holds`](#function-portal_holds) | A glyph or a stroke that meets the portal is in the walk. |
 | fn | [`paint_len`](#function-paint_len) |  |
 | fn | [`harvest_shapes`](#function-harvest_shapes) |  |
@@ -91,6 +105,16 @@ The orange frame is the portal. The desk paints that border on the view.
 | fn | [`paint_slash`](#function-paint_slash) |  |
 | fn | [`with_alpha`](#function-with_alpha) |  |
 | fn | [`rgb`](#function-rgb) |  |
+| fn | [`push_edge`](#function-push_edge) |  |
+| fn | [`gather_hits`](#function-gather_hits) | The hit list for one field. The picture lane builds it. The UI thread reads it. |
+| fn | [`gather_field`](#function-gather_field) |  |
+| fn | [`push_link`](#function-push_link) |  |
+| fn | [`split_view`](#function-split_view) |  |
+| fn | [`held_place`](#function-held_place) |  |
+| fn | [`along`](#function-along) | The origin shift plus the seat shift. `t` is 0 on `from` and 1 on `to`. |
+| fn | [`draw_bounds`](#function-draw_bounds) |  |
+| fn | [`emit_field`](#function-emit_field) |  |
+| fn | [`emit_moved`](#function-emit_moved) |  |
 | fn | [`spawn_picture`](#function-spawn_picture) | The picture thread gathers. The egui thread reads the posted map. |
 | fn | [`picture_worker`](#function-picture_worker) |  |
 
@@ -227,6 +251,44 @@ const PALETTE_CAP: i32 = 100;
 ```rust
 pub const REFERENT: [u8; 3] = [0xE7, 0xE1, 0xFF];
 ```
+
+### COAST_GAP
+
+<a id="constant-coast_gap"></a>
+
+```rust
+const COAST_GAP: f64 = 0.032;
+```
+
+Java's coast timer is 32ms. One step is 16 viewport pixels.
+
+### COAST_PX
+
+<a id="constant-coast_px"></a>
+
+```rust
+const COAST_PX: f32 = 16.0;
+```
+
+### GROUND_TIP
+
+<a id="constant-ground_tip"></a>
+
+```rust
+const GROUND_TIP: &str = "ctrl-drag to move canvas";
+```
+
+Empty ground names this move. The words are the hint.
+
+### GROUND_TIP_HOLD
+
+<a id="constant-ground_tip_hold"></a>
+
+```rust
+const GROUND_TIP_HOLD: f64 = 1.5;
+```
+
+The hint stays up this long after the control hover delay, then it closes.
 
 ## Function Detail
 
@@ -384,6 +446,17 @@ pub fn drag_units(pixel: f32, zoom: i32) -> i32
 
 A screen pixel becomes layout units, rounded.
 
+### place_in_picture
+
+<a id="function-place_in_picture"></a>
+
+```rust
+fn place_in_picture(ui: &egui::Ui, rect: egui::Rect) -> Option<egui::Pos2>
+```
+
+The pointer on this field, in picture space.
+A higher layer keeps the press. The bars sit outside the clip.
+
 ### line_tip
 
 <a id="function-line_tip"></a>
@@ -475,20 +548,30 @@ fn mix_i(hash: u64, value: i32) -> u64
 fn mix_f(hash: u64, value: f32) -> u64
 ```
 
-### mix_rect
+### mix_span
 
-<a id="function-mix_rect"></a>
+<a id="function-mix_span"></a>
 
 ```rust
-fn mix_rect(mut hash: u64, rect: egui::Rect) -> u64
+fn mix_span(mut hash: u64, rect: egui::Rect) -> u64
 ```
 
-### flag_bits
+### within_margin
 
-<a id="function-flag_bits"></a>
+<a id="function-within_margin"></a>
 
 ```rust
-fn flag_bits(model: &GraphModel, id: &str) -> u64
+fn within_margin(origin: egui::Rect, clip: egui::Rect, rect: egui::Rect) -> bool
+```
+
+One viewport on each side. A zero clip keeps a zero margin.
+
+### expand_clip
+
+<a id="function-expand_clip"></a>
+
+```rust
+fn expand_clip(clip: egui::Rect) -> egui::Rect
 ```
 
 ### portal_holds
@@ -681,6 +764,124 @@ fn with_alpha(color: egui::Color32, alpha: f32) -> egui::Color32
 
 ```rust
 pub fn rgb(c: [u8; 3]) -> egui::Color32
+```
+
+### push_edge
+
+<a id="function-push_edge"></a>
+
+```rust
+fn push_edge(edges: &mut Vec<HitEdge>, from: &str, to: &str, a: (f32, f32), b: (f32, f32))
+```
+
+### gather_hits
+
+<a id="function-gather_hits"></a>
+
+```rust
+fn gather_hits(
+    lens: &FieldLens,
+    model: &GraphModel,
+    seats: &[Seat],
+    picked: &[String],
+) -> (Vec<HitMark>, Vec<HitEdge>)
+```
+
+The hit list for one field. The picture lane builds it. The UI thread reads it.
+
+### gather_field
+
+<a id="function-gather_field"></a>
+
+```rust
+fn gather_field(
+    lens: &FieldLens,
+    rect: egui::Rect,
+    clip: egui::Rect,
+    model: &GraphModel,
+    seats: &[Seat],
+    picked: &[String],
+) -> Vec<FieldDraw>
+```
+
+### push_link
+
+<a id="function-push_link"></a>
+
+```rust
+fn push_link(
+    draws: &mut Vec<FieldDraw>,
+    lens: &FieldLens,
+    rect: egui::Rect,
+    model: &GraphModel,
+    from_id: &str,
+    to_id: &str,
+    from: (f32, f32),
+    to: (f32, f32),
+    ink: [u8; 3],
+    dotted: bool,
+)
+```
+
+### split_view
+
+<a id="function-split_view"></a>
+
+```rust
+fn split_view(
+    draws: Vec<FieldDraw>,
+    fallback_rect: egui::Rect,
+    fallback_clip: egui::Rect,
+) -> (egui::Rect, egui::Rect, Vec<FieldDraw>, bool, Vec<Seat>, Vec<CloseSnap>)
+```
+
+### held_place
+
+<a id="function-held_place"></a>
+
+```rust
+fn held_place(id: &str, seats: &[Seat], close: &[CloseSnap]) -> Option<(i32, i32)>
+```
+
+### along
+
+<a id="function-along"></a>
+
+```rust
+fn along<F: Fn(&str) -> egui::Vec2>(origin: egui::Vec2, from: &str, to: &str, t: f32, seat_at: &F) -> egui::Vec2
+```
+
+The origin shift plus the seat shift. `t` is 0 on `from` and 1 on `to`.
+
+### draw_bounds
+
+<a id="function-draw_bounds"></a>
+
+```rust
+fn draw_bounds<F: Fn(&str) -> egui::Vec2>(draw: &FieldDraw, origin: egui::Vec2, seat_at: &F) -> Option<egui::Rect>
+```
+
+### emit_field
+
+<a id="function-emit_field"></a>
+
+```rust
+fn emit_field(painter: &egui::Painter, draws: &[FieldDraw])
+```
+
+### emit_moved
+
+<a id="function-emit_moved"></a>
+
+```rust
+fn emit_moved<F: Fn(&str) -> egui::Vec2>(
+    painter: &egui::Painter,
+    draws: &[FieldDraw],
+    origin: egui::Vec2,
+    clip: egui::Rect,
+    filter: bool,
+    seat_at: &F,
+)
 ```
 
 ### spawn_picture

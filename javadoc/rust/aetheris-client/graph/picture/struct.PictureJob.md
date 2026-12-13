@@ -16,7 +16,8 @@ One measure the picture lane runs. The stamp drops a stale map.
 | --- | --- | --- |
 | u64 | [`pub`](#member-pub) |  |
 | u64 | [`pub`](#member-pub) |  |
-| GraphModel | [`pub`](#member-pub) |  |
+| std::sync::Arc<GraphModel> | [`pub`](#member-pub) |  |
+| Option<FieldAsk> | [`pub`](#member-pub) |  |
 
 ## Field Detail
 
@@ -41,7 +42,15 @@ pub stamp: u64
 <a id="member-pub"></a>
 
 ```rust
-pub model: GraphModel
+pub model: std::sync::Arc<GraphModel>
+```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub field: Option<FieldAsk>
 ```
 
 ---

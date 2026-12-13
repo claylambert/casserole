@@ -21,6 +21,7 @@ What one frame of the picture pointer did.
 | Option<(String, i32, i32)> | [`pub`](#member-pub) |  |
 | Option<(f32, f32)> | [`pub`](#member-pub) | Screen pixels. Java `panView` scrolls the viewport by this delta. |
 | Option<(i32, i32)> | [`pub`](#member-pub) | Layout place under the pointer, on this canvas. A plain primary click reports it. |
+| bool | [`pub`](#member-pub) | A node drag ended on the wide picture. The desk writes that layout. |
 
 ## Field Detail
 
@@ -83,6 +84,16 @@ pub place: Option<(i32, i32)>
 ```
 
 Layout place under the pointer, on this canvas. A plain primary click reports it.
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub keep: bool
+```
+
+A node drag ended on the wide picture. The desk writes that layout.
 
 ---
 

@@ -5,7 +5,7 @@ mod span;
 
 use crate::graph::model::{GraphModel, RELATIONS};
 
-pub use span::{gather, TYPE_POINTS};
+pub use span::{box_of, gather, TYPE_POINTS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayoutKind {
@@ -525,18 +525,27 @@ fn java_round(value: f64) -> i32 {
     (value + 0.5).floor() as i32
 }
 
-/// Moves one id. A pan does not call this. An intent drag uses [`nudge_group`].
-pub fn nudge(seats: &mut [Seat], id: &str, dx: i32, dy: i32) -> bool {
-    let Some(seat) = seats.iter_mut().find(|seat| seat.id == id) else {
+/// Moves one id. A missing id is seated at the delta. A pan does not call this.
+/// An intent drag uses [`nudge_group`].
+pub fn nudge(seats: &mut Vec<Seat>, id: &str, dx: i32, dy: i32) -> bool {
+    if id.is_empty() {
         return false;
-    };
-    seat.x += dx;
-    seat.y += dy;
+    }
+    if let Some(seat) = seats.iter_mut().find(|seat| seat.id == id) {
+        seat.x += dx;
+        seat.y += dy;
+        return true;
+    }
+    seats.push(Seat {
+        id: id.to_string(),
+        x: dx,
+        y: dy,
+    });
     true
 }
 
 /// An intent takes its meat words. A meat word moves alone. The gaps stay.
-pub fn nudge_group(seats: &mut [Seat], model: &GraphModel, id: &str, dx: i32, dy: i32) -> bool {
+pub fn nudge_group(seats: &mut Vec<Seat>, model: &GraphModel, id: &str, dx: i32, dy: i32) -> bool {
     let moved = nudge(seats, id, dx, dy);
     if !model.has_intent(id) {
         return moved;
@@ -618,6 +627,8 @@ mod tests {
         let before = seats[0].x;
         assert!(nudge(&mut seats, &id, 4, 0));
         assert_eq!(seats[0].x, before + 4);
+        assert!(nudge(&mut seats, "missing", 3, -2));
+        assert_eq!(at(&seats, "missing"), (3, -2));
     }
 
     fn at(seats: &[Seat], id: &str) -> (i32, i32) {

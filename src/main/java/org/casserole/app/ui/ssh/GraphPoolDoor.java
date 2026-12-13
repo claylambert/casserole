@@ -104,6 +104,8 @@ final class GraphPoolDoor implements GraphDoor {
             }
             Ear ear = new Ear();
             String text = session.compose(teaching(), brief);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+            session.note(text);
             synchronized (liveLock) {
                 live = held;
             }
@@ -122,6 +124,8 @@ final class GraphPoolDoor implements GraphDoor {
             }
             message = ear.message == null ? "" : ear.message;
             session.land(text, message);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+            session.note(session.face());
             return message;
         } catch (Exception ex) {
             failed = ex;
@@ -176,6 +180,42 @@ final class GraphPoolDoor implements GraphDoor {
     @Override
     public String context() {
         return session.context();
+    }
+
+    /**
+     * The method returns the published token count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heat() {
+        return session.heat();
+    }
+
+    /**
+     * The method returns the published character count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heatChars() {
+        return session.heatChars();
+    }
+
+    /**
+     * The method returns the published row count.
+     * The caller does not take the session lock.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    @Override
+    public int heatBlocks() {
+        return session.heatBlocks();
     }
 
     /**

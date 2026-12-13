@@ -26,7 +26,7 @@ import java.util.Map;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1472 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-1505 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+public final class GraphModel {
 
     private static final List<String> GLUE = List.of("and", "a", "the", "then");
     private static final List<String> MENTIONS = List.of("it", "that", "this");
@@ -81,6 +81,25 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
 
     public List<String> intentIds() {
         return new ArrayList<>(intents.keySet());
+    }
+
+    /**
+     * The method visits each intent in seat order.
+     * A false result stops the walk.
+     * The caller does not receive a copy of the key set.
+     *
+     * @param visit The visit reads one intent id. False stops the walk.
+     */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
+    void eachIntentUntil(java.util.function.Predicate<String> visit) {
+        if (visit == null) {
+            return;
+        }
+        for (String id : intents.keySet()) {
+            if (!visit.test(id)) {
+                return;
+            }
+        }
     }
 
     public void takeWords(String intentId, String phrase) {
@@ -1298,7 +1317,51 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
         return wordIntent.get(word);
     }
 
+    /**
+     * The method reports a mood aim that is still a bare intent.
+     * Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
+     *
+     * @param id The intent name.
+     * @return True when that aim is an intent and still bare.
+     */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    boolean bareAim(String id) {
+        if (!hasIntent(id) || !meatWords(id).isEmpty()) {
+            return false;
+        }
+        for (String[] edge : heldEdges()) {
+            if (id.equals(edge[0]) || id.equals(edge[2])) {
+                return false;
+            }
+        }
+        for (String[] row : heldEvidence()) {
+            if (id.equals(row[0])) {
+                return false;
+            }
+        }
+        for (String[] row : heldCarries()) {
+            if (id.equals(row[0])) {
+                return false;
+            }
+        }
+        for (Referent referent : referents.values()) {
+            if (id.equals(referent.intentId)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     void vacant() {
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+        List<String> seated = new ArrayList<String>();
+        if (moodNew) {
+            for (String aim : moodAims) {
+                if (bareAim(aim)) {
+                    seated.add(aim);
+                }
+            }
+        }
         intents.clear();
         referents.clear();
         wordIntent.clear();
@@ -1312,6 +1375,12 @@ public final class GraphModel { // @aa-sdd PK-1490 PK-1496 PK-1498 PK-1504 PK-15
         // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if (moodNew) {
+            for (String aim : seated) {
+                addIntent(aim);
+                if (!moodLive) {
+                    seatExcluded(aim, true);
+                }
+            }
             return;
         }
         for (String aim : moodAims) {

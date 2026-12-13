@@ -21,6 +21,8 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.SwingUtilities;
+
 import org.casserole.mood.MoodDesk;
 import org.junit.jupiter.api.Test;
 
@@ -367,6 +369,103 @@ class GraphMoodTest {
         assertTrue(later.contains("These aims are already intents."));
         assertTrue(later.contains("- warm stated\n"));
         assertFalse(later.contains("An aim that is not on the graph yet is a new intent node."));
+    }
+
+    /**
+     * A bare mood intent that the next turn has not finished stays on the graph.
+     * An aim that is not an intent yet stays off the graph.
+     * The house intent still leaves with the clear.
+     */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    @Test
+    void vacantKeepsAnUnprocessedMoodIntent() {
+        GraphModel model = new GraphModel("conversation-1");
+        model.addIntent("house");
+        model.ignoreMood();
+        model.armMoodTurn();
+        model.seatMood(GraphModel.moodWords("warm hearth"), true, "warm hearth");
+        assertTrue(model.moodNew());
+        model.addIntent("warm");
+        model.vacant();
+        assertTrue(model.hasIntent("warm"));
+        assertFalse(model.hasIntent("hearth"));
+        assertFalse(model.hasIntent("house"));
+        assertTrue(model.moodNew());
+    }
+
+    /**
+     * Mood was off. The graph already holds an aim. Turning mood on seats the words.
+     * The next ask hears the earlier turn, including a turn that is not carried.
+     * A birth that cites that turn lands. The mood intent stays.
+     */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    @Test
+    void aReactivatedMoodIntentHearsTheConversation() throws Exception {
+        GraphModel model = new GraphModel("conversation-1");
+        model.addIntent("house");
+        model.seatMood(GraphModel.moodWords("warm"), true, "warm");
+        assertTrue(model.hasIntent("warm"));
+        assertFalse(model.moodNew());
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird", false));
+        turns.add(new GraphTurn("card-2", "turn-2", "lane", true));
+        List<String> briefs = new ArrayList<String>();
+        String reply = "intent-pass: 1\n"
+                + "act:\n- porch born stated\n"
+                + "shift: none\n"
+                + "cell:\n- turn-1 porch\n";
+        GraphDoor door = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                briefs.add(brief);
+                return reply;
+            }
+        };
+        int applied = GraphDslDriver.grow(model, turns, door, null, false);
+        assertEquals(1, applied);
+        assertEquals(1, briefs.size());
+        String brief = briefs.get(0);
+        assertTrue(brief.contains("opening: turn\n"));
+        assertTrue(brief.contains("- turn-1 bird\n"));
+        assertTrue(brief.contains("- turn-2 lane\n"));
+        assertTrue(brief.contains("Resolve each mood aim against the turns up to this point."));
+        assertTrue(brief.contains("Do not drop them."));
+        assertFalse(brief.contains("An aim that is not on the graph yet is a new intent node."));
+        assertTrue(model.hasIntent("porch"));
+        assertTrue(model.hasIntent("warm"));
+        assertTrue(model.hasIntent("house"));
+    }
+
+    /**
+     * Reset Layout lays the graph again. The bare mood intent stays seated.
+     */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+    @Test
+    void resetLayoutKeepsAnUnprocessedMoodIntent() throws Exception {
+        GraphModel model = new GraphModel("conversation-1");
+        model.addIntent("house");
+        model.seatMood(GraphModel.moodWords("warm"), true, "warm");
+        assertTrue(model.hasIntent("warm"));
+        assertFalse(model.moodNew());
+        final GraphPane pane = new GraphPane(model);
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.showPage(11);
+                pane.strip().press("RESET LAYOUT");
+            }
+        });
+        long start = System.currentTimeMillis();
+        while (!pane.layeredLayout().placed("warm") || !pane.layeredLayout().placed("house")) {
+            if (System.currentTimeMillis() - start > 2000) {
+                break;
+            }
+            Thread.sleep(15);
+        }
+        assertTrue(pane.layeredLayout().placed("warm"));
+        assertTrue(pane.layeredLayout().placed("house"));
+        assertTrue(model.hasIntent("warm"));
+        assertTrue(model.hasIntent("house"));
     }
 
     private static List<GraphTurn> turns() {
