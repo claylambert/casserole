@@ -123,6 +123,12 @@ class GraphHydrateTest {
         assertEquals(1, feeds.size());
     }
 
+    /**
+     * Opening fresh drops a retired line and a dropped line.
+     * A block that holds only those lines places nothing.
+     * The block is not refused.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aFreshDropIsAFault() {
         GraphModel model = new GraphModel("conversation-1");
@@ -132,7 +138,34 @@ class GraphHydrateTest {
                 + "act:\n- shelter retired\n"
                 + "shift:\n- shelter dropped\n";
 
-        assertEquals("dropped on fresh", GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+    }
+
+    /**
+     * Opening fresh keeps a birth that sits beside a dropped line.
+     * The dropped aim is not born and is not quieted.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    @Test
+    void aFreshBirthStaysBesideADroppedLine() throws Exception {
+        GraphModel model = new GraphModel("born");
+        List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        turns.add(new GraphTurn("card-1", "turn-1", "bird"));
+        String reply = "intent-pass: 1\n"
+                + "act:\n- shelter born stated\n- kettle retired stated\n"
+                + "shift:\n- shelter added\n- kettle dropped\n";
+        GraphDoor door = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                return reply;
+            }
+        };
+
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+        assertEquals(1, GraphDslDriver.grow(model, turns, door, null, true));
+        assertTrue(model.hasIntent("shelter"));
+        assertFalse(model.hasIntent("kettle"));
+        assertFalse(model.quiet("kettle"));
     }
 
     @Test
@@ -221,6 +254,11 @@ class GraphHydrateTest {
         assertEquals(List.of("bulb"), model.meatWords("porch light"));
     }
 
+    /**
+     * Four words land. The preferred count stays 3. The cap is 4.
+     * A fifth word on the next line is dropped. The birth beside it lands.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void fourWordsIsALineFault() {
         GraphModel model = new GraphModel("conversation-1");
@@ -230,7 +268,80 @@ class GraphHydrateTest {
                 + "act:\n- one two three four born inferred\n"
                 + "shift:\n- none\n";
 
-        assertEquals("line", GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply));
+        GraphDslDriver.apply(model, turns, turns, reply, new ArrayList<String[]>());
+        assertTrue(model.hasIntent("one two three four"));
+
+        GraphModel beside = new GraphModel("conversation-1");
+        String mixed = "intent-pass: 1\n"
+                + "act:\n- kettle born stated\n- one two three four five born stated\n"
+                + "shift:\n- none\n";
+        assertNull(GraphDslDriver.fault(beside, turns, turns, "fresh", mixed));
+        GraphDslDriver.apply(beside, turns, turns, mixed, new ArrayList<String[]>());
+        assertTrue(beside.hasIntent("kettle"));
+        assertFalse(beside.hasIntent("one two three four five"));
+    }
+
+    /**
+     * A bad line drops. The birth beside it lands.
+     * An unknown key is skipped. Evidence keeps the proof and the card.
+     * A birth with no cell carries the window card.
+     * The aim counts come from the yaml keys.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    @Test
+    void aPassingLineLandsBesideABadLine() {
+        List<GraphTurn> known = new ArrayList<GraphTurn>();
+        known.add(new GraphTurn("card-1", "turn-1", "bird"));
+        known.add(new GraphTurn("card-2", "turn-2", "lane"));
+        List<GraphTurn> window = new ArrayList<GraphTurn>();
+        window.add(known.get(1));
+        String reply = "intent-pass: 1\n"
+                + "act:\n"
+                + "- kettle born stated\n"
+                + "- [harbor light] born stated\n"
+                + "- [bank of england] born stated\n"
+                + "- one two three four five born stated\n"
+                + "person:\n"
+                + "- kettle\n"
+                + "shift: none\n"
+                + "relation:\n"
+                + "- relation kettle supports [harbor light]\n"
+                + "- kettle sits bank of england\n"
+                + "evidence:\n"
+                + "- evidence kettle sees [bank england] turn-1\n"
+                + "cell:\n"
+                + "- turn-9 kettle\n";
+        GraphModel model = new GraphModel("talk");
+        assertNull(GraphDslDriver.fault(model, known, window, "fresh", reply, false));
+        List<String[]> feeds = new ArrayList<String[]>();
+        GraphDslDriver.apply(model, known, window, reply, feeds, false);
+        assertTrue(model.hasIntent("kettle"));
+        assertFalse(model.hasIntent("one two three four five"));
+        assertEquals(List.of("harbor light"), model.targets("kettle", "supports"));
+        assertEquals(List.of("bank of england"), model.targets("kettle", "sits"));
+        assertEquals(List.of("card-1", "card-2"), model.referencedCards("kettle"));
+        assertEquals(List.of("card-2"), model.referencedCards("harbor light"));
+        assertEquals(List.of("card-2"), model.referencedCards("bank of england"));
+        assertEquals(3, feeds.size());
+        assertEquals("card-2", feeds.get(0)[0]);
+        assertEquals("kettle", feeds.get(0)[1]);
+        assertEquals("harbor light", feeds.get(1)[1]);
+        assertEquals("bank of england", feeds.get(2)[1]);
+
+        int[] pair = GraphDslDriver.aimLimits(
+                "casserole:\n  graph:\n    aim-words: 3\n    aim-words-max: 4\n");
+        assertEquals(3, pair[0]);
+        assertEquals(4, pair[1]);
+        int[] high = GraphDslDriver.aimLimits(
+                "casserole:\n  graph:\n    aim-words: 9\n    aim-words-max: 20\n");
+        assertEquals(8, high[0]);
+        assertEquals(8, high[1]);
+        int[] missing = GraphDslDriver.aimLimits("nope");
+        assertEquals(3, missing[0]);
+        assertEquals(4, missing[1]);
+        assertEquals(3, GraphDslDriver.aimWords());
+        assertEquals(4, GraphDslDriver.aimWordsMax());
     }
 
     @Test
@@ -633,7 +744,8 @@ class GraphHydrateTest {
 
         assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply));
         GraphDslDriver.apply(model, turns, turns, reply, feeds);
-        assertEquals("added", GraphDslDriver.fault(model, turns, turns, "turn", stray));
+        // An added line with no birth is dropped. The turn is not refused.
+        assertNull(GraphDslDriver.fault(model, turns, turns, "turn", stray));
 
         assertTrue(model.hasIntent("kettle"));
         assertEquals("inferred", model.mark("kettle"));

@@ -1,16 +1,16 @@
 You maintain one graph from one cell at a time. This message is the deep grammar. Later messages are the ask. They name the cell and the graph. They do not repeat this grammar. Do not open a file, a spec, or a source listing.
 
-Read the window. An aim is a thing that cell is about. Name each aim it carries. Meat is one short word from that cell that belongs to an aim. A relation is how one aim sits with another aim across the window. A meat word on one aim is not that relation. A cell line records that this cell feeds that aim. On opening turn the window may list earlier turns the context still carries, then the sealed turn. The turn line names the sealed turn. Read that reply against those earlier turns. A turn the context left out is absent. You do not decide which turns fit.
+Read the window. An aim is a thing that cell is about. Name each aim it carries. A named person in the window is an aim. A named organization in the window is an aim. A one-word name may be meat on the aim that turn is about. A two-word name is an aim. A three-word name is an aim. A name may expand to {{aim-words-max}} words. Birth a person or an organization only when the window prints that name. Mark that birth stated. Meat is one short word from that cell that belongs to an aim. A relation is how one aim sits with another aim across the window. A meat word on one aim is not that relation. A cell line records that this cell feeds that aim. On opening turn the window may list earlier turns the context still carries, then the sealed turn. The turn line names the sealed turn. Read that reply against those earlier turns. A turn the context left out is absent. You do not decide which turns fit.
 
 The ask is the stored record. The graph list is the aims already accepted. The second word on a graph line is the mark, stated or inferred. That word is not part of the aim. The quiet list is aims that stay quiet. The constraint list is the user acts you echo. A fact that is not printed in the ask is not available.
 
-When the graph already names the thing, do not birth a second aim for the same reading. Revise the mark, attach meat, or write a relation. A birth is only for a thing the graph list does not name.
+When the graph already names the thing, do not birth a second aim for the same reading. Revise the mark, attach meat, or write a relation. A birth is only for a thing the graph list does not name. A person is not the same reading as the theme. An organization is not the same reading as the theme.
 
-The reply is one block. The first line is intent-pass: 1. The value is the digit 1. No prose before the block. No prose after it. No code fence. No blank line inside it. A blank line ends the block. A key that is not in this message ends the block. One illegal line rejects the whole block. Omit a group you are not sure of. A missing meat line is legal. A wrong meat line is not.
+The reply is one block. The first line is intent-pass: 1. The value is the digit 1. No prose before the block. No prose after it. No code fence. No blank line inside it. A blank line ends the block. A key that is not in this message is skipped. One illegal line is dropped. The other lines in the block still land. A later turn may firm a line this turn dropped. Omit a group you are not sure of. A missing meat line is legal. A wrong meat line is dropped.
 
-An aim is one, two, or three words, at most 64 characters. Two or three words sit in brackets on every line, as [harbor light]. A one-word aim has no brackets. The example aims in this message are kettle and harbor light. An example is not an aim unless the window says that word. These names are never aims: conversation-map, intent-pass, intent-ask, intent-repair. Do not write a color line. Do not write a referent group or a quiet group.
+Prefer {{aim-words}} words. An aim may expand to {{aim-words-max}} words, at most 64 characters. Two or more words sit in brackets on every line, as [harbor light]. A one-word aim has no brackets. The example aims in this message are kettle and harbor light. An example is not an aim unless the window says that word. These names are never aims: conversation-map, intent-pass, intent-ask, intent-repair. Do not write a color line. Do not write a referent group or a quiet group.
 
-Write the groups in this order. Omit a group that has no lines. act and shift are always present.
+Write the groups in this order. Omit a group that has no lines. act and shift are always present. A bullet may name its group as its first word.
 
 A new aim. The window carries a thing the graph list does not name. Write born. Add stated when the cell says the aim in those words. Add inferred when the aim is your reading. An omitted mark is stored as inferred. Write shift: none. Write one cell line. The first word is the turn label copied from the ask. The rest is the aim, the same text as the act line.
 
@@ -46,25 +46,28 @@ shift: none
 
 When that cell is still about an aim the graph already holds, keep those two lines and write one cell line for each such aim.
 
-Opening fresh births only. Do not write changed. Do not write dropped. Do not write a dropped-word line. Opening turn and opening import may revise, retire, and drop a meat word. The ask names the opening.
+Opening fresh births only. Do not write changed. Do not write dropped. Do not write a dropped-word line. A changed line, a dropped line, or a dropped-word line on opening fresh is dropped. The births in that block still land. Opening turn and opening import may revise, retire, and drop a meat word. The ask names the opening.
 
 Meat is optional and short. One line is one word, the word on, and one aim, as steam on kettle. The meat word is a single word from the window. The words and, a, the, and then are not meat. A word shared by two aims is two lines. Both aims must be aims you named in this block or aims on the graph list.
 
 A meat word already on an aim, that this cell lets go. Write one shift line. The line is the meat word, then dropped word on, then the aim, as steam dropped word on kettle. The aim is on the graph list. Opening fresh does not write this line.
 
-A relation line names how one aim sits with another. Read that link across the window. The cell does not have to say the relation word. Both aims are aims you named in this block or aims on the graph list. The relations are supports, refines, contains, and pulls against. Pulls against is two words.
+A relation line names how one aim sits with another. Read that link across the window. The cell does not have to say the relation word. Both aims are aims you named in this block or aims on the graph list. One line names one target. The relations are supports, refines, contains, pulls against, sits, heads, founded, parent, and partner. Pulls against is two words. Sits, heads, and founded run from a person to an organization. Parent and partner run from a person to a person. The first word of the bullet is relation.
 
-- kettle supports [harbor light]
-- kettle pulls against [harbor light]
+relation:
+- relation kettle supports [harbor light]
+- relation kettle sits [harbor light]
+- relation kettle pulls against [harbor light]
 
 A mention line is written only when the window says it, that, or this for a meat word you wrote in this same block.
 
 - it sees steam
 
-An evidence line cites one word in this cell that proves an aim. The word is in the window. The line is the aim, the word sees, and that word, as kettle sees steam. When the ask names the turn, add that turn label, as kettle sees steam turn-1. Evidence does not create an aim. The aim is one you named in this block or one on the graph list.
+An evidence line cites a short proof in this cell. The proof is one word, or a bracketed name of at most {{aim-words-max}} words. The line is the aim, the word sees, and that proof, as kettle sees steam. When the ask names the turn, add that turn label, as kettle sees steam turn-1. Evidence does not create an aim. The aim is one you named in this block or one on the graph list. The first word of the bullet is evidence.
 
 evidence:
-- kettle sees steam
+- evidence kettle sees steam
+- evidence kettle sees [bank england] turn-1
 
 Echo every constraint line under constraint-kept. Copy the aim as the ask printed it.
 

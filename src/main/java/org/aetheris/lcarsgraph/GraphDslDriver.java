@@ -12,18 +12,23 @@
 
 package org.aetheris.lcarsgraph;
 
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+
+import org.yaml.snakeyaml.Yaml;
 
 import org.casserole.mood.MoodDesk;
 
 /**
  * One empty graph hydrates from the conversation.
  * A graph that already holds an intent is left as the vault restored it.
- * The ask is the EN-IR brief. One repair follows a fault.
+ * The ask is the EN-IR brief. One repair follows a block that holds no passing line.
+ * A line that fails is dropped. The lines that pass still write the model.
  * A message that misses the block yields the thought when that thought passes.
  *
  * @author clayl (2026-11-24)
@@ -36,7 +41,10 @@ public final class GraphDslDriver {
     static final int STEP_CHARS = 12000;
 
     private static final String[] GLUE = {"and", "a", "the", "then"};
-    private static final String[] RELATIONS = {"pulls against", "supports", "refines", "contains"};
+    private static final String[] FAST_VERBS = {"supports", "refines", "contains"};
+    private static final String[] DEEP_VERBS = {
+        "supports", "refines", "contains", "sits", "heads", "founded", "parent", "partner"
+    };
     private static final String[] ACTS = {"born", "reinforced", "revised", "retired"};
     private static final String[] SHIFTS = {"added", "dropped", "changed"};
 
@@ -130,12 +138,12 @@ public final class GraphDslDriver {
             String sent = fast
                     ? briefFast(model, turns, window, s + 1, plan.size(), opening)
                     : brief(model, turns, window, s + 1, plan.size(), opening);
-            String reply = resolve(model, turns, window, opening, door, sent);
+            String reply = resolve(model, turns, window, opening, door, sent, fast);
             if (reply == null) {
                 continue;
             }
             List<String[]> feeds = new ArrayList<String[]>();
-            apply(model, turns, window, reply, feeds);
+            apply(model, turns, window, reply, feeds, fast);
             if (land != null) {
                 land.land(feeds);
             }
@@ -443,27 +451,28 @@ public final class GraphDslDriver {
      * @param opening The opening is fresh, import, or turn.
      * @param door The door sends one brief and keeps the thought from that ask.
      * @param sent The sent text is the brief.
+     * @param fast The flag is true when the fast preamble is the grammar.
      * @return The return value is the passing text, or null when the step misses.
      * @throws Exception The exception is a door that does not send.
      */
     // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
     private static String resolve(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
-            String opening, GraphDoor door, String sent) throws Exception {
+            String opening, GraphDoor door, String sent, boolean fast) throws Exception {
         String reply = door.ask(sent);
-        String problem = fault(model, known, window, opening, reply);
+        String problem = fault(model, known, window, opening, reply, fast);
         if (problem == null) {
             return reply;
         }
-        String taken = passingThought(model, known, window, opening, door);
+        String taken = passingThought(model, known, window, opening, door, fast);
         if (taken != null) {
             return taken;
         }
         reply = door.ask(repair(problem, sent));
-        problem = fault(model, known, window, opening, reply);
+        problem = fault(model, known, window, opening, reply, fast);
         if (problem == null) {
             return reply;
         }
-        return passingThought(model, known, window, opening, door);
+        return passingThought(model, known, window, opening, door, fast);
     }
 
     /**
@@ -479,12 +488,12 @@ public final class GraphDslDriver {
      * @return The return value is the thought when it passes, or null.
      */
     private static String passingThought(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
-            String opening, GraphDoor door) {
+            String opening, GraphDoor door, boolean fast) {
         String thought = door.thought();
         if (thought == null || thought.length() == 0) {
             return null;
         }
-        if (fault(model, known, window, opening, thought) == null) {
+        if (fault(model, known, window, opening, thought, fast) == null) {
             return thought;
         }
         return null;
@@ -495,12 +504,12 @@ public final class GraphDslDriver {
         String sent = fast
                 ? briefFast(model, known, window, 1, 1, opening)
                 : brief(model, known, window, 1, 1, opening);
-        String reply = resolve(model, known, window, opening, door, sent);
+        String reply = resolve(model, known, window, opening, door, sent, fast);
         if (reply == null) {
             return 0;
         }
         List<String[]> feeds = new ArrayList<String[]>();
-        apply(model, known, window, reply, feeds);
+        apply(model, known, window, reply, feeds, fast, opening);
         if (land != null) {
             land.land(feeds);
         }
@@ -812,7 +821,8 @@ public final class GraphDslDriver {
     }
 
     /**
-     * The method checks one reply.
+     * The method checks one reply on the fast grammar.
+     * Fast reads supports, refines, contains, and pulls against.
      * A null return is a passing block.
      *
      * @param model The model is the graph already accepted.
@@ -824,54 +834,63 @@ public final class GraphDslDriver {
      */
     public static String fault(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening, String reply) {
-        Pass pass = read(reply);
-        if (pass == null) {
-            return "missing block";
-        }
-        if (pass.color) {
-            return "color";
-        }
-        if (!pass.sawAct) {
-            return "missing act";
-        }
-        if (!pass.sawShift) {
-            return "missing shift";
-        }
-        if (pass.badLine) {
-            return "line";
-        }
-        if (forbiddenAim(pass)) {
-            return "name";
-        }
-        if (pass.badShift) {
-            return "shift";
-        }
-        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
-        if (moodHeld(model, pass)) {
-            return "mood held";
-        }
-        if ("fresh".equals(opening)) {
-            if (hasShift(pass, "dropped") || hasWordDrop(pass)) {
-                return "dropped on fresh";
-            }
-            if (hasShift(pass, "changed")) {
-                return "changed on fresh";
-            }
-        }
-        String paired = pairs(model, pass);
-        if (paired != null) {
-            return paired;
-        }
-        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
-        String cited = cites(pass, known, moodSpan(model, known, window, opening));
-        if (cited != null) {
-            return cited;
-        }
-        return echo(model, pass);
+        return fault(model, known, window, opening, reply, true);
     }
 
     /**
-     * The method applies a passing block.
+     * The method checks one reply on the grammar the walk sent.
+     * Fast reads supports, refines, contains, and pulls against.
+     * Deep also reads sits, heads, founded, parent, and partner.
+     * A null return is a passing block.
+     *
+     * @param model The model is the graph already accepted.
+     * @param known The known list is every turn in the conversation.
+     * @param window The window is this step.
+     * @param opening The opening is fresh, import, or turn.
+     * @param reply The reply is the model text.
+     * @param fast The flag is true when the fast preamble is the grammar.
+     * @return The return value is the fault, or null when the block passes.
+     */
+    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+    public static String fault(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
+            String opening, String reply, boolean fast) {
+        Pass pass = read(reply, fast);
+        if (pass == null) {
+            return "missing block";
+        }
+        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+        boolean held = moodHeld(model, pass);
+        boolean pinned = pinnedDrop(model, pass);
+        boolean nameOnly = forbiddenAim(pass) && !legalWrite(pass);
+        prepare(model, known, opening, pass);
+        if (!hasWrite(pass)) {
+            if (nameOnly || forbiddenAim(pass)) {
+                return "name";
+            }
+            if (held) {
+                return "mood held";
+            }
+            if (!pass.sawAct) {
+                return "missing act";
+            }
+            if (!pass.sawShift) {
+                return "missing shift";
+            }
+            String echoed = echo(model, pass);
+            if (echoed != null) {
+                return echoed;
+            }
+            if (pinned) {
+                return "pinned drop";
+            }
+            return null;
+        }
+        return null;
+    }
+
+    /**
+     * The method applies a passing block on the fast grammar.
+     * Fast reads supports, refines, contains, and pulls against.
      * A cell line does not create an intent.
      * A glue word on a meat line is dropped.
      * A meat word already tethered to another aim links those aims.
@@ -885,10 +904,48 @@ public final class GraphDslDriver {
      */
     public static void apply(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String reply, List<String[]> feeds) {
-        Pass pass = read(reply);
+        apply(model, known, window, reply, feeds, true);
+    }
+
+    /**
+     * The method applies a passing block on the grammar the walk sent.
+     * Fast reads supports, refines, contains, and pulls against.
+     * Deep also reads sits, heads, founded, parent, and partner.
+     * A cell line does not create an intent.
+     *
+     * @param model The model receives the block.
+     * @param known The known list maps a protocol label to a vault card.
+     * @param window The window is this step.
+     * @param reply The reply is the passing text.
+     * @param feeds The feeds receive card and node pairs.
+     * @param fast The flag is true when the fast preamble is the grammar.
+     */
+    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+    public static void apply(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
+            String reply, List<String[]> feeds, boolean fast) {
+        apply(model, known, window, reply, feeds, fast, "turn");
+    }
+
+    /**
+     * The method applies the lines that pass.
+     * A line that fails is dropped. The opening fresh leaves a birth and drops a changed line.
+     *
+     * @param model The model receives the block.
+     * @param known The known list maps a protocol label to a vault card.
+     * @param window The window is this step.
+     * @param reply The reply is the passing text.
+     * @param feeds The feeds receive card and node pairs.
+     * @param fast The flag is true when the fast preamble is the grammar.
+     * @param opening The opening is fresh, import, or turn.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    private static void apply(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
+            String reply, List<String[]> feeds, boolean fast, String opening) {
+        Pass pass = read(reply, fast);
         if (pass == null || model == null) {
             return;
         }
+        prepare(model, known, opening, pass);
         for (int i = 0; i < pass.acts.size(); i++) {
             String[] act = pass.acts.get(i);
             if (!"born".equals(act[1])) {
@@ -991,6 +1048,22 @@ public final class GraphDslDriver {
                 model.carry(row[1], id);
                 if (feeds != null) {
                     feeds.add(new String[] {id, row[1]});
+                }
+            }
+        }
+        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+        if (card != null && card.length() > 0) {
+            for (int i = 0; i < pass.acts.size(); i++) {
+                String[] act = pass.acts.get(i);
+                if (!"born".equals(act[1]) || !model.hasIntent(act[0])) {
+                    continue;
+                }
+                if (citesWindow(pass, act[0], window)) {
+                    continue;
+                }
+                model.carry(act[0], card);
+                if (feeds != null) {
+                    feeds.add(new String[] {card, act[0]});
                 }
             }
         }
@@ -1247,7 +1320,7 @@ public final class GraphDslDriver {
         return false;
     }
 
-    private static Pass read(String reply) {
+    private static Pass read(String reply, boolean fast) {
         if (reply == null) {
             return null;
         }
@@ -1274,27 +1347,21 @@ public final class GraphDslDriver {
                 break;
             }
             if (trimmed.startsWith("- ")) {
-                if (!takeList(pass, group, trimmed.substring(2).trim())) {
-                    if ("shift".equals(group)) {
-                        pass.badShift = true;
-                    } else {
-                        pass.badLine = true;
-                    }
-                }
+                // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+                takeBullet(pass, group, trimmed.substring(2).trim(), fast);
                 continue;
             }
             int colon = trimmed.indexOf(':');
             if (colon < 1) {
-                break;
+                continue;
             }
             String key = trimmed.substring(0, colon).trim().toLowerCase(Locale.ROOT);
             String value = trimmed.substring(colon + 1).trim();
             if (!known(key)) {
-                break;
+                continue;
             }
             if ("color".equals(key)) {
-                pass.color = true;
-                break;
+                continue;
             }
             if ("intent-pass".equals(key)) {
                 pass.sawPass = "1".equals(value);
@@ -1330,7 +1397,7 @@ public final class GraphDslDriver {
         return pass;
     }
 
-    private static boolean takeList(Pass pass, String group, String line) {
+    private static boolean takeList(Pass pass, String group, String line, boolean fast) {
         if ("none".equalsIgnoreCase(line)) {
             return true;
         }
@@ -1398,19 +1465,25 @@ public final class GraphDslDriver {
                 if (!aimOk(aim)) {
                     return false;
                 }
-                int rest = parts.length - (sees + 1);
-                if (rest == 1) {
-                    if (parts[sees + 1].indexOf(' ') >= 0) {
-                        return false;
-                    }
-                    pass.evidence.add(new String[] {aim, parts[sees + 1]});
-                    return true;
+                String[] rest = new String[parts.length - (sees + 1)];
+                for (int r = 0; r < rest.length; r++) {
+                    rest[r] = parts[sees + 1 + r];
                 }
-                if (rest == 2 && parts[sees + 1].indexOf(' ') < 0) {
-                    pass.evidence.add(new String[] {aim, parts[sees + 1], parts[sees + 2]});
-                    return true;
+                String proof = joinRange(rest, 0, rest.length);
+                String turn = null;
+                if (rest.length >= 2 && turnLabel(rest[rest.length - 1])) {
+                    proof = joinRange(rest, 0, rest.length - 1);
+                    turn = rest[rest.length - 1];
                 }
-                return false;
+                if (!aimOk(proof)) {
+                    return false;
+                }
+                if (turn == null) {
+                    pass.evidence.add(new String[] {aim, proof});
+                } else {
+                    pass.evidence.add(new String[] {aim, proof, turn});
+                }
+                return true;
             }
             if (parts.length == 2) {
                 if (!aimOk(parts[0])) {
@@ -1422,7 +1495,7 @@ public final class GraphDslDriver {
             return false;
         }
         if ("relation".equals(group)) {
-            String[] row = relation(parts);
+            String[] row = relation(parts, fast);
             if (row == null) {
                 return false;
             }
@@ -1465,13 +1538,14 @@ public final class GraphDslDriver {
         return false;
     }
 
-    private static String[] relation(String[] parts) {
+    private static String[] relation(String[] parts, boolean fast) {
         if (parts == null || parts.length < 3) {
             return null;
         }
         int at = -1;
         int width = 1;
         String name = null;
+        String[] verbs = fast ? FAST_VERBS : DEEP_VERBS;
         for (int i = 1; i < parts.length - 1; i++) {
             if ("pulls".equalsIgnoreCase(parts[i]) && i + 1 < parts.length - 1
                     && "against".equalsIgnoreCase(parts[i + 1])) {
@@ -1480,7 +1554,7 @@ public final class GraphDslDriver {
                 name = "pulls against";
                 break;
             }
-            if (word(new String[] {"supports", "refines", "contains"}, parts[i]) && i < parts.length - 1) {
+            if (word(verbs, parts[i]) && i < parts.length - 1) {
                 at = i;
                 width = 1;
                 name = parts[i].toLowerCase(Locale.ROOT);
@@ -1494,18 +1568,12 @@ public final class GraphDslDriver {
         if (!aimOk(from)) {
             return null;
         }
-        int targets = parts.length - (at + width);
-        String[] row = new String[targets + 2];
-        row[0] = from;
-        row[1] = name;
-        for (int t = 0; t < targets; t++) {
-            String aim = parts[at + width + t];
-            if (!aimOk(aim)) {
-                return null;
-            }
-            row[t + 2] = aim;
+        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+        String target = joinRange(parts, at + width, parts.length);
+        if (!aimOk(target)) {
+            return null;
         }
-        return row;
+        return new String[] {from, name, target};
     }
 
     private static String join(String[] parts) {
@@ -1609,6 +1677,335 @@ public final class GraphDslDriver {
         return id;
     }
 
+    /** The preferred aim length. A missing key reads 3. */
+    static final int AIM_WORDS = 3;
+
+    /** The aim cap. A missing key reads 4. A configured cap above 8 reads 8. */
+    static final int AIM_WORDS_MAX = 4;
+
+    private static final int AIM_WORDS_CAP = 8;
+
+    /**
+     * The method reads {@code casserole.graph.aim-words}.
+     * A missing key reads 3. A count below 1 reads 1. A count above the cap reads the cap.
+     *
+     * @return The return value is the preferred word count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    public static int aimWords() {
+        int[] pair = aimPair(null);
+        return pair[0];
+    }
+
+    /**
+     * The method reads {@code casserole.graph.aim-words-max}.
+     * A missing key reads 4. A count below 1 reads 1. A count above 8 reads 8.
+     *
+     * @return The return value is the word cap.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    public static int aimWordsMax() {
+        int[] pair = aimPair(null);
+        return pair[1];
+    }
+
+    /**
+     * The method reads the two aim counts from one yaml text.
+     * A missing preferred count reads 3. A missing cap reads 4.
+     *
+     * @param yaml The yaml is a sample document. A null text reads application.yaml.
+     * @return The return value is the preferred count, then the cap.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    static int[] aimLimits(String yaml) {
+        return aimPair(yaml);
+    }
+
+    private static int[] aimPair(String yaml) {
+        int preferred = AIM_WORDS;
+        int max = AIM_WORDS_MAX;
+        try {
+            Object root = yaml == null ? yamlRoot() : new Yaml().load(yaml);
+            if (root instanceof Map) {
+                Object casserole = ((Map<?, ?>) root).get("casserole");
+                if (casserole instanceof Map) {
+                    Object graph = ((Map<?, ?>) casserole).get("graph");
+                    if (graph instanceof Map) {
+                        Object held = ((Map<?, ?>) graph).get("aim-words");
+                        Object cap = ((Map<?, ?>) graph).get("aim-words-max");
+                        if (held instanceof Number) {
+                            preferred = ((Number) held).intValue();
+                        }
+                        if (cap instanceof Number) {
+                            max = ((Number) cap).intValue();
+                        }
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            preferred = AIM_WORDS;
+            max = AIM_WORDS_MAX;
+        }
+        if (max < 1) {
+            max = 1;
+        }
+        if (max > AIM_WORDS_CAP) {
+            max = AIM_WORDS_CAP;
+        }
+        if (preferred < 1) {
+            preferred = 1;
+        }
+        if (preferred > max) {
+            preferred = max;
+        }
+        return new int[] {preferred, max};
+    }
+
+    private static Object yamlRoot() {
+        try (InputStream in = GraphDslDriver.class.getResourceAsStream("/application.yaml")) {
+            if (in == null) {
+                return null;
+            }
+            return new Yaml().load(in);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    /**
+     * The method drops the lines that must not refuse the block.
+     * Opening fresh keeps a birth. A bad card, a pinned drop, and an unpaired shift leave.
+     *
+     * @param model The model is the graph already accepted.
+     * @param known The known list maps a protocol label to a vault card.
+     * @param opening The opening is fresh, import, or turn.
+     * @param pass The pass is the parsed reply.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    private static void prepare(GraphModel model, List<GraphTurn> known, String opening, Pass pass) {
+        if ("fresh".equals(opening)) {
+            pass.acts.removeIf(act -> !"born".equals(act[1]));
+            pass.shifts.removeIf(shift -> "dropped".equals(shift[2]) || "changed".equals(shift[2]));
+            pass.wordDrops.clear();
+        }
+        pass.cells.removeIf(row -> cardOf(known, row[0]) == null);
+        pass.evidence.removeIf(row -> row.length > 2 && cardOf(known, row[2]) == null);
+        if (model != null) {
+            pass.acts.removeIf(act -> "retired".equals(act[1]) && heldBack(model, act[0]));
+            pass.shifts.removeIf(shift -> "intent".equals(shift[0]) && "dropped".equals(shift[2])
+                    && heldBack(model, shift[1]));
+        }
+        dropUnpaired(model, pass);
+        if (hasWrite(pass)) {
+            pass.acts.removeIf(act -> forbidden(act[0]));
+            pass.shifts.removeIf(shift -> forbidden(shift[1]));
+            pass.meats.removeIf(row -> forbidden(row[1]));
+            pass.cells.removeIf(row -> forbidden(row[1]));
+            pass.evidence.removeIf(row -> forbidden(row[0]));
+        }
+    }
+
+    private static boolean heldBack(GraphModel model, String aim) {
+        if (model.pinned(aim)) {
+            return true;
+        }
+        return model.moodLive() && model.moodAim(aim);
+    }
+
+    private static void dropUnpaired(GraphModel model, Pass pass) {
+        List<String[]> acts = new ArrayList<String[]>(pass.acts);
+        pass.shifts.removeIf(shift -> {
+            if (!"intent".equals(shift[0])) {
+                return false;
+            }
+            if (shift[1].length() > 64) {
+                return true;
+            }
+            if ("added".equals(shift[2]) && !listedAct(acts, shift[1], "born")) {
+                return true;
+            }
+            if ("changed".equals(shift[2]) && !listedAct(acts, shift[1], "revised")) {
+                return true;
+            }
+            if ("dropped".equals(shift[2]) && !listedAct(acts, shift[1], "retired")) {
+                return true;
+            }
+            if ("dropped".equals(shift[2]) && (model == null || !model.hasIntent(shift[1]))
+                    && !listedAct(acts, shift[1], "born")) {
+                return true;
+            }
+            return false;
+        });
+        pass.acts.removeIf(act -> {
+            if (act[0].length() > 64) {
+                return true;
+            }
+            if ("reinforced".equals(act[1]) && (model == null || !model.hasIntent(act[0]))) {
+                return true;
+            }
+            if ("reinforced".equals(act[1]) && (hasIntentShift(pass, act[0], "added")
+                    || hasIntentShift(pass, act[0], "dropped")
+                    || hasIntentShift(pass, act[0], "changed"))) {
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private static boolean listedAct(List<String[]> acts, String aim, String verb) {
+        for (int i = 0; i < acts.size(); i++) {
+            String[] act = acts.get(i);
+            if (aim.equals(act[0]) && verb.equals(act[1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasWrite(Pass pass) {
+        return !pass.acts.isEmpty() || !pass.relations.isEmpty() || !pass.meats.isEmpty()
+                || !pass.cells.isEmpty() || !pass.evidence.isEmpty() || !pass.referents.isEmpty()
+                || !pass.mentions.isEmpty() || !pass.wordDrops.isEmpty() || !pass.quiet.isEmpty();
+    }
+
+    /**
+     * The method reports a line whose aim is not a forbidden name.
+     * A block of only forbidden names is not a write.
+     *
+     * @param pass The pass is the parsed reply.
+     * @return True when one line can still land.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    private static boolean legalWrite(Pass pass) {
+        for (int i = 0; i < pass.acts.size(); i++) {
+            if (!forbidden(pass.acts.get(i)[0])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.shifts.size(); i++) {
+            if (!forbidden(pass.shifts.get(i)[1])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.meats.size(); i++) {
+            if (!forbidden(pass.meats.get(i)[1])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.relations.size(); i++) {
+            String[] row = pass.relations.get(i);
+            if (!forbidden(row[0]) && !forbidden(row[2])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.cells.size(); i++) {
+            if (!forbidden(pass.cells.get(i)[1])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.evidence.size(); i++) {
+            if (!forbidden(pass.evidence.get(i)[0])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.referents.size(); i++) {
+            String[] row = pass.referents.get(i);
+            if (!forbidden(row[0]) && !forbidden(row[1])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.mentions.size(); i++) {
+            if (!forbidden(pass.mentions.get(i)[0])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.wordDrops.size(); i++) {
+            if (!forbidden(pass.wordDrops.get(i)[1])) {
+                return true;
+            }
+        }
+        for (int i = 0; i < pass.quiet.size(); i++) {
+            if (!forbidden(pass.quiet.get(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean pinnedDrop(GraphModel model, Pass pass) {
+        if (model == null) {
+            return false;
+        }
+        for (int i = 0; i < pass.shifts.size(); i++) {
+            String[] shift = pass.shifts.get(i);
+            if ("intent".equals(shift[0]) && "dropped".equals(shift[2]) && model.pinned(shift[1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void takeBullet(Pass pass, String group, String line, boolean fast) {
+        String[] parts = split(line);
+        if (parts.length > 0 && groupWord(parts[0])) {
+            if (takeList(pass, parts[0].toLowerCase(Locale.ROOT), stripFirst(line), fast)) {
+                return;
+            }
+        }
+        if (takeList(pass, group, line, fast)) {
+            return;
+        }
+        if (!"relation".equals(group)) {
+            takeList(pass, "relation", line, fast);
+        }
+    }
+
+    private static boolean groupWord(String token) {
+        if (token == null) {
+            return false;
+        }
+        String key = token.toLowerCase(Locale.ROOT);
+        return "act".equals(key) || "shift".equals(key) || "meat".equals(key) || "relation".equals(key)
+                || "evidence".equals(key) || "cell".equals(key) || "referent".equals(key)
+                || "mention".equals(key) || "constraint-kept".equals(key) || "quiet".equals(key);
+    }
+
+    private static String stripFirst(String line) {
+        int i = 0;
+        int n = line.length();
+        while (i < n && (line.charAt(i) == ' ' || line.charAt(i) == '\t')) {
+            i++;
+        }
+        if (i < n && line.charAt(i) == '[') {
+            int close = line.indexOf(']', i + 1);
+            i = close < 0 ? n : close + 1;
+        } else {
+            while (i < n && line.charAt(i) != ' ' && line.charAt(i) != '\t') {
+                i++;
+            }
+        }
+        while (i < n && (line.charAt(i) == ' ' || line.charAt(i) == '\t')) {
+            i++;
+        }
+        return i >= n ? "" : line.substring(i);
+    }
+
+    private static boolean turnLabel(String token) {
+        if (token == null) {
+            return false;
+        }
+        String lower = token.toLowerCase(Locale.ROOT);
+        if (!lower.startsWith("turn-") || lower.length() < 6) {
+            return false;
+        }
+        for (int i = 5; i < lower.length(); i++) {
+            if (lower.charAt(i) < '0' || lower.charAt(i) > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean aimOk(String aim) {
         if (aim == null) {
             return false;
@@ -1618,10 +2015,11 @@ public final class GraphDslDriver {
             return false;
         }
         int words = 1;
+        int cap = aimWordsMax();
         for (int i = 0; i < text.length(); i++) {
             if (text.charAt(i) == ' ') {
                 words++;
-                if (words > 3) {
+                if (words > cap) {
                     return false;
                 }
             }
@@ -1812,13 +2210,15 @@ public final class GraphDslDriver {
             return "a name stays within 64 characters";
         }
         if ("line".equals(problem)) {
-            return "a meat line is one word, the word on, and one aim. An aim is at most three words. Two or three words sit in brackets";
+            return "a meat line is one word, the word on, and one aim. An aim is at most "
+                    + aimWordsMax() + " words. Two or more words sit in brackets";
         }
         if ("reinforced".equals(problem)) {
             return "a new intent is born and added. Reinforced names an intent the graph already holds";
         }
         if ("name".equals(problem)) {
-            return "an aim is one to three words the window holds. conversation-map is not an aim. name each distinct aim";
+            return "an aim is at most " + aimWordsMax()
+                    + " words the window holds. conversation-map is not an aim. name each distinct aim";
         }
         if ("dropped unknown".equals(problem)) {
             return "a node the walk has not accepted cannot be dropped";

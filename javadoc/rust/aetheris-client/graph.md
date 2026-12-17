@@ -18,6 +18,7 @@ The model takes no painter. The layouts take no egui context.
 | module | [`mark`](mark.md) |  |
 | module | [`model`](model.md) |  |
 | module | [`notice`](notice.md) |  |
+| module | [`palette`](palette.md) |  |
 | module | [`picture`](picture.md) |  |
 | module | [`sink`](sink.md) |  |
 | module | [`store`](store.md) |  |

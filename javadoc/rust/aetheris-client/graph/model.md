@@ -50,7 +50,17 @@ Glue words leave the graph.
 <a id="constant-relations"></a>
 
 ```rust
-pub const RELATIONS: &[&str] = &["supports", "refines", "contains", "pulls against"];
+pub const RELATIONS: &[&str] = &[
+    "supports",
+    "refines",
+    "contains",
+    "pulls against",
+    "sits",
+    "heads",
+    "founded",
+    "parent",
+    "partner",
+];
 ```
 
 Directed relations. Pulls against has no return edge.

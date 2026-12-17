@@ -19,7 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Graphics;
+import java.awt.Point;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 
 import javax.swing.JComponent;
@@ -30,6 +32,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 
+import org.casserole.app.ui.ssh.AppleScrollBar;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -403,5 +406,97 @@ class GraphInspectorTest {
         int zy = pane.picture().screen(pane.picture().spotY(id));
         assertEquals(port.getWidth() / 2, zx - port.getViewPosition().x);
         assertEquals(port.getHeight() / 2, zy - port.getViewPosition().y);
+    }
+
+    /**
+     * A list that arrives after the inspector is shown grows past the view.
+     * The Apple bar then moves that list.
+     * The pending row stays under the scroll pane.
+     * The frame sits off the screen and is disposed.
+     */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+    @Test
+    void theInspectorListScrollsOnTheAppleBar() throws Exception {
+        GraphModel model = new GraphModel("inspector-scroll");
+        final GraphPane pane = new GraphPane(model);
+        final JFrame[] held = new JFrame[1];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    JFrame frame = new JFrame("f-443");
+                    frame.setLocation(-2400, -2400);
+                    frame.getContentPane().add(pane);
+                    frame.setSize(1111, 520);
+                    frame.setVisible(true);
+                    frame.validate();
+                    held[0] = frame;
+                    JScrollPane scroll = pane.inspectorScroll();
+                    JViewport port = scroll.getViewport();
+                    assertTrue(port.getHeight() > 80, "port " + port.getHeight());
+                    int added = 0;
+                    while (pane.inspector().getPreferredSize().height <= port.getHeight() + 400 && added < 80) {
+                        model.addIntent("row-" + added);
+                        added = added + 1;
+                    }
+                    assertTrue(added > 1, "rows " + added);
+                    int want = pane.inspector().getPreferredSize().height;
+                    assertTrue(pane.inspector().getHeight() < want,
+                            "height " + pane.inspector().getHeight() + " want " + want);
+                    Graphics graphics = new BufferedImage(Math.max(1, pane.inspector().getWidth()),
+                            Math.max(1, pane.inspector().getHeight()), BufferedImage.TYPE_INT_RGB).getGraphics();
+                    pane.inspector().paint(graphics);
+                    graphics.dispose();
+                    assertFalse(pane.inspector().isValid());
+                }
+            });
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    JScrollPane scroll = pane.inspectorScroll();
+                    JViewport port = scroll.getViewport();
+                    GraphInspector inspector = pane.inspector();
+                    int want = inspector.getPreferredSize().height;
+                    assertEquals(want, inspector.getHeight(),
+                            "view " + inspector.getHeight() + " port " + port.getHeight());
+                    assertTrue(inspector.getHeight() > port.getHeight());
+                    assertFalse(inspector.getScrollableTracksViewportHeight());
+                    assertTrue(inspector.getScrollableTracksViewportWidth());
+                    assertEquals(240, inspector.getPreferredScrollableViewportSize().height);
+                    int step = inspector.getScrollableUnitIncrement(port.getViewRect(), 1, 1);
+                    assertTrue(step >= 8, "step " + step);
+                    AppleScrollBar.install(scroll);
+                    held[0].validate();
+                    assertEquals(Boolean.TRUE, scroll.getClientProperty("casserole.apple.scroll"));
+                    assertTrue(scroll.getVerticalScrollBar().isVisible());
+                    assertEquals(AppleScrollBar.BAR_PX, scroll.getVerticalScrollBar().getWidth());
+                    assertFalse(scroll.getHorizontalScrollBar().isVisible());
+                    assertEquals(want, inspector.getHeight());
+                    pane.pendingUpdates(2);
+                    held[0].validate();
+                    int rowY = pane.pendingRow().getY();
+                    port.setViewPosition(new Point(0, 80));
+                    assertEquals(80, port.getViewPosition().y);
+                    assertEquals(rowY, pane.pendingRow().getY());
+                    int before = port.getViewPosition().y;
+                    scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseWheelEvent.MOUSE_WHEEL,
+                            System.currentTimeMillis(), 0, 30, 30, 0, false,
+                            MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));
+                    assertTrue(port.getViewPosition().y >= before + step,
+                            "wheel " + port.getViewPosition().y + " from " + before + " step " + step);
+                    assertEquals(rowY, pane.pendingRow().getY());
+                }
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    if (held[0] != null) {
+                        held[0].setVisible(false);
+                        held[0].dispose();
+                    }
+                }
+            });
+        }
     }
 }

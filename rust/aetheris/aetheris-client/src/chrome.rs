@@ -6139,20 +6139,24 @@ fn think_paint_span(blocks: &[ThinkBlock], budget: usize) -> (usize, usize) {
 
 /// The first byte of a body tail.
 /// `body` is the block text. `budget` is how many trailing bytes the strip can lay out.
-/// A body that fits returns 0. A cut lands on a character boundary.
+/// A body that fits returns 0. A cut moves to a character boundary before it looks for a newline.
+/// A newline within four hundred bytes of that boundary starts the tail on the next line.
+/// @aa-sdd L40 aetheris-plan-f-441.001.md FINESSE:f-441
 fn think_body_cut(body: &str, budget: usize) -> usize {
     if budget >= body.len() {
         return 0;
     }
     let mut cut = body.len() - budget;
-    if let Some(rel) = body[cut..].find('\n') {
-        let next = cut + rel + 1;
-        if next < body.len() && rel < 400 {
-            cut = next;
-        }
-    }
     while cut < body.len() && !body.is_char_boundary(cut) {
         cut += 1;
+    }
+    if cut < body.len() {
+        if let Some(rel) = body[cut..].find('\n') {
+            let next = cut + rel + 1;
+            if next < body.len() && rel < 400 {
+                cut = next;
+            }
+        }
     }
     cut
 }
@@ -25443,6 +25447,8 @@ impl App {
             self.graph_launch = false;
             self.apply_stored_graph_fast();
             self.apply_stored_graph_palette();
+            // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
+            self.graph.bind_palette_user(&self.graph_owner);
             return;
         }
         if self.graph_owner.is_empty() {
@@ -25462,6 +25468,8 @@ impl App {
             self.apply_stored_graph_fast();
             self.apply_stored_graph_palette();
         }
+        // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
+        self.graph.bind_palette_user(&self.graph_owner);
     }
 
     /// The showing desk and its walk move under the current owner.
@@ -28033,6 +28041,8 @@ impl App {
         if decision.ask && !self.graph.model.mood_new() {
             self.start_mood_map();
         }
+        // @aa-sdd L40 aetheris-plan-f-447.001.md FINESSE:f-447
+        self.graph.hold_mood();
     }
 
     /// An intent exclude or include speaks one mark for each cited card.
@@ -28401,7 +28411,9 @@ impl App {
         let opening = self.graph_opening();
         let window = self.graph_window();
         let known = self.graph_known(&window);
-        let decision = crate::graph::walk::settle(
+        // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+        let fast = self.graph_fast_on();
+        let decision = crate::graph::walk::settle_grammar(
             &self.graph.model,
             &known,
             &window,
@@ -28410,11 +28422,19 @@ impl App {
             &thought,
             &ask,
             repaired,
+            fast,
         );
         self.land_graph_session(&sent, wire);
         match decision {
             crate::graph::walk::Settle::Apply(text) => {
-                crate::graph::walk::apply_pass(&mut self.graph.model, &text, &known, &window);
+                crate::graph::walk::apply_opened(
+                    &mut self.graph.model,
+                    &text,
+                    &known,
+                    &window,
+                    fast,
+                    opening,
+                );
                 // @aa-sdd L40 aetheris-plan-f-423.001.md FINESSE:f-423
                 self.graph.land_walk();
                 self.ctx.request_repaint();
@@ -46516,6 +46536,28 @@ mod tests {
         assert!(app.graph.model.has_intent("lane"));
     }
 
+    /// The footer switch seats the mood once and then holds.
+    /// A later footer seat does not move the generation.
+    #[test]
+    fn a_mood_switch_holds_the_footer() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.user = "hannibal".to_string();
+        app.canvas_user = "hannibal".to_string();
+        app.graph_on = true;
+        app.plate = super::Plate::Graph;
+        app.graph.model.add_intent("house");
+        app.mood.on = true;
+        app.mood.line = "warm".to_string();
+        let before = app.graph.model.edited();
+        app.note_graph_mood();
+        let seated = app.graph.model.edited();
+        assert!(seated > before);
+        assert!(app.graph.model.has_intent("warm"));
+        assert!(app.graph.model.mood_live());
+        app.graph.seat_footer_mood(true, "warm");
+        assert_eq!(app.graph.model.edited(), seated);
+    }
+
     /// `the_connected_user_menu_follows_the_vault` lists only connected AMWP users and binds a different vault when the pick changes.
     /// One connected AMWP record that is focused is the only name, and that name is selected.
     /// A disconnected record plus a connected record that is not AMWP yields an empty menu and no selection.
@@ -52955,5 +52997,47 @@ notes:
         assert!(blocks[0].body.starts_with("HEAD-MARK"));
         assert!(blocks[0].body.ends_with("TAIL-MARK"));
         assert!(blocks[0].body.len() > 100_000);
+    }
+
+    /// The test `a_think_cut_lands_on_a_character` checks a tail cut inside a wide character.
+    /// The letter a-circumflex is two bytes. A budget that starts on the second byte moves to the next boundary.
+    /// A newline within four hundred bytes of that boundary starts the tail on the next line.
+    /// A newline farther away leaves the cut on that boundary. The stored body stays whole.
+    /// @aa-sdd L40 aetheris-plan-f-441.001.md FINESSE:f-441
+    #[test]
+    fn a_think_cut_lands_on_a_character() {
+        let head = "HEAD-MARK\n";
+        let mut inside = String::from(head);
+        inside.push('â');
+        inside.push_str(&"a".repeat(50));
+        let budget = inside.len() - (head.len() + 1);
+        let at = super::think_body_cut(&inside, budget);
+        assert!(inside.is_char_boundary(at));
+        assert_eq!(at, head.len() + "â".len());
+        let tail = &inside[at..];
+        assert!(tail.starts_with('a'));
+        assert!(!tail.contains("HEAD-MARK"));
+        assert!(tail.len() <= budget);
+        assert_eq!(super::think_body_cut("caf\u{e9}", 100), 0);
+
+        let mut lined = String::from("â");
+        lined.push_str(&"b".repeat(10));
+        lined.push('\n');
+        lined.push_str("TAIL-MARK");
+        let at = super::think_body_cut(&lined, lined.len() - 1);
+        assert!(lined.is_char_boundary(at));
+        assert_eq!(&lined[at..], "TAIL-MARK");
+        assert!(lined.starts_with('â'));
+
+        let mut far = String::from("â");
+        far.push_str(&"c".repeat(500));
+        far.push('\n');
+        far.push_str("TAIL-MARK");
+        let at = super::think_body_cut(&far, far.len() - 1);
+        assert!(far.is_char_boundary(at));
+        assert_eq!(at, "â".len());
+        assert!(far[at..].starts_with('c'));
+        assert!(!far[at..].starts_with("TAIL-MARK"));
+        assert!(far.starts_with('â'));
     }
 }

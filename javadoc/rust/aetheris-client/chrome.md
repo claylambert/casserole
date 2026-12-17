@@ -10220,7 +10220,12 @@ fn think_body_cut(body: &str, budget: usize) -> usize
 
 The first byte of a body tail.
 `body` is the block text. `budget` is how many trailing bytes the strip can lay out.
-A body that fits returns 0. A cut lands on a character boundary.
+A body that fits returns 0. A cut moves to a character boundary before it looks for a newline.
+A newline within four hundred bytes of that boundary starts the tail on the next line.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-441.001.md FINESSE:f-441 |
 
 ### paint_think_row
 

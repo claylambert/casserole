@@ -27,7 +27,7 @@ import java.util.Map;
 public final class LayeredLayout {
 
     private static final String[] RELATIONS = {
-        "supports", "refines", "contains", "pulls against"
+        "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
     };
 
     private final Object gate = new Object();

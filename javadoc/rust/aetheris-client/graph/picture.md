@@ -95,6 +95,7 @@ The orange frame is the portal. The desk paints that border on the view.
 | fn | [`palette_hex`](#function-palette_hex) | One palette color. The first six slots are the ring colors. A later slot rotates by hue. |
 | fn | [`hsv_hex`](#function-hsv_hex) |  |
 | fn | [`seal_palette`](#function-seal_palette) | Stores the next palette color on each non-mood intent that has none. |
+| fn | [`seal_palette_with`](#function-seal_palette_with) | Stores the next palette color. A slot table supplies the color when it holds that index. |
 | fn | [`ink_of`](#function-ink_of) |  |
 | fn | [`parse_hex`](#function-parse_hex) |  |
 | fn | [`lift`](#function-lift) |  |
@@ -667,6 +668,17 @@ Stores the next palette color on each non-mood intent that has none.
 A mood aim stays uncolored. A stored color stays that color.
 `last` is the previous index, or -1 when none has been handed out.
 The return value is the last index after this pass.
+
+### seal_palette_with
+
+<a id="function-seal_palette_with"></a>
+
+```rust
+pub fn seal_palette_with(model: &mut GraphModel, last: i32, span: i32, inks: &[String]) -> i32
+```
+
+Stores the next palette color. A slot table supplies the color when it holds that index.
+An empty table uses the generated color. A changed slot keeps the color the chooser stored.
 
 ### ink_of
 

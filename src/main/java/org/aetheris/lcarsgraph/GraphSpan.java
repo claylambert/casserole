@@ -24,7 +24,7 @@ import java.util.List;
 final class GraphSpan {
 
     private static final String[] RELATIONS = {
-        "supports", "refines", "contains", "pulls against"
+        "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
     };
 
     private GraphSpan() {

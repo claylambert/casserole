@@ -14,6 +14,7 @@ package org.aetheris.lcarsgraph;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -98,6 +99,122 @@ class GraphModelTest {
 
         assertEquals(List.of("place"), model.targets("shelter", "pulls against"));
         assertEquals(List.of(), model.targets("place", "pulls against"));
+    }
+
+    /**
+     * A named person sits an organization.
+     * Parent runs from a person to a person.
+     * The block stays legal.
+     */
+    // @aa-sdd L40 aetheris-plan-f-439.001.md FINESSE:f-439
+    @Test
+    void aPersonSitsAnOrganization() {
+        GraphModel model = new GraphModel("talk");
+        List<GraphTurn> turns = List.of(new GraphTurn("card-1", "turn-1", "bird"));
+        String reply = "intent-pass: 1\n"
+                + "act:\n"
+                + "- [nathan rothschild] born stated\n"
+                + "- [mayer rothschild] born stated\n"
+                + "- [bank england] born stated\n"
+                + "shift: none\n"
+                + "relation:\n"
+                + "- [nathan rothschild] sits [bank england]\n"
+                + "- [mayer rothschild] parent [nathan rothschild]\n"
+                + "cell:\n"
+                + "- turn-1 [nathan rothschild]\n"
+                + "- turn-1 [mayer rothschild]\n"
+                + "- turn-1 [bank england]\n";
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply, false));
+        GraphDslDriver.apply(model, turns, turns, reply, null, false);
+        assertEquals(List.of("bank england"), model.targets("nathan rothschild", "sits"));
+        assertEquals(List.of("nathan rothschild"), model.targets("mayer rothschild", "parent"));
+    }
+
+    /**
+     * Fast reads supports, refines, contains, and pulls against.
+     * A sits line is dropped. The births stay.
+     * The word parent stays in the aim when supports is the relation.
+     * Deep still reads sits and parent.
+     */
+    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    @Test
+    void aFastPathKeepsTheFourRelations() throws Exception {
+        GraphModel model = new GraphModel("talk");
+        List<GraphTurn> turns = List.of(new GraphTurn("card-1", "turn-1", "bird"));
+        String person = "intent-pass: 1\n"
+                + "act:\n"
+                + "- [nathan rothschild] born stated\n"
+                + "- [mayer rothschild] born stated\n"
+                + "- [bank england] born stated\n"
+                + "shift: none\n"
+                + "relation:\n"
+                + "- [nathan rothschild] sits [bank england]\n"
+                + "- [mayer rothschild] parent [nathan rothschild]\n"
+                + "cell:\n"
+                + "- turn-1 [nathan rothschild]\n"
+                + "- turn-1 [mayer rothschild]\n"
+                + "- turn-1 [bank england]\n";
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", person));
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", person, true));
+        GraphDslDriver.apply(model, turns, turns, person, null, true);
+        assertEquals(3, model.intentCount());
+        assertEquals(List.of(), model.targets("nathan rothschild", "sits"));
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", person, false));
+
+        String theme = "intent-pass: 1\n"
+                + "act:\n"
+                + "- [the parent] born stated\n"
+                + "- child born stated\n"
+                + "shift: none\n"
+                + "relation:\n"
+                + "- the parent supports child\n"
+                + "cell:\n"
+                + "- turn-1 [the parent]\n"
+                + "- turn-1 child\n";
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", theme, true));
+        GraphDslDriver.apply(model, turns, turns, theme, null, true);
+        assertEquals(List.of("child"), model.targets("the parent", "supports"));
+        assertEquals(List.of(), model.targets("the", "parent"));
+
+        GraphDoor door = new GraphDoor() {
+            @Override
+            public String ask(String brief) {
+                return person;
+            }
+        };
+        GraphModel fast = new GraphModel("fast");
+        assertEquals(1, GraphDslDriver.grow(fast, turns, door, null, true));
+        assertEquals(3, fast.intentCount());
+        assertEquals(List.of(), fast.targets("nathan rothschild", "sits"));
+        GraphModel deep = new GraphModel("deep");
+        assertEquals(1, GraphDslDriver.grow(deep, turns, door, null, false));
+        assertEquals(List.of("bank england"), deep.targets("nathan rothschild", "sits"));
+        assertEquals(List.of("nathan rothschild"), deep.targets("mayer rothschild", "parent"));
+    }
+
+    /**
+     * A relation written under meat still seats.
+     * The birth lines beside it stay.
+     */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    @Test
+    void aRelationBulletUnderMeatStillSeats() {
+        GraphModel model = new GraphModel("talk");
+        List<GraphTurn> turns = List.of(new GraphTurn("card-1", "turn-1", "bird"));
+        String reply = "intent-pass: 1\n"
+                + "act:\n"
+                + "- shelter born stated\n"
+                + "- lane born stated\n"
+                + "shift: none\n"
+                + "meat:\n"
+                + "- shelter supports lane\n"
+                + "cell:\n"
+                + "- turn-1 shelter\n"
+                + "- turn-1 lane\n";
+        assertNull(GraphDslDriver.fault(model, turns, turns, "fresh", reply, true));
+        GraphDslDriver.apply(model, turns, turns, reply, null, true);
+        assertEquals(List.of("lane"), model.targets("shelter", "supports"));
     }
 
     @Test

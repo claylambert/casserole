@@ -453,9 +453,12 @@ class GraphGrokDoorTest {
     /**
      * The grammar asks how one aim sits with another.
      * The model does not decide which turns fit.
-     * The four relation names stay.
+     * The fast preamble keeps the four theme relations.
+     * The deep grammar names a person and an organization.
      */
     // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    // @aa-sdd L40 aetheris-plan-f-439.001.md FINESSE:f-439
+    // @aa-sdd L40 aetheris-plan-f-440.001.md FINESSE:f-440
     @Test
     void theGrammarReadsAimToAim() {
         String fast = GraphGrokDoor.preamble();
@@ -465,8 +468,17 @@ class GraphGrokDoorTest {
         assertTrue(deep.contains("A meat word on one aim is not that relation."));
         assertTrue(fast.contains("You do not decide which turns fit."));
         assertTrue(deep.contains("You do not decide which turns fit."));
+        assertFalse(fast.contains("A named person in the window is an aim."));
+        assertTrue(deep.contains("A named person in the window is an aim."));
+        assertTrue(deep.contains("A named organization in the window is an aim."));
         assertTrue(fast.contains("supports, refines, contains, and pulls against"));
-        assertTrue(deep.contains("supports, refines, contains, and pulls against"));
+        assertFalse(fast.contains("sits, heads, founded"));
+        assertTrue(deep.contains(
+                "supports, refines, contains, pulls against, sits, heads, founded, parent, and partner"));
+        assertTrue(deep.contains("A person is not the same reading as the theme."));
+        assertFalse(fast.contains("kettle sits"));
+        assertTrue(deep.contains("kettle sits"));
+        assertFalse(fast.contains("do not birth a second aim"));
         assertFalse(fast.contains("only when the cell states the link"));
         assertFalse(deep.contains("only when the cell states the link"));
     }

@@ -32,6 +32,7 @@ import java.awt.image.BufferedImage;
 import java.awt.KeyboardFocusManager;
 import java.awt.KeyEventDispatcher;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.MouseEvent;
 import java.awt.datatransfer.DataFlavor;
@@ -119,6 +120,7 @@ import org.aetheris.lcarsgraph.GraphPane;
 import org.aetheris.lcarsgraph.GraphPicture;
 import org.aetheris.lcarsgraph.GraphTurn;
 import org.aetheris.swing.AetherisNotebookPanel;
+import org.aetheris.swing.GraphPaletteDialog;
 import org.aetheris.swing.AetherisWorker;
 import org.aetheris.swing.ThinkPaneManager;
 import org.aetheris.swing.ThinkStream;
@@ -3103,10 +3105,22 @@ public class SshClientApp extends JFrame
                     }
                 }
             });
+            // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+            pane.hearPaletteOpen(new Runnable() {
+                @Override
+                public void run() {
+                    Window owner = SwingUtilities.getWindowAncestor(pane);
+                    GraphPaletteDialog.open(owner, pane);
+                }
+            });
             int storedPalette = aetherisPanel.graphPalette();
             if (storedPalette >= 0) {
                 pane.showPalette(storedPalette);
             }
+            // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
+            pane.bindPaletteUser(
+                    new File(System.getProperty("user.home"), ".casserole"),
+                    aetherisPanel.vaultName(username));
             // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
             pane.hearDivider(new Runnable() {
                 @Override

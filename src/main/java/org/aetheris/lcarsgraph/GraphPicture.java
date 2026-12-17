@@ -37,6 +37,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -116,7 +117,7 @@ public final class GraphPicture extends JComponent {
     private static final int MEAT_KEEP = 79;
     private static final String PAGE_TEXT = "#F0A202";
     private static final String[] RELATIONS = {
-        "supports", "refines", "contains", "pulls against"
+        "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
     };
     private static final int ORIGIN_X = 220;
     private static final int ORIGIN_Y = 160;
@@ -182,6 +183,8 @@ public final class GraphPicture extends JComponent {
     private volatile int canvasHigh = 480;
     private volatile int zoomPercent = 100;
     private volatile int measureWalks;
+    /** Marks the last plate left undrawn because they sat outside the portal. */
+    private volatile int portalSkips;
     private volatile Map<String, Integer> postedReach;
     /** The tab is up and the read has not posted. A size question does not fit. */
     private volatile boolean shellHolding;
@@ -221,6 +224,14 @@ public final class GraphPicture extends JComponent {
     /** The last palette index handed to a non-mood intent. -1 means none yet. */
     private int paletteAt = -1;
     private int paletteSpan = configuredSpan();
+    /** Slot colors. A seal reads the slot. A chooser writes one slot. */
+    private final GraphPalette slots = GraphPalette.open(paletteSpan);
+    /** The login whose override file this picture wears. Empty means the picture is not seated. */
+    private String paletteUser = "";
+    /** The `.casserole` directory for that login. Null means the picture does not write. */
+    private File paletteHome;
+    /** A file whose version is not 1 stays unread and unwritten. */
+    private boolean paletteBlocked;
     private boolean sealing;
     private Runnable paletteAsk;
     /** Colors this picture stored. Relation ink still walks the earlier well. */
@@ -442,7 +453,7 @@ public final class GraphPicture extends JComponent {
             if (pane.focused()) {
                 shiftClose(id, lx, ly);
             } else {
-                pane.nudge(id, lx, ly);
+                pane.moveSeat(id, lx, ly);
             }
         }
         reveal(id);
@@ -466,7 +477,11 @@ public final class GraphPicture extends JComponent {
             if (reach == null) {
                 reach = new HashMap<String, Integer>();
             }
-            fit(pane.model(), reach);
+            // A drag paints the marks inside the portal. The full fit waits while those marks stay inside the canvas.
+            // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
+            if (walkPaints() || !insideCanvas(id, reach)) {
+                fit(pane.model(), reach);
+            }
         }
         Dimension size = getPreferredSize();
         int cx = comp(spotX(id));
@@ -1886,6 +1901,163 @@ public final class GraphPicture extends JComponent {
     }
 
     /**
+     * The method seats the selected intent at the center and keeps that seat.
+     * A scrollbar that appears on the first pass changes the pane.
+     * The later pass uses that pane.
+     * A missing selection leaves the view where it is.
+     * A hidden picture leaves the view where it is.
+     */
+    // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
+    void revealSelected() {
+        String id = pane.selected();
+        if (id == null || pane.model() == null || !pane.model().hasIntent(id)) {
+            return;
+        }
+        JViewport port = port();
+        if (port == null || port.getWidth() < 1 || port.getHeight() < 1) {
+            return;
+        }
+        int halfW = port.getWidth() / 2;
+        int halfH = port.getHeight() / 2;
+        int zx = spotX(id) * zoomPercent / ZOOM_BASIS;
+        int zy = spotY(id) * zoomPercent / ZOOM_BASIS;
+        placeView(port, zx - halfW, zy - halfH);
+        if (port.getParent() != null) {
+            port.getParent().validate();
+        }
+        zx = spotX(id) * zoomPercent / ZOOM_BASIS;
+        zy = spotY(id) * zoomPercent / ZOOM_BASIS;
+        placeView(port, zx - halfW, zy - halfH);
+        repaint();
+    }
+
+    /**
+     * The method scrolls the canvas so one intent sits at the center of the viewport.
+     * The call runs before that intent is selected.
+     * The scroll is the same write a ctrl-drag uses.
+     * The layout seats stay.
+     * The zoom stays.
+     * A stone that sits left of the center takes the same pan nudge the inspector uses.
+     * A missing intent leaves the view where it is.
+     * A hidden picture leaves the view where it is.
+     * The scroll bars take the same seat.
+     * A later layout keeps that seat.
+     * The call does not paint and does not ask for a plate.
+     *
+     * @param id The id is the intent the view centers.
+     */
+    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
+    void centerPaletteStone(String id) {
+        if (!seatPaletteStone(id)) {
+            return;
+        }
+        final String held = id;
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                seatPaletteStone(held);
+            }
+        });
+    }
+
+    /**
+     * The method seats one named intent at the viewport center and writes the bars.
+     * The selection is not read.
+     * A missing intent leaves the view where it is.
+     * A hidden picture leaves the view where it is.
+     *
+     * @param id The id is the intent the view centers.
+     * @return The return value is true when a node was seated.
+     */
+    private boolean seatPaletteStone(String id) {
+        if (id == null || pane.model() == null || !pane.model().hasIntent(id)) {
+            return false;
+        }
+        JViewport port = port();
+        if (port == null || port.getWidth() < 1 || port.getHeight() < 1) {
+            return false;
+        }
+        boolean moving = viewMoving;
+        viewMoving = true;
+        try {
+            int halfW = port.getWidth() / 2;
+            int halfH = port.getHeight() / 2;
+            int pass = 0;
+            while (pass < 3) {
+                int zx = spotX(id) * zoomPercent / ZOOM_BASIS;
+                int zy = spotY(id) * zoomPercent / ZOOM_BASIS;
+                boolean nudged = false;
+                if (zx < halfW) {
+                    int delta = halfW - zx;
+                    int add = (delta * ZOOM_BASIS + zoomPercent - 1) / zoomPercent;
+                    if (add < 1) {
+                        add = 1;
+                    }
+                    panX = panX + add;
+                    nudged = true;
+                }
+                if (zy < halfH) {
+                    int delta = halfH - zy;
+                    int add = (delta * ZOOM_BASIS + zoomPercent - 1) / zoomPercent;
+                    if (add < 1) {
+                        add = 1;
+                    }
+                    panY = panY + add;
+                    nudged = true;
+                }
+                fit();
+                if (!nudged) {
+                    break;
+                }
+                pass = pass + 1;
+            }
+            int zx = spotX(id) * zoomPercent / ZOOM_BASIS;
+            int zy = spotY(id) * zoomPercent / ZOOM_BASIS;
+            placeView(port, zx - halfW, zy - halfH);
+            if (port.getParent() != null) {
+                port.getParent().validate();
+            }
+            zx = spotX(id) * zoomPercent / ZOOM_BASIS;
+            zy = spotY(id) * zoomPercent / ZOOM_BASIS;
+            placeView(port, zx - halfW, zy - halfH);
+            writePaletteBars(port);
+        } finally {
+            viewMoving = moving;
+        }
+        return true;
+    }
+
+    /**
+     * The method writes the scroll bars to the viewport.
+     * The wheel uses this same write.
+     * A bar that already holds the value stays.
+     * A caller that is already moving the view stays moving.
+     *
+     * @param port The port is the picture viewport.
+     */
+    private void writePaletteBars(JViewport port) {
+        if (!(port.getParent() instanceof JScrollPane)) {
+            return;
+        }
+        JScrollPane scroll = (JScrollPane) port.getParent();
+        Point at = port.getViewPosition();
+        boolean moving = viewMoving;
+        viewMoving = true;
+        try {
+            JScrollBar horizontal = scroll.getHorizontalScrollBar();
+            JScrollBar vertical = scroll.getVerticalScrollBar();
+            if (horizontal != null && horizontal.getValue() != at.x) {
+                horizontal.setValue(at.x);
+            }
+            if (vertical != null && vertical.getValue() != at.y) {
+                vertical.setValue(at.y);
+            }
+        } finally {
+            viewMoving = moving;
+        }
+    }
+
+    /**
      * The method puts the shown cluster at the center of the viewport.
      * A layout button uses this seat.
      * An empty picture leaves the view where it is.
@@ -2586,6 +2758,95 @@ public final class GraphPicture extends JComponent {
     }
 
     /**
+     * The strokes and the portal for one plate.
+     * The bounds are left, top, right, and bottom in layout units.
+     */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
+    private static final class PlateInk {
+        private final Stroke solid;
+        private final Stroke dotted;
+        private final double[] bounds;
+
+        private PlateInk(Stroke solid, Stroke dotted, double[] bounds) {
+            this.solid = solid;
+            this.dotted = dotted;
+            this.bounds = bounds;
+        }
+    }
+
+    /**
+     * The method groups edges by source and relation.
+     * The order inside one list is the order of the edge list.
+     *
+     * @param model The model holds the edges.
+     * @return The return value is that index.
+     */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
+    private static Map<String, Map<String, List<String>>> portalEdges(GraphModel model) {
+        Map<String, Map<String, List<String>>> index = new HashMap<String, Map<String, List<String>>>();
+        if (model == null) {
+            return index;
+        }
+        for (String[] edge : model.heldEdges()) {
+            if (edge == null || edge.length < 3 || edge[0] == null || edge[1] == null || edge[2] == null) {
+                continue;
+            }
+            Map<String, List<String>> byRelation = index.get(edge[0]);
+            if (byRelation == null) {
+                byRelation = new HashMap<String, List<String>>();
+                index.put(edge[0], byRelation);
+            }
+            List<String> ends = byRelation.get(edge[1]);
+            if (ends == null) {
+                ends = new ArrayList<String>();
+                byRelation.put(edge[1], ends);
+            }
+            ends.add(edge[2]);
+        }
+        return index;
+    }
+
+    private boolean segmentMeets(int x1, int y1, int x2, int y2, PlateInk ink) {
+        if (ink == null || ink.bounds == null) {
+            return true;
+        }
+        double pad = edgeStrokeWidth() + 16d;
+        double left = Math.min(x1, x2) - pad;
+        double right = Math.max(x1, x2) + pad;
+        double top = Math.min(y1, y2) - pad;
+        double bottom = Math.max(y1, y2) + pad;
+        return right >= ink.bounds[0] && left <= ink.bounds[2]
+                && bottom >= ink.bounds[1] && top <= ink.bounds[3];
+    }
+
+    private boolean nodeMeets(String id, PlateInk ink) {
+        if (ink == null || ink.bounds == null || id == null) {
+            return true;
+        }
+        int cx = spotX(id);
+        int cy = spotY(id);
+        int w = width(id);
+        int h = height(id);
+        boolean intent = pane.model().hasIntent(id);
+        int reached = 0;
+        if (intent && postedReach != null) {
+            Integer counted = postedReach.get(id);
+            if (counted != null) {
+                reached = counted.intValue();
+            }
+        }
+        int points = typePoints < 1 ? 1 : typePoints;
+        int[] box = GraphSpan.box(id, intent, reached, points);
+        double pad = selectionRingWidth() + 4d;
+        double left = cx - Math.max(box[0], w / 2) - pad;
+        double right = cx + Math.max(box[1], w / 2) + pad;
+        double top = cy - Math.max(box[2], h / 2) - pad;
+        double bottom = cy + Math.max(box[3], h / 2) + pad;
+        return right >= ink.bounds[0] && left <= ink.bounds[2]
+                && bottom >= ink.bounds[1] && top <= ink.bounds[3];
+    }
+
+    /**
      * One drawn plate. The caller posts it or drops it.
      */
     private static final class PlateDraw {
@@ -2908,9 +3169,21 @@ public final class GraphPicture extends JComponent {
             Graphics2D nodes = (Graphics2D) g.create();
             try {
                 double scale = zoomPercent / (double) ZOOM_BASIS;
+                if (!(scale > 0d)) {
+                    scale = 1d;
+                }
+                float strokeWidth = edgeStrokeWidth();
+                // One solid stroke and one dotted stroke. A mark outside the portal stays off this plate.
+                // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
+                PlateInk ink = new PlateInk(
+                        new BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND),
+                        new BasicStroke(
+                                strokeWidth, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[] {8f, 6f}, 0f),
+                        new double[] {x / scale, y / scale, (x + rw) / scale, (y + rh) / scale});
+                portalSkips = 0;
                 nodes.scale(scale, scale);
-                paintEdges(nodes);
-                paintNodes(nodes);
+                paintEdges(nodes, ink);
+                paintNodes(nodes, ink);
             } finally {
                 nodes.dispose();
             }
@@ -2981,27 +3254,34 @@ public final class GraphPicture extends JComponent {
         g.draw(new RoundRectangle2D.Double(ux, uy, uw, uh, 16d, 16d));
     }
 
-    private void paintEdges(Graphics2D g) {
+    private void paintEdges(Graphics2D g, PlateInk ink) {
         GraphModel model = pane.model();
         boolean arrow = pane.focused() || (pane.page() >= 1 && pane.page() <= 8);
+        Map<String, Map<String, List<String>>> index = portalEdges(model);
         for (String id : model.intentIds()) {
+            Map<String, List<String>> byRelation = index.get(id);
             for (String relation : RELATIONS) {
                 // @aa-sdd L40 aetheris-plan-f-396.001.md FINESSE:f-396
                 Color color = intentColor(id);
-                for (String target : model.targets(id, relation)) {
+                List<String> targets = byRelation == null ? null : byRelation.get(relation);
+                if (targets == null) {
+                    continue;
+                }
+                for (int t = 0; t < targets.size(); t++) {
+                    String target = targets.get(t);
                     boolean grey = model.excluded(id) || model.disabled(id)
                             || model.excluded(target) || model.disabled(target);
-                    paintEdge(g, id, target, grey ? darker(color) : color, arrow);
+                    paintEdge(g, id, target, grey ? darker(color) : color, arrow, false, ink);
                 }
             }
         }
-        paintKeptEdges(g, arrow);
+        paintKeptEdges(g, arrow, ink);
         for (String id : model.intentIds()) {
             for (String word : model.meatWords(id)) {
-                paintWordEdges(g, word, arrow);
+                paintWordEdges(g, word, arrow, ink);
             }
         }
-        paintReferentEdges(g);
+        paintReferentEdges(g, ink);
     }
 
     /**
@@ -3013,7 +3293,7 @@ public final class GraphPicture extends JComponent {
      * @param arrow The arrow is drawn when the picture asks for it.
      */
     // @aa-sdd L40 aetheris-plan-f-375.001.md FINESSE:f-375
-    private void paintKeptEdges(Graphics2D g, boolean arrow) {
+    private void paintKeptEdges(Graphics2D g, boolean arrow, PlateInk ink) {
         GraphModel model = pane.model();
         for (String[] edge : model.heldEdges()) {
             if (model.hasIntent(edge[0])) {
@@ -3023,7 +3303,7 @@ public final class GraphPicture extends JComponent {
             Color color = intentColor(edge[0]);
             boolean grey = model.excluded(edge[0]) || model.disabled(edge[0])
                     || model.excluded(edge[2]) || model.disabled(edge[2]);
-            paintEdge(g, edge[0], edge[2], grey ? darker(color) : color, arrow);
+            paintEdge(g, edge[0], edge[2], grey ? darker(color) : color, arrow, false, ink);
         }
     }
 
@@ -3034,7 +3314,7 @@ public final class GraphPicture extends JComponent {
      * @param g The graphics is the scaled picture.
      */
     // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
-    private void paintReferentEdges(Graphics2D g) {
+    private void paintReferentEdges(Graphics2D g, PlateInk ink) {
         if (!pane.focused()) {
             return;
         }
@@ -3043,11 +3323,11 @@ public final class GraphPicture extends JComponent {
             return;
         }
         for (String mate : pane.model().referentMates(focus)) {
-            paintEdge(g, focus, mate, REFERENT, false, true);
+            paintEdge(g, focus, mate, REFERENT, false, true, ink);
         }
     }
 
-    private void paintWordEdges(Graphics2D g, String word, boolean arrow) {
+    private void paintWordEdges(Graphics2D g, String word, boolean arrow, PlateInk ink) {
         List<String> ends = new ArrayList<>();
         String tether = pane.model().tether(word);
         if (tether != null) {
@@ -3064,33 +3344,28 @@ public final class GraphPicture extends JComponent {
             if (pane.model().excluded(end) || pane.model().disabled(end)) {
                 color = darker(color);
             }
-            paintEdge(g, word, end, color, arrow);
+            paintEdge(g, word, end, color, arrow, false, ink);
         }
     }
 
-    private void paintEdge(Graphics2D g, String from, String to, Color color, boolean arrow) {
-        paintEdge(g, from, to, color, arrow, false);
-    }
-
-    private void paintEdge(Graphics2D g, String from, String to, Color color, boolean arrow, boolean dotted) {
+    private void paintEdge(
+            Graphics2D g, String from, String to, Color color, boolean arrow, boolean dotted, PlateInk ink) {
         if (!pane.shown(from) || !pane.shown(to)) {
+            return;
+        }
+        if (!segmentMeets(spotX(from), spotY(from), spotX(to), spotY(to), ink)) {
+            portalSkips = portalSkips + 1;
             return;
         }
         Stroke kept = g.getStroke();
         Object strokeControl = g.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL);
         Object antialias = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
-        float width = edgeStrokeWidth();
         try {
             // @aa-sdd L40 aetheris-plan-f-398.001.md FINESSE:f-398
             // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            if (dotted) {
-                g.setStroke(new BasicStroke(
-                        width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[] {8f, 6f}, 0f));
-            } else {
-                g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            }
+            g.setStroke(dotted ? ink.dotted : ink.solid);
             paintEdgeLine(g, from, to, color, arrow && !dotted);
         } finally {
             g.setStroke(kept);
@@ -3111,7 +3386,7 @@ public final class GraphPicture extends JComponent {
      */
     // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
     // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
-    private void paintNodes(Graphics2D g) {
+    private void paintNodes(Graphics2D g, PlateInk ink) {
         Stroke kept = g.getStroke();
         Object strokeControl = g.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL);
         Object antialias = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
@@ -3119,9 +3394,9 @@ public final class GraphPicture extends JComponent {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         try {
-            paintIntents(g);
-            paintWords(g);
-            paintLetters(g);
+            paintIntents(g, ink);
+            paintWords(g, ink);
+            paintLetters(g, ink);
         } finally {
             g.setStroke(kept);
             restoreHint(g, RenderingHints.KEY_STROKE_CONTROL, strokeControl,
@@ -3143,6 +3418,35 @@ public final class GraphPicture extends JComponent {
      */
     float edgeStrokeWidth() {
         return EDGE_PX * ZOOM_BASIS / (float) Math.max(1, zoomPercent);
+    }
+
+    /**
+     * The method returns the selection ring in layout units.
+     * The picture scales by zoom / ZOOM_BASIS, so this width lands on 2 screen pixels.
+     * The cap and the join are round.
+     *
+     * @return The return value is the stroke width in layout units.
+     */
+    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
+    float selectionRingWidth() {
+        return 2f * ZOOM_BASIS / (float) Math.max(1, zoomPercent);
+    }
+
+    /**
+     * The method paints the electric blue ring.
+     * The stroke is two screen pixels.
+     * The cap is round. The join is round. The curve stays smooth.
+     *
+     * @param g The graphics is the scaled picture.
+     * @param ring The ring is the ellipse around the node.
+     */
+    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
+    void markSelection(Graphics2D g, Ellipse2D.Double ring) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setStroke(new BasicStroke(selectionRingWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(SELECT);
+        g.draw(ring);
     }
 
     private void paintEdgeLine(Graphics2D g, String from, String to, Color color, boolean arrow) {
@@ -3236,19 +3540,27 @@ public final class GraphPicture extends JComponent {
         return ends;
     }
 
-    private void paintIntents(Graphics2D g) {
+    private void paintIntents(Graphics2D g, PlateInk ink) {
         for (String id : pane.model().intentIds()) {
             if (!pane.shown(id)) {
+                continue;
+            }
+            if (!nodeMeets(id, ink)) {
+                portalSkips = portalSkips + 1;
                 continue;
             }
             paintNode(g, id);
         }
     }
 
-    private void paintWords(Graphics2D g) {
+    private void paintWords(Graphics2D g, PlateInk ink) {
         for (String id : pane.model().intentIds()) {
             for (String word : pane.model().meatWords(id)) {
                 if (!pane.shown(word)) {
+                    continue;
+                }
+                if (!nodeMeets(word, ink)) {
+                    portalSkips = portalSkips + 1;
                     continue;
                 }
                 paintNode(g, word);
@@ -3285,20 +3597,29 @@ public final class GraphPicture extends JComponent {
         }
         if (pane.lost(id) || chosen) {
             Stroke mark = g.getStroke();
-            g.setStroke(deviceHairline(g));
+            Object strokeControl = g.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL);
+            Object alias = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
             Ellipse2D.Double ring = new Ellipse2D.Double(left - 3, top - 3, w + 6, h + 6);
-            if (pane.lost(id)) {
-                g.setColor(FRAME);
-                g.draw(ring);
+            try {
+                if (pane.lost(id)) {
+                    g.setStroke(deviceHairline(g));
+                    g.setColor(FRAME);
+                    g.draw(ring);
+                }
+                if (chosen) {
+                    // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
+                    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
+                    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
+                    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
+                    markSelection(g, ring);
+                }
+            } finally {
+                g.setStroke(mark);
+                restoreHint(g, RenderingHints.KEY_STROKE_CONTROL, strokeControl,
+                        RenderingHints.VALUE_STROKE_NORMALIZE);
+                restoreHint(g, RenderingHints.KEY_ANTIALIASING, alias,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
             }
-            if (chosen) {
-                // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
-                // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
-                // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
-                g.setColor(SELECT);
-                g.draw(ring);
-            }
-            g.setStroke(mark);
         }
         g.setComposite(prior);
         if (pane.model().rejected(id)) {
@@ -3590,15 +3911,15 @@ public final class GraphPicture extends JComponent {
                 mix(color.getBlue(), 0, toward));
     }
 
-    private void paintLetters(Graphics2D g) {
+    private void paintLetters(Graphics2D g, PlateInk ink) {
         g.setColor(LETTER);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, typePoints));
         for (String id : pane.model().intentIds()) {
-            if (pane.shown(id)) {
+            if (pane.shown(id) && nodeMeets(id, ink)) {
                 g.drawString(id, spotX(id) + 8, spotY(id) - 8);
             }
             for (String word : pane.model().meatWords(id)) {
-                if (!pane.shown(word)) {
+                if (!pane.shown(word) || !nodeMeets(word, ink)) {
                     continue;
                 }
                 g.drawString(word, spotX(word) + width(word) / 2 + 4, spotY(word) + 4);
@@ -3899,6 +4220,17 @@ public final class GraphPicture extends JComponent {
     }
 
     /**
+     * The method counts marks the last plate left undrawn.
+     * A mark inside the portal is not in this count.
+     *
+     * @return The return value is that count.
+     */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
+    int portalSkips() {
+        return portalSkips;
+    }
+
+    /**
      * The method counts gathers of the graph.
      * The picture lane moves this. The event thread does not.
      *
@@ -4104,6 +4436,69 @@ public final class GraphPicture extends JComponent {
         }
         canvasWide = wide;
         canvasHigh = high;
+    }
+
+    /**
+     * The method reports that a dragged node and its meat words sit inside the canvas.
+     * A box that would grow the shift or the canvas returns false.
+     *
+     * @param id The id is the dragged node.
+     * @param reach The reach is the posted generation. A missing id counts as zero.
+     * @return The return value is true when the full fit can wait.
+     */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
+    private boolean insideCanvas(String id, Map<String, Integer> reach) {
+        if (id == null || pane == null || pane.model() == null) {
+            return false;
+        }
+        if (!boxInside(id, pane.model().hasIntent(id), reach)) {
+            return false;
+        }
+        if (!pane.model().hasIntent(id)) {
+            return true;
+        }
+        List<String> words = pane.model().meatWords(id);
+        for (int i = 0; i < words.size(); i++) {
+            if (!boxInside(words.get(i), false, reach)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean boxInside(String id, boolean intent, Map<String, Integer> reach) {
+        if (!pane.shown(id)) {
+            return true;
+        }
+        int reached = 0;
+        if (intent && reach != null) {
+            Integer counted = reach.get(id);
+            if (counted != null) {
+                reached = counted.intValue();
+            }
+        }
+        int points = typePoints < 1 ? 1 : typePoints;
+        int[] held = hold(id, intent, reached, points);
+        if (held[0] < 32 - shiftX || held[1] < 32 - shiftY) {
+            return false;
+        }
+        int spanX = held[2] + shiftX + 48;
+        int spanY = held[3] + shiftY + 48;
+        if (spanX < 640) {
+            spanX = 640;
+        }
+        if (spanY < 480) {
+            spanY = 480;
+        }
+        int wide = spanX * zoomPercent / ZOOM_BASIS;
+        int high = spanY * zoomPercent / ZOOM_BASIS;
+        if (wide < 1) {
+            wide = 1;
+        }
+        if (high < 1) {
+            high = 1;
+        }
+        return wide <= canvasWide && high <= canvasHigh;
     }
 
     private int[] hold(String id, boolean intent, int reached, int points) {
@@ -4598,6 +4993,7 @@ public final class GraphPicture extends JComponent {
     /**
      * The method stores the next palette color on each non-mood intent that has none.
      * A mood aim stays uncolored. A stored color stays that color.
+     * A changed slot keeps the color the chooser stored.
      * The last index advances. A saver hears the new index once.
      *
      * @param model The model is the graph. A null model stores nothing.
@@ -4621,7 +5017,7 @@ public final class GraphPicture extends JComponent {
                     continue;
                 }
                 int next = paletteAt + 1;
-                String chosen = paletteHex(next, span);
+                String chosen = slots.ink(next);
                 model.setColor(id, chosen);
                 paletteOwned.put(id, chosen);
                 paletteAt = Math.floorMod(next, span);
@@ -4788,6 +5184,79 @@ public final class GraphPicture extends JComponent {
      */
     public void paletteSpan(int span) {
         paletteSpan = clampSpan(span);
+        slots.fit(paletteSpan);
+    }
+
+    /**
+     * The method returns the color stored on one palette slot.
+     * An index past the span wraps.
+     *
+     * @param index The index is the palette slot.
+     * @return The return value is the hex color.
+     */
+    // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+    public String paletteInk(int index) {
+        return slots.ink(index);
+    }
+
+    /**
+     * The method stores a color on one palette slot.
+     * Each intent that wears the old color takes the new color.
+     * The next paint reads the stored colors.
+     *
+     * @param index The index is the palette slot.
+     * @param hex The hex is the new color.
+     */
+    // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+    public void recolorPalette(int index, String hex) {
+        slots.recolor(pane.model(), index, hex, paletteOwned);
+        storePaletteUser();
+        closePalette();
+        repaint();
+    }
+
+    /**
+     * The method seats one user's palette overrides on this picture.
+     * The generated colors are restored first.
+     * A missing file leaves those colors.
+     * Loading sets slot ink. It does not walk the model.
+     * An empty user leaves the slots and stores nothing.
+     *
+     * @param home The home is the {@code .casserole} directory.
+     * @param user The user is the login that owns the overrides.
+     */
+    // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
+    public void bindPaletteUser(File home, String user) {
+        String name = GraphPaletteSeat.userName(user);
+        if (home == null || name.length() == 0) {
+            paletteUser = "";
+            paletteHome = null;
+            paletteBlocked = false;
+            return;
+        }
+        paletteUser = name;
+        paletteHome = home;
+        slots.wearDefaults();
+        GraphPaletteSeat.Page page = GraphPaletteSeat.read(GraphPaletteSeat.file(home, name));
+        paletteBlocked = page.blocked();
+        if (page.blocked()) {
+            return;
+        }
+        for (Map.Entry<Integer, String> entry : page.slots().entrySet()) {
+            slots.lay(entry.getKey().intValue(), entry.getValue());
+        }
+    }
+
+    /**
+     * The method writes the slots that differ from the generated color.
+     * A blocked file is left untouched.
+     * An empty override deletes the file.
+     */
+    private void storePaletteUser() {
+        if (paletteBlocked || paletteUser.length() == 0 || paletteHome == null) {
+            return;
+        }
+        GraphPaletteSeat.write(GraphPaletteSeat.file(paletteHome, paletteUser), slots.overrides());
     }
 
     /**

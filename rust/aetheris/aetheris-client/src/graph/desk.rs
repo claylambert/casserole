@@ -254,6 +254,8 @@ pub struct GraphDesk {
     palette: Vec<(String, String)>,
     /// The last palette index handed to a non-mood intent. -1 means none yet.
     palette_at: i32,
+    /// Slot colors. A seal reads the slot. PALETTE opens the chooser.
+    slots: crate::graph::palette::GraphPalette,
     selected: Option<String>,
     words: Vec<String>,
     caution: String,
@@ -336,6 +338,7 @@ impl Default for GraphDesk {
             sink_seated: false,
             palette: Vec::new(),
             palette_at: -1,
+            slots: crate::graph::palette::GraphPalette::new(crate::graph::picture::palette_span()),
             selected: None,
             words: Vec::new(),
             caution: String::new(),
@@ -385,6 +388,14 @@ impl GraphDesk {
     /// The last palette index. -1 means none yet.
     pub fn palette_at(&self) -> i32 {
         self.palette_at
+    }
+
+    /// The showing login wears that user's palette overrides.
+    /// An empty login leaves the slots. A missing file leaves the generated colors.
+    /// Loading sets slot ink. It does not walk the model.
+    pub fn bind_palette_user(&mut self, user: &str) {
+        // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
+        self.slots.bind_user(user);
     }
 
     /// A stored per-mille. The saver is not armed.
@@ -773,10 +784,12 @@ impl GraphDesk {
         self.poll_place();
         self.poll_lane();
         self.seat_footer_mood(mood_on, mood_line);
-        self.palette_at = crate::graph::picture::seal_palette(
+        self.slots.fit(crate::graph::picture::palette_span());
+        self.palette_at = crate::graph::picture::seal_palette_with(
             &mut self.model,
             self.palette_at,
             crate::graph::picture::palette_span(),
+            self.slots.inks(),
         );
         self.sync_layout_mark();
         self.reseat();
@@ -990,6 +1003,38 @@ impl GraphDesk {
                 }
             },
         );
+        // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+        if self.slots.is_open() {
+            let ctx = ui.ctx().clone();
+            // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
+            if let Some(index) = self.slots.ui(&ctx, &mut self.model) {
+                self.focus_palette(index);
+            }
+        }
+    }
+
+    /// A color bar selects every intent that wears that color.
+    /// The electric blue stroke follows that set.
+    /// The move lands the last wearer at the center of the viewport.
+    /// The selection follows that move.
+    /// A color with no intent leaves the selection and leaves the view.
+    // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
+    // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
+    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
+    // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
+    // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
+    fn focus_palette(&mut self, index: i32) {
+        let names = self.slots.names_for(&self.model, index);
+        if names.is_empty() {
+            return;
+        }
+        if let Some(last) = names.last() {
+            let last = last.clone();
+            self.scroll_node_to_center(&last);
+        }
+        for (at, id) in names.iter().enumerate() {
+            self.choose(id, at > 0);
+        }
     }
 
     fn take_stroke(&mut self, stroke: crate::graph::picture::Stroke) {
@@ -2558,7 +2603,12 @@ impl GraphDesk {
                 self.stop_ask = true;
                 self.note.clear();
             }
-            "PALETTE" => {}
+            "PALETTE" => {
+                // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+                // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
+                // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
+                self.slots.open(&self.model);
+            }
             _ => {}
         }
     }
@@ -5246,6 +5296,137 @@ mod tests {
         show_quiet(ctx, desk, vec![egui::Event::PointerMoved(at)]);
         show_quiet(ctx, desk, vec![pointer_button(at, true)]);
         show_quiet(ctx, desk, vec![pointer_button(at, false)]);
+    }
+
+    fn shape_has(shapes: &[egui::epaint::ClippedShape], word: &str) -> bool {
+        fn walk(shape: &egui::Shape, word: &str) -> bool {
+            match shape {
+                egui::Shape::Text(text) => text.galley.text().contains(word),
+                egui::Shape::Vec(list) => list.iter().any(|child| walk(child, word)),
+                _ => false,
+            }
+        }
+        shapes.iter().any(|clipped| walk(&clipped.shape, word))
+    }
+
+    #[test]
+    fn the_palette_window_paints() {
+        let ctx = egui::Context::default();
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("house");
+        desk.model.add_intent("bird");
+        desk.model.set_color("bird", Some("#ABCDEF".to_string()));
+        show_quiet(&ctx, &mut desk, Vec::new());
+        desk.press("PALETTE");
+        assert!(!desk.take_model_ask());
+        assert!(desk.slots.is_open());
+        show_quiet(&ctx, &mut desk, Vec::new());
+        let shapes = show_quiet(&ctx, &mut desk, Vec::new());
+        assert!(shape_has(&shapes, "Palette"), "the chooser title is missing");
+        assert!(shape_has(&shapes, "#6B93FF"), "the first bar is missing");
+        assert!(shape_has(&shapes, "Red"), "the red slider is missing");
+        assert!(shape_has(&shapes, "Hex"), "the hex field is missing");
+        assert!(shape_has(&shapes, "Swatches"), "the swatches are missing");
+        assert!(shape_has(&shapes, "Close"), "the close control is missing");
+        assert_eq!(desk.model.color("house"), Some("#6B93FF"));
+        assert_eq!(desk.model.color("bird"), Some("#ABCDEF"));
+        let at = desk.slots.sample_at.expect("swatch");
+        click_at(&ctx, &mut desk, at);
+        assert_eq!(desk.slots.ink(0), "#112233");
+        assert_eq!(desk.model.color("house"), Some("#112233"));
+        assert_eq!(desk.model.color("bird"), Some("#ABCDEF"));
+        assert!(!desk.take_model_ask());
+    }
+
+    #[test]
+    fn a_color_bar_selects_the_nodes() {
+        let ctx = egui::Context::default();
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("kettle");
+        desk.model.add_intent("harbor");
+        desk.model.add_intent("lamp");
+        desk.model.set_color("kettle", Some("#6B93FF".to_string()));
+        desk.model.set_color("harbor", Some("#6b93ff".to_string()));
+        desk.model.set_color("lamp", Some("#ABCDEF".to_string()));
+        desk.press("PALETTE");
+        show_quiet(&ctx, &mut desk, Vec::new());
+        let at = desk.slots.bar_at.expect("bar");
+        click_at(&ctx, &mut desk, at);
+        assert!(desk.picked.iter().any(|id| id == "kettle"));
+        assert!(desk.picked.iter().any(|id| id == "harbor"));
+        assert!(!desk.picked.iter().any(|id| id == "lamp"));
+        assert_eq!(desk.selected.as_deref(), Some("harbor"));
+        assert_eq!(desk.picked, vec!["kettle".to_string(), "harbor".to_string()]);
+    }
+
+    #[test]
+    fn a_palette_bar_centers_the_node() {
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("kettle");
+        desk.model.add_intent("harbor");
+        desk.model.add_intent("lamp");
+        desk.model.set_color("kettle", Some("#6B93FF".to_string()));
+        desk.model.set_color("harbor", Some("#6B93FF".to_string()));
+        desk.model.set_color("lamp", Some("#ABCDEF".to_string()));
+        desk.view = egui::vec2(400.0, 300.0);
+        desk.seats = vec![
+            crate::graph::layout::Seat { id: "kettle".into(), x: 40, y: 40 },
+            crate::graph::layout::Seat { id: "harbor".into(), x: 900, y: 700 },
+            crate::graph::layout::Seat { id: "lamp".into(), x: 20, y: 20 },
+        ];
+        desk.focus_palette(0);
+        assert_eq!(desk.selected.as_deref(), Some("harbor"));
+        assert!(!desk.picked.iter().any(|id| id == "lamp"));
+        let offset = desk.follow_scroll.expect("the bar scrolls");
+        let (x, y) = desk.drawn_xy("harbor").expect("harbor seat");
+        let (sx, sy) = desk.picture.screen_spot(x, y);
+        let dx = (sx - offset.x) - desk.view.x * 0.5;
+        let dy = (sy - offset.y) - desk.view.y * 0.5;
+        assert!(dx.abs() <= 2.0, "x {dx}");
+        assert!(dy.abs() <= 2.0, "y {dy}");
+        let kept = desk.follow_scroll;
+        let kept_picked = desk.picked.clone();
+        let kept_selected = desk.selected.clone();
+        desk.focus_palette(2);
+        assert_eq!(desk.picked, kept_picked);
+        assert_eq!(desk.selected, kept_selected);
+        assert_eq!(desk.follow_scroll, kept);
+    }
+
+    /// The list holds one bar for each worn slot. A hand-set hex has no bar.
+    /// A color added while the chooser is open does not add a bar.
+    /// No worn slot writes nothing.
+    #[test]
+    fn the_palette_lists_worn_colors() {
+        let ctx = egui::Context::default();
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("house");
+        desk.model.add_intent("lamp");
+        desk.model.set_color("house", Some("#6B93FF".to_string()));
+        desk.model.set_color("lamp", Some("#ABCDEF".to_string()));
+        desk.press("PALETTE");
+        show_quiet(&ctx, &mut desk, Vec::new());
+        let shapes = show_quiet(&ctx, &mut desk, Vec::new());
+        let slot_one = desk.slots.ink(1);
+        assert!(shape_has(&shapes, "0  #6B93FF"), "the worn bar is missing");
+        assert!(!shape_has(&shapes, &format!("1  {slot_one}")), "an unworn slot is listed");
+        assert!(!shape_has(&shapes, "  #ABCDEF"), "a foreign color has a bar");
+        desk.model.set_color("lamp", Some(slot_one.clone()));
+        let again = show_quiet(&ctx, &mut desk, Vec::new());
+        assert!(!shape_has(&again, &format!("1  {slot_one}")), "the open list grew");
+        assert!(shape_has(&again, "0  #6B93FF"), "the worn bar left");
+
+        let mut quiet = GraphDesk::default();
+        quiet.model.add_intent("lamp");
+        quiet.model.set_color("lamp", Some("#ABCDEF".to_string()));
+        quiet.press("PALETTE");
+        show_quiet(&ctx, &mut quiet, Vec::new());
+        show_quiet(&ctx, &mut quiet, Vec::new());
+        let at = quiet.slots.sample_at.expect("swatch");
+        let before = quiet.slots.ink(0);
+        click_at(&ctx, &mut quiet, at);
+        assert_eq!(quiet.slots.ink(0), before);
+        assert_eq!(quiet.model.color("lamp").as_deref(), Some("#ABCDEF"));
     }
 
     #[test]

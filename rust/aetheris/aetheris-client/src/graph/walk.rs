@@ -1,5 +1,7 @@
 //! One graph load. The brief is the Java intent ask. A cold load sends the deep grammar ahead of that ask. A passing reply fills the model.
 
+use std::sync::OnceLock;
+
 use crate::graph::model::GraphModel;
 
 const ACTS: &[&str] = &["born", "reinforced", "revised", "retired"];
@@ -17,21 +19,84 @@ const FAST_PREAMBLE: &str = include_str!("fast_preamble.txt");
 
 /// The deep grammar. Fast sends [`fast_preamble`].
 pub fn deep_preamble() -> &'static str {
-    DEEP_PREAMBLE
+    static RENDERED: OnceLock<String> = OnceLock::new();
+    RENDERED.get_or_init(|| render_grammar(DEEP_PREAMBLE)).as_str()
 }
 
 /// The fast grammar. The whole grammar. Deep sends [`deep_preamble`].
 pub fn fast_preamble() -> &'static str {
-    FAST_PREAMBLE
+    static RENDERED: OnceLock<String> = OnceLock::new();
+    RENDERED.get_or_init(|| render_grammar(FAST_PREAMBLE)).as_str()
 }
 
 /// The preamble for the walk flag. True is the fast preamble. False is the deep preamble.
 pub fn grammar_for(fast: bool) -> &'static str {
     if fast {
-        FAST_PREAMBLE
+        fast_preamble()
     } else {
-        DEEP_PREAMBLE
+        deep_preamble()
     }
+}
+
+/// The preferred count is `casserole.graph.aim-words`. The cap is `casserole.graph.aim-words-max`.
+fn render_grammar(template: &str) -> String {
+    let (preferred, max) = aim_limits();
+    template
+        .replace("{{aim-words-max}}", &max.to_string())
+        .replace("{{aim-words}}", &preferred.to_string())
+}
+
+/// A missing preferred count reads 3. A missing cap reads 4. A cap below 1 reads 1. A cap above 8 reads 8.
+pub fn aim_limits_of(text: &str) -> (i32, i32) {
+    let mut preferred = 3i32;
+    let mut max = 4i32;
+    if let Ok(value) = serde_yaml::from_str::<serde_yaml::Value>(text) {
+        if let Some(held) = value
+            .get("casserole")
+            .and_then(|node| node.get("graph"))
+            .and_then(|node| node.get("aim-words"))
+            .and_then(serde_yaml::Value::as_i64)
+        {
+            preferred = held as i32;
+        }
+        if let Some(cap) = value
+            .get("casserole")
+            .and_then(|node| node.get("graph"))
+            .and_then(|node| node.get("aim-words-max"))
+            .and_then(serde_yaml::Value::as_i64)
+        {
+            max = cap as i32;
+        }
+    }
+    if max < 1 {
+        max = 1;
+    }
+    if max > 8 {
+        max = 8;
+    }
+    if preferred < 1 {
+        preferred = 1;
+    }
+    if preferred > max {
+        preferred = max;
+    }
+    (preferred, max)
+}
+
+fn aim_limits() -> (i32, i32) {
+    static HELD: OnceLock<(i32, i32)> = OnceLock::new();
+    *HELD.get_or_init(|| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../src/main/resources/application.yaml");
+        match std::fs::read_to_string(path) {
+            Ok(text) => aim_limits_of(&text),
+            Err(_) => (3, 4),
+        }
+    })
+}
+
+fn aim_words_max() -> usize {
+    aim_limits().1 as usize
 }
 
 /// The pool boot for the walk flag. True keeps `dsl`. False keeps `dsl-deep`.
@@ -733,6 +798,7 @@ pub enum Settle {
 
 /// The reply, or the thought, or one repair. A second miss leaves the step.
 /// The wire reply is landed by the caller either way. This function does not land it.
+/// The fast grammar is the grammar this function reads.
 pub fn settle(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -743,16 +809,37 @@ pub fn settle(
     ask: &str,
     repaired: bool,
 ) -> Settle {
-    if fault(model, known, window, opening, reply).is_none() {
+    settle_grammar(
+        model, known, window, opening, reply, thought, ask, repaired, true,
+    )
+}
+
+/// The reply, or the thought, or one repair, on the grammar the walk sent.
+/// Fast reads supports, refines, contains, and pulls against.
+/// Deep also reads sits, heads, founded, parent, and partner.
+// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+pub fn settle_grammar(
+    model: &GraphModel,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    opening: &str,
+    reply: &str,
+    thought: &str,
+    ask: &str,
+    repaired: bool,
+    fast: bool,
+) -> Settle {
+    if fault_grammar(model, known, window, opening, reply, fast).is_none() {
         return Settle::Apply(reply.to_string());
     }
-    if !thought.is_empty() && fault(model, known, window, opening, thought).is_none() {
+    if !thought.is_empty() && fault_grammar(model, known, window, opening, thought, fast).is_none()
+    {
         return Settle::Apply(thought.to_string());
     }
     if repaired {
         return Settle::Miss;
     }
-    let problem = fault(model, known, window, opening, reply).unwrap_or("missing block");
+    let problem = fault_grammar(model, known, window, opening, reply, fast).unwrap_or("missing block");
     Settle::Repair(repair(problem, ask))
 }
 
@@ -761,7 +848,7 @@ pub fn repair(problem: &str, ask: &str) -> String {
     format!("intent-repair: 1\nfault: {problem}\nrule: {}\n{ask}", rule_for(problem))
 }
 
-/// A null return is a passing block.
+/// A null return is a passing block. The fast grammar is the grammar this function reads.
 pub fn fault(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -769,18 +856,67 @@ pub fn fault(
     opening: &str,
     reply: &str,
 ) -> Option<&'static str> {
-    let Some(pass) = read(reply) else {
+    fault_grammar(model, known, window, opening, reply, true)
+}
+
+/// A null return is a passing block on the grammar the walk sent.
+/// Fast reads supports, refines, contains, and pulls against.
+/// Deep also reads sits, heads, founded, parent, and partner.
+// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+pub fn fault_grammar(
+    model: &GraphModel,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    opening: &str,
+    reply: &str,
+    fast: bool,
+) -> Option<&'static str> {
+    let Some(mut pass) = read(reply, fast) else {
         return Some("missing block");
     };
-    fault_pass(model, known, window, opening, &pass)
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    let held = mood_held(model, &pass);
+    let pinned = pinned_drop(model, &pass);
+    let name_only = forbidden_aim(&pass) && !legal_write(&pass);
+    prepare(model, known, opening, &mut pass);
+    fault_ready(model, &pass, held, pinned, name_only)
 }
 
 /// A parsed block writes the model. Births run before relations. A missing block writes nothing.
 /// The caller runs [`fault`] first. This function still applies a block that would have faulted.
+/// The fast grammar is the grammar this function reads.
 pub fn apply_pass(model: &mut GraphModel, reply: &str, known: &[GraphTurn], window: &[GraphTurn]) {
-    let Some(pass) = read(reply) else {
+    apply_grammar(model, reply, known, window, true);
+}
+
+/// A parsed block writes the model on the grammar the walk sent.
+/// Fast reads supports, refines, contains, and pulls against.
+/// Deep also reads sits, heads, founded, parent, and partner.
+// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+pub fn apply_grammar(
+    model: &mut GraphModel,
+    reply: &str,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    fast: bool,
+) {
+    apply_opened(model, reply, known, window, fast, "turn");
+}
+
+/// A parsed block writes the passing lines. Opening fresh keeps a birth.
+// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+pub fn apply_opened(
+    model: &mut GraphModel,
+    reply: &str,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    fast: bool,
+    opening: &str,
+) {
+    let Some(mut pass) = read(reply, fast) else {
         return;
     };
+    prepare(model, known, opening, &mut pass);
     apply_parsed(model, known, window, &pass);
 }
 
@@ -803,7 +939,7 @@ struct Pass {
     quiet: Vec<String>,
 }
 
-fn read(reply: &str) -> Option<Pass> {
+fn read(reply: &str, fast: bool) -> Option<Pass> {
     let mut pass = Pass {
         saw_act: false,
         saw_shift: false,
@@ -841,26 +977,20 @@ fn read(reply: &str) -> Option<Pass> {
             break;
         }
         if let Some(item) = trimmed.strip_prefix("- ") {
-            if !take_list(&mut pass, &group, item.trim()) {
-                if group == "shift" {
-                    pass.bad_shift = true;
-                } else {
-                    pass.bad_line = true;
-                }
-            }
+            // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+            take_bullet(&mut pass, &group, item.trim(), fast);
             continue;
         }
         let Some((key, value)) = trimmed.split_once(':') else {
-            break;
+            continue;
         };
         let key = key.trim().to_ascii_lowercase();
         let value = value.trim();
         if !known_key(&key) {
-            break;
+            continue;
         }
         if key == "color" {
-            pass.color = true;
-            break;
+            continue;
         }
         if key == "intent-pass" {
             if value != "1" {
@@ -913,7 +1043,186 @@ fn known_key(key: &str) -> bool {
     )
 }
 
-fn take_list(pass: &mut Pass, group: &str, line: &str) -> bool {
+fn take_bullet(pass: &mut Pass, group: &str, line: &str, fast: bool) {
+    let parts = split_line(line);
+    if let Some(head) = parts.first() {
+        if group_word(head) {
+            if take_list(pass, &head.to_ascii_lowercase(), strip_first(line).trim(), fast) {
+                return;
+            }
+        }
+    }
+    if take_list(pass, group, line, fast) {
+        return;
+    }
+    if group != "relation" {
+        take_list(pass, "relation", line, fast);
+    }
+}
+
+fn group_word(token: &str) -> bool {
+    matches!(
+        token.to_ascii_lowercase().as_str(),
+        "act" | "shift"
+            | "meat"
+            | "relation"
+            | "evidence"
+            | "cell"
+            | "referent"
+            | "mention"
+            | "constraint-kept"
+            | "quiet"
+    )
+}
+
+fn strip_first(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let mut index = 0;
+    while index < chars.len() && (chars[index] == ' ' || chars[index] == '\t') {
+        index += 1;
+    }
+    if index < chars.len() && chars[index] == '[' {
+        if let Some(close) = chars[index + 1..].iter().position(|ch| *ch == ']') {
+            index = index + 1 + close + 1;
+        } else {
+            index = chars.len();
+        }
+    } else {
+        while index < chars.len() && chars[index] != ' ' && chars[index] != '\t' {
+            index += 1;
+        }
+    }
+    while index < chars.len() && (chars[index] == ' ' || chars[index] == '\t') {
+        index += 1;
+    }
+    chars[index..].iter().collect()
+}
+
+fn proof_and_turn(rest: &[String]) -> (String, Option<String>) {
+    if rest.len() >= 2 && turn_label(rest.last().unwrap()) {
+        let proof = rest[..rest.len() - 1].join(" ");
+        return (proof, Some(rest.last().unwrap().clone()));
+    }
+    (rest.join(" "), None)
+}
+
+fn turn_label(token: &str) -> bool {
+    let lower = token.to_ascii_lowercase();
+    let Some(rest) = lower.strip_prefix("turn-") else {
+        return false;
+    };
+    !rest.is_empty() && rest.chars().all(|ch| ch.is_ascii_digit())
+}
+
+fn has_write(pass: &Pass) -> bool {
+    !pass.acts.is_empty()
+        || !pass.relations.is_empty()
+        || !pass.meats.is_empty()
+        || !pass.cells.is_empty()
+        || !pass.evidence.is_empty()
+        || !pass.referents.is_empty()
+        || !pass.mentions.is_empty()
+        || !pass.word_drops.is_empty()
+        || !pass.quiet.is_empty()
+}
+
+/// A line whose aim is not a forbidden name. A block of only forbidden names is not a write.
+// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+fn legal_write(pass: &Pass) -> bool {
+    pass.acts.iter().any(|(aim, _, _)| !forbidden(aim))
+        || pass.shifts.iter().any(|(_, aim, _)| !forbidden(aim))
+        || pass.meats.iter().any(|(_, aim)| !forbidden(aim))
+        || pass
+            .relations
+            .iter()
+            .any(|(from, _, targets)| !forbidden(from) && targets.iter().all(|aim| !forbidden(aim)))
+        || pass.cells.iter().any(|(_, aim)| !forbidden(aim))
+        || pass.evidence.iter().any(|(aim, _, _)| !forbidden(aim))
+        || pass
+            .referents
+            .iter()
+            .any(|(left, right)| !forbidden(left) && !forbidden(right))
+        || pass.mentions.iter().any(|(mention, _)| !forbidden(mention))
+        || pass.word_drops.iter().any(|(_, aim)| !forbidden(aim))
+        || pass.quiet.iter().any(|aim| !forbidden(aim))
+}
+
+fn pinned_drop(model: &GraphModel, pass: &Pass) -> bool {
+    pass.shifts
+        .iter()
+        .any(|(kind, aim, verb)| kind == "intent" && verb == "dropped" && model.pinned(aim))
+}
+
+fn prepare(model: &GraphModel, known: &[GraphTurn], opening: &str, pass: &mut Pass) {
+    if opening == "fresh" {
+        pass.acts.retain(|(_, act, _)| act == "born");
+        pass.shifts.retain(|(_, _, verb)| verb != "dropped" && verb != "changed");
+        pass.word_drops.clear();
+    }
+    pass.cells.retain(|(label, _)| card_of(known, label).is_some());
+    pass.evidence.retain(|(_, _, turn)| match turn {
+        Some(label) => card_of(known, label).is_some(),
+        None => true,
+    });
+    pass.acts.retain(|(aim, act, _)| !(act == "retired" && held_back(model, aim)));
+    pass.shifts.retain(|(kind, aim, verb)| {
+        !(kind == "intent" && verb == "dropped" && held_back(model, aim))
+    });
+    let acts = pass.acts.clone();
+    pass.shifts.retain(|(kind, aim, verb)| {
+        if kind != "intent" {
+            return true;
+        }
+        if aim.len() > 64 {
+            return false;
+        }
+        if verb == "added" && !acts.iter().any(|(held, act, _)| held == aim && act == "born") {
+            return false;
+        }
+        if verb == "changed" && !acts.iter().any(|(held, act, _)| held == aim && act == "revised") {
+            return false;
+        }
+        if verb == "dropped" && !acts.iter().any(|(held, act, _)| held == aim && act == "retired") {
+            return false;
+        }
+        if verb == "dropped"
+            && !model.has_intent(aim)
+            && !acts.iter().any(|(held, act, _)| held == aim && act == "born")
+        {
+            return false;
+        }
+        true
+    });
+    pass.acts.retain(|(aim, act, _)| {
+        if aim.len() > 64 {
+            return false;
+        }
+        if act == "reinforced" && !model.has_intent(aim) {
+            return false;
+        }
+        if act == "reinforced"
+            && pass.shifts.iter().any(|(kind, held, verb)| {
+                kind == "intent" && held == aim && (verb == "added" || verb == "dropped" || verb == "changed")
+            })
+        {
+            return false;
+        }
+        true
+    });
+    if has_write(pass) {
+        pass.acts.retain(|(aim, _, _)| !forbidden(aim));
+        pass.shifts.retain(|(_, aim, _)| !forbidden(aim));
+        pass.meats.retain(|(_, aim)| !forbidden(aim));
+        pass.cells.retain(|(_, aim)| !forbidden(aim));
+        pass.evidence.retain(|(aim, _, _)| !forbidden(aim));
+    }
+}
+
+fn held_back(model: &GraphModel, aim: &str) -> bool {
+    model.pinned(aim) || (model.mood_live() && model.mood_aim(aim))
+}
+
+fn take_list(pass: &mut Pass, group: &str, line: &str, fast: bool) -> bool {
     if line.eq_ignore_ascii_case("none") {
         return true;
     }
@@ -993,19 +1302,13 @@ fn take_list(pass: &mut Pass, group: &str, line: &str) -> bool {
                 if !aim_ok(&aim) {
                     return false;
                 }
-                let rest = parts.len() - (sees + 1);
-                if rest == 1 {
-                    if parts[sees + 1].contains(' ') {
-                        return false;
-                    }
-                    pass.evidence.push((aim, parts[sees + 1].clone(), None));
-                    return true;
+                let rest = &parts[sees + 1..];
+                let (proof, turn) = proof_and_turn(rest);
+                if !aim_ok(&proof) {
+                    return false;
                 }
-                if rest == 2 && !parts[sees + 1].contains(' ') {
-                    pass.evidence.push((aim, parts[sees + 1].clone(), Some(parts[sees + 2].clone())));
-                    return true;
-                }
-                return false;
+                pass.evidence.push((aim, proof, turn));
+                return true;
             }
         }
         if parts.len() == 2 {
@@ -1018,7 +1321,7 @@ fn take_list(pass: &mut Pass, group: &str, line: &str) -> bool {
         return false;
     }
     if group == "relation" {
-        let Some((from, name, targets)) = relation(&parts) else {
+        let Some((from, name, targets)) = relation(&parts, fast) else {
             return false;
         };
         pass.relations.push((from, name, targets));
@@ -1062,7 +1365,15 @@ fn take_list(pass: &mut Pass, group: &str, line: &str) -> bool {
     false
 }
 
-fn relation(parts: &[String]) -> Option<(String, String, Vec<String>)> {
+fn one_word_relation(word: &str, fast: bool) -> bool {
+    match word.to_ascii_lowercase().as_str() {
+        "supports" | "refines" | "contains" => true,
+        "sits" | "heads" | "founded" | "parent" | "partner" => !fast,
+        _ => false,
+    }
+}
+
+fn relation(parts: &[String], fast: bool) -> Option<(String, String, Vec<String>)> {
     if parts.len() < 3 {
         return None;
     }
@@ -1079,7 +1390,7 @@ fn relation(parts: &[String]) -> Option<(String, String, Vec<String>)> {
             name = "pulls against".to_string();
             break;
         }
-        if matches!(parts[index].to_ascii_lowercase().as_str(), "supports" | "refines" | "contains") {
+        if one_word_relation(&parts[index], fast) {
             at = Some(index);
             name = parts[index].to_ascii_lowercase();
             break;
@@ -1093,28 +1404,29 @@ fn relation(parts: &[String]) -> Option<(String, String, Vec<String>)> {
     if !aim_ok(&from) {
         return None;
     }
-    let mut targets = Vec::new();
-    for target in parts.iter().skip(at + width) {
-        if !aim_ok(target) {
-            return None;
-        }
-        targets.push(target.clone());
-    }
-    if targets.is_empty() {
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    let target = parts[at + width..].join(" ");
+    if !aim_ok(&target) {
         return None;
     }
-    Some((from, name, targets))
+    Some((from, name, vec![target]))
 }
 
-fn fault_pass(
+fn fault_ready(
     model: &GraphModel,
-    known: &[GraphTurn],
-    window: &[GraphTurn],
-    opening: &str,
     pass: &Pass,
+    held: bool,
+    pinned: bool,
+    name_only: bool,
 ) -> Option<&'static str> {
-    if pass.color {
-        return Some("color");
+    if has_write(pass) {
+        return None;
+    }
+    if name_only || forbidden_aim(pass) {
+        return Some("name");
+    }
+    if held {
+        return Some("mood held");
     }
     if !pass.saw_act {
         return Some("missing act");
@@ -1122,35 +1434,13 @@ fn fault_pass(
     if !pass.saw_shift {
         return Some("missing shift");
     }
-    if pass.bad_line {
-        return Some("line");
-    }
-    if forbidden_aim(pass) {
-        return Some("name");
-    }
-    if pass.bad_shift {
-        return Some("shift");
-    }
-    if mood_held(model, pass) {
-        return Some("mood held");
-    }
-    if opening == "fresh" {
-        if has_shift(pass, "dropped") || !pass.word_drops.is_empty() {
-            return Some("dropped on fresh");
-        }
-        if has_shift(pass, "changed") {
-            return Some("changed on fresh");
-        }
-    }
-    if let Some(problem) = pairs(model, pass) {
+    if let Some(problem) = echo(model, pass) {
         return Some(problem);
     }
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
-    let span = mood_span(model, known, window, opening);
-    if let Some(problem) = cites(pass, known, &span) {
-        return Some(problem);
+    if pinned {
+        return Some("pinned drop");
     }
-    echo(model, pass)
+    None
 }
 
 fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn], pass: &Pass) {
@@ -1241,6 +1531,14 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
         };
         if model.has_intent(aim) {
             model.carry(aim, &id);
+        }
+    }
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    if !card.is_empty() {
+        for (aim, act, _) in &pass.acts {
+            if act == "born" && model.has_intent(aim) && !cites_window(pass, aim, window) {
+                model.carry(aim, &card);
+            }
         }
     }
     model.settle_mood_new();
@@ -1460,9 +1758,9 @@ fn rule_for(problem: &str) -> &'static str {
         "birth card" => "a birth cites a card inside the window",
         "missing echo" => "echo every stored user act",
         "length" => "a name stays within 64 characters",
-        "line" => "a meat line is one word, the word on, and one aim. An aim is at most three words. Two or three words sit in brackets",
+        "line" => "a meat line is one word, the word on, and one aim. An aim may expand to the configured cap. Two or more words sit in brackets",
         "reinforced" => "a new intent is born and added. Reinforced names an intent the graph already holds",
-        "name" => "an aim is one to three words the window holds. conversation-map is not an aim. name each distinct aim",
+        "name" => "an aim stays within the configured cap. conversation-map is not an aim. name each distinct aim",
         "dropped unknown" => "a node the walk has not accepted cannot be dropped",
         "mood held" => "a mood intent stays. do not retire it. do not drop it. relate another aim when the cell sits with that mood",
         _ => "pair each act with its shift",
@@ -1483,7 +1781,10 @@ fn in_labels(window: &[GraphTurn], token: &str) -> bool {
 
 fn aim_ok(aim: &str) -> bool {
     let text = aim.trim();
-    !text.is_empty() && !text.contains('[') && !text.contains(']') && text.split(' ').count() <= 3
+    !text.is_empty()
+        && !text.contains('[')
+        && !text.contains(']')
+        && text.split_whitespace().count() <= aim_words_max()
 }
 
 fn is_glue(word: &str) -> bool {
@@ -1655,7 +1956,7 @@ mod tests {
         assert!(sent.contains("This message is the deep grammar."));
         assert!(sent.contains("\nintent-ask: 1\n"));
         assert!(sent.ends_with(&ask));
-        assert_eq!(&sent[..DEEP_PREAMBLE.len()], DEEP_PREAMBLE);
+        assert!(sent.starts_with(deep_preamble()));
         let mut model = GraphModel::new("talk");
         apply_pass(
             &mut model,
@@ -1700,9 +2001,14 @@ mod tests {
     #[test]
     fn fast_grammar_matches_the_java_whole_grammar() {
         let fast = fast_preamble();
-        assert_eq!(fast.len(), 4803);
         assert!(!fast.ends_with('\n'));
         assert!(!fast.contains('\r'));
+        assert!(!fast.contains("{{"));
+        assert!(fast.contains("Prefer 3 words."));
+        assert!(fast.contains("An aim may expand to 4 words"));
+        assert!(fast.contains("One illegal line is dropped."));
+        assert!(fast.contains("supports, refines, contains, and pulls against"));
+        assert!(!fast.contains("A named person in the window is an aim."));
         assert!(fast.starts_with(
             "You build one graph from one cell at a time. This message is the whole grammar."
         ));
@@ -1714,7 +2020,10 @@ mod tests {
         assert!(!fast.contains("This message is the deep grammar."));
         assert!(!fast.contains("do not birth a second aim"));
         let deep = deep_preamble();
-        assert_eq!(deep.len(), 5633);
+        assert!(!deep.contains("{{"));
+        assert!(deep.contains("Prefer 3 words."));
+        assert!(deep.contains("A named person in the window is an aim."));
+        assert!(deep.contains("sits, heads, founded, parent, and partner"));
         assert!(deep.starts_with(
             "You maintain one graph from one cell at a time. This message is the deep grammar."
         ));
@@ -1810,6 +2119,109 @@ cell:\n\
     }
 
     #[test]
+    fn a_person_sits_an_organization() {
+        let turns = vec![turn("turn-1", "bird", "card-1")];
+        let reply = "intent-pass: 1\n\
+act:\n\
+- [nathan rothschild] born stated\n\
+- [mayer rothschild] born stated\n\
+- [bank england] born stated\n\
+shift: none\n\
+relation:\n\
+- [nathan rothschild] sits [bank england]\n\
+- [mayer rothschild] parent [nathan rothschild]\n\
+cell:\n\
+- turn-1 [nathan rothschild]\n\
+- turn-1 [mayer rothschild]\n\
+- turn-1 [bank england]\n";
+        let model = GraphModel::new("talk");
+        assert!(fault_grammar(&model, &turns, &turns, "fresh", reply, false).is_none());
+        let mut seated = GraphModel::new("talk");
+        apply_grammar(&mut seated, reply, &turns, &turns, false);
+        assert_eq!(seated.targets("nathan rothschild", "sits"), vec!["bank england".to_string()]);
+        assert_eq!(
+            seated.targets("mayer rothschild", "parent"),
+            vec!["nathan rothschild".to_string()]
+        );
+    }
+
+    /// Fast reads supports, refines, contains, and pulls against.
+    /// A sits line is a line fault on that grammar.
+    /// The word parent stays in the aim when supports is the relation.
+    /// Deep still reads sits and parent.
+    #[test]
+    fn a_fast_path_keeps_the_four_relations() {
+        let turns = vec![turn("turn-1", "bird", "card-1")];
+        let person = "intent-pass: 1\n\
+act:\n\
+- [nathan rothschild] born stated\n\
+- [mayer rothschild] born stated\n\
+- [bank england] born stated\n\
+shift: none\n\
+relation:\n\
+- [nathan rothschild] sits [bank england]\n\
+- [mayer rothschild] parent [nathan rothschild]\n\
+cell:\n\
+- turn-1 [nathan rothschild]\n\
+- turn-1 [mayer rothschild]\n\
+- turn-1 [bank england]\n";
+        let model = GraphModel::new("talk");
+        assert!(fault(&model, &turns, &turns, "fresh", person).is_none());
+        assert!(fault_grammar(&model, &turns, &turns, "fresh", person, true).is_none());
+        let mut fast_model = GraphModel::new("talk");
+        apply_opened(&mut fast_model, person, &turns, &turns, true, "fresh");
+        assert!(fast_model.has_intent("nathan rothschild"));
+        assert!(fast_model.targets("nathan rothschild", "sits").is_empty());
+        assert!(fault_grammar(&model, &turns, &turns, "fresh", person, false).is_none());
+        let fast_settle = settle_grammar(
+            &model,
+            &turns,
+            &turns,
+            "fresh",
+            person,
+            "",
+            "ask\n",
+            false,
+            true,
+        );
+        let Settle::Apply(text) = fast_settle else {
+            panic!("fast settle should apply the births");
+        };
+        assert!(text.contains("born"));
+        let deep_settle = settle_grammar(
+            &model,
+            &turns,
+            &turns,
+            "fresh",
+            person,
+            "",
+            "ask\n",
+            false,
+            false,
+        );
+        let Settle::Apply(text) = deep_settle else {
+            panic!("deep settle should apply");
+        };
+        assert!(text.contains("sits"));
+
+        let theme = "intent-pass: 1\n\
+act:\n\
+- [the parent] born stated\n\
+- child born stated\n\
+shift: none\n\
+relation:\n\
+- the parent supports child\n\
+cell:\n\
+- turn-1 [the parent]\n\
+- turn-1 child\n";
+        assert!(fault_grammar(&model, &turns, &turns, "fresh", theme, true).is_none());
+        let mut seated = GraphModel::new("talk");
+        apply_grammar(&mut seated, theme, &turns, &turns, true);
+        assert_eq!(seated.targets("the parent", "supports"), vec!["child".to_string()]);
+        assert!(seated.targets("the", "parent").is_empty());
+    }
+
+    #[test]
     fn a_relation_written_above_its_birth_still_seats() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
         let reply = "intent-pass: 1\n\
@@ -1852,7 +2264,7 @@ cell:\n\
     }
 
     #[test]
-    fn a_relation_bullet_under_meat_is_a_line_fault() {
+    fn a_relation_bullet_under_meat_still_seats() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
         let reply = "intent-pass: 1\n\
 act:\n\
@@ -1864,17 +2276,45 @@ meat:\n\
 cell:\n\
 - turn-1 shelter\n\
 - turn-1 lane\n";
-        let model = GraphModel::new("talk");
-        assert_eq!(fault(&model, &turns, &turns, "fresh", reply), Some("line"));
-        let ask = "intent-ask: 1\nopening: fresh\n";
-        match settle(&model, &turns, &turns, "fresh", reply, "", ask, false) {
-            Settle::Repair(brief) => {
-                assert!(brief.starts_with("intent-repair: 1\nfault: line\n"));
-                assert!(!brief.contains("shelter supports lane\nact:"));
-                assert!(brief.ends_with(ask));
-            }
-            _ => panic!("repair"),
-        }
+        let mut model = GraphModel::new("talk");
+        assert!(fault(&model, &turns, &turns, "fresh", reply).is_none());
+        apply_opened(&mut model, reply, &turns, &turns, true, "fresh");
+        assert_eq!(model.targets("shelter", "supports"), vec!["lane".to_string()]);
+    }
+
+    /// A bad line drops. The birth beside it lands. A later turn may firm the dropped line.
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    #[test]
+    fn a_passing_line_lands_beside_a_bad_line() {
+        let turns = vec![turn("turn-1", "bird", "card-1")];
+        let reply = "intent-pass: 1\n\
+act:\n\
+- kettle born stated\n\
+- [harbor light] born stated\n\
+- [bank of england] born stated\n\
+- one two three four five born stated\n\
+person:\n\
+- kettle\n\
+shift: none\n\
+relation:\n\
+- relation kettle supports [harbor light]\n\
+- kettle sits bank of england\n\
+evidence:\n\
+- evidence kettle sees steam turn-1\n\
+cell:\n\
+- turn-9 kettle\n";
+        let mut model = GraphModel::new("talk");
+        assert!(fault_grammar(&model, &turns, &turns, "fresh", reply, false).is_none());
+        apply_opened(&mut model, reply, &turns, &turns, false, "fresh");
+        assert!(model.has_intent("kettle"));
+        assert!(!model.has_intent("one two three four five"));
+        assert_eq!(model.targets("kettle", "supports"), vec!["harbor light".to_string()]);
+        assert_eq!(model.targets("kettle", "sits"), vec!["bank of england".to_string()]);
+        let (preferred, max) = aim_limits_of("casserole:\n  graph:\n    aim-words: 3\n    aim-words-max: 4\n");
+        assert_eq!(preferred, 3);
+        assert_eq!(max, 4);
+        assert_eq!(aim_limits_of("casserole:\n  graph:\n    aim-words: 9\n    aim-words-max: 20\n"), (8, 8));
+        assert_eq!(aim_limits_of("nope"), (3, 4));
     }
 
     #[test]

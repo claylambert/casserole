@@ -42,6 +42,7 @@ pub struct GraphDesk
 | bool | [`sink_seated`](#member-sink_seated) | True after the host seats the cell window. A quiet desk leaves the allow list alone. |
 | Vec<(String, String)> | [`palette`](#member-palette) |  |
 | i32 | [`palette_at`](#member-palette_at) | The last palette index handed to a non-mood intent. -1 means none yet. |
+| crate::graph::palette::GraphPalette | [`slots`](#member-slots) | Slot colors. A seal reads the slot. PALETTE opens the chooser. |
 | Option<String> | [`selected`](#member-selected) |  |
 | Vec<String> | [`words`](#member-words) |  |
 | String | [`caution`](#member-caution) |  |
@@ -83,6 +84,7 @@ pub struct GraphDesk
 | --- | --- | --- |
 | fn | [`show_palette`](#method-show_palette) | A stored palette index. An index outside 0 through 99 is left as it stands. |
 | fn | [`palette_at`](#method-palette_at) | The last palette index. -1 means none yet. |
+| fn | [`bind_palette_user`](#method-bind_palette_user) | The showing login wears that user's palette overrides. |
 | fn | [`recall_divider`](#method-recall_divider) | A stored per-mille. The saver is not armed. |
 | fn | [`layout_word`](#method-layout_word) |  |
 | fn | [`adopt_kind`](#method-adopt_kind) | The open layout, before any nodes are placed. An unknown word stays on the layout already open. |
@@ -119,6 +121,7 @@ pub struct GraphDesk
 | fn | [`seat_footer_mood`](#method-seat_footer_mood) | The footer mood seats when this graph was not poured. |
 | fn | [`begin_quiet_load`](#method-begin_quiet_load) | A quiet Load drops the mood aims before the clear. |
 | fn | [`ui`](#method-ui) | An empty model still draws the page. LOAD has not been pressed. |
+| fn | [`focus_palette`](#method-focus_palette) | A color bar selects every intent that wears that color. |
 | fn | [`take_stroke`](#method-take_stroke) |  |
 | fn | [`view_offset`](#method-view_offset) | The picture viewport. The pair is the scroll offset. Zoom is not this pair. |
 | fn | [`scroll_pending`](#method-scroll_pending) | True when this frame already owns the scroll. A restore does not overwrite that owner. |
@@ -462,6 +465,16 @@ palette_at: i32
 
 The last palette index handed to a non-mood intent. -1 means none yet.
 
+### slots
+
+<a id="member-slots"></a>
+
+```rust
+slots: crate::graph::palette::GraphPalette
+```
+
+Slot colors. A seal reads the slot. PALETTE opens the chooser.
+
 ### selected
 
 <a id="member-selected"></a>
@@ -780,6 +793,18 @@ pub fn palette_at(&self) -> i32
 ```
 
 The last palette index. -1 means none yet.
+
+### bind_palette_user
+
+<a id="method-bind_palette_user"></a>
+
+```rust
+pub fn bind_palette_user(&mut self, user: &str)
+```
+
+The showing login wears that user's palette overrides.
+An empty login leaves the slots. A missing file leaves the generated colors.
+Loading sets slot ink. It does not walk the model.
 
 ### recall_divider
 
@@ -1152,6 +1177,20 @@ pub fn ui(&mut self, ui: &mut egui::Ui, mood_on: bool, mood_line: &str)
 ```
 
 An empty model still draws the page. LOAD has not been pressed.
+
+### focus_palette
+
+<a id="method-focus_palette"></a>
+
+```rust
+fn focus_palette(&mut self, index: i32)
+```
+
+A color bar selects every intent that wears that color.
+The electric blue stroke follows that set.
+The move lands the last wearer at the center of the viewport.
+The selection follows that move.
+A color with no intent leaves the selection and leaves the view.
 
 ### take_stroke
 

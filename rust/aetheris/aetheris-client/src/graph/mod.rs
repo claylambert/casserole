@@ -8,6 +8,7 @@ pub mod layout;
 pub mod mark;
 pub mod model;
 pub mod notice;
+pub mod palette;
 pub mod picture;
 pub mod sink;
 pub mod store;

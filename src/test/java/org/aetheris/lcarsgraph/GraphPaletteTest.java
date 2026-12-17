@@ -13,123 +13,530 @@
 package org.aetheris.lcarsgraph;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
-import java.util.Collections;
-import java.util.HashSet;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
+
+import javax.swing.JFrame;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.JWindow;
+import javax.swing.SwingUtilities;
+
+import org.casserole.app.ui.ssh.AppleScrollBar;
 
 import org.junit.jupiter.api.Test;
 
 /**
- * A paint chooses each color once.
- * Forty uncolored intents still return.
- * The test does not open a window.
- *
- * @author clayl (2026-11-27)
+ * A slot keeps its color. Nodes that wear the old color take the new color.
+ * A seal of an empty intent reads the slot.
+ * The window stayed closed.
  */
 class GraphPaletteTest {
 
-    /**
-     * The first intent keeps the first ring color.
-     * The seventh intent takes the first well color.
-     * The fortieth intent returns on this call.
-     */
     @Test
-    void fortyIntentsChooseEachColorOnce() {
-        GraphPane pane = GraphDesk.pane("palette", "conversation");
-        GraphModel model = pane.model();
-        for (int i = 0; i < 40; i++) {
-            model.addIntent(String.format("n%02d", Integer.valueOf(i)));
-        }
-        GraphPicture picture = pane.picture();
-        long started = System.nanoTime();
-        Color first = picture.ink("n00");
-        Color seventh = picture.ink("n06");
-        Color last = picture.ink("n39");
-        Color supports = picture.relationInk("supports");
-        long elapsed = System.nanoTime() - started;
-        assertEquals(100, picture.paletteSpan());
-        assertEquals(new Color(0x6B93FF), first);
-        assertEquals(decode(GraphPicture.paletteHex(6, picture.paletteSpan())), seventh);
-        assertTrue(!seventh.equals(first));
-        assertEquals(last, picture.ink("n39"));
-        assertEquals(new Color(0xC0DEFF), supports);
-        assertEquals(new Color(0xC0DEFF), picture.relationInk("supports"));
-        assertTrue(elapsed < 1000000000L);
-    }
-
-    /**
-     * A spent palette returns to the first node color.
-     * The next node takes the second color.
-     * A stored color stays that color.
-     */
-    @Test
-    void aSpentPaletteReturnsToTheFirstColor() {
-        GraphPane pane = GraphDesk.pane("cycle", "conversation");
-        GraphModel model = pane.model();
-        for (int i = 0; i < 60; i++) {
-            model.addIntent(String.format("n%02d", Integer.valueOf(i)));
-        }
-        model.setColor("n04", "#112233");
-        GraphPicture picture = pane.picture();
-        picture.paletteSpan(24);
-        Color first = picture.ink("n00");
-        Color second = picture.ink("n01");
-        assertEquals(new Color(0x6B93FF), first);
-        assertEquals(new Color(0x112233), picture.ink("n04"));
-        HashSet<Integer> seen = new HashSet<Integer>();
-        int again = -1;
-        for (int i = 0; i < 60; i++) {
-            Color ink = picture.ink(String.format("n%02d", Integer.valueOf(i)));
-            seen.add(Integer.valueOf(ink.getRGB()));
-            if (i > 0 && again < 0 && ink.equals(first)) {
-                again = i;
-            }
-        }
-        assertTrue(seen.size() > 20);
-        assertTrue(again > 12);
-        assertTrue(again < 59);
-        assertEquals(second, picture.ink(String.format("n%02d", Integer.valueOf(again + 1))));
-        assertTrue(!picture.ink(String.format("n%02d", Integer.valueOf(again + 2))).equals(first));
-    }
-
-    /**
-     * A later intent takes the next hue.
-     * A mood aim does not take a color.
-     * A stored index continues on the next picture.
-     * One hundred slots stay distinct.
-     */
-    @Test
-    void thePaletteRotatesAndStaysWithTheUser() {
-        HashSet<String> inks = new HashSet<String>();
-        for (int i = 0; i < 100; i++) {
-            inks.add(GraphPicture.paletteHex(i, 100));
-        }
-        assertEquals(100, inks.size());
-        assertEquals("#6B93FF", GraphPicture.paletteHex(0, 100));
-        assertEquals("#6B93FF", GraphPicture.paletteHex(100, 100));
-        GraphPane pane = GraphDesk.pane("rotate", "conversation");
-        GraphModel model = pane.model();
-        model.seatMood(Collections.singletonList("warm"), true, "warm");
+    void aPaletteBarRecolorsTheNodes() {
+        GraphModel model = new GraphModel("palette");
         model.addIntent("house");
         model.addIntent("bird");
-        GraphPicture picture = pane.picture();
-        picture.paletteSpan(100);
-        assertEquals(new Color(0xFFC14D), picture.fill("warm"));
-        assertTrue(model.color("warm") == null);
-        assertEquals(decode(GraphPicture.paletteHex(0, 100)), picture.ink("house"));
-        assertEquals(decode(GraphPicture.paletteHex(1, 100)), picture.ink("bird"));
-        assertEquals(1, picture.paletteAt());
-        GraphPane next = GraphDesk.pane("rotate-next", "conversation");
-        next.model().addIntent("lane");
-        next.picture().paletteSpan(100);
-        next.showPalette(picture.paletteAt());
-        assertEquals(decode(GraphPicture.paletteHex(2, 100)), next.picture().ink("lane"));
-        assertEquals(2, next.paletteAt());
+        model.setColor("house", "#6B93FF");
+        model.setColor("bird", "#ABCDEF");
+        GraphPalette palette = GraphPalette.open(100);
+        assertEquals(100, palette.slotCount());
+        assertEquals("#6B93FF", palette.ink(0));
+        assertEquals(GraphPicture.paletteHex(6, 100), palette.ink(6));
+        Map<String, String> owned = new HashMap<String, String>();
+        owned.put("house", "#6B93FF");
+        palette.recolor(model, 0, "112233", owned);
+        assertEquals("#112233", palette.ink(0));
+        assertEquals("#112233", model.color("house"));
+        assertEquals("#ABCDEF", model.color("bird"));
+        assertEquals("#112233", owned.get("house"));
+        assertNull(GraphPalette.normalize("#12"));
+        assertNull(GraphPalette.normalize("nothex"));
     }
 
-    private static Color decode(String hex) {
-        return new Color(Integer.parseInt(hex.substring(1), 16));
+    @Test
+    void aSealReadsTheChangedSlot() {
+        GraphModel model = new GraphModel("palette-seal");
+        model.addIntent("house");
+        model.addIntent("bird");
+        GraphPane pane = new GraphPane(model);
+        assertEquals(GraphPicture.paletteHex(0, pane.paletteSpan()), pane.paletteInk(0));
+        pane.recolorPalette(0, "#112233");
+        pane.picture().ink("house");
+        assertEquals("#112233", model.color("house"));
+        model.setColor("bird", "#ABCDEF");
+        pane.recolorPalette(0, "#445566");
+        assertEquals("#445566", model.color("house"));
+        assertEquals("#ABCDEF", model.color("bird"));
+        assertEquals("#445566", pane.paletteInk(0));
+        int[] hits = new int[1];
+        pane.hearPaletteOpen(new Runnable() {
+            @Override
+            public void run() {
+                hits[0] = hits[0] + 1;
+            }
+        });
+        pane.onControl("PALETTE");
+        assertEquals(1, hits[0]);
+        pane.onControl("MODEL");
+        assertEquals(1, hits[0]);
+    }
+
+    @Test
+    void aPaletteOverrideStaysWithTheUser() throws Exception {
+        File home = Files.createTempDirectory("aetheris-palette-ada").toFile();
+        try {
+            GraphModel writerModel = new GraphModel("palette-writer");
+            writerModel.addIntent("house");
+            writerModel.setColor("house", "#6B93FF");
+            GraphPane writer = new GraphPane(writerModel);
+            writer.picture().paletteSpan(100);
+            writer.bindPaletteUser(home, "ada");
+            writer.recolorPalette(0, "#112233");
+            assertEquals("#112233", writerModel.color("house"));
+            assertEquals("#112233", writer.paletteInk(0));
+            File ada = new File(home, "aetheris-palette-ada.yaml");
+            String text = Files.readString(ada.toPath(), StandardCharsets.UTF_8);
+            assertEquals("version: 1\nslots:\n  0: \"#112233\"\n", text);
+
+            GraphModel readerModel = new GraphModel("palette-reader");
+            readerModel.addIntent("house");
+            readerModel.setColor("house", "#6B93FF");
+            GraphPane reader = new GraphPane(readerModel);
+            reader.picture().paletteSpan(100);
+            reader.bindPaletteUser(home, "ada");
+            assertEquals("#112233", reader.paletteInk(0));
+            assertEquals(GraphPicture.paletteHex(6, 100), reader.paletteInk(6));
+            assertEquals("#6B93FF", readerModel.color("house"));
+
+            writer.recolorPalette(0, GraphPicture.paletteHex(0, 100));
+            assertFalse(ada.isFile());
+            GraphPane restored = new GraphPane(new GraphModel("palette-restored"));
+            restored.picture().paletteSpan(100);
+            restored.bindPaletteUser(home, "ada");
+            assertEquals(GraphPicture.paletteHex(0, 100), restored.paletteInk(0));
+
+            GraphPane bob = new GraphPane(new GraphModel("palette-bob"));
+            bob.picture().paletteSpan(100);
+            bob.bindPaletteUser(home, "bob");
+            bob.recolorPalette(6, "#AABBCC");
+            GraphPane adaAgain = new GraphPane(new GraphModel("palette-ada-again"));
+            adaAgain.picture().paletteSpan(100);
+            adaAgain.bindPaletteUser(home, "ada");
+            assertEquals(GraphPicture.paletteHex(6, 100), adaAgain.paletteInk(6));
+            assertEquals("#AABBCC", bob.paletteInk(6));
+            assertTrue(new File(home, "aetheris-palette-bob.yaml").isFile());
+            assertFalse(ada.isFile());
+        } finally {
+            deleteTree(home);
+        }
+    }
+
+    @Test
+    void aBlockedPaletteFileStaysUnread() throws Exception {
+        File home = Files.createTempDirectory("aetheris-palette-block").toFile();
+        try {
+            File ada = new File(home, "aetheris-palette-ada.yaml");
+            Files.writeString(ada.toPath(), "version: 2\nslots:\n  0: \"#112233\"\n", StandardCharsets.UTF_8);
+            GraphModel model = new GraphModel("palette-blocked");
+            model.addIntent("house");
+            model.setColor("house", "#6B93FF");
+            GraphPane pane = new GraphPane(model);
+            pane.picture().paletteSpan(100);
+            pane.bindPaletteUser(home, "ada");
+            assertEquals(GraphPicture.paletteHex(0, 100), pane.paletteInk(0));
+            assertEquals("#6B93FF", model.color("house"));
+            pane.recolorPalette(1, "#AABBCC");
+            assertEquals("#AABBCC", pane.paletteInk(1));
+            String text = Files.readString(ada.toPath(), StandardCharsets.UTF_8);
+            assertTrue(text.startsWith("version: 2\n"));
+        } finally {
+            deleteTree(home);
+        }
+    }
+
+    /**
+     * A color bar seats the last matching intent at the center of the view.
+     * The picture sits off the screen. The Aetheris window stayed closed.
+     */
+    @Test
+    void aColorBarCentersTheNode() throws Exception {
+        GraphModel model = new GraphModel("palette-center");
+        model.addIntent("kettle");
+        model.addIntent("harbor");
+        model.addIntent("lamp");
+        model.setColor("kettle", "#6B93FF");
+        model.setColor("harbor", "#6B93FF");
+        model.setColor("lamp", "#ABCDEF");
+        final GraphPane pane = new GraphPane(model);
+        final JFrame[] held = new JFrame[1];
+        final int[] mark = new int[2];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    JFrame frame = new JFrame("palette-center");
+                    frame.setLocation(-2400, -2400);
+                    frame.getContentPane().add(pane.canvasScroll());
+                    frame.setSize(900, 700);
+                    frame.setVisible(true);
+                    frame.validate();
+                    pane.showPage(12);
+                    pane.forceLayout().seat("kettle", 40, 40);
+                    pane.forceLayout().seat("harbor", 900, 700);
+                    pane.forceLayout().seat("lamp", 20, 20);
+                    frame.validate();
+                    pane.focusPalette(0);
+                    JViewport port = pane.canvasScroll().getViewport();
+                    int zoom = pane.picture().zoomPercent();
+                    int zx = pane.picture().spotX("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+                    int zy = pane.picture().spotY("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+                    Point view = port.getViewPosition();
+                    mark[0] = (zx - view.x) - port.getWidth() / 2;
+                    mark[1] = (zy - view.y) - port.getHeight() / 2;
+                    held[0] = frame;
+                }
+            });
+            assertEquals("harbor", pane.selected());
+            assertTrue(pane.picked("kettle"));
+            assertTrue(pane.picked("harbor"));
+            assertFalse(pane.picked("lamp"));
+            assertTrue(Math.abs(mark[0]) <= 16, "x " + mark[0]);
+            assertTrue(Math.abs(mark[1]) <= 16, "y " + mark[1]);
+        } finally {
+            if (held[0] != null) {
+                SwingUtilities.invokeAndWait(new Runnable() {
+                    @Override
+                    public void run() {
+                        held[0].setVisible(false);
+                        held[0].dispose();
+                    }
+                });
+            }
+        }
+    }
+
+    /**
+     * A palette window that covers the right of the canvas still centers the node.
+     * The window stays where it is.
+     * The picture sits off the screen. The Aetheris window stayed closed.
+     */
+    @Test
+    void aPaletteBarCentersAtTheViewportCenter() throws Exception {
+        GraphModel model = new GraphModel("palette-open");
+        model.addIntent("kettle");
+        model.addIntent("harbor");
+        model.addIntent("lamp");
+        model.setColor("kettle", "#6B93FF");
+        model.setColor("harbor", "#6B93FF");
+        model.setColor("lamp", "#ABCDEF");
+        final GraphPane pane = new GraphPane(model);
+        final JFrame[] held = new JFrame[1];
+        final JWindow[] cover = new JWindow[1];
+        final int[] mark = new int[2];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    JFrame frame = new JFrame("palette-open");
+                    frame.setLocation(-2400, -2400);
+                    frame.getContentPane().add(pane.canvasScroll());
+                    frame.setSize(900, 700);
+                    frame.setVisible(true);
+                    frame.validate();
+                    pane.showPage(12);
+                    pane.forceLayout().seat("kettle", 40, 40);
+                    pane.forceLayout().seat("harbor", 900, 700);
+                    pane.forceLayout().seat("lamp", 20, 20);
+                    frame.validate();
+                    JViewport port = pane.canvasScroll().getViewport();
+                    Point origin = port.getLocationOnScreen();
+                    JWindow shade = new JWindow(frame);
+                    int coverX = origin.x + port.getWidth() / 2;
+                    shade.setBounds(coverX, origin.y, port.getWidth() / 2 + 40, port.getHeight());
+                    shade.setVisible(true);
+                    pane.focusPalette(0, shade);
+                    int zoom = pane.picture().zoomPercent();
+                    int zx = pane.picture().spotX("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+                    int zy = pane.picture().spotY("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+                    Point view = port.getViewPosition();
+                    mark[0] = (zx - view.x) - port.getWidth() / 2;
+                    mark[1] = (zy - view.y) - port.getHeight() / 2;
+                    held[0] = frame;
+                    cover[0] = shade;
+                }
+            });
+            assertEquals("harbor", pane.selected());
+            assertTrue(Math.abs(mark[0]) <= 16, "x " + mark[0]);
+            assertTrue(Math.abs(mark[1]) <= 16, "y " + mark[1]);
+        } finally {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    if (cover[0] != null) {
+                        cover[0].setVisible(false);
+                        cover[0].dispose();
+                    }
+                    if (held[0] != null) {
+                        held[0].setVisible(false);
+                        held[0].dispose();
+                    }
+                }
+            });
+        }
+    }
+
+    /**
+     * A bar that no intent wears leaves the selection and the view.
+     * The picture sits off the screen. The Aetheris window stayed closed.
+     */
+    @Test
+    void aForeignColorLeavesTheSelectionAndTheView() throws Exception {
+        GraphModel model = new GraphModel("palette-miss");
+        model.addIntent("kettle");
+        model.addIntent("harbor");
+        model.addIntent("lamp");
+        model.setColor("kettle", "#6B93FF");
+        model.setColor("harbor", "#6B93FF");
+        model.setColor("lamp", "#ABCDEF");
+        final GraphPane pane = new GraphPane(model);
+        final JFrame[] held = new JFrame[1];
+        final int[] mark = new int[4];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    JFrame frame = new JFrame("palette-miss");
+                    frame.setLocation(-2400, -2400);
+                    frame.getContentPane().add(pane.canvasScroll());
+                    frame.setSize(900, 700);
+                    frame.setVisible(true);
+                    frame.validate();
+                    pane.showPage(12);
+                    pane.forceLayout().seat("kettle", 40, 40);
+                    pane.forceLayout().seat("harbor", 900, 700);
+                    pane.forceLayout().seat("lamp", 20, 20);
+                    frame.validate();
+                    pane.focusPalette(0);
+                    JViewport port = pane.canvasScroll().getViewport();
+                    Point seated = port.getViewPosition();
+                    pane.focusPalette(2);
+                    Point left = port.getViewPosition();
+                    mark[0] = left.x - seated.x;
+                    mark[1] = left.y - seated.y;
+                    held[0] = frame;
+                }
+            });
+            assertEquals("harbor", pane.selected());
+            assertTrue(pane.picked("kettle"));
+            assertTrue(pane.picked("harbor"));
+            assertFalse(pane.picked("lamp"));
+            assertEquals(0, mark[0], "x " + mark[0]);
+            assertEquals(0, mark[1], "y " + mark[1]);
+        } finally {
+            if (held[0] != null) {
+                SwingUtilities.invokeAndWait(new Runnable() {
+                    @Override
+                    public void run() {
+                        held[0].setVisible(false);
+                        held[0].dispose();
+                    }
+                });
+            }
+        }
+    }
+
+    /**
+     * The selection ring is two screen pixels and the stroke is round.
+     */
+    @Test
+    void theSelectionRingIsTwoPixels() {
+        GraphModel model = new GraphModel("palette-ring");
+        model.addIntent("harbor");
+        GraphPane pane = new GraphPane(model);
+        GraphPicture picture = pane.picture();
+        assertEquals(4f, picture.selectionRingWidth(), 0.01f);
+        BufferedImage image = new BufferedImage(120, 80, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            g.setColor(Color.BLACK);
+            g.fillRect(0, 0, 120, 80);
+            double scale = picture.zoomPercent() / (double) GraphPicture.ZOOM_BASIS;
+            g.scale(scale, scale);
+            picture.markSelection(g, new java.awt.geom.Ellipse2D.Double(40, 30, 80, 60));
+        } finally {
+            g.dispose();
+        }
+        int y = 30;
+        int run = 0;
+        int best = 0;
+        boolean soft = false;
+        for (int x = 0; x < image.getWidth(); x++) {
+            int rgb = image.getRGB(x, y) & 0xFFFFFF;
+            int blue = rgb & 0xFF;
+            int green = (rgb >> 8) & 0xFF;
+            if (blue > 40 && green > 20) {
+                run = run + 1;
+                if (blue < 250 || green < 250) {
+                    soft = true;
+                }
+            } else {
+                if (run > best) {
+                    best = run;
+                }
+                run = 0;
+            }
+        }
+        if (run > best) {
+            best = run;
+        }
+        assertTrue(best >= 2 && best <= 5, "span " + best);
+        assertTrue(soft);
+    }
+
+    /**
+     * A posted plate follows the color bar.
+     * The node sits in the centered window. The picture sits off the screen.
+     */
+    @Test
+    void aPaletteBarCentersThePostedPlate() throws Exception {
+        GraphModel model = new GraphModel("palette-plate");
+        model.addIntent("kettle");
+        model.addIntent("harbor");
+        model.addIntent("lamp");
+        model.setColor("kettle", "#6B93FF");
+        model.setColor("harbor", "#6B93FF");
+        model.setColor("lamp", "#ABCDEF");
+        final GraphPane pane = new GraphPane(model);
+        final JScrollPane scroll = pane.canvasScroll();
+        scroll.setSize(420, 300);
+        scroll.doLayout();
+        pane.showPage(12);
+        pane.forceLayout().seat("kettle", 40, 40);
+        pane.forceLayout().seat("harbor", 1600, 1200);
+        pane.forceLayout().seat("lamp", 20, 20);
+        pane.picture().measure(model);
+        assertTrue(pane.picture().platePosted());
+        int paints = pane.picture().platePaints();
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.focusPalette(0);
+            }
+        });
+        long deadline = System.currentTimeMillis() + 2000L;
+        while (System.currentTimeMillis() < deadline && pane.picture().platePaints() <= paints) {
+            Thread.sleep(20L);
+        }
+        JViewport port = scroll.getViewport();
+        int zoom = pane.picture().zoomPercent();
+        int zx = pane.picture().spotX("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+        int zy = pane.picture().spotY("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+        Point view = port.getViewPosition();
+        int dx = (zx - view.x) - port.getWidth() / 2;
+        int dy = (zy - view.y) - port.getHeight() / 2;
+        assertEquals("harbor", pane.selected());
+        assertTrue(Math.abs(dx) <= 16, "x " + dx + " view " + view.x);
+        assertTrue(Math.abs(dy) <= 16, "y " + dy + " view " + view.y);
+        assertTrue(pane.picture().plateOriginX() <= view.x, "plate x " + pane.picture().plateOriginX());
+        assertTrue(pane.picture().plateOriginY() <= view.y, "plate y " + pane.picture().plateOriginY());
+        assertTrue(pane.picture().plateOriginX() + pane.picture().plateSpanWide() >= view.x + port.getWidth());
+        assertTrue(pane.picture().plateOriginY() + pane.picture().plateSpanHigh() >= view.y + port.getHeight());
+    }
+
+    /**
+     * A color bar still centers the node after the scroll pane lays out again.
+     * The live bars are the overlay bars. The picture sits off the screen.
+     */
+    @Test
+    void aPaletteBarKeepsTheNodeCenteredAfterLayout() throws Exception {
+        GraphModel model = new GraphModel("palette-layout");
+        model.addIntent("kettle");
+        model.addIntent("harbor");
+        model.addIntent("lamp");
+        model.setColor("kettle", "#6B93FF");
+        model.setColor("harbor", "#6B93FF");
+        model.setColor("lamp", "#ABCDEF");
+        final GraphPane pane = new GraphPane(model);
+        final JFrame[] held = new JFrame[1];
+        final int[] mark = new int[4];
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    JFrame frame = new JFrame("palette-layout");
+                    frame.setLocation(-2400, -2400);
+                    JScrollPane scroll = pane.canvasScroll();
+                    AppleScrollBar.install(scroll);
+                    frame.getContentPane().add(scroll);
+                    frame.setSize(900, 700);
+                    frame.setVisible(true);
+                    frame.validate();
+                    pane.showPage(12);
+                    pane.forceLayout().seat("kettle", 40, 40);
+                    pane.forceLayout().seat("harbor", 900, 700);
+                    pane.forceLayout().seat("lamp", 20, 20);
+                    frame.validate();
+                    pane.focusPalette(0);
+                    frame.validate();
+                    held[0] = frame;
+                }
+            });
+            SwingUtilities.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    held[0].validate();
+                    JViewport port = pane.canvasScroll().getViewport();
+                    int zoom = pane.picture().zoomPercent();
+                    int zx = pane.picture().spotX("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+                    int zy = pane.picture().spotY("harbor") * zoom / GraphPicture.ZOOM_BASIS;
+                    Point view = port.getViewPosition();
+                    mark[0] = (zx - view.x) - port.getWidth() / 2;
+                    mark[1] = (zy - view.y) - port.getHeight() / 2;
+                    mark[2] = pane.canvasScroll().getHorizontalScrollBar().getValue();
+                    mark[3] = pane.canvasScroll().getVerticalScrollBar().getValue();
+                }
+            });
+            assertEquals("harbor", pane.selected());
+            assertTrue(Math.abs(mark[0]) <= 16, "x " + mark[0] + " bar " + mark[2]);
+            assertTrue(Math.abs(mark[1]) <= 16, "y " + mark[1] + " bar " + mark[3]);
+        } finally {
+            if (held[0] != null) {
+                SwingUtilities.invokeAndWait(new Runnable() {
+                    @Override
+                    public void run() {
+                        held[0].setVisible(false);
+                        held[0].dispose();
+                    }
+                });
+            }
+        }
+    }
+
+    private static void deleteTree(File dir) {
+        File[] kids = dir.listFiles();
+        if (kids != null) {
+            for (int i = 0; i < kids.length; i++) {
+                File kid = kids[i];
+                if (kid.isDirectory()) {
+                    deleteTree(kid);
+                } else {
+                    kid.delete();
+                }
+            }
+        }
+        dir.delete();
     }
 }

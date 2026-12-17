@@ -1148,7 +1148,9 @@ public final class GraphModel {
      */
     private List<String> joined(String id) {
         List<String> homes = new ArrayList<String>();
-        String[] relations = new String[] {"supports", "refines", "contains", "pulls against"};
+        String[] relations = new String[] {
+            "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
+        };
         List<String> mates = referentMates(id);
         List<String> ids = intentIds();
         for (int i = 0; i < ids.size(); i++) {

@@ -38,6 +38,10 @@ One graph load. The brief is the Java intent ask. A cold load sends the deep gra
 | fn | [`deep_preamble`](#function-deep_preamble) | The deep grammar. Fast sends [`fast_preamble`]. |
 | fn | [`fast_preamble`](#function-fast_preamble) | The fast grammar. The whole grammar. Deep sends [`deep_preamble`]. |
 | fn | [`grammar_for`](#function-grammar_for) | The preamble for the walk flag. True is the fast preamble. False is the deep preamble. |
+| fn | [`render_grammar`](#function-render_grammar) | The preferred count is `casserole.graph.aim-words`. The cap is `casserole.graph.aim-words-max`. |
+| fn | [`aim_limits_of`](#function-aim_limits_of) | A missing preferred count reads 3. A missing cap reads 4. A cap below 1 reads 1. A cap above 8 reads 8. |
+| fn | [`aim_limits`](#function-aim_limits) |  |
+| fn | [`aim_words_max`](#function-aim_words_max) |  |
 | fn | [`boot_for`](#function-boot_for) | The pool boot for the walk flag. True keeps `dsl`. False keeps `dsl-deep`. |
 | fn | [`read_line`](#function-read_line) |  |
 | fn | [`ask_carries_mood`](#function-ask_carries_mood) | A line that is exactly `mood:` is the block this walk writes while the mood is live. |
@@ -63,14 +67,29 @@ One graph load. The brief is the Java intent ask. A cold load sends the deep gra
 | fn | [`map_window`](#function-map_window) | The turns that still sit in the context window. A turn that is not carried stays out. |
 | fn | [`bracket`](#function-bracket) |  |
 | fn | [`settle`](#function-settle) | The reply, or the thought, or one repair. A second miss leaves the step. |
+| fn | [`settle_grammar`](#function-settle_grammar) | The reply, or the thought, or one repair, on the grammar the walk sent. |
 | fn | [`repair`](#function-repair) | The one repair. The original ask follows the rule. The first reply's talk stays out. |
-| fn | [`fault`](#function-fault) | A null return is a passing block. |
+| fn | [`fault`](#function-fault) | A null return is a passing block. The fast grammar is the grammar this function reads. |
+| fn | [`fault_grammar`](#function-fault_grammar) | A null return is a passing block on the grammar the walk sent. |
 | fn | [`apply_pass`](#function-apply_pass) | A parsed block writes the model. Births run before relations. A missing block writes nothing. |
+| fn | [`apply_grammar`](#function-apply_grammar) | A parsed block writes the model on the grammar the walk sent. |
+| fn | [`apply_opened`](#function-apply_opened) | A parsed block writes the passing lines. Opening fresh keeps a birth. |
 | fn | [`read`](#function-read) |  |
 | fn | [`known_key`](#function-known_key) |  |
+| fn | [`take_bullet`](#function-take_bullet) |  |
+| fn | [`group_word`](#function-group_word) |  |
+| fn | [`strip_first`](#function-strip_first) |  |
+| fn | [`proof_and_turn`](#function-proof_and_turn) |  |
+| fn | [`turn_label`](#function-turn_label) |  |
+| fn | [`has_write`](#function-has_write) |  |
+| fn | [`legal_write`](#function-legal_write) | A line whose aim is not a forbidden name. A block of only forbidden names is not a write. |
+| fn | [`pinned_drop`](#function-pinned_drop) |  |
+| fn | [`prepare`](#function-prepare) |  |
+| fn | [`held_back`](#function-held_back) |  |
 | fn | [`take_list`](#function-take_list) |  |
+| fn | [`one_word_relation`](#function-one_word_relation) |  |
 | fn | [`relation`](#function-relation) |  |
-| fn | [`fault_pass`](#function-fault_pass) |  |
+| fn | [`fault_ready`](#function-fault_ready) |  |
 | fn | [`apply_parsed`](#function-apply_parsed) |  |
 | fn | [`already_held`](#function-already_held) |  |
 | fn | [`mood_held`](#function-mood_held) |  |
@@ -197,6 +216,42 @@ pub fn grammar_for(fast: bool) -> &'static str
 ```
 
 The preamble for the walk flag. True is the fast preamble. False is the deep preamble.
+
+### render_grammar
+
+<a id="function-render_grammar"></a>
+
+```rust
+fn render_grammar(template: &str) -> String
+```
+
+The preferred count is `casserole.graph.aim-words`. The cap is `casserole.graph.aim-words-max`.
+
+### aim_limits_of
+
+<a id="function-aim_limits_of"></a>
+
+```rust
+pub fn aim_limits_of(text: &str) -> (i32, i32)
+```
+
+A missing preferred count reads 3. A missing cap reads 4. A cap below 1 reads 1. A cap above 8 reads 8.
+
+### aim_limits
+
+<a id="function-aim_limits"></a>
+
+```rust
+fn aim_limits() -> (i32, i32)
+```
+
+### aim_words_max
+
+<a id="function-aim_words_max"></a>
+
+```rust
+fn aim_words_max() -> usize
+```
 
 ### boot_for
 
@@ -462,6 +517,29 @@ pub fn settle(
 
 The reply, or the thought, or one repair. A second miss leaves the step.
 The wire reply is landed by the caller either way. This function does not land it.
+The fast grammar is the grammar this function reads.
+
+### settle_grammar
+
+<a id="function-settle_grammar"></a>
+
+```rust
+pub fn settle_grammar(
+    model: &GraphModel,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    opening: &str,
+    reply: &str,
+    thought: &str,
+    ask: &str,
+    repaired: bool,
+    fast: bool,
+) -> Settle
+```
+
+The reply, or the thought, or one repair, on the grammar the walk sent.
+Fast reads supports, refines, contains, and pulls against.
+Deep also reads sits, heads, founded, parent, and partner.
 
 ### repair
 
@@ -487,7 +565,26 @@ pub fn fault(
 ) -> Option<&'static str>
 ```
 
-A null return is a passing block.
+A null return is a passing block. The fast grammar is the grammar this function reads.
+
+### fault_grammar
+
+<a id="function-fault_grammar"></a>
+
+```rust
+pub fn fault_grammar(
+    model: &GraphModel,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    opening: &str,
+    reply: &str,
+    fast: bool,
+) -> Option<&'static str>
+```
+
+A null return is a passing block on the grammar the walk sent.
+Fast reads supports, refines, contains, and pulls against.
+Deep also reads sits, heads, founded, parent, and partner.
 
 ### apply_pass
 
@@ -499,13 +596,49 @@ pub fn apply_pass(model: &mut GraphModel, reply: &str, known: &[GraphTurn], wind
 
 A parsed block writes the model. Births run before relations. A missing block writes nothing.
 The caller runs [`fault`](#function-fault) first. This function still applies a block that would have faulted.
+The fast grammar is the grammar this function reads.
+
+### apply_grammar
+
+<a id="function-apply_grammar"></a>
+
+```rust
+pub fn apply_grammar(
+    model: &mut GraphModel,
+    reply: &str,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    fast: bool,
+)
+```
+
+A parsed block writes the model on the grammar the walk sent.
+Fast reads supports, refines, contains, and pulls against.
+Deep also reads sits, heads, founded, parent, and partner.
+
+### apply_opened
+
+<a id="function-apply_opened"></a>
+
+```rust
+pub fn apply_opened(
+    model: &mut GraphModel,
+    reply: &str,
+    known: &[GraphTurn],
+    window: &[GraphTurn],
+    fast: bool,
+    opening: &str,
+)
+```
+
+A parsed block writes the passing lines. Opening fresh keeps a birth.
 
 ### read
 
 <a id="function-read"></a>
 
 ```rust
-fn read(reply: &str) -> Option<Pass>
+fn read(reply: &str, fast: bool) -> Option<Pass>
 ```
 
 ### known_key
@@ -516,12 +649,102 @@ fn read(reply: &str) -> Option<Pass>
 fn known_key(key: &str) -> bool
 ```
 
+### take_bullet
+
+<a id="function-take_bullet"></a>
+
+```rust
+fn take_bullet(pass: &mut Pass, group: &str, line: &str, fast: bool)
+```
+
+### group_word
+
+<a id="function-group_word"></a>
+
+```rust
+fn group_word(token: &str) -> bool
+```
+
+### strip_first
+
+<a id="function-strip_first"></a>
+
+```rust
+fn strip_first(line: &str) -> String
+```
+
+### proof_and_turn
+
+<a id="function-proof_and_turn"></a>
+
+```rust
+fn proof_and_turn(rest: &[String]) -> (String, Option<String>)
+```
+
+### turn_label
+
+<a id="function-turn_label"></a>
+
+```rust
+fn turn_label(token: &str) -> bool
+```
+
+### has_write
+
+<a id="function-has_write"></a>
+
+```rust
+fn has_write(pass: &Pass) -> bool
+```
+
+### legal_write
+
+<a id="function-legal_write"></a>
+
+```rust
+fn legal_write(pass: &Pass) -> bool
+```
+
+A line whose aim is not a forbidden name. A block of only forbidden names is not a write.
+
+### pinned_drop
+
+<a id="function-pinned_drop"></a>
+
+```rust
+fn pinned_drop(model: &GraphModel, pass: &Pass) -> bool
+```
+
+### prepare
+
+<a id="function-prepare"></a>
+
+```rust
+fn prepare(model: &GraphModel, known: &[GraphTurn], opening: &str, pass: &mut Pass)
+```
+
+### held_back
+
+<a id="function-held_back"></a>
+
+```rust
+fn held_back(model: &GraphModel, aim: &str) -> bool
+```
+
 ### take_list
 
 <a id="function-take_list"></a>
 
 ```rust
-fn take_list(pass: &mut Pass, group: &str, line: &str) -> bool
+fn take_list(pass: &mut Pass, group: &str, line: &str, fast: bool) -> bool
+```
+
+### one_word_relation
+
+<a id="function-one_word_relation"></a>
+
+```rust
+fn one_word_relation(word: &str, fast: bool) -> bool
 ```
 
 ### relation
@@ -529,20 +752,20 @@ fn take_list(pass: &mut Pass, group: &str, line: &str) -> bool
 <a id="function-relation"></a>
 
 ```rust
-fn relation(parts: &[String]) -> Option<(String, String, Vec<String>)>
+fn relation(parts: &[String], fast: bool) -> Option<(String, String, Vec<String>)>
 ```
 
-### fault_pass
+### fault_ready
 
-<a id="function-fault_pass"></a>
+<a id="function-fault_ready"></a>
 
 ```rust
-fn fault_pass(
+fn fault_ready(
     model: &GraphModel,
-    known: &[GraphTurn],
-    window: &[GraphTurn],
-    opening: &str,
     pass: &Pass,
+    held: bool,
+    pinned: bool,
+    name_only: bool,
 ) -> Option<&'static str>
 ```
 

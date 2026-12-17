@@ -1519,7 +1519,10 @@ impl GraphPicture {
             painter.circle_stroke(
                 center,
                 radius,
-                egui::Stroke::new(2.0 * scale, with_alpha(rgb(SELECT), alpha)),
+                // The ring stays two screen pixels. The circle is already smooth.
+                // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
+                // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
+                egui::Stroke::new(2.0, with_alpha(rgb(SELECT), alpha)),
             );
         }
     }
@@ -2014,6 +2017,11 @@ fn relation_ink(relation: &str) -> [u8; 3] {
         "refines" => [0x7A, 0xA2, 0xFF],
         "contains" => [0xF0, 0xA2, 0x02],
         "pulls against" => [0xFF, 0x5A, 0x7A],
+        "sits" => [0x5C, 0xE1, 0xE6],
+        "heads" => [0xC9, 0x8A, 0xFF],
+        "founded" => [0xE6, 0xD3, 0x5C],
+        "parent" => [0xFF, 0x8C, 0x42],
+        "partner" => [0xE6, 0x7A, 0xC8],
         _ => [0x6B, 0x93, 0xFF],
     }
 }
@@ -2098,6 +2106,13 @@ fn hsv_hex(at: i32) -> String {
 /// `last` is the previous index, or -1 when none has been handed out.
 /// The return value is the last index after this pass.
 pub fn seal_palette(model: &mut GraphModel, last: i32, span: i32) -> i32 {
+    seal_palette_with(model, last, span, &[])
+}
+
+/// Stores the next palette color. A slot table supplies the color when it holds that index.
+/// An empty table uses the generated color. A changed slot keeps the color the chooser stored.
+// @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+pub fn seal_palette_with(model: &mut GraphModel, last: i32, span: i32, inks: &[String]) -> i32 {
     let size = clamp_span(i64::from(span));
     let mut cursor = last;
     for name in model.intent_ids() {
@@ -2110,9 +2125,14 @@ pub fn seal_palette(model: &mut GraphModel, last: i32, span: i32) -> i32 {
             }
         }
         let next = cursor + 1;
-        let ink = palette_hex(next, size);
+        let at = next.rem_euclid(size);
+        let ink = inks
+            .get(at as usize)
+            .filter(|hex| !hex.is_empty())
+            .cloned()
+            .unwrap_or_else(|| palette_hex(next, size));
         model.set_color(&name, Some(ink));
-        cursor = next.rem_euclid(size);
+        cursor = at;
     }
     cursor
 }
@@ -2690,7 +2710,10 @@ fn gather_field(
                 draws.push(FieldDraw::Select {
                     center,
                     radius: d_px / 2.0 + 3.0 * scale,
-                    width: 2.0 * scale,
+                    // The ring stays two screen pixels. The circle is already smooth.
+                    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
+                    // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
+                    width: 2.0,
                     color: with_alpha(rgb(SELECT), alpha),
                     seat: node.clone(),
                 });
@@ -3099,6 +3122,38 @@ mod tests {
             y: 0,
         }];
         assert!(picture.node_tip(rect, pos, &housed, &seats).is_none());
+    }
+
+    /// The selection ring stays two screen pixels when the zoom grows.
+    #[test]
+    fn the_selection_ring_stays_two_screen_pixels() {
+        let mut model = GraphModel::new("ring");
+        model.add_intent("house");
+        let seats = vec![Seat {
+            id: "house".to_string(),
+            x: 0,
+            y: 0,
+        }];
+        let picked = vec!["house".to_string()];
+        let rect = egui::Rect::from_min_max(egui::pos2(-8000.0, -8000.0), egui::pos2(8000.0, 8000.0));
+        let lens = FieldLens {
+            zoom: 400,
+            pan_x: 0,
+            pan_y: 0,
+            shift_x: 0,
+            shift_y: 0,
+            reach: std::collections::HashMap::new(),
+            close_for: None,
+            close: Vec::new(),
+            as_ui: false,
+        };
+        let draws = gather_field(&lens, rect, rect, &model, &seats, &picked);
+        let width = draws.iter().find_map(|draw| match draw {
+            FieldDraw::Select { width, .. } => Some(*width),
+            _ => None,
+        });
+        assert_eq!(width, Some(2.0));
+        assert!(scale_of(400) > 1.0);
     }
 
     #[test]

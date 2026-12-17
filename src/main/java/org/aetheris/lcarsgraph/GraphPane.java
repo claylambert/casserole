@@ -13,6 +13,7 @@
 package org.aetheris.lcarsgraph;
 
 import java.awt.BorderLayout;
+import java.io.File;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.EventQueue;
@@ -22,6 +23,7 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
@@ -85,6 +87,8 @@ public final class GraphPane extends JPanel {
     private JComponent foot;
     private Runnable modelAsk;
     private Runnable reloadAsk;
+    /** Opens the palette chooser. This is not the palette index saver. */
+    private Runnable paletteOpenAsk;
     private Runnable sinkAsk;
     private Runnable fastAsk;
     private GraphPicture.TurnRoll turnRoll;
@@ -412,6 +416,161 @@ public final class GraphPane extends JPanel {
     }
 
     /**
+     * The method keeps the opener for the PALETTE control.
+     * A null opener leaves the control quiet.
+     * The opener is not the palette index saver.
+     *
+     * @param ask The ask opens the color chooser for this graph.
+     */
+    // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+    public void hearPaletteOpen(Runnable ask) {
+        paletteOpenAsk = ask;
+    }
+
+    /**
+     * The method reports the palette size this picture uses.
+     *
+     * @return The return value is from 1 through 100.
+     */
+    public int paletteSpan() {
+        return picture.paletteSpan();
+    }
+
+    /**
+     * The method returns the color stored on one palette slot.
+     *
+     * @param index The index is the palette slot.
+     * @return The return value is the hex color.
+     */
+    public String paletteInk(int index) {
+        return picture.paletteInk(index);
+    }
+
+    /**
+     * The method lists the palette slots an intent wears.
+     * The order is the slot index.
+     * A slot that no intent wears is absent.
+     * A color that no slot holds is absent.
+     *
+     * @return The return value is those slot indexes.
+     */
+    // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
+    public List<Integer> wornPaletteSlots() {
+        List<Integer> worn = new ArrayList<Integer>();
+        int span = paletteSpan();
+        List<String> ids = model.intentIds();
+        for (int i = 0; i < span; i++) {
+            String want = GraphPalette.normalize(paletteInk(i));
+            if (want == null) {
+                continue;
+            }
+            for (int n = 0; n < ids.size(); n++) {
+                String id = ids.get(n);
+                if (want.equals(GraphPalette.normalize(model.color(id)))) {
+                    worn.add(Integer.valueOf(i));
+                    break;
+                }
+            }
+        }
+        return worn;
+    }
+
+    /**
+     * The method stores a color on one palette slot.
+     * Each intent that wears the old color takes the new color.
+     *
+     * @param index The index is the palette slot.
+     * @param hex The hex is the new color.
+     */
+    public void recolorPalette(int index, String hex) {
+        picture.recolorPalette(index, hex);
+    }
+
+    /**
+     * The method seats one user's palette overrides on this pane.
+     * A missing file leaves the generated colors.
+     * Loading sets slot ink. It does not walk the model.
+     * An empty user leaves the slots and stores nothing.
+     *
+     * @param home The home is the {@code .casserole} directory.
+     * @param user The user is the login that owns the overrides.
+     */
+    // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
+    public void bindPaletteUser(File home, String user) {
+        picture.bindPaletteUser(home, user);
+    }
+
+    /**
+     * The method selects every intent that wears one palette color.
+     * A color bar calls this method.
+     * The picture moves the canvas first.
+     * The last of those intents sits at the center of the viewport.
+     * The selection follows that move.
+     * The electric blue stroke follows that set.
+     * The palette window stays where it is.
+     * A color with no intent leaves the selection and leaves the view.
+     *
+     * @param index The index is the palette slot.
+     */
+    // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
+    public void focusPalette(int index) {
+        focusPalette(index, null);
+    }
+
+    /**
+     * The method selects every intent that wears one palette color.
+     * The picture moves the canvas first.
+     * The last matching intent sits at the center of the viewport.
+     * The palette window does not move that center.
+     * The selection follows that move.
+     * A color with no intent leaves the selection and leaves the view.
+     *
+     * @param index The index is the palette slot.
+     * @param palette The palette is the open chooser. The window stays where it is.
+     */
+    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
+    public void focusPalette(int index, Window palette) {
+        String want = GraphPalette.normalize(paletteInk(index));
+        List<String> matched = new ArrayList<String>();
+        if (want != null) {
+            List<String> ids = model.intentIds();
+            for (int i = 0; i < ids.size(); i++) {
+                String id = ids.get(i);
+                if (want.equals(GraphPalette.normalize(model.color(id)))) {
+                    matched.add(id);
+                }
+            }
+        }
+        if (matched.isEmpty()) {
+            return;
+        }
+        picture.centerPaletteStone(matched.get(matched.size() - 1));
+        seatPaletteWearers(matched);
+    }
+
+    /**
+     * The method seats every wearer after the canvas has moved.
+     * The last intent is the selected node.
+     * One repaint follows the whole set.
+     *
+     * @param matched The matched list is the intents that wear the bar.
+     */
+    private void seatPaletteWearers(List<String> matched) {
+        picks.clear();
+        String stone = null;
+        for (int i = 0; i < matched.size(); i++) {
+            String id = matched.get(i);
+            picks.add(id);
+            if (model.hasIntent(id)) {
+                stone = id;
+            }
+        }
+        selected = stone;
+        syncWords();
+        refreshPick();
+    }
+
+    /**
      * The method shows a stored palette index.
      * The saver is not called.
      *
@@ -622,6 +781,21 @@ public final class GraphPane extends JPanel {
      * @param dy The dy is the vertical move.
      */
     public void nudge(String id, int dx, int dy) {
+        moveSeat(id, dx, dy);
+        picture.repaint();
+    }
+
+    /**
+     * The method moves one node on the active layout.
+     * An intent takes its meat words with it.
+     * The picture asks for its own plate.
+     *
+     * @param id The id is an intent or a meat word.
+     * @param dx The dx is the horizontal move.
+     * @param dy The dy is the vertical move.
+     */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
+    void moveSeat(String id, int dx, int dy) {
         if (id == null) {
             return;
         }
@@ -632,7 +806,6 @@ public final class GraphPane extends JPanel {
                 nudgeOne(meat.get(i), dx, dy);
             }
         }
-        picture.repaint();
     }
 
     /**
@@ -1312,7 +1485,7 @@ public final class GraphPane extends JPanel {
             }
         }
         String[] relations = new String[] {
-            "supports", "refines", "contains", "pulls against"
+            "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
         };
         for (int i = 0; i < intents.size(); i++) {
             String id = intents.get(i);
@@ -1348,7 +1521,7 @@ public final class GraphPane extends JPanel {
 
     private boolean door(String id) {
         String[] relations = new String[] {
-            "supports", "refines", "contains", "pulls against"
+            "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
         };
         for (int r = 0; r < relations.length; r++) {
             if (model.targets(focusId, relations[r]).contains(id)) {
@@ -1923,6 +2096,10 @@ public final class GraphPane extends JPanel {
             strip.sync();
             return;
         } else if ("PALETTE".equals(name)) {
+            // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+            if (paletteOpenAsk != null) {
+                paletteOpenAsk.run();
+            }
             strip.sync();
             return;
         // @aa-sdd L40 aetheris-plan-f-352.001.md FINESSE:f-352

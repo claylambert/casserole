@@ -6,7 +6,17 @@ use super::notice::NoticeMark;
 const GLUE: &[&str] = &["and", "a", "the", "then"];
 
 /// Directed relations. Pulls against has no return edge.
-pub const RELATIONS: &[&str] = &["supports", "refines", "contains", "pulls against"];
+pub const RELATIONS: &[&str] = &[
+    "supports",
+    "refines",
+    "contains",
+    "pulls against",
+    "sits",
+    "heads",
+    "founded",
+    "parent",
+    "partner",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MeatWord {

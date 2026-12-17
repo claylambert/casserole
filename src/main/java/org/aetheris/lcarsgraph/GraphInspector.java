@@ -24,6 +24,10 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import javax.swing.JComponent;
+import javax.swing.JScrollBar;
+import javax.swing.JViewport;
+import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 /**
@@ -33,7 +37,7 @@ import javax.swing.SwingUtilities;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-public final class GraphInspector extends JComponent {
+public final class GraphInspector extends JComponent implements Scrollable {
 
     private static final Color PANE = new Color(0x2A1B42);
     private static final Color INK = new Color(0xE0F4FF);
@@ -117,6 +121,7 @@ public final class GraphInspector extends JComponent {
      */
     public void seatType(int size) {
         typePoints = size;
+        revalidate();
         repaint();
     }
 
@@ -167,6 +172,8 @@ public final class GraphInspector extends JComponent {
     protected void paintComponent(Graphics graphics) {
         // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // The paint draws the rows inside the clip. It does not copy the key set.
+        // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+        seatSpan();
         graphics.setColor(PANE);
         graphics.fillRect(0, 0, Math.max(1, getWidth()), Math.max(1, getHeight()));
         graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, typePoints));
@@ -254,5 +261,121 @@ public final class GraphInspector extends JComponent {
             return false;
         }
         return true;
+    }
+
+    /**
+     * The method asks the scroll pane to adopt the list height.
+     * A list taller than this component is seated on the next layout.
+     * A list shorter than the viewport stays the height of that viewport.
+     * A height that already fits returns without a layout.
+     */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+    private void seatSpan() {
+        int want = getPreferredSize().height;
+        int high = getHeight();
+        if (want > high) {
+            revalidate();
+            return;
+        }
+        if (!(getParent() instanceof JViewport)) {
+            return;
+        }
+        int view = ((JViewport) getParent()).getHeight();
+        int fit = want;
+        if (view > fit) {
+            fit = view;
+        }
+        if (high > fit) {
+            revalidate();
+        }
+    }
+
+    /**
+     * The method reports the visible size the scroll pane should prefer.
+     * The width is the list width.
+     * The height is the list height, and a list above 240 pixels prefers 240.
+     *
+     * @return The return value is that size.
+     */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        Dimension full = getPreferredSize();
+        int high = full.height;
+        if (high > 240) {
+            high = 240;
+        }
+        return new Dimension(full.width, high);
+    }
+
+    /**
+     * The method reports one row as the scroll step.
+     * A horizontal bar uses the point size, and a size below 8 becomes 8.
+     * The visible rectangle and the direction do not change the step.
+     *
+     * @param visible The visible rectangle is the current view, and it is ignored.
+     * @param orientation The orientation is the scroll axis Swing asked about.
+     * @param direction The direction is the sign Swing asked about, and it is ignored.
+     * @return The return value is the step in pixels.
+     */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        if (orientation == SwingConstants.HORIZONTAL || orientation == JScrollBar.HORIZONTAL) {
+            int step = typePoints;
+            if (step < 8) {
+                step = 8;
+            }
+            return step;
+        }
+        return lineStep();
+    }
+
+    /**
+     * The method reports the visible span as one block step.
+     * A missing rectangle uses {@link #getScrollableUnitIncrement(Rectangle, int, int)}.
+     * A span below 1 uses that same unit step.
+     *
+     * @param visible The visible rectangle is the current view, or null.
+     * @param orientation The orientation is the scroll axis Swing asked about.
+     * @param direction The direction is the sign Swing asked about.
+     * @return The return value is the block step in pixels.
+     */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        if (visible == null) {
+            return getScrollableUnitIncrement(visible, orientation, direction);
+        }
+        int span = orientation == SwingConstants.HORIZONTAL || orientation == JScrollBar.HORIZONTAL
+                ? visible.width : visible.height;
+        if (span < 1) {
+            return getScrollableUnitIncrement(visible, orientation, direction);
+        }
+        return span;
+    }
+
+    /**
+     * The method keeps the list as wide as the viewport.
+     * The names use that width.
+     *
+     * @return The return value is true.
+     */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    /**
+     * The method keeps the list as tall as the intent count.
+     * A list taller than the viewport scrolls.
+     *
+     * @return The return value is false.
+     */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return false;
     }
 }

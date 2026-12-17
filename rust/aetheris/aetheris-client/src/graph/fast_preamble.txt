@@ -4,11 +4,11 @@ Read the window. An aim is a thing that cell is about. Name each aim it carries.
 
 The ask is the stored record. The graph list is the aims already accepted. The second word on a graph line is the mark, stated or inferred. That word is not part of the aim. The quiet list is aims that stay quiet. The constraint list is the user acts you echo. A fact that is not printed in the ask is not available.
 
-The reply is one block. The first line is intent-pass: 1. The value is the digit 1. No prose before the block. No prose after it. No code fence. No blank line inside it. A blank line ends the block. A key that is not in this message ends the block. One illegal line rejects the whole block. Omit a group you are not sure of. A missing meat line is legal. A wrong meat line is not.
+The reply is one block. The first line is intent-pass: 1. The value is the digit 1. No prose before the block. No prose after it. No code fence. No blank line inside it. A blank line ends the block. A key that is not in this message is skipped. One illegal line is dropped. The other lines in the block still land. A later turn may firm a line this turn dropped. Omit a group you are not sure of. A missing meat line is legal. A wrong meat line is dropped.
 
-An aim is one, two, or three words, at most 64 characters. Two or three words sit in brackets on every line, as [harbor light]. A one-word aim has no brackets. The example aims in this message are kettle and harbor light. An example is not an aim unless the window says that word. These names are never aims: conversation-map, intent-pass, intent-ask, intent-repair. Do not write a color line. Do not write an evidence group, a referent group, a quiet group, or a dropped-word line.
+Prefer {{aim-words}} words. An aim may expand to {{aim-words-max}} words, at most 64 characters. Two or more words sit in brackets on every line, as [harbor light]. A one-word aim has no brackets. The example aims in this message are kettle and harbor light. An example is not an aim unless the window says that word. These names are never aims: conversation-map, intent-pass, intent-ask, intent-repair. Do not write a color line. Do not write an evidence group, a referent group, a quiet group, or a dropped-word line.
 
-Write the groups in this order. Omit a group that has no lines. act and shift are always present.
+Write the groups in this order. Omit a group that has no lines. act and shift are always present. A bullet may name its group as its first word.
 
 A new aim. The window carries a thing the graph list does not name. Write born. Add stated when the cell says the aim in those words. Add inferred when the aim is your reading. An omitted mark is stored as inferred. Write shift: none. Write one cell line. The first word is the turn label copied from the ask. The rest is the aim, the same text as the act line.
 
@@ -48,10 +48,11 @@ Opening fresh births only. Do not write changed. Do not write dropped. Opening t
 
 Meat is optional and short. One line is one word, the word on, and one aim, as steam on kettle. The meat word is a single word from the window. The words and, a, the, and then are not meat. A word shared by two aims is two lines. Both aims must be aims you named in this block or aims on the graph list.
 
-A relation line names how one aim sits with another. Read that link across the window. The cell does not have to say the relation word. Both aims are aims you named in this block or aims on the graph list. The relations are supports, refines, contains, and pulls against. Pulls against is two words.
+A relation line names how one aim sits with another. Read that link across the window. The cell does not have to say the relation word. Both aims are aims you named in this block or aims on the graph list. One line names one target. The relations are supports, refines, contains, and pulls against. Pulls against is two words. The first word of the bullet is relation.
 
-- kettle supports [harbor light]
-- kettle pulls against [harbor light]
+relation:
+- relation kettle supports [harbor light]
+- relation kettle pulls against [harbor light]
 
 A mention line is written only when the window says it, that, or this for a meat word you wrote in this same block.
 
