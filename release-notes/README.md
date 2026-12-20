@@ -2,7 +2,7 @@
 
 This page is the index of the release notes. The current notes stay beside this page. Older notes stay in the historical log.
 
-The current notes are [What's new in 1.1.0](1.1.0.md). That page records what moved since identifier `1.0.2`. That copy has no tag.
+The current notes are [What's new in 1.1.0](1.1.0.md). That page names the features, the fixes, and the updates from the beginning of identifier `1.0.2` through identifier `1.1.0`. That copy has no tag.
 
 Older notes are in [version-release-docs](../version-release-docs/). Each file there is named for its identifier.
 
