@@ -22,9 +22,11 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 
+import org.casserole.app.ui.ssh.AppleScrollBar;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -181,6 +183,41 @@ class GraphPortalFrameTest {
             }
         }
         assertTrue(blend > 4, "the scaled corner is a round arc " + blend);
+    }
+
+    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+    @Test
+    void theOrangeFrameSitsOnTheInnerEdgeOfTheBar() {
+        GraphModel model = new GraphModel("portal-bar");
+        model.addIntent("house");
+        GraphPane pane = new GraphPane(model);
+        JScrollPane scroll = pane.canvasScroll();
+        GraphPicture picture = pane.picture();
+        scroll.setSize(420, 300);
+        scroll.doLayout();
+        picture.seatView(200, 120);
+        AppleScrollBar.install(scroll);
+        scroll.doLayout();
+        JViewport port = scroll.getViewport();
+        JScrollBar vertical = scroll.getVerticalScrollBar();
+        JScrollBar horizontal = scroll.getHorizontalScrollBar();
+        assertTrue(vertical.isVisible(), "the upright bar shows");
+        assertTrue(horizontal.isVisible(), "the bottom bar shows");
+        int rightInset = port.getX() + port.getWidth() - vertical.getX();
+        int bottomInset = port.getY() + port.getHeight() - horizontal.getY();
+        assertTrue(rightInset >= 8, "right inset " + rightInset);
+        assertTrue(bottomInset >= 8, "bottom inset " + bottomInset);
+        BufferedImage image = paint(picture);
+        Rect frame = orangeBox(image);
+        try {
+            assertNear(frame.x, port.getViewPosition().x + 1, "left");
+            assertNear(frame.y, port.getViewPosition().y + 1, "top");
+            assertNear(frame.maxX, port.getViewPosition().x + port.getWidth() - rightInset, "right");
+            assertNear(frame.maxY, port.getViewPosition().y + port.getHeight() - bottomInset, "bottom");
+        } finally {
+            // The fade timer is process-wide. A later plate test lays out on its own thread.
+            scroll.updateUI();
+        }
     }
 
     private static void assertNear(int got, int want, String seat) {

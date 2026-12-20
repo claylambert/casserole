@@ -3004,12 +3004,57 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     public List<GraphTurn> graphTurns() {
         List<GraphTurn> turns = new ArrayList<GraphTurn>();
+        List<CellRecord> kept = graphKeptCells();
+        boolean[] carried = graphCarried(managedTokens(), kept);
+        for (int i = 0; i < kept.size(); i++) {
+            CellRecord cell = kept.get(i);
+            String words = graphTurnWords(cell.state, cell.userText, cell.assistantText);
+            String card = cell.id == null ? "" : cell.id;
+            turns.add(new GraphTurn(card, "turn-" + (i + 1), words, carried[i]));
+        }
+        return turns;
+    }
+
+    /**
+     * The method lists the card ids {@link #graphTurns()} would seal.
+     * An ephemeral card is skipped. A card the context state leaves empty is skipped.
+     * A blank card id uses the turn label. A repeated id is left out.
+     * The carried cut stays on {@link #graphTurns()}.
+     *
+     * @return the ids, oldest first
+     */
+    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+    public List<String> graphTurnIds() {
+        List<String> ids = new ArrayList<String>();
+        List<CellRecord> kept = graphKeptCells();
+        for (int i = 0; i < kept.size(); i++) {
+            CellRecord cell = kept.get(i);
+            String id = cell.id == null ? "" : cell.id;
+            if (id.length() == 0) {
+                id = "turn-" + (i + 1);
+            }
+            if (ids.contains(id)) {
+                continue;
+            }
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    /**
+     * The method keeps the cards a graph turn can read.
+     * An ephemeral card is skipped. A card the context state leaves empty is skipped.
+     * The oldest card is first.
+     *
+     * @return those cards
+     */
+    private List<CellRecord> graphKeptCells() {
+        ArrayList<CellRecord> kept = new ArrayList<CellRecord>();
         CanvasRecord canvas = currentCanvas();
         if (canvas == null) {
-            return turns;
+            return kept;
         }
         List<CellRecord> ordered = orderedCells(canvas);
-        ArrayList<CellRecord> kept = new ArrayList<CellRecord>();
         for (int i = 0; i < ordered.size(); i++) {
             CellRecord cell = ordered.get(i);
             if (cell == null || cell.ephemeral || !cell.readable) {
@@ -3020,14 +3065,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             }
             kept.add(cell);
         }
-        boolean[] carried = graphCarried(managedTokens(), kept);
-        for (int i = 0; i < kept.size(); i++) {
-            CellRecord cell = kept.get(i);
-            String words = graphTurnWords(cell.state, cell.userText, cell.assistantText);
-            String card = cell.id == null ? "" : cell.id;
-            turns.add(new GraphTurn(card, "turn-" + (i + 1), words, carried[i]));
-        }
-        return turns;
+        return kept;
     }
 
     /**
@@ -3340,6 +3378,26 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
             host.noteGraphEngine();
         }
+    }
+
+    /**
+     * The method sets the Grok stream combo to {@code true} when thinking turns on.
+     * The family item must be the word Grok.
+     * A checkbox that is off leaves the combo.
+     * A null combo leaves the call.
+     * A family other than Grok leaves the combo.
+     *
+     * @param stream The combo is the Stream control.
+     * @param thinkingOn The flag is true when Thinking is selected.
+     * @param family The item is the family combo selection.
+     * @return The return value is true when the combo was set to {@code true}.
+     */
+    static boolean armGrokStream(JComboBox<String> stream, boolean thinkingOn, Object family) {
+        if (!thinkingOn || stream == null || family == null || !"Grok".equals(String.valueOf(family))) {
+            return false;
+        }
+        stream.setSelectedItem("true");
+        return true;
     }
 
     /**
@@ -25977,10 +26035,11 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * The action listener stores the Grok thinking checkbox.
          * If {@code dialogAdjusting} is true, the listener returns.
          * When the checkbox is selected and the family combo is Grok, the listener sets the stream combo to {@code true}.
+         * That set runs for a cell, a console, and a graph dialog.
          * {@code dialogAdjusting} is true while that combo changes.
+         * When {@code dialogGraph} is true, the listener stores the checkbox and that stream combo on the graph seat and returns.
          * If {@code dialogConsole} is true, the listener calls {@link #sendConsoleSet}.
          * The listener then returns.
-         * When {@code dialogGraph} is true, the listener stores the checkbox on the graph cell and returns.
          * If {@code dialogCell} is null, the listener returns.
          * {@link #thinkOf} for the cell id stores the checkbox in {@code grokOn}.
          * The listener calls {@link #saveThinkStore}.
@@ -25994,19 +26053,15 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                 if (dialogAdjusting) {
                     return;
                 }
+                Object familyItem = dialogFamily == null ? null : dialogFamily.getSelectedItem();
+                dialogAdjusting = true;
+                boolean armStream = armGrokStream(
+                        dialogGrokStream, dialogGrokThink.isSelected(), familyItem);
+                dialogAdjusting = false;
                 if (dialogGraph) {
                     thinkOf(GRAPH_CELL).grokOn = dialogGrokThink.isSelected();
                     keepGraphGrok();
                     return;
-                }
-                boolean armStream = dialogGrokThink.isSelected()
-                        && dialogFamily != null
-                        && "Grok".equals(String.valueOf(dialogFamily.getSelectedItem()))
-                        && dialogGrokStream != null;
-                if (armStream) {
-                    dialogAdjusting = true;
-                    dialogGrokStream.setSelectedItem("true");
-                    dialogAdjusting = false;
                 }
                 if (dialogConsole) {
                     sendConsoleSet();

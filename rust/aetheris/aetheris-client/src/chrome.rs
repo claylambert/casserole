@@ -28038,7 +28038,13 @@ impl App {
         self.graph_mood_seen = decision.seen;
         self.graph_mood_aims = aims;
         // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
-        if decision.ask && !self.graph.model.mood_new() {
+        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+        // An empty graph or a mood-only graph replaces the nodes and does not ask.
+        if decision.ask
+            && !self.graph.model.mood_new()
+            && !self.graph.model.mood_only()
+            && self.graph.model.intent_count() > 0
+        {
             self.start_mood_map();
         }
         // @aa-sdd L40 aetheris-plan-f-447.001.md FINESSE:f-447
@@ -29040,7 +29046,7 @@ impl App {
     ///
     /// The checkbox `Send effort` uses `SEND_EFFORT_TIP`. A change calls `set_send_effort` and lands the effect. The stream combo shows `true` or `false`. A click calls `set_stream` and lands the effect. The checkbox `burner cloud` uses `BURNER_CLOUD_TIP`. A change calls `set_burner` and lands the effect.
     ///
-    /// The temperature field is a single line of width 80 and uses `TEMPERATURE_TIP`. A lost focus calls `set_temperature` and lands the effect. Typing alone does not land. The max-tokens field is a single line of width 100 and uses `MAX_TOKENS_TIP`. A lost focus calls `set_max_tokens` and lands the effect. The checkbox `Thinking` uses `GROK_THINK_TIP`. A change that turns the box on while the family is Grok writes stream true through `set_stream` when the dialog is a card. The change reads the think snap from `model_card`, calls `set_grok_think`, and lands the effect.
+    /// The temperature field is a single line of width 80 and uses `TEMPERATURE_TIP`. A lost focus calls `set_temperature` and lands the effect. Typing alone does not land. The max-tokens field is a single line of width 100 and uses `MAX_TOKENS_TIP`. A lost focus calls `set_max_tokens` and lands the effect. The checkbox `Thinking` uses `GROK_THINK_TIP`. A change that turns the box on while the family is Grok writes stream true. A card writes that flag through `set_stream`. A console dialog and a graph dialog write it through `set_grok_think`. The change reads the think snap from `model_card`, calls `set_grok_think`, and lands the effect.
     fn paint_grok_pane(&mut self, ui: &mut egui::Ui, session: &mut crate::model::ModelSession) {
         let console = session.console;
         let cell = session.cell;

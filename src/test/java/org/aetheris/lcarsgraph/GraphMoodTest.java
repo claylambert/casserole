@@ -106,13 +106,12 @@ class GraphMoodTest {
         assertFalse("mood held".equals(offFault));
 
         model.seatMood(GraphModel.moodWords("quiet rain"), true, "quiet rain");
-        assertTrue(model.pinned("warm"));
-        assertTrue(model.excluded("warm"));
+        assertFalse(model.hasIntent("warm"));
+        assertFalse(model.hasIntent("hearth"));
         assertTrue(model.moodSpent("warm"));
         assertTrue(model.moodAim("quiet"));
         assertFalse(model.excluded("quiet"));
         assertEquals(new Color(0xFFC14D), new GraphPane(model).picture().fill("quiet"));
-        assertEquals(Color.DARK_GRAY, new GraphPane(model).picture().fill("warm"));
         model.seatDisabled("quiet", true);
         assertEquals(Color.DARK_GRAY, new GraphPane(model).picture().fill("quiet"));
         model.seatDisabled("quiet", false);

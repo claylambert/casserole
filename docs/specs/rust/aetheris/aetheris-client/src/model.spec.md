@@ -114,5 +114,5 @@ Parse. 13. Last-ditch scenarios (do this **before** calling the stage done). The
 
 ## Checking Grok thinking sets stream true
 
-When the thinking box turns on and the family is Grok, stream becomes true. Turning the box off leaves stream as it is. A later choice of stream stays until the box is turned on again. Turning the box on again sets stream to true. Ollama thinking and Pool thinking do not set stream. A console dialog returns a shell set. Any other dialog returns the snap with `grok_on` set. The method is `set_grok_think`. The file is [model.rs](../../../../../../rust/aetheris/aetheris-client/src/model.rs).
+When the thinking box turns on and the family is Grok, stream becomes true. Turning the box off leaves stream as it is. A later choice of stream stays until the box is turned on again. Turning the box on again sets stream to true. Ollama thinking and Pool thinking do not set stream. A console dialog returns a shell set. Any other dialog returns the snap with `grok_on` set. A graph dialog stores that stream on the seat. The method is `set_grok_think`. The file is [model.rs](../../../../../../rust/aetheris/aetheris-client/src/model.rs).
 **semantic-key:** PK-1404

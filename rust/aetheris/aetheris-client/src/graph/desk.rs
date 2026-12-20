@@ -4,7 +4,7 @@ use crate::graph::divider::GraphDivider;
 use crate::graph::inspector::GraphInspector;
 use crate::graph::layout::{self, Seat};
 use crate::graph::model::GraphModel;
-use crate::graph::picture::{hover_line, scale_of, GraphPicture, ZOOM_BASIS};
+use crate::graph::picture::{geom_of, hover_line, GraphPicture};
 use crate::graph::strip::GraphStrip;
 
 /// Preferred width of the user pull-down. Java seats 160.
@@ -945,6 +945,10 @@ impl GraphDesk {
                         }
                     });
                     self.picture_offset = shown.state.unclamped_offset();
+                    // The nudge lands after egui has scrolled. The pending offset is the view that holds that seat.
+                    if let Some(pending) = self.follow_scroll {
+                        self.picture_offset = pending;
+                    }
                     self.picture_rect = Some(shown.inner_rect);
                     self.picture_scroll_id = Some(shown.id);
                     // The orange frame is the portal. It follows the view, not the virtual canvas.
@@ -1278,31 +1282,28 @@ impl GraphDesk {
         let zoom = self.picture.zoom.max(1);
         let half_w = self.view.x * 0.5;
         let half_h = self.view.y * 0.5;
+        let scale = geom_of(zoom);
         for _ in 0..3 {
             let Some((x, y)) = self.drawn_xy(id) else {
                 return;
             };
             let (sx, sy) = self.picture.spot(x, y);
-            let zx = (sx.round() as i32) * zoom / ZOOM_BASIS;
-            let zy = (sy.round() as i32) * zoom / ZOOM_BASIS;
+            let zx = sx * scale;
+            let zy = sy * scale;
             let mut nudged = false;
-            if (zx as f32) < half_w {
-                let delta = half_w - zx as f32;
-                let mut add = ((delta * ZOOM_BASIS as f32 + zoom as f32 - 1.0) / zoom as f32) as i32;
-                if add < 1 {
-                    add = 1;
+            if zx < half_w {
+                let add = ((half_w - zx) / scale).round() as i32;
+                if add >= 1 {
+                    self.picture.pan_x += add;
+                    nudged = true;
                 }
-                self.picture.pan_x += add;
-                nudged = true;
             }
-            if (zy as f32) < half_h {
-                let delta = half_h - zy as f32;
-                let mut add = ((delta * ZOOM_BASIS as f32 + zoom as f32 - 1.0) / zoom as f32) as i32;
-                if add < 1 {
-                    add = 1;
+            if zy < half_h {
+                let add = ((half_h - zy) / scale).round() as i32;
+                if add >= 1 {
+                    self.picture.pan_y += add;
+                    nudged = true;
                 }
-                self.picture.pan_y += add;
-                nudged = true;
             }
             self.picture.fit_canvas(&self.model, &self.seats, self.view);
             if !nudged {
@@ -1323,30 +1324,27 @@ impl GraphDesk {
         let zoom = self.picture.zoom.max(1);
         let half_w = self.view.x * 0.5;
         let half_h = self.view.y * 0.5;
+        let scale = geom_of(zoom);
         for _ in 0..3 {
             let Some((spot_x, spot_y)) = self.cluster_spot() else {
                 return;
             };
-            let zx = spot_x * zoom / ZOOM_BASIS;
-            let zy = spot_y * zoom / ZOOM_BASIS;
+            let zx = spot_x as f32 * scale;
+            let zy = spot_y as f32 * scale;
             let mut nudged = false;
-            if (zx as f32) < half_w {
-                let delta = half_w - zx as f32;
-                let mut add = ((delta * ZOOM_BASIS as f32 + zoom as f32 - 1.0) / zoom as f32) as i32;
-                if add < 1 {
-                    add = 1;
+            if zx < half_w {
+                let add = ((half_w - zx) / scale).round() as i32;
+                if add >= 1 {
+                    self.picture.pan_x += add;
+                    nudged = true;
                 }
-                self.picture.pan_x += add;
-                nudged = true;
             }
-            if (zy as f32) < half_h {
-                let delta = half_h - zy as f32;
-                let mut add = ((delta * ZOOM_BASIS as f32 + zoom as f32 - 1.0) / zoom as f32) as i32;
-                if add < 1 {
-                    add = 1;
+            if zy < half_h {
+                let add = ((half_h - zy) / scale).round() as i32;
+                if add >= 1 {
+                    self.picture.pan_y += add;
+                    nudged = true;
                 }
-                self.picture.pan_y += add;
-                nudged = true;
             }
             self.picture.fit_canvas(&self.model, &self.seats, self.view);
             if !nudged {
@@ -1356,7 +1354,6 @@ impl GraphDesk {
         let Some((spot_x, spot_y)) = self.cluster_spot() else {
             return;
         };
-        let scale = scale_of(zoom);
         self.place_scroll(spot_x as f32 * scale - half_w, spot_y as f32 * scale - half_h);
     }
 
@@ -1548,6 +1545,14 @@ impl GraphDesk {
         self.walk_seats = Some(Vec::new());
         self.inspector.pending = 0;
         self.release_focus();
+        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+        // Clear Turns replaces a seated mood line. An unborn aim stays off. An empty line leaves none.
+        if !self.model.mood_new() {
+            let line = self.model.mood_line().to_string();
+            let on = self.model.mood_live();
+            let words = crate::graph::model::mood_words(&line);
+            self.model.seat_mood(&words, on, &line);
+        }
     }
 
     /// The layout that was open before the first double-click. The zoom stays.
@@ -3710,7 +3715,7 @@ mod tests {
                     .min_by(|left, right| left.x.total_cmp(&right.x))
             })
             .expect("house letter");
-        let scale = crate::graph::picture::scale_of(desk.picture.zoom);
+        let scale = crate::graph::picture::geom_of(desk.picture.zoom);
         // The letter sits 8 layout units right and 8 up from the glyph center.
         let node = name + egui::vec2(-8.0 * scale, 8.0 * scale);
         assert!(
@@ -3978,7 +3983,7 @@ mod tests {
             .filter(|pos| port.contains(*pos))
             .min_by(|left, right| left.x.total_cmp(&right.x))
             .expect("house letter");
-        let scale = crate::graph::picture::scale_of(desk.picture.zoom);
+        let scale = crate::graph::picture::geom_of(desk.picture.zoom);
         name + egui::vec2(-8.0 * scale, 8.0 * scale)
     }
 
@@ -4083,7 +4088,7 @@ mod tests {
         desk.picked.clear();
         let shapes = show_quiet(&ctx, &mut desk, Vec::new());
         let center = house_center(&desk, &shapes);
-        let scale = crate::graph::picture::scale_of(desk.picture.zoom);
+        let scale = crate::graph::picture::geom_of(desk.picture.zoom);
         let on_name = center + egui::vec2(24.0 * scale + 8.0, -4.0 * scale);
         press_drag(&ctx, &mut desk, on_name, on_name + egui::vec2(60.0, 0.0));
         let (hx, hy) = seat_at(&desk, "house");
@@ -4506,7 +4511,7 @@ mod tests {
             },
         ];
         let _ = show_quiet(&ctx, &mut desk, Vec::new());
-        let scale = crate::graph::picture::scale_of(desk.picture.zoom);
+        let scale = crate::graph::picture::geom_of(desk.picture.zoom);
         let seat_x = (desk.view.x / (2.0 * scale) - 220.0).round() as i32;
         let seat_y = (desk.view.y / (2.0 * scale) - 160.0).round() as i32;
         desk.seats = vec![
@@ -4571,7 +4576,7 @@ mod tests {
             },
         ];
         let _ = show_quiet(&ctx, &mut desk, Vec::new());
-        let scale = crate::graph::picture::scale_of(100);
+        let scale = crate::graph::picture::geom_of(100);
         let seat_x = ((desk.view.x - 24.0) / scale - 220.0).round() as i32;
         let seat_y = (desk.view.y / (2.0 * scale) - 160.0).round() as i32;
         desk.seats = vec![
@@ -4602,7 +4607,7 @@ mod tests {
         let _house = port_word(&shapes, &desk, "house");
         let _bird = port_word(&shapes, &desk, "bird");
         let (spot_x, spot_y) = desk.cluster_spot().expect("cluster");
-        let scale = crate::graph::picture::scale_of(desk.picture.zoom);
+        let scale = crate::graph::picture::geom_of(desk.picture.zoom);
         let mx = spot_x as f32 * scale;
         let my = spot_y as f32 * scale;
         let cx = desk.picture_offset.x + desk.view.x * 0.5;
@@ -4683,7 +4688,7 @@ mod tests {
         assert_eq!(desk.seats, fresh, "reset did not re-place radial");
         assert_ne!((desk.picture.pan_x, desk.picture.pan_y), (50, 30));
         let (spot_x, spot_y) = desk.cluster_spot().expect("cluster");
-        let scale = scale_of(desk.picture.zoom);
+        let scale = geom_of(desk.picture.zoom);
         let mx = spot_x as f32 * scale;
         let my = spot_y as f32 * scale;
         let cx = desk.picture_offset.x + desk.view.x * 0.5;
@@ -5642,7 +5647,8 @@ mod tests {
         for clipped in shapes {
             walk_orange(&clipped.shape, &mut rings);
         }
-        spots.iter().any(|spot| rings.iter().any(|ring| ring.distance(*spot) < 80.0))
+        // The hundred view puts a neighbor ring near seventy pixels. The word's own ring sits under seven.
+        spots.iter().any(|spot| rings.iter().any(|ring| ring.distance(*spot) < 48.0))
     }
 
     fn walk_orange(shape: &egui::Shape, rings: &mut Vec<egui::Pos2>) {

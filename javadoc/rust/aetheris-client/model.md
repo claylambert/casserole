@@ -10,6 +10,7 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 
 | | |
 | --- | --- |
+| **Specification** | G-12 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-27) |
 
 ## Type Summary

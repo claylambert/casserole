@@ -129,6 +129,7 @@ One conversation. A later update does not replace the instance.
 | fn | [`is_node`](#method-is_node) | An intent, or a meat word already tethered. A birth of that name stays meat. |
 | fn | [`drop_meat`](#method-drop_meat) | One meat word leaves the aim. The other words stay. |
 | fn | [`seat_mood`](#method-seat_mood) | Seats the mood words. A live switch keeps each word as an intent. |
+| fn | [`forget_intent`](#method-forget_intent) | Removes one intent, including a pin, and every edge that names it. |
 | fn | [`arm_mood_turn`](#method-arm_mood_turn) | A quiet Load arms the next live seat. The words stay off the graph until that turn. |
 | fn | [`mood_new`](#method-mood_new) | True when the live mood words are still waiting for the next turn to birth them. |
 | fn | [`settle_mood_new`](#method-settle_mood_new) | Clears the new-mood mark once every live aim is an intent. |
@@ -1122,6 +1123,16 @@ pub fn seat_mood(&mut self, aims: &[String], on: bool, line: &str)
 Seats the mood words. A live switch keeps each word as an intent.
 A quiet switch disables a mood intent that is already painted.
 A mood word that is not painted yet stays excluded.
+
+### forget_intent
+
+<a id="method-forget_intent"></a>
+
+```rust
+fn forget_intent(&mut self, name: &str)
+```
+
+Removes one intent, including a pin, and every edge that names it.
 
 ### arm_mood_turn
 

@@ -14,6 +14,7 @@ package org.aetheris.lcarsgraph;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
@@ -25,6 +26,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.swing.SwingUtilities;
 
 import org.aetheris.vault.VaultStore;
 import org.junit.jupiter.api.Test;
@@ -99,6 +102,132 @@ class GraphDslSeatTest {
         } finally {
             connection.close();
         }
+    }
+
+    /**
+     * Two turns posted while an ask is held show pending updates and that count.
+     * One waiting turn still shows its count.
+     * The card copy stays on the model lane until that ask returns.
+     * The row hides when the walk ends.
+     */
+    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+    @Test
+    void aQueuedPairShowsWhileTheAskIsHeld() throws Exception {
+        Connection connection = open("f459-queue");
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        try {
+            final String user = "f459-queue";
+            final GraphPane pane = GraphDesk.pane(user, "talk");
+            GraphDesk.seat(user, connection, "canvas-f459-queue");
+            awaitModel(user);
+            final AtomicInteger copies = new AtomicInteger();
+            final List<GraphTurn> first = new ArrayList<GraphTurn>();
+            first.add(new GraphTurn("card-1", "turn-1", "bird"));
+            GraphDesk.sealPosted(user, new GraphDesk.Sealed() {
+                @Override
+                public List<GraphTurn> turns() {
+                    copies.incrementAndGet();
+                    return first;
+                }
+
+                @Override
+                public GraphDoor door() {
+                    return new GraphDoor() {
+                        @Override
+                        public String ask(String brief) throws Exception {
+                            entered.countDown();
+                            release.await(8L, TimeUnit.SECONDS);
+                            return passLine("turn-1", "shelter", "bird");
+                        }
+                    };
+                }
+            });
+            assertTrue(entered.await(8L, TimeUnit.SECONDS));
+            final List<String> one = new ArrayList<String>();
+            one.add("card-1");
+            one.add("card-2");
+            final List<String> two = new ArrayList<String>();
+            two.add("card-1");
+            two.add("card-2");
+            two.add("card-3");
+            GraphDesk.sealPosted(user, posted(one, copies));
+            long end = System.currentTimeMillis() + 8000L;
+            String line = null;
+            while (System.currentTimeMillis() < end) {
+                line = pendingLine(pane);
+                if ("pending updates: 1".equals(line)) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertEquals("pending updates: 1", line);
+            GraphDesk.sealPosted(user, posted(two, copies));
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                line = pendingLine(pane);
+                if ("pending updates: 2".equals(line)) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertEquals("pending updates: 2", line);
+            assertEquals(1, copies.get());
+            release.countDown();
+            end = System.currentTimeMillis() + 8000L;
+            while (System.currentTimeMillis() < end) {
+                if (!GraphDesk.passing(user) && pendingLine(pane) == null) {
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertFalse(GraphDesk.passing(user));
+            assertNull(pendingLine(pane));
+        } finally {
+            release.countDown();
+            connection.close();
+        }
+    }
+
+    private static GraphDesk.Sealed posted(final List<String> ids, final AtomicInteger copies) {
+        return new GraphDesk.Sealed() {
+            @Override
+            public List<String> waitingIds() {
+                return ids;
+            }
+
+            @Override
+            public List<GraphTurn> turns() {
+                copies.incrementAndGet();
+                List<GraphTurn> turns = new ArrayList<GraphTurn>();
+                for (int i = 0; i < ids.size(); i++) {
+                    String id = ids.get(i);
+                    turns.add(new GraphTurn(id, "turn-" + (i + 1), "nest"));
+                }
+                return turns;
+            }
+
+            @Override
+            public GraphDoor door() {
+                return new GraphDoor() {
+                    @Override
+                    public String ask(String brief) {
+                        return passLine("turn-2", "porch", "lane");
+                    }
+                };
+            }
+        };
+    }
+
+    private static String pendingLine(final GraphPane pane) throws Exception {
+        final String[] held = new String[1];
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                held[0] = pane.pendingLine();
+            }
+        });
+        return held[0];
     }
 
     @Test

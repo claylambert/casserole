@@ -5765,7 +5765,7 @@ The model combo lists `grok_choices`. An empty combo, an empty stored id, or a s
 
 The checkbox `Send effort` uses `SEND_EFFORT_TIP`. A change calls `set_send_effort` and lands the effect. The stream combo shows `true` or `false`. A click calls `set_stream` and lands the effect. The checkbox `burner cloud` uses `BURNER_CLOUD_TIP`. A change calls `set_burner` and lands the effect.
 
-The temperature field is a single line of width 80 and uses `TEMPERATURE_TIP`. A lost focus calls `set_temperature` and lands the effect. Typing alone does not land. The max-tokens field is a single line of width 100 and uses `MAX_TOKENS_TIP`. A lost focus calls `set_max_tokens` and lands the effect. The checkbox `Thinking` uses `GROK_THINK_TIP`. A change that turns the box on while the family is Grok writes stream true through `set_stream` when the dialog is a card. The change reads the think snap from `model_card`, calls `set_grok_think`, and lands the effect.
+The temperature field is a single line of width 80 and uses `TEMPERATURE_TIP`. A lost focus calls `set_temperature` and lands the effect. Typing alone does not land. The max-tokens field is a single line of width 100 and uses `MAX_TOKENS_TIP`. A lost focus calls `set_max_tokens` and lands the effect. The checkbox `Thinking` uses `GROK_THINK_TIP`. A change that turns the box on while the family is Grok writes stream true. A card writes that flag through `set_stream`. A console dialog and a graph dialog write it through `set_grok_think`. The change reads the think snap from `model_card`, calls `set_grok_think`, and lands the effect.
 
 ### paint_pool_pane
 

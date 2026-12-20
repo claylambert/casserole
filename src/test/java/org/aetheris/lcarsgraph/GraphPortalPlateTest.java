@@ -22,9 +22,12 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
+import java.lang.reflect.InvocationTargetException;
 
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
 
@@ -43,8 +46,7 @@ class GraphPortalPlateTest {
     void theFirstPlateIsThePortalPlusOneViewport() {
         Seat seat = wideSeat();
         assertFalse(EventQueue.isDispatchThread());
-        seat.picture.seatView(4000, 3000);
-        seat.port.setViewPosition(new Point(0, 0));
+        seatOrigin(seat);
         int before = seat.picture.platePaints();
         seat.picture.measure(seat.model);
         assertTrue(seat.picture.platePaints() > before);
@@ -94,6 +96,25 @@ class GraphPortalPlateTest {
         assertEquals(held, seat.picture.plateAsks(), "the next step does not ask again");
     }
 
+    // @aa-sdd L40 aetheris-plan-f-464.001.md FINESSE:f-464
+    @Test
+    void aThumbDragAsksWhileTheThumbMoves() {
+        Seat seat = plateAtOrigin();
+        JScrollPane scroll = (JScrollPane) seat.port.getParent();
+        JScrollBar vertical = scroll.getVerticalScrollBar();
+        int asks = seat.picture.plateAsks();
+        vertical.setValueIsAdjusting(true);
+        vertical.setValue(vertical.getValue() + 30);
+        seat.picture.repaint();
+        seat.picture.repaint();
+        seat.picture.repaint();
+        assertTrue(vertical.getValue() > 3, "moved " + vertical.getValue());
+        assertTrue(seat.picture.plateAsks() > asks, "a drag asks while the thumb moves");
+        int during = seat.picture.plateAsks();
+        vertical.setValueIsAdjusting(false);
+        assertTrue(seat.picture.plateAsks() >= during, "the lift keeps the latest plate");
+    }
+
     // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     @Test
     void theInspectorHeightsTheIntentCountAndDrawsTheClip() {
@@ -119,10 +140,35 @@ class GraphPortalPlateTest {
         assertEquals(1, inspector.rowsDrawn());
     }
 
+    // A live event thread lays the pane out after the seat and can put the view back.
+    // The layout finishes, then the origin is written again.
+    private static void seatOrigin(Seat seat) {
+        seat.picture.seatView(4000, 3000);
+        JScrollPane scroll = (JScrollPane) seat.port.getParent();
+        scroll.validate();
+        flushSwing();
+        seat.port.setViewPosition(new Point(0, 0));
+        scroll.getHorizontalScrollBar().setValue(0);
+        scroll.getVerticalScrollBar().setValue(0);
+        flushSwing();
+        seat.port.setViewPosition(new Point(0, 0));
+    }
+
+    private static void flushSwing() {
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+            });
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(ex);
+        } catch (InvocationTargetException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
     private static Seat plateAtOrigin() {
         Seat seat = wideSeat();
-        seat.picture.seatView(4000, 3000);
-        seat.port.setViewPosition(new Point(0, 0));
+        seatOrigin(seat);
         seat.picture.measure(seat.model);
         assertTrue(seat.picture.platePosted());
         assertTrue(seat.picture.plateSpanHigh() <= seat.port.getHeight() * 3);

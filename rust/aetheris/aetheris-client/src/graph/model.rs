@@ -1244,7 +1244,9 @@ impl GraphModel {
                     self.mood_spent.push(old.clone());
                 }
                 if self.has_intent(old) {
-                    self.exclude(old);
+                    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+                    // A pin does not keep a word that left the line.
+                    self.forget_intent(old);
                 }
             }
         }
@@ -1293,6 +1295,28 @@ impl GraphModel {
         } else if !self.mood_turn {
             self.mood_new = false;
         }
+    }
+
+    /// Removes one intent, including a pin, and every edge that names it.
+    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+    fn forget_intent(&mut self, name: &str) {
+        if let Some(node) = self.intent_mut(name) {
+            node.pinned = false;
+        }
+        self.intents.retain(|node| node.name != name);
+        for node in &mut self.intents {
+            node.edges.retain(|(_, to)| to != name);
+        }
+        self.loose_edges
+            .retain(|(from, _, to)| from != name && to != name);
+        self.evidence.retain(|(aim, _, _)| aim != name);
+        self.carries.retain(|(aim, _)| aim != name);
+        self.word_intent.retain(|(_, owner)| owner != name);
+        self.word_links.retain(|(_, owner)| owner != name);
+        self.referents.retain(|(_, owner, _)| owner != name);
+        let kept: Vec<String> = self.referents.iter().map(|row| row.0.clone()).collect();
+        self.word_referent
+            .retain(|(_, id)| kept.iter().any(|held| held == id));
     }
 
     /// A quiet Load arms the next live seat. The words stay off the graph until that turn.
@@ -1596,6 +1620,7 @@ mod tests {
         let shorter = mood_words("warm rain");
         model.seat_mood(&shorter, true, "warm rain");
         assert!(model.mood_spent("hearth"));
+        assert!(!model.has_intent("hearth"));
         assert!(model.targets("warm", "supports").is_empty());
         assert!(model.targets("bird", "supports").iter().any(|to| to == "warm"));
         let mut one = GraphModel::new("talk");
@@ -1609,6 +1634,51 @@ mod tests {
         assert!(quiet.mood_only());
     }
 
+    /// A word that leaves the line leaves the graph. A pin does not keep it.
+    /// The same words on a quiet switch stay, and the pin stays.
+    /// An empty line leaves no mood intent. A remaining house intent is not mood-only.
+    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+    #[test]
+    fn a_departed_mood_word_leaves_the_graph() {
+        let mut model = GraphModel::new("talk");
+        model.seat_mood(&mood_words("warm hearth"), true, "warm hearth");
+        model.pin("warm");
+        assert!(model.pinned("warm"));
+        model.add_intent("bird");
+        assert!(model.add_edge("bird", "supports", "warm"));
+        model.carry("warm", "card-1");
+        model.seat_mood(&mood_words("quiet"), true, "quiet");
+        assert!(!model.has_intent("warm"));
+        assert!(!model.has_intent("hearth"));
+        assert!(model.mood_spent("warm"));
+        assert!(model.has_intent("quiet"));
+        assert!(model.has_intent("bird"));
+        assert!(!model.mood_only());
+        assert!(model.intent_count() > 0);
+        assert!(model.targets("bird", "supports").is_empty());
+        assert!(model.carry_rows().iter().all(|(aim, _)| aim != "warm"));
+        let mut only = GraphModel::new("talk");
+        only.seat_mood(&mood_words("warm"), true, "warm");
+        only.seat_mood(&mood_words("quiet rain"), true, "quiet rain");
+        assert!(!only.has_intent("warm"));
+        assert!(only.has_intent("quiet"));
+        assert!(only.has_intent("rain"));
+        assert!(only.mood_only());
+        let mut cleared = GraphModel::new("talk");
+        cleared.seat_mood(&mood_words("warm"), true, "warm");
+        cleared.pin("warm");
+        cleared.seat_mood(&[], false, "");
+        assert!(!cleared.has_intent("warm"));
+        assert_eq!(cleared.intent_count(), 0);
+        let mut same = GraphModel::new("talk");
+        same.seat_mood(&mood_words("warm"), true, "warm");
+        same.pin("warm");
+        same.seat_mood(&mood_words("warm"), false, "warm");
+        assert!(same.has_intent("warm"));
+        assert!(same.pinned("warm"));
+        assert!(same.disabled("warm"));
+        assert!(!same.excluded("warm"));
+    }
     #[test]
     fn an_act_names_the_block_and_then_changes_the_graph() {
         let mut model = GraphModel::new("talk");

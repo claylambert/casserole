@@ -1233,7 +1233,7 @@ The inspector caps how many characters of a cell are shown. That cap stays. An i
 
 ## Checking Grok thinking sets stream true
 
-When the Grok thinking checkbox is selected and the family combo is Grok, the listener sets the stream combo to true. While that combo changes, the listener returns. Turning the checkbox off does not clear the stream combo. A later choice of stream stays until the checkbox is selected again. Selecting it again sets the stream combo to true. Ollama thinking and Pool thinking do not set the stream combo. The listener is on [AetherisNotebookPanel.java](../../../../../../src/main/java/org/aetheris/swing/AetherisNotebookPanel.java).
+When the Grok thinking checkbox is selected and the family combo is Grok, the listener sets the stream combo to true. A cell, a console, and a graph dialog all take that set. The graph dialog stores the combo on the seat. While that combo changes, the listener returns. Turning the checkbox off does not clear the stream combo. A later choice of stream stays until the checkbox is selected again. Selecting it again sets the stream combo to true. Ollama thinking and Pool thinking do not set the stream combo. The listener is on [AetherisNotebookPanel.java](../../../../../../src/main/java/org/aetheris/swing/AetherisNotebookPanel.java).
 **semantic-key:** PK-1405
 
 ## An export carries the mood as turns

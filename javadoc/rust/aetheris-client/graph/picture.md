@@ -4,8 +4,8 @@
 
 **Source** `rust/aetheris/aetheris-client/src/graph/picture.rs`
 
-The picture. The field stays in screen pixels. The node layer scales by zoom / ZOOM_BASIS.
-The orange frame is the portal. The desk paints that border on the view.
+The picture. The field stays in screen pixels. Stones, rings, and seats scale by `geom_of`.
+Letters scale by `scale_of`. The orange frame is the portal. The desk paints that border on the view.
 
 ## Type Summary
 
@@ -37,7 +37,9 @@ The orange frame is the portal. The desk paints that border on the view.
 | const | [`FIELD`](#constant-field) |  |
 | const | [`FRAME`](#constant-frame) |  |
 | const | [`FRAME_RADIUS`](#constant-frame_radius) | Swing arc 16 is the diameter. egui stores the radius. |
-| const | [`ZOOM_BASIS`](#constant-zoom_basis) | Displayed 100 paints at the size the dial used to call 50. The dial still reads 100. |
+| const | [`ZOOM_BASIS`](#constant-zoom_basis) | Displayed 100 paints letters at the size the dial used to call 50. The dial still reads 100. |
+| const | [`GEOM_NUM`](#constant-geom_num) | Displayed 100 paints stones, rings, and seats at the size the dial used to call 75. |
+| const | [`GEOM_DEN`](#constant-geom_den) |  |
 | const | [`LETTER`](#constant-letter) |  |
 | const | [`INTENT_LETTER`](#constant-intent_letter) | Intent name, in layout units. Screen points are this times the zoom scale. |
 | const | [`MEAT_LETTER`](#constant-meat_letter) | Meat word, in layout units. The stone stays twenty-eight. |
@@ -55,9 +57,12 @@ The orange frame is the portal. The desk paints that border on the view.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`scale_of`](#function-scale_of) | Displayed percent over the basis. One hundred paints at half the old size. |
-| fn | [`laid`](#function-laid) | Integer division. A component pixel becomes a layout coordinate. |
-| fn | [`uncomp`](#function-uncomp) | Viewport pixels become layout units, rounded. |
+| fn | [`scale_of`](#function-scale_of) | Displayed percent over the basis. The letter constants carry the hundred face. |
+| fn | [`geom_of`](#function-geom_of) | Stones, rings, and seats. Displayed 100 paints at three quarters of [`scale_of`]. |
+| fn | [`screen_of`](#function-screen_of) | Layout units become screen pixels on the geometry scale. |
+| fn | [`face_layout`](#function-face_layout) | A letter face in layout units. The painted face stays on [`scale_of`]. |
+| fn | [`laid`](#function-laid) | Integer division. A component pixel becomes a layout coordinate on the geometry scale. |
+| fn | [`uncomp`](#function-uncomp) | Viewport pixels become layout units, rounded, on the geometry scale. |
 | fn | [`slash_pad`](#function-slash_pad) |  |
 | fn | [`slash_thick`](#function-slash_thick) |  |
 | fn | [`darker`](#function-darker) | Each channel divided by 3. The edge stays. |
@@ -179,7 +184,26 @@ Swing arc 16 is the diameter. egui stores the radius.
 pub const ZOOM_BASIS: i32 = 200;
 ```
 
-Displayed 100 paints at the size the dial used to call 50. The dial still reads 100.
+Displayed 100 paints letters at the size the dial used to call 50. The dial still reads 100.
+
+### GEOM_NUM
+
+<a id="constant-geom_num"></a>
+
+```rust
+pub const GEOM_NUM: i32 = 3;
+```
+
+Displayed 100 paints stones, rings, and seats at the size the dial used to call 75.
+Three over four. Letters stay on [`scale_of`](#function-scale_of).
+
+### GEOM_DEN
+
+<a id="constant-geom_den"></a>
+
+```rust
+pub const GEOM_DEN: i32 = 4;
+```
 
 ### LETTER
 
@@ -194,22 +218,22 @@ pub const LETTER: [u8; 3] = [0xE0, 0xF4, 0xFF];
 <a id="constant-intent_letter"></a>
 
 ```rust
-const INTENT_LETTER: f32 = 40.0;
+const INTENT_LETTER: f32 = 20.0;
 ```
 
 Intent name, in layout units. Screen points are this times the zoom scale.
-The hundred view paints twenty points.
+The hundred view paints ten points.
 
 ### MEAT_LETTER
 
 <a id="constant-meat_letter"></a>
 
 ```rust
-const MEAT_LETTER: f32 = 32.0;
+const MEAT_LETTER: f32 = 16.0;
 ```
 
 Meat word, in layout units. The stone stays twenty-eight.
-The hundred view paints sixteen points.
+The hundred view paints eight points.
 
 ### SELECT
 
@@ -301,7 +325,37 @@ The hint stays up this long after the control hover delay, then it closes.
 pub fn scale_of(zoom: i32) -> f32
 ```
 
-Displayed percent over the basis. One hundred paints at half the old size.
+Displayed percent over the basis. The letter constants carry the hundred face.
+
+### geom_of
+
+<a id="function-geom_of"></a>
+
+```rust
+pub fn geom_of(zoom: i32) -> f32
+```
+
+Stones, rings, and seats. Displayed 100 paints at three quarters of [`scale_of`](#function-scale_of).
+
+### screen_of
+
+<a id="function-screen_of"></a>
+
+```rust
+pub fn screen_of(layout: i32, zoom: i32) -> i32
+```
+
+Layout units become screen pixels on the geometry scale.
+
+### face_layout
+
+<a id="function-face_layout"></a>
+
+```rust
+fn face_layout(face: f32) -> f32
+```
+
+A letter face in layout units. The painted face stays on [`scale_of`](#function-scale_of).
 
 ### laid
 
@@ -311,7 +365,7 @@ Displayed percent over the basis. One hundred paints at half the old size.
 pub fn laid(pixel: i32, zoom: i32) -> i32
 ```
 
-Integer division. A component pixel becomes a layout coordinate.
+Integer division. A component pixel becomes a layout coordinate on the geometry scale.
 
 ### uncomp
 
@@ -321,7 +375,7 @@ Integer division. A component pixel becomes a layout coordinate.
 pub fn uncomp(pixel: i32, zoom: i32) -> i32
 ```
 
-Viewport pixels become layout units, rounded.
+Viewport pixels become layout units, rounded, on the geometry scale.
 
 ### slash_pad
 

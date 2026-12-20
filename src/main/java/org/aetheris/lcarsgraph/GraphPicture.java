@@ -202,6 +202,10 @@ public final class GraphPicture extends JComponent {
     private volatile int plateAsks;
     /** A bar write is moving the view. That write blits the plate and does not ask for one. */
     private volatile boolean viewMoving;
+    /** The upright bar is in a thumb drag. The lift asks once. */
+    private boolean verticalDrag;
+    /** The bottom bar is in a thumb drag. The lift asks once. */
+    private boolean horizontalDrag;
     /** User origin of the held plate. A full plate sits at zero. */
     private volatile int plateX;
     /** User origin of the held plate. A full plate sits at zero. */
@@ -1464,7 +1468,9 @@ public final class GraphPicture extends JComponent {
             return 56;
         }
         if (pane.model().hasIntent(id)) {
-            return 48 + 8 * reach(id);
+            // @aa-sdd L40 aetheris-plan-f-462.001.md FINESSE:f-462
+            // The stone follows the square root of the reach.
+            return GraphSpan.stone(reach(id));
         }
         return 16;
     }
@@ -2317,6 +2323,10 @@ public final class GraphPicture extends JComponent {
         };
         addMouseWheelListener(wheel);
         scroll.addMouseWheelListener(wheel);
+        // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+        // A thumb drag blits the plate. The lift asks once.
+        watchDrag(scroll.getVerticalScrollBar(), true);
+        watchDrag(scroll.getHorizontalScrollBar(), false);
     }
 
     /**
@@ -2456,6 +2466,9 @@ public final class GraphPicture extends JComponent {
         // A bar write blits the plate it already holds.
         // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // A content repaint asks for the portal. It does not ask for the whole canvas.
+        // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+        // @aa-sdd L40 aetheris-plan-f-464.001.md FINESSE:f-464
+        // A thumb drag asks for the portal while the thumb moves. The plate in flight is the latest view.
         if (plate != null && !viewMoving) {
             plateDirty = true;
             requestPortal();
@@ -3128,7 +3141,9 @@ public final class GraphPicture extends JComponent {
                 if (viewMoving || plate == null) {
                     return;
                 }
-                if (!coversView()) {
+                // @aa-sdd L40 aetheris-plan-f-464.001.md FINESSE:f-464
+                // A thumb drag asks while the bar moves. A wheel write is already moving and stays quiet.
+                if (barAdjusting() || !coversView()) {
                     requestPortal();
                 }
             }
@@ -3193,6 +3208,127 @@ public final class GraphPicture extends JComponent {
     }
 
     /**
+     * The method watches one bar for the end of a thumb drag.
+     * A null bar returns.
+     * A drag asks while the thumb moves.
+     * The lift asks when the plate is still dirty or the view has left the plate.
+     * A wheel write is already moving the view, so this watch stays quiet.
+     *
+     * @param bar The bar is the upright bar or the bottom bar.
+     * @param vertical True for the upright bar. False for the bottom bar.
+     */
+    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+    private void watchDrag(JScrollBar bar, boolean vertical) {
+        if (bar == null) {
+            return;
+        }
+        bar.getModel().addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent event) {
+                boolean adjusting = bar.getValueIsAdjusting();
+                boolean held = vertical ? verticalDrag : horizontalDrag;
+                if (vertical) {
+                    verticalDrag = adjusting;
+                } else {
+                    horizontalDrag = adjusting;
+                }
+                if (viewMoving || plate == null) {
+                    return;
+                }
+                // @aa-sdd L40 aetheris-plan-f-464.001.md FINESSE:f-464
+                // The drag asks while the thumb moves. The lift asks when the plate is still dirty.
+                if (adjusting) {
+                    requestPortal();
+                    return;
+                }
+                if (!held) {
+                    return;
+                }
+                if (plateDirty || !coversView()) {
+                    requestPortal();
+                }
+            }
+        });
+    }
+
+    /**
+     * The method reports whether a thumb drag is writing a bar.
+     * The upright bar and the bottom bar are both read.
+     * A missing pane reads as false.
+     *
+     * @return The return value is true while a thumb drag is down.
+     */
+    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+    private boolean barAdjusting() {
+        JViewport port = port();
+        if (port == null || !(port.getParent() instanceof JScrollPane)) {
+            return false;
+        }
+        JScrollPane scroll = (JScrollPane) port.getParent();
+        JScrollBar vertical = scroll.getVerticalScrollBar();
+        if (vertical != null && vertical.getValueIsAdjusting()) {
+            return true;
+        }
+        JScrollBar horizontal = scroll.getHorizontalScrollBar();
+        return horizontal != null && horizontal.getValueIsAdjusting();
+    }
+
+    /**
+     * The method reads the frame pad for one viewport.
+     * The left pad is 1. The top pad is 1. The right pad is 2. The bottom pad is 2.
+     * A bar that overlays one edge replaces that pad with the overlay.
+     * A bar parked outside the view leaves that pad.
+     *
+     * @param port The port is the picture viewport.
+     * @return The return value is left, top, right, and bottom.
+     */
+    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+    private static int[] framePad(JViewport port) {
+        int left = 1;
+        int top = 1;
+        int right = 2;
+        int bottom = 2;
+        if (!(port.getParent() instanceof JScrollPane)) {
+            return new int[] {left, top, right, bottom};
+        }
+        JScrollPane scroll = (JScrollPane) port.getParent();
+        int viewLeft = port.getX();
+        int viewTop = port.getY();
+        int viewRight = viewLeft + port.getWidth();
+        int viewBottom = viewTop + port.getHeight();
+        JScrollBar vertical = scroll.getVerticalScrollBar();
+        if (vertical != null && vertical.isVisible() && vertical.getWidth() > 0) {
+            int barLeft = vertical.getX();
+            int barRight = barLeft + vertical.getWidth();
+            if (scroll.getComponentOrientation().isLeftToRight()) {
+                if (barRight >= viewRight && barLeft < viewRight) {
+                    right = viewRight - barLeft;
+                }
+            } else if (barLeft <= viewLeft && barRight > viewLeft) {
+                left = barRight - viewLeft;
+            }
+        }
+        JScrollBar horizontal = scroll.getHorizontalScrollBar();
+        if (horizontal != null && horizontal.isVisible() && horizontal.getHeight() > 0) {
+            int barTop = horizontal.getY();
+            int barBottom = barTop + horizontal.getHeight();
+            if (barBottom >= viewBottom && barTop < viewBottom) {
+                bottom = viewBottom - barTop;
+            }
+        }
+        if (left < 1) {
+            left = 1;
+        }
+        if (right < 1) {
+            right = 1;
+        }
+        if (bottom < 1) {
+            bottom = 1;
+        }
+        return new int[] {left, top, right, bottom};
+    }
+
+    /**
      * The method paints the orange frame on the view.
      * The ink is #FF6600.
      * The stroke is one device pixel.
@@ -3200,6 +3336,7 @@ public final class GraphPicture extends JComponent {
      * A larger canvas leaves the frame.
      * A scroll leaves the frame.
      * A resize of the view moves the frame.
+     * A bar that overlays the view moves that edge to the bar's inner edge.
      *
      * @param g The graphics is the screen after the plate.
      * @param width The picture width in pixels.
@@ -3215,10 +3352,11 @@ public final class GraphPicture extends JComponent {
         JViewport port = port();
         if (port != null && port.getWidth() > 2 && port.getHeight() > 2) {
             Point view = port.getViewPosition();
-            userX = view.x + 1d;
-            userY = view.y + 1d;
-            userW = Math.max(1, port.getWidth() - 3);
-            userH = Math.max(1, port.getHeight() - 3);
+            int[] pad = framePad(port);
+            userX = view.x + pad[0];
+            userY = view.y + pad[1];
+            userW = Math.max(1, port.getWidth() - pad[0] - pad[2]);
+            userH = Math.max(1, port.getHeight() - pad[1] - pad[3]);
         }
         AffineTransform tx = g.getTransform();
         double sx = tx.getScaleX();
@@ -3913,7 +4051,7 @@ public final class GraphPicture extends JComponent {
 
     private void paintLetters(Graphics2D g, PlateInk ink) {
         g.setColor(LETTER);
-        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, typePoints));
+        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, GraphSpan.letterFace(typePoints)));
         for (String id : pane.model().intentIds()) {
             if (pane.shown(id) && nodeMeets(id, ink)) {
                 g.drawString(id, spotX(id) + 8, spotY(id) - 8);
@@ -5382,7 +5520,7 @@ public final class GraphPicture extends JComponent {
         if (id == null || !pane.model().hasIntent(id)) {
             return false;
         }
-        int size = typePoints < 1 ? 1 : typePoints;
+        int size = GraphSpan.letterFace(typePoints);
         int left = spotX(id) + 8;
         int top = spotY(id) - 8 - size;
         int wide = size * id.length();

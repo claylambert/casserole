@@ -856,6 +856,7 @@ Two papers travel with this repository as reference material for the practice be
 | Casserole Server scripts | [casserole-server/bin/docs/README.md](casserole-server/bin/docs/README.md) |
 | The Java documentation | {project.home}/javadoc/index.html |
 | The user guide | [user-guide-tree/README.md](docs/user-guide/README.md) |
+| The Graph guide | [graph-ui-tree/README.md](docs/graph-ui/README.md) |
 | The Rust Aetheris Client | [Rust Aetheris Client](rust/aetheris/README.md) |
 | The Rust documentation | [javadoc/rust/index.md](javadoc/rust/index.md) |
 | Application Scripts | [Scripts Documentation](bin/docs/README.md) |

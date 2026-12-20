@@ -57,9 +57,9 @@ class GraphLayoutTest {
         String layeredPicture = picture(layered, "house", "bird", "lane", "home");
         String forcePicture = picture(force, "house", "bird", "lane", "home");
         String radialPicture = picture(radial, "house", "bird", "lane", "home");
-        assertEquals("house 0,0 bird 28,172 lane 176,-4 home -44,86", layeredPicture);
-        assertEquals("house 10,20 bird 190,20 lane 10,188 home -34,106", forcePicture);
-        assertEquals("house 0,-268 bird 0,0 lane 0,-524 home 0,-354", radialPicture);
+        assertEquals("house 0,0 bird 30,196 lane 228,-6 home -64,98", layeredPicture);
+        assertEquals("house 10,20 bird 244,20 lane 10,210 home -54,118", forcePicture);
+        assertEquals("house 0,-362 bird 0,0 lane 0,-680 home 0,-460", radialPicture);
         assertFalse(layeredPicture.equals(forcePicture));
         assertFalse(layeredPicture.equals(radialPicture));
         assertFalse(forcePicture.equals(radialPicture));
@@ -99,8 +99,8 @@ class GraphLayoutTest {
         assertTrue(model.hasIntent("house"));
         assertTrue(model.pinned("house"));
         assertEquals("house", model.tether("home"));
-        assertEquals(-34, force.x("home"));
-        assertEquals(106, force.y("home"));
+        assertEquals(-54, force.x("home"));
+        assertEquals(118, force.y("home"));
     }
 
     @Test
@@ -110,7 +110,7 @@ class GraphLayoutTest {
         force.place(model, 10, 20);
         assertEquals(10, force.x("house"));
         assertEquals(20, force.y("house"));
-        assertEquals(190, force.x("bird"));
+        assertEquals(244, force.x("bird"));
         assertEquals(20, force.y("bird"));
         assertEquals(10, force.x("house"));
         assertEquals(20, force.y("house"));
@@ -133,13 +133,60 @@ class GraphLayoutTest {
         assertEquals(0, radial.x("bird"));
         assertEquals(0, radial.y("bird"));
         assertEquals(0, radial.x("house"));
-        assertEquals(-268, radial.y("house"));
+        assertEquals(-362, radial.y("house"));
         radial.place(model, null);
         assertEquals(0, radial.x("bird"));
         assertEquals(0, radial.y("bird"));
         assertEquals(0, radial.x("house"));
-        assertEquals(-268, radial.y("house"));
+        assertEquals(-362, radial.y("house"));
         assertTrue(radial.placed("lane"));
+    }
+
+    @Test
+    void aLightNeighborhoodStaysNearTheLoneStone() {
+        assertEquals(48, GraphSpan.stone(0));
+        assertEquals(48, GraphSpan.stone(-1));
+        assertTrue(GraphSpan.stone(6) > 48);
+        assertTrue(GraphSpan.stone(6) < 48 + 8 * 6);
+        assertTrue(GraphSpan.stone(16) > GraphSpan.stone(6));
+        assertTrue(GraphSpan.stone(16) < 48 + 8 * 16);
+        int prior = 0;
+        for (int count = 0; count <= 24; count++) {
+            int next = GraphSpan.stone(count);
+            assertTrue(next >= prior);
+            prior = next;
+        }
+        GraphModel model = new GraphModel("light");
+        model.addIntent("hub");
+        model.addIntent("one");
+        model.addIntent("two");
+        model.addIntent("three");
+        model.addIntent("four");
+        model.relate("supports", "hub", "one");
+        model.relate("supports", "hub", "two");
+        model.relate("supports", "hub", "three");
+        model.relate("supports", "hub", "four");
+        GraphPicture picture = new GraphPane(model).picture();
+        assertEquals(GraphSpan.stone(0), picture.diameter("one"));
+        assertEquals(GraphSpan.stone(4), picture.diameter("hub"));
+        assertTrue(picture.diameter("hub") > picture.diameter("one"));
+        assertTrue(picture.diameter("hub") < 48 + 8 * 4);
+    }
+
+    @Test
+    void theHundredViewLetterFaceIsHalfAgain() {
+        assertEquals(30, GraphSpan.letterFace(20));
+        assertEquals(12, GraphSpan.letterFace(8));
+        assertEquals(1, GraphSpan.letterFace(0));
+        int[] name = GraphSpan.box("house", true, 0, 20);
+        assertEquals(24, name[0]);
+        assertEquals(24 + 8 + 30 * 5, name[1]);
+        assertEquals(24 + 8 + 30, name[2]);
+        assertEquals(24, name[3]);
+        int[] meat = GraphSpan.box("bird", false, 0, 20);
+        assertEquals(14, meat[0]);
+        assertEquals(14 + 8 + 30 * 4, meat[1]);
+        assertEquals(14, meat[3]);
     }
 
     @Test
@@ -179,9 +226,9 @@ class GraphLayoutTest {
                 assertEquals("layered", pane.layoutName());
             }
         });
-        waitFor(pane, "bird", 28, 172);
-        assertEquals(-44, pane.layeredLayout().x("home"));
-        assertEquals(86, pane.layeredLayout().y("home"));
+        waitFor(pane, "bird", 30, 196);
+        assertEquals(-64, pane.layeredLayout().x("home"));
+        assertEquals(98, pane.layeredLayout().y("home"));
         SwingUtilities.invokeAndWait(new Runnable() {
             @Override
             public void run() {
@@ -190,7 +237,7 @@ class GraphLayoutTest {
             }
         });
         waitFor(pane, "house", 0, 0);
-        assertEquals(172, pane.layeredLayout().y("bird"));
+        assertEquals(196, pane.layeredLayout().y("bird"));
     }
 
     @Test
@@ -687,7 +734,7 @@ class GraphLayoutTest {
         int meat = Math.abs(mx - hx) + Math.abs(my - hy);
         int other = Math.abs(ox - hx) + Math.abs(oy - hy);
         assertTrue(meat < other);
-        assertTrue(meat <= 130);
+        assertTrue(meat <= GraphSpan.letterFace(20) * 130 / 20);
     }
 
     private static void assertMeaning(GraphModel model) {

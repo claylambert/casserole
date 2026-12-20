@@ -584,8 +584,8 @@ public final class GraphModel {
      * A live switch keeps each word as an intent.
      * A quiet switch disables a mood intent that is already painted.
      * A mood word that is not painted yet stays excluded.
-     * A word that leaves the line stays excluded.
-     * A user pin stays as the user left it.
+     * A word that leaves the line leaves the graph.
+     * A pin does not keep a word that left the line.
      *
      * @param aims The aims are the mood words.
      * @param on The flag is true when the footer switch is on.
@@ -606,8 +606,22 @@ public final class GraphModel {
             if (!next.contains(prior)) {
                 moodSpent.add(prior);
                 if (hasIntent(prior)) {
-                    exclude(prior);
+                    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+                    // A pin does not keep a word that left the line.
+                    if (pinned(prior)) {
+                        pin(prior);
+                    }
+                    drop(prior);
                 }
+                List<String[]> keptCarry = new ArrayList<String[]>();
+                for (int c = 0; c < carries.size(); c++) {
+                    String[] row = carries.get(c);
+                    if (row.length == 0 || !prior.equals(row[0])) {
+                        keptCarry.add(row);
+                    }
+                }
+                carries.clear();
+                carries.addAll(keptCarry);
             }
         }
         for (String aim : next) {

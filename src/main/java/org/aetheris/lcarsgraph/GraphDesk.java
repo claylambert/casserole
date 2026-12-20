@@ -910,6 +910,11 @@ public final class GraphDesk {
                 if ((showing || seat == null) && pane != null && pane.model() != null) {
                     pane.model().vacant();
                     pane.rendering(false);
+                    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+                    // Clear Turns replaces a seated mood line. An unborn aim stays off. An empty line leaves none.
+                    if (!pane.model().moodNew()) {
+                        seatLaneMood(username, pane.model());
+                    }
                 }
                 Connection mine = seat == null ? null : seat.connection;
                 final Connection used = mine != null ? mine : fallback;
@@ -1041,6 +1046,8 @@ public final class GraphDesk {
                     lanes.armedFold = false;
                     lanes.armedToken = token;
                 }
+                // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+                noteWait(username, copy);
                 return;
             }
         }
@@ -1137,6 +1144,7 @@ public final class GraphDesk {
      * The method carries the sealed turn onto the model lane.
      * The event thread calls {@link #turns()} and {@link #door()} on that lane.
      * The caller returns before either call.
+     * {@link #waitingIds()} may run on the caller. A null list leaves the foot alone.
      */
     public interface Sealed {
         /**
@@ -1153,6 +1161,18 @@ public final class GraphDesk {
          * @return The door sends one brief.
          */
         GraphDoor door();
+
+        /**
+         * The method lists the card ids the caller already holds.
+         * A null return leaves the foot alone.
+         * The card copy stays on the model lane.
+         *
+         * @return The ids are oldest first, or null.
+         */
+        // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+        default List<String> waitingIds() {
+            return null;
+        }
     }
 
     /**
@@ -1160,14 +1180,20 @@ public final class GraphDesk {
      * The card copy runs on the model lane.
      * The caller does not wait.
      * The ask runs after that copy.
+     * A caller that already holds the card ids notes the waiting count before that return.
      *
      * @param username The login that owns the graph.
      * @param sealed The sealed turn supplies the cards and the door. A null value returns.
      */
     // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
+    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
     public static void sealPosted(final String username, final Sealed sealed) {
         if (username == null || username.isEmpty() || sealed == null) {
             return;
+        }
+        List<String> ids = sealed.waitingIds();
+        if (ids != null) {
+            notePosted(username, ids);
         }
         submit(lanes(username).model, "model", new Runnable() {
             @Override
@@ -1353,6 +1379,8 @@ public final class GraphDesk {
                     lanes.armedFold = true;
                     lanes.armedToken = token;
                 }
+                // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+                noteWait(username, copy);
                 return;
             }
         }
@@ -2265,6 +2293,11 @@ public final class GraphDesk {
             return;
         }
         boolean ask = GraphDslDriver.moodMapAsk(true, prior, aims, live);
+        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
+        // An empty graph or a mood-only graph replaces the nodes and does not ask.
+        if (pane.model().intentCount() == 0 || pane.model().moodOnly()) {
+            ask = false;
+        }
         synchronized (lanes) {
             lanes.mappedAims = aims;
             lanes.mapDue = ask;
@@ -2408,7 +2441,25 @@ public final class GraphDesk {
      * @param turns The turns are the sealed conversation, oldest first.
      */
     // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
+    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
     private static void noteWait(String username, List<GraphTurn> turns) {
+        notePosted(username, turnIds(turns));
+    }
+
+    /**
+     * The method keeps the card ids that are waiting behind a live walk.
+     * A quiet lane leaves the count alone.
+     * A load that still has turns left keeps that countdown.
+     * Any other live walk shows the ids that are not in that walk.
+     *
+     * @param username The login that owns the graph.
+     * @param ids The ids are the sealed cards, oldest first. A null list returns.
+     */
+    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+    private static void notePosted(String username, List<String> ids) {
+        if (username == null || username.isEmpty() || ids == null) {
+            return;
+        }
         Lanes lanes = lanes(username);
         boolean passing;
         synchronized (PASSING) {
@@ -2419,11 +2470,34 @@ public final class GraphDesk {
             if (!lanes.walking && !passing) {
                 return;
             }
-            lanes.armedCards = turnIds(turns);
+            lanes.armedCards = distinctIds(ids);
             // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
             count = lanes.loadLeft > 0 ? lanes.loadLeft : pendingCount(lanes);
         }
         showPending(username, count);
+    }
+
+    /**
+     * The method keeps one copy of each id.
+     * A blank id is left out.
+     *
+     * @param ids The ids are oldest first.
+     * @return The return value is those ids.
+     */
+    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+    private static List<String> distinctIds(List<String> ids) {
+        List<String> kept = new ArrayList<String>();
+        if (ids == null) {
+            return kept;
+        }
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (id == null || id.length() == 0 || kept.contains(id)) {
+                continue;
+            }
+            kept.add(id);
+        }
+        return kept;
     }
 
     /**

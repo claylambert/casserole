@@ -1,5 +1,5 @@
-//! The picture. The field stays in screen pixels. The node layer scales by zoom / ZOOM_BASIS.
-//! The orange frame is the portal. The desk paints that border on the view.
+//! The picture. The field stays in screen pixels. Stones, rings, and seats scale by `geom_of`.
+//! Letters scale by `scale_of`. The orange frame is the portal. The desk paints that border on the view.
 
 use crate::graph::layout::Seat;
 use crate::graph::model::GraphModel;
@@ -11,16 +11,20 @@ pub const FIELD: [u8; 3] = [0x12, 0x12, 0x12];
 pub const FRAME: [u8; 3] = [0xFF, 0x66, 0x00];
 /// Swing arc 16 is the diameter. egui stores the radius.
 pub const FRAME_RADIUS: u8 = 8;
-/// Displayed 100 paints at the size the dial used to call 50. The dial still reads 100.
+/// Displayed 100 paints letters at the size the dial used to call 50. The dial still reads 100.
 pub const ZOOM_BASIS: i32 = 200;
+/// Displayed 100 paints stones, rings, and seats at the size the dial used to call 75.
+/// Three over four. Letters stay on [`scale_of`].
+pub const GEOM_NUM: i32 = 3;
+pub const GEOM_DEN: i32 = 4;
 
 pub const LETTER: [u8; 3] = [0xE0, 0xF4, 0xFF];
 /// Intent name, in layout units. Screen points are this times the zoom scale.
-/// The hundred view paints twenty points.
-const INTENT_LETTER: f32 = 40.0;
+/// The hundred view paints ten points.
+const INTENT_LETTER: f32 = 20.0;
 /// Meat word, in layout units. The stone stays twenty-eight.
-/// The hundred view paints sixteen points.
-const MEAT_LETTER: f32 = 32.0;
+/// The hundred view paints eight points.
+const MEAT_LETTER: f32 = 16.0;
 pub const SELECT: [u8; 3] = [0x00, 0xD7, 0xFF];
 pub const JOIN: [u8; 3] = [0xFF, 0xC1, 0x4D];
 const RING: [&str; 6] = [
@@ -29,21 +33,37 @@ const RING: [&str; 6] = [
 const PALETTE_CAP: i32 = 100;
 pub const REFERENT: [u8; 3] = [0xE7, 0xE1, 0xFF];
 
-/// Displayed percent over the basis. One hundred paints at half the old size.
+/// Displayed percent over the basis. The letter constants carry the hundred face.
 pub fn scale_of(zoom: i32) -> f32 {
     zoom.max(1) as f32 / ZOOM_BASIS as f32
 }
 
-/// Integer division. A component pixel becomes a layout coordinate.
-pub fn laid(pixel: i32, zoom: i32) -> i32 {
-    let zoom = zoom.max(1);
-    pixel * ZOOM_BASIS / zoom
+/// Stones, rings, and seats. Displayed 100 paints at three quarters of [`scale_of`].
+pub fn geom_of(zoom: i32) -> f32 {
+    scale_of(zoom) * (GEOM_NUM as f32 / GEOM_DEN as f32)
 }
 
-/// Viewport pixels become layout units, rounded.
-pub fn uncomp(pixel: i32, zoom: i32) -> i32 {
+/// Layout units become screen pixels on the geometry scale.
+pub fn screen_of(layout: i32, zoom: i32) -> i32 {
     let zoom = zoom.max(1);
-    ((pixel as f32) * (ZOOM_BASIS as f32 / zoom as f32)).round() as i32
+    layout * zoom * GEOM_NUM / (ZOOM_BASIS * GEOM_DEN)
+}
+
+/// A letter face in layout units. The painted face stays on [`scale_of`].
+fn face_layout(face: f32) -> f32 {
+    face * (GEOM_DEN as f32) / (GEOM_NUM as f32)
+}
+
+/// Integer division. A component pixel becomes a layout coordinate on the geometry scale.
+pub fn laid(pixel: i32, zoom: i32) -> i32 {
+    let zoom = zoom.max(1);
+    pixel * ZOOM_BASIS * GEOM_DEN / (zoom * GEOM_NUM)
+}
+
+/// Viewport pixels become layout units, rounded, on the geometry scale.
+pub fn uncomp(pixel: i32, zoom: i32) -> i32 {
+    let zoom = zoom.max(1) as f32;
+    ((pixel as f32) * (ZOOM_BASIS as f32 * GEOM_DEN as f32) / (zoom * GEOM_NUM as f32)).round() as i32
 }
 
 pub fn slash_pad(span: i32) -> i32 {
@@ -314,7 +334,7 @@ enum GroundTip {
 /// A screen pixel becomes layout units, rounded.
 pub fn drag_units(pixel: f32, zoom: i32) -> i32 {
     let zoom = zoom.max(1) as f32;
-    (pixel * ZOOM_BASIS as f32 / zoom).round() as i32
+    (pixel * ZOOM_BASIS as f32 * GEOM_DEN as f32 / (zoom * GEOM_NUM as f32)).round() as i32
 }
 
 /// The pointer on this field, in picture space.
@@ -644,7 +664,7 @@ impl GraphPicture {
         model: &GraphModel,
         seats: &[Seat],
     ) -> Option<String> {
-        let scale = scale_of(self.zoom);
+        let scale = geom_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
         // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
@@ -683,7 +703,7 @@ impl GraphPicture {
 
     /// The node center in component pixels. The zoom basis divides the layout spot.
     pub fn screen_spot(&self, seat_x: i32, seat_y: i32) -> (f32, f32) {
-        let scale = scale_of(self.zoom);
+        let scale = geom_of(self.zoom);
         let (x, y) = self.spot(seat_x, seat_y);
         (x * scale, y * scale)
     }
@@ -711,8 +731,8 @@ impl GraphPicture {
             self.shift_y = need_y;
         }
         let zoom = self.zoom.max(1);
-        let mut wide = (max_right + self.shift_x + 48).max(640) * zoom / ZOOM_BASIS;
-        let mut high = (max_bottom + self.shift_y + 48).max(480) * zoom / ZOOM_BASIS;
+        let mut wide = screen_of((max_right + self.shift_x + 48).max(640), zoom);
+        let mut high = screen_of((max_bottom + self.shift_y + 48).max(480), zoom);
         if wide < 1 {
             wide = 1;
         }
@@ -922,7 +942,7 @@ impl GraphPicture {
         egui::vec2(vx, vy)
     }
 
-    /// Draws the field in screen pixels, then the node layer at `zoom / ZOOM_BASIS`.
+    /// Draws the field in screen pixels, then the node layer at [`geom_of`]. Letters stay on [`scale_of`].
     /// The orange frame is not this canvas. The desk paints it on the view.
     pub fn ui(&mut self, ui: &mut egui::Ui, model: &GraphModel, seats: &[Seat], picked: &[String]) -> Stroke {
         let wide = self.canvas_wide.max(1) as f32;
@@ -1168,7 +1188,7 @@ impl GraphPicture {
 
     /// The pointer, as a layout place on this canvas. The origin and the pan leave the seat.
     fn canvas_at(&self, rect: egui::Rect, pos: egui::Pos2) -> (i32, i32) {
-        let scale = scale_of(self.zoom).max(0.01);
+        let scale = geom_of(self.zoom).max(0.01);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
         (x.round() as i32, y.round() as i32)
@@ -1190,7 +1210,7 @@ impl GraphPicture {
 
     /// The intent or the meat word under the pointer. A painted edge is not this tip.
     fn node_tip(&self, rect: egui::Rect, pos: egui::Pos2, model: &GraphModel, seats: &[Seat]) -> Option<String> {
-        let scale = scale_of(self.zoom);
+        let scale = geom_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
         // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
@@ -1420,10 +1440,10 @@ impl GraphPicture {
     }
 
     /// The letters are drawn left-top at the seat, eight units right and eight up.
-    /// The face is forty layout units. The box is the painted name.
+    /// The face is twenty layout units. The box is the painted name.
     /// A press there belongs to the intent.
     fn intent_name_hits(sx: f32, sy: f32, id: &str, x: f32, y: f32) -> bool {
-        let size = INTENT_LETTER;
+        let size = face_layout(INTENT_LETTER);
         let letters = id.chars().count().max(1) as f32;
         let left = sx + 8.0;
         let top = sy - 8.0;
@@ -1433,9 +1453,9 @@ impl GraphPicture {
     }
 
     /// The meat letters sit eighteen units right and four down from the stone.
-    /// The face is thirty-two layout units. The box covers those letters, including one extra em.
+    /// The face is sixteen layout units. The box covers those letters, including one extra em.
     fn meat_letter_hits(wx: f32, wy: f32, word: &str, x: f32, y: f32) -> bool {
-        let size = MEAT_LETTER;
+        let size = face_layout(MEAT_LETTER);
         let letters = word.chars().count().max(1) as f32;
         let left = wx + 18.0;
         let top = wy + 4.0;
@@ -1467,7 +1487,7 @@ impl GraphPicture {
             return;
         }
         let lens = self.field_lens();
-        let scale = scale_of(lens.zoom);
+        let scale = geom_of(lens.zoom);
         for node in model.intent_ids() {
             self.stroke_lost(painter, &lens, rect, model, seats, picked, &node, scale);
             if let Some(intent) = model.intent(&node) {
@@ -1659,7 +1679,7 @@ impl GraphPicture {
         let Some(live) = self.live_place(id, seats) else {
             return egui::Vec2::ZERO;
         };
-        let scale = scale_of(self.zoom);
+        let scale = geom_of(self.zoom);
         egui::vec2((live.0 - gathered.0) as f32 * scale, (live.1 - gathered.1) as f32 * scale)
     }
 
@@ -1880,25 +1900,27 @@ impl GraphPicture {
 
     /// The intent ring and its name. A miss on both leaves the glyph out of the walk.
     fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect {
-        let scale = scale_of(self.zoom);
+        let geom = geom_of(self.zoom);
+        let face = scale_of(self.zoom);
         let center = self.map(rect, x, y);
-        let px = span * scale;
+        let px = span * geom;
         let disk = egui::Rect::from_center_size(center, egui::vec2(px, px));
         let name_at = self.map(rect, x + 8.0, y - 8.0);
-        let wide = label.chars().count() as f32 * INTENT_LETTER * scale;
-        let name = egui::Rect::from_min_size(name_at, egui::vec2(wide.max(1.0), (INTENT_LETTER * scale).max(1.0)));
+        let wide = label.chars().count() as f32 * INTENT_LETTER * face;
+        let name = egui::Rect::from_min_size(name_at, egui::vec2(wide.max(1.0), (INTENT_LETTER * face).max(1.0)));
         disk.union(name)
     }
 
     /// The meat stone and its letters.
     fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect {
-        let scale = scale_of(self.zoom);
+        let geom = geom_of(self.zoom);
+        let face = scale_of(self.zoom);
         let at = self.map(rect, x, y);
-        let word_px = 28.0 * scale;
+        let word_px = 28.0 * geom;
         let stone = egui::Rect::from_center_size(at, egui::vec2(word_px, word_px));
         let text_at = self.map(rect, x + 18.0, y + 4.0);
-        let wide = label.chars().count() as f32 * MEAT_LETTER * scale;
-        let text = egui::Rect::from_min_size(text_at, egui::vec2(wide.max(1.0), (MEAT_LETTER * scale).max(1.0)));
+        let wide = label.chars().count() as f32 * MEAT_LETTER * face;
+        let text = egui::Rect::from_min_size(text_at, egui::vec2(wide.max(1.0), (MEAT_LETTER * face).max(1.0)));
         stone.union(text)
     }
 
@@ -1910,7 +1932,7 @@ impl GraphPicture {
     }
 
     fn map(&self, rect: egui::Rect, x: f32, y: f32) -> egui::Pos2 {
-        let scale = scale_of(self.zoom);
+        let scale = geom_of(self.zoom);
         rect.min
             + egui::vec2(
                 (ORIGIN_X + self.pan_x as f32 + self.shift_x as f32 + x) * scale,
@@ -2439,7 +2461,7 @@ impl FieldLens {
     }
 
     fn map(&self, rect: egui::Rect, x: f32, y: f32) -> egui::Pos2 {
-        let scale = scale_of(self.zoom);
+        let scale = geom_of(self.zoom);
         rect.min
             + egui::vec2(
                 (ORIGIN_X + self.pan_x as f32 + self.shift_x as f32 + x) * scale,
@@ -2448,24 +2470,26 @@ impl FieldLens {
     }
 
     fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect {
-        let scale = scale_of(self.zoom);
+        let geom = geom_of(self.zoom);
+        let face = scale_of(self.zoom);
         let center = self.map(rect, x, y);
-        let px = span * scale;
+        let px = span * geom;
         let disk = egui::Rect::from_center_size(center, egui::vec2(px, px));
         let name_at = self.map(rect, x + 8.0, y - 8.0);
-        let wide = label.chars().count() as f32 * INTENT_LETTER * scale;
-        let name = egui::Rect::from_min_size(name_at, egui::vec2(wide.max(1.0), (INTENT_LETTER * scale).max(1.0)));
+        let wide = label.chars().count() as f32 * INTENT_LETTER * face;
+        let name = egui::Rect::from_min_size(name_at, egui::vec2(wide.max(1.0), (INTENT_LETTER * face).max(1.0)));
         disk.union(name)
     }
 
     fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect {
-        let scale = scale_of(self.zoom);
+        let geom = geom_of(self.zoom);
+        let face = scale_of(self.zoom);
         let at = self.map(rect, x, y);
-        let word_px = 28.0 * scale;
+        let word_px = 28.0 * geom;
         let stone = egui::Rect::from_center_size(at, egui::vec2(word_px, word_px));
         let text_at = self.map(rect, x + 18.0, y + 4.0);
-        let wide = label.chars().count() as f32 * MEAT_LETTER * scale;
-        let text = egui::Rect::from_min_size(text_at, egui::vec2(wide.max(1.0), (MEAT_LETTER * scale).max(1.0)));
+        let wide = label.chars().count() as f32 * MEAT_LETTER * face;
+        let text = egui::Rect::from_min_size(text_at, egui::vec2(wide.max(1.0), (MEAT_LETTER * face).max(1.0)));
         stone.union(text)
     }
 
@@ -2680,7 +2704,8 @@ fn gather_field(
             continue;
         };
         let d = lens.glyph_span(model, &node) as f32;
-        let scale = scale_of(lens.zoom);
+        let scale = geom_of(lens.zoom);
+        let face = scale_of(lens.zoom);
         let center = lens.map(rect, sx, sy);
         let d_px = d * scale;
         let ink = ink_of(model, &node);
@@ -2730,7 +2755,7 @@ fn gather_field(
             draws.push(FieldDraw::Label {
                 at: lens.map(rect, sx + 8.0, sy - 8.0),
                 text: node.clone(),
-                size: INTENT_LETTER * scale,
+                size: INTENT_LETTER * face,
                 seat: node.clone(),
             });
         }
@@ -2754,7 +2779,7 @@ fn gather_field(
                 draws.push(FieldDraw::Label {
                     at: lens.map(rect, wx + 18.0, wy + 4.0),
                     text: word.word.clone(),
-                    size: MEAT_LETTER * scale,
+                    size: MEAT_LETTER * face,
                     seat: word.word.clone(),
                 });
             }
@@ -2784,7 +2809,7 @@ fn push_link(
     }
     let ux = delta.x / len;
     let uy = delta.y / len;
-    let scale = scale_of(lens.zoom);
+    let scale = geom_of(lens.zoom);
     let start_rim = lens.glyph_span(model, from_id).max(16) as f32 * 0.5 * scale;
     let stop_rim = lens.glyph_span(model, to_id).max(16) as f32 * 0.5 * scale;
     let near = egui::pos2(start.x + ux * start_rim, start.y + uy * start_rim);
@@ -3111,7 +3136,7 @@ mod tests {
         let model = GraphModel::new("hit");
         assert_eq!(model.intent_count(), 0);
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let pos = egui::pos2(110.0, 80.0);
+        let pos = egui::pos2(97.5, 60.0);
         assert_eq!(picture.node_tip(rect, pos, &model, &[]).as_deref(), Some("house"));
         picture.store_hits(Vec::new(), Vec::new());
         let mut housed = GraphModel::new("hit");
@@ -3201,9 +3226,9 @@ mod tests {
 
     #[test]
     fn pt16_laid_truncates() {
-        assert_eq!(laid(150, 100), 300);
-        assert_eq!(laid(50, 200), 50);
-        assert_eq!(laid(3, 400), 1);
+        assert_eq!(laid(150, 100), 400);
+        assert_eq!(laid(50, 200), 66);
+        assert_eq!(laid(3, 400), 2);
     }
 
     #[test]
@@ -3211,6 +3236,63 @@ mod tests {
         assert!((scale_of(100) - 0.5).abs() < 0.001);
         assert!((scale_of(200) - 1.0).abs() < 0.001);
         assert!((scale_of(50) - 0.25).abs() < 0.001);
+    }
+
+    /// Stones, rings, and seats at displayed 100 match the size the dial used to call 75.
+    /// Letters paint at half the prior hundred face.
+    #[test]
+    fn the_hundred_view_paints_geometry_at_the_old_seventy_five() {
+        assert!((geom_of(100) - scale_of(75)).abs() < 0.001);
+        assert!((geom_of(100) - 0.375).abs() < 0.001);
+        assert!((geom_of(200) / geom_of(100) - 2.0).abs() < 0.001);
+        let mut model = GraphModel::new("talk");
+        assert!(model.add_intent("house"));
+        assert!(model.add_word("house", "bird"));
+        let seats = vec![
+            Seat {
+                id: "house".to_string(),
+                x: 0,
+                y: 0,
+            },
+            Seat {
+                id: "bird".to_string(),
+                x: 80,
+                y: 40,
+            },
+        ];
+        let rect = egui::Rect::from_min_max(egui::pos2(-8000.0, -8000.0), egui::pos2(8000.0, 8000.0));
+        let lens = FieldLens {
+            zoom: 100,
+            pan_x: 0,
+            pan_y: 0,
+            shift_x: 0,
+            shift_y: 0,
+            reach: std::collections::HashMap::new(),
+            close_for: None,
+            close: Vec::new(),
+            as_ui: false,
+        };
+        let draws = gather_field(&lens, rect, rect, &model, &seats, &[]);
+        let stone = draws.iter().find_map(|draw| match draw {
+            FieldDraw::Stone { rect, .. } => Some(rect.width()),
+            _ => None,
+        });
+        let ring = draws.iter().find_map(|draw| match draw {
+            FieldDraw::Ring { d, .. } => Some(*d),
+            _ => None,
+        });
+        let intent = draws.iter().find_map(|draw| match draw {
+            FieldDraw::Label { text, size, .. } if text == "house" => Some(*size),
+            _ => None,
+        });
+        let meat = draws.iter().find_map(|draw| match draw {
+            FieldDraw::Label { text, size, .. } if text == "bird" => Some(*size),
+            _ => None,
+        });
+        assert!((stone.expect("stone") - 28.0 * geom_of(100)).abs() < 0.01);
+        assert!((ring.expect("ring") - intent_diameter(0) as f32 * geom_of(100)).abs() < 0.01);
+        assert!((intent.expect("intent") - 10.0).abs() < 0.01);
+        assert!((meat.expect("meat") - 8.0).abs() < 0.01);
     }
 
     #[test]
@@ -3663,7 +3745,7 @@ mod tests {
         seat_by(&mut seats, "lane").x -= 40;
         seat_by(&mut seats, "barn").x -= 40;
         let moved = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
-        let expect = -40.0 * scale_of(picture.zoom);
+        let expect = -40.0 * geom_of(picture.zoom);
         let lane_delta = word_at(&moved, "lane").expect("lane") - lane_before;
         let barn_delta = word_at(&moved, "barn").expect("barn") - barn_before;
         assert!((lane_delta.x - expect).abs() < 0.6);
@@ -3728,7 +3810,7 @@ mod tests {
         seat_by(&mut seats, "lane").x -= 40;
         let moved = show_scrolled(&mut picture, &model, &seats, egui::Vec2::ZERO);
         let after = ink_line(&moved, rgb(ink)).expect("edge");
-        let expect = -40.0 * scale_of(picture.zoom);
+        let expect = -40.0 * geom_of(picture.zoom);
         assert!((after[0].x - before[0].x - expect).abs() < 0.6);
         assert!((after[0].y - before[0].y).abs() < 0.6);
         assert!((after[1] - before[1]).length() < 0.6);
@@ -4060,15 +4142,17 @@ mod tests {
         let outside = GraphPicture::intent_name_hits(0.0, 0.0, "house", 32.0, -4.0);
         assert!(outside);
         assert!(32.0_f32.hypot(4.0) > 24.0);
-        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 150.0, 0.0));
+        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 100.0, 0.0));
         assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", -40.0, 40.0));
-        assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", 220.0, 0.0));
+        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 140.0, 0.0));
+        assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", 160.0, 0.0));
     }
 
     #[test]
     fn the_meat_letters_match_the_doubled_face() {
-        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 140.0, 10.0));
-        assert!(!GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 200.0, 10.0));
+        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 80.0, 10.0));
+        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 120.0, 10.0));
+        assert!(!GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 140.0, 10.0));
     }
 
     fn tip_at(picture: &GraphPicture, rect: egui::Rect, seat_x: i32, seat_y: i32) -> egui::Pos2 {
@@ -4399,8 +4483,8 @@ mod tests {
         let shapes = paint_letters(&mut picture, &model, &seats);
         let intent = letter_face(&shapes, "house");
         let meat = letter_face(&shapes, "bird");
-        assert!((intent - 20.0).abs() < 0.1, "hundred view intent {intent}");
-        assert!((meat - 16.0).abs() < 0.1, "hundred view meat {meat}");
+        assert!((intent - 10.0).abs() < 0.1, "hundred view intent {intent}");
+        assert!((meat - 8.0).abs() < 0.1, "hundred view meat {meat}");
         picture.zoom = 200;
         picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
         let grown = paint_letters(&mut picture, &model, &seats);
@@ -4448,9 +4532,9 @@ mod tests {
     }
 
     #[test]
-    fn a_drag_past_three_pixels_is_eight_layout_units() {
-        assert_eq!(drag_units(4.0, 100), 8);
-        assert_eq!(drag_units(1.2, 100), 2);
+    fn a_drag_past_three_pixels_is_eleven_layout_units() {
+        assert_eq!(drag_units(4.0, 100), 11);
+        assert_eq!(drag_units(1.2, 100), 3);
         assert!(!super::is_drag(1, 2));
         assert!(super::is_drag(2, 2));
     }

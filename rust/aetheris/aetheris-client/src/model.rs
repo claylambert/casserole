@@ -12,6 +12,7 @@
 //!
 //! Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The document is `aetheris-grok.yaml` under `.casserole` in the home directory. A test passes its own path. This module does not open a socket. This module does not call the Grok API.
 //!
+//! @aa-sdd G-12 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-27)
 
 use std::path::{Path, PathBuf};
@@ -2399,15 +2400,16 @@ impl ModelSession {
 
     /// The `set_grok_think` method stores the Grok think checkbox.
     /// When the box turns on and the family is Grok, stream becomes true.
+    /// A graph dialog stores that stream on the seat.
     /// Turning the box off leaves stream as it is.
     /// A console dialog returns a shell set. Any other dialog returns the snap with `grok_on` set.
     pub fn set_grok_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect {
         self.grok_think = on;
-        if self.graph {
-            return self.keep_graph_grok();
-        }
         if on && self.family == Some(Family::Grok) {
             self.stream = true;
+        }
+        if self.graph {
+            return self.keep_graph_grok();
         }
         if self.console {
             self.console_grok_think = if on { "true".to_string() } else { String::new() };
@@ -4100,6 +4102,11 @@ mod tests {
         live.ollama_id = "qwen".to_string();
         let armed = live.set_grok_think(true, &ThinkSnap::off());
         assert!(matches!(armed.wires.first(), Some(ModelWire::ShellSet(_))));
+        assert!(live.stream);
+        if let Some(ModelWire::ShellSet(body)) = armed.wires.first() {
+            assert!(body.contains("stream: true\n"));
+            assert!(body.contains("grok_think: true\n"));
+        }
         assert!(live.console_thought_open());
         assert_eq!(live.console_thought_tag(), "grok-4.3");
 
@@ -4311,8 +4318,25 @@ mod tests {
         assert_eq!(bad.status, Some(SETTINGS_WORD));
         assert_eq!(session.graph_seat.wire(), before);
         session.temperature = "1".to_string();
+        session.stream = false;
         session.set_grok_think(true, &ThinkSnap::off());
         assert!(session.graph_seat.grok_on());
+        assert!(session.stream);
+        assert!(session.graph_seat.stream());
+        session.set_grok_think(false, &ThinkSnap::off());
+        assert!(!session.graph_seat.grok_on());
+        assert!(session.graph_seat.stream());
+    }
+
+    /// Thinking on for a family other than Grok leaves the stream flag.
+    #[test]
+    fn thinking_on_leaves_stream_when_the_family_is_not_grok() {
+        let mut session = graph_open();
+        assert_eq!(session.family, Some(Family::Pool));
+        session.stream = false;
+        session.set_grok_think(true, &ThinkSnap::off());
+        assert!(session.graph_seat.grok_on());
+        assert!(!session.stream);
         assert!(!session.graph_seat.stream());
     }
 

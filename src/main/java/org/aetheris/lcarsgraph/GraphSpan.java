@@ -33,6 +33,20 @@ final class GraphSpan {
     static final int PAD = 16;
 
     /**
+     * The method returns the letter face for a seated size.
+     * The hundred view paints that face at half the zoom basis, half again the prior face.
+     * A size below 1 is read as 1.
+     *
+     * @param points The points are the seated font size.
+     * @return The return value is the letter face.
+     */
+    // @aa-sdd L40 aetheris-plan-f-460.001.md FINESSE:f-460
+    static int letterFace(int points) {
+        int size = points < 1 ? 1 : points;
+        return size * 3 / 2;
+    }
+
+    /**
      * The method returns the widest box in this model.
      * A fresh layout does not use this width as its gap.
      * A point size below 1 is read as 1.
@@ -102,12 +116,13 @@ final class GraphSpan {
      * @return The return value is those four extents.
      */
     static int[] box(String id, boolean intent, int reached, int points) {
-        int size = points < 1 ? 1 : points;
+        int size = letterFace(points);
         int letters = 0;
         if (id != null) {
             letters = size * id.length();
         }
-        int glyph = intent ? 48 + 8 * reached : 28;
+        // @aa-sdd L40 aetheris-plan-f-462.001.md FINESSE:f-462
+        int glyph = intent ? stone(reached) : 28;
         int radius = glyph / 2;
         return new int[] {
             radius,
@@ -115,6 +130,43 @@ final class GraphSpan {
             radius + 8 + size,
             radius
         };
+    }
+
+    /**
+     * The method returns the intent stone for a reached count.
+     * A lone intent is 48.
+     * The growth follows the square root of the count.
+     * A short talk stays near the lone stone.
+     *
+     * @param reached The reached count is the gathered intents.
+     * @return The return value is the stone diameter.
+     */
+    // @aa-sdd L40 aetheris-plan-f-462.001.md FINESSE:f-462
+    static int stone(int reached) {
+        int count = reached < 0 ? 0 : reached;
+        return 48 + 12 * root(count);
+    }
+
+    /**
+     * The method returns the integer square root.
+     * A value below 1 returns 0.
+     *
+     * @param value The value is the reached count.
+     * @return The return value is the greatest integer whose square fits in the value.
+     */
+    private static int root(int value) {
+        if (value < 1) {
+            return 0;
+        }
+        int guess = 0;
+        while (guess < 46340) {
+            long next = (long) guess + 1L;
+            if (next * next > value) {
+                return guess;
+            }
+            guess++;
+        }
+        return guess;
     }
 
     /**

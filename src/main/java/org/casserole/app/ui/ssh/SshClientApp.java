@@ -3630,6 +3630,12 @@ public class SshClientApp extends JFrame
         // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         final String name = username;
         GraphDesk.sealPosted(name, new GraphDesk.Sealed() {
+            // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+            @Override
+            public List<String> waitingIds() {
+                return aetherisPanel.graphTurnIds();
+            }
+
             @Override
             public List<GraphTurn> turns() {
                 return aetherisPanel.graphTurns();

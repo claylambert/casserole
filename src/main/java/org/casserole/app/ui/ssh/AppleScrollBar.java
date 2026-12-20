@@ -86,7 +86,7 @@ import javax.swing.plaf.basic.BasicScrollPaneUI;
 // @aa-sdd PK-233 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-234 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
-public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 docs/specs/common/formal-plan.spec.md
+public final class AppleScrollBar {
 
     /**
      * The {@code BAR_PX} constant is the factory wide bar thickness, in pixels.
@@ -174,7 +174,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
 
     private static final String STRIP = "casserole.apple.strip";
 
-    private static final String MOTION = "casserole.apple.motion"; // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
+    private static final String MOTION = "casserole.apple.motion";
 
     private static final int INACTIVE = 215;
 
@@ -319,7 +319,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
      * @param host The component the pointer is tested against.
      * @param bar The bar to arm.
      */
-    public static void armStrip(JComponent host, JScrollBar bar) { // @aa-sdd PK-1439 docs/specs/java/org/aetheris/swing/swing.spec.md
+    public static void armStrip(JComponent host, JScrollBar bar) {
         if (host == null || bar == null) {
             return;
         }
@@ -350,7 +350,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * The {@code layoutContainer} method runs the stock layout and then pulls the bars back over the viewport.
          * A null viewport returns after the stock layout.
          * {@link #absorb} extends the viewport across a bar that sits outside it.
-         * The vertical bar is absorbed first. // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+         * The vertical bar is absorbed first.
          * The horizontal bar is absorbed second.
          * The viewport bounds are then replaced with that extended rectangle.
          *
@@ -367,7 +367,7 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         public void layoutContainer(Container parent) {
             super.layoutContainer(parent);
             if (viewport == null) {
-                return; // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+                return;
             }
             Rectangle vb = viewport.getBounds();
             absorb(vb, vsb, true);
@@ -386,8 +386,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         }
 
         /**
-         * The {@code absorb} method extends the viewport rectangle across a bar that the stock layout parked outside it. // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-         * A null bar returns immediately. // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+         * The {@code absorb} method extends the viewport rectangle across a bar that the stock layout parked outside it.
+         * A null bar returns immediately.
          * An invisible bar returns immediately.
          *
          * A vertical bar with a positive width that starts at or beyond the viewport's right edge extends the viewport width to the bar's right edge.
@@ -680,8 +680,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * The travel is the track length minus the handle length.
          * The value minimum is the model minimum.
          * The value maximum is the model maximum minus the extent.
-         * The handle starts at the track origin when the travel is not positive. // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-         * The handle also starts at the track origin when the value maximum is not above the minimum. // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+         * The handle starts at the track origin when the travel is not positive.
+         * The handle also starts at the track origin when the value maximum is not above the minimum.
          *
          * A positive travel with room in the model computes a fraction from the current value.
          * A fraction below zero becomes zero.
@@ -731,9 +731,9 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
         }
 
         /**
-         * The {@code createDecreaseButton} method returns a hidden button. // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
-         * The orientation is ignored. // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
-         * The button comes from {@link #quietButton}. // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
+         * The {@code createDecreaseButton} method returns a hidden button.
+         * The orientation is ignored.
+         * The button comes from {@link #quietButton}.
          *
          * @param orientation The stock arrow direction. This method ignores it.
          * @return A button with empty bounds that is not visible.
@@ -937,7 +937,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * That jump clears the thumb rollover and calls {@link #moveThumb}.
          * The grab offset becomes the distance from the pointer to the jumped handle.
          *
-         * The model is marked as adjusting.
+         * The drag flag is set before the jump, so a value change does not lay the thumb out again.
+         * The model is marked as adjusting before the jump.
          * {@link #wake} starts the fade.
          *
          * @param e The mouse press.
@@ -951,6 +952,10 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
             }
             pressed = true;
             hot = true;
+            // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+            // The thumb stays on the pointer. A value change does not lay it out again.
+            isDragging = true;
+            scrollbar.setValueIsAdjusting(true);
             int pos = verticalPoint(e);
             Rectangle thumb = getThumbBounds();
             int thumbLen = span(thumb);
@@ -974,7 +979,6 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
                 setThumbRollover(false);
                 moveThumb(newTop);
             }
-            scrollbar.setValueIsAdjusting(true);
             wake();
         }
 
@@ -1006,7 +1010,8 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
 
         /**
          * The {@code onRelease} method ends the drag.
-         * A live bar clears the adjusting flag.
+         * The drag flag is cleared first.
+         * A live bar then clears the adjusting flag.
          * The pressed flag is cleared.
          * A release outside the bar clears the hot flag and the thumb rollover.
          * A null event leaves the hot flag as it was.
@@ -1016,6 +1021,9 @@ public final class AppleScrollBar { // @aa-sdd PK-1008 PK-1009 PK-1010 PK-1011 d
          * @param e The mouse release, or null.
          */
         private void onRelease(MouseEvent e) {
+            // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+            // The lift lays the thumb out from the value. The drag no longer does.
+            isDragging = false;
             if (scrollbar != null) {
                 scrollbar.setValueIsAdjusting(false);
             }

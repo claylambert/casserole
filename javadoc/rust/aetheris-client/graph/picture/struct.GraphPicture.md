@@ -98,7 +98,7 @@ pub struct GraphPicture
 | fn | [`span_known`](#method-span_known) | A meat word stays 28. An intent uses the posted reach. The wide picture does not scan the model per seat. |
 | fn | [`fit_stamp`](#method-fit_stamp) |  |
 | fn | [`reveal`](#method-reveal) | Keeps the dragged node inside the viewport. |
-| fn | [`ui`](#method-ui) | Draws the field in screen pixels, then the node layer at `zoom / ZOOM_BASIS`. |
+| fn | [`ui`](#method-ui) | Draws the field in screen pixels, then the node layer at [`geom_of`]. Letters stay on [`scale_of`]. |
 | fn | [`coast_step`](#method-coast_step) | Java arms the coast when the pointer leaves the viewport, then steps 16 pixels. |
 | fn | [`canvas_at`](#method-canvas_at) | The pointer, as a layout place on this canvas. The origin and the pan leave the seat. |
 | fn | [`hit`](#method-hit) |  |
@@ -914,7 +914,7 @@ A margin that grows keeps the same screen seat.
 pub fn ui(&mut self, ui: &mut egui::Ui, model: &GraphModel, seats: &[Seat], picked: &[String]) -> Stroke
 ```
 
-Draws the field in screen pixels, then the node layer at `zoom / ZOOM_BASIS`.
+Draws the field in screen pixels, then the node layer at [`geom_of`](../picture.md#function-geom_of). Letters stay on [`scale_of`](../picture.md#function-scale_of).
 The orange frame is not this canvas. The desk paints it on the view.
 
 ### coast_step
@@ -1039,7 +1039,7 @@ fn intent_name_hits(sx: f32, sy: f32, id: &str, x: f32, y: f32) -> bool
 ```
 
 The letters are drawn left-top at the seat, eight units right and eight up.
-The face is forty layout units. The box is the painted name.
+The face is twenty layout units. The box is the painted name.
 A press there belongs to the intent.
 
 ### meat_letter_hits
@@ -1051,7 +1051,7 @@ fn meat_letter_hits(wx: f32, wy: f32, word: &str, x: f32, y: f32) -> bool
 ```
 
 The meat letters sit eighteen units right and four down from the stone.
-The face is thirty-two layout units. The box covers those letters, including one extra em.
+The face is sixteen layout units. The box covers those letters, including one extra em.
 
 ### seat_filter
 
