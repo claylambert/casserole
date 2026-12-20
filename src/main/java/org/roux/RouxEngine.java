@@ -862,7 +862,7 @@ public class RouxEngine
      * @param regionId The region id is the conversation id.
      * @return The result is new, restored, or refused.
      */
-    public OpenResult openRegion(String regionId) {
+    public OpenResult openRegion(String regionId) { // @aa-sdd PK-1449 docs/specs/common/roux.spec.md
         if (regionId == null || regionId.length() == 0) {
             return OpenResult.refused("invalid username");
         }

@@ -732,7 +732,7 @@ public final class GraphPane extends JPanel {
      * @param band The supplier builds the thinking pane, or returns null.
      */
     // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
-    public void seatFoot(final Supplier<JComponent> band) {
+    public void seatFoot(final Supplier<JComponent> band) { // @aa-sdd PK-1515 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
                 @Override
@@ -1197,7 +1197,7 @@ public final class GraphPane extends JPanel {
      * @param more True when the click keeps the nodes already seated.
      */
     // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
-    public void pick(String id, boolean more) {
+    public void pick(String id, boolean more) { // @aa-sdd PK-1491 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || id.isEmpty()) {
             if (!more) {
                 picks.clear();
@@ -1342,7 +1342,7 @@ public final class GraphPane extends JPanel {
      * @param id The id is the intent under the double-click.
      */
     // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
-    void focusIntent(String id) {
+    void focusIntent(String id) { // @aa-sdd PK-1489 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md // @aa-sdd PK-1502 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || !model.hasIntent(id)) {
             return;
         }
@@ -1834,7 +1834,7 @@ public final class GraphPane extends JPanel {
      * @param line The line is the reason. A null line hides it.
      */
     // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
-    void caution(final String line) {
+    void caution(final String line) { // @aa-sdd PK-1506 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
                 @Override
@@ -2048,7 +2048,7 @@ public final class GraphPane extends JPanel {
      * @param next The next page is layered, force, or radial.
      */
     // @aa-sdd L40 aetheris-plan-f-373.001.md FINESSE:f-373
-    private void showOpenLayout(int next) {
+    private void showOpenLayout(int next) { // @aa-sdd PK-1503 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         placeCenters = true;
         showPage(next);
     }

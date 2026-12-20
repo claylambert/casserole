@@ -157,7 +157,7 @@ final class ReichenbachSink {
      * @param pieces The pieces are the stored turns and at most one live line.
      * @return The transcript is the selection, or null when the selection is refused.
      */
-    static Transcript select(int managedTokens, Piece[] pieces) {
+    static Transcript select(int managedTokens, Piece[] pieces) { // @aa-sdd PK-1452 docs/specs/common/roux.spec.md
         return walk(managedTokens, pieces, true);
     }
 

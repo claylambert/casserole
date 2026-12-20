@@ -209,3 +209,48 @@ A llama seat asks the llama server. A grok word stays on the Grok door.
 
 An ollama seat asks the ollama server. A pool word stays on the pool door.
 **semantic-key:** PK-1514
+
+## A load shows the thinking pane
+
+A load shows the thinking pane. The thinking pane is born on the event thread. A closed pane opens while the load renders. The south of the graph takes that pane.
+**semantic-key:** PK-1515
+
+## The window scale leaves a thin round border
+
+The window scale leaves a thin round border.
+**semantic-key:** PK-1516
+
+## The hundred view paints geometry at the old seventy-five
+
+The hundred view paints geometry at the old seventy-five. Stones, rings, and seats take the size the dial used to call seventy-five. The dial still reads one hundred.
+**semantic-key:** PK-1517
+
+## The hundred view paints letters half again the prior face
+
+The hundred view paints letters half again the prior face. A seated face of twenty paints at thirty. The hundred view paints that face at fifteen points.
+**semantic-key:** PK-1518
+
+## The waiting count shows while the ask is held
+
+The waiting count shows while the ask is held. The live seal posts onto the model lane. That lane is blocked inside the ask. The caller notes the card ids before it returns.
+**semantic-key:** PK-1519
+
+## A thumb drag keeps the orange frame on the inner edge of the bar
+
+A thumb drag keeps the orange frame on the inner edge of the bar. The orange frame shares the inner edge of a bar that overlays the view.
+**semantic-key:** PK-1520
+
+## A short talk stays near the lone stone and a larger neighborhood still draws larger
+
+A short talk stays near the lone stone and a larger neighborhood still draws larger. The growth follows the square root of the reached count. A lone stone stays the same size.
+**semantic-key:** PK-1521
+
+## A mood word that leaves the line leaves the graph
+
+A mood word that leaves the line leaves the graph. A pin does not keep that word. A carry on that word leaves. An edge that names that word leaves. The inspector drops that name. Clear Turns replaces a seated mood line. An unborn aim stays off. An empty line leaves none.
+**semantic-key:** PK-1522
+
+## A thumb drag repaints the portal while the thumb moves
+
+A thumb drag repaints the portal while the thumb moves. The held frame is the portal plate. The drag asks for that plate while the thumb moves. The plate in flight is the latest view. A wheel still does not ask.
+**semantic-key:** PK-1523

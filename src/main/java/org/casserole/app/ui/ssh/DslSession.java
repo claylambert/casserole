@@ -110,7 +110,7 @@ final class DslSession {
      */
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
-    synchronized String compose(String preamble, String ask) {
+    synchronized String compose(String preamble, String ask) { // @aa-sdd PK-1480 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         String grammar = preamble == null ? "" : preamble;
         pending = ask == null ? "" : ask;
         if (warm && !askCarriesMood(pending)) {
@@ -145,7 +145,7 @@ final class DslSession {
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
     // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
-    synchronized void land(String sent, String reply) {
+    synchronized void land(String sent, String reply) { // @aa-sdd PK-1512 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         String body = sent == null ? "" : sent;
         String answer = reply == null ? "" : reply;
         String block = "";

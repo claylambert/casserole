@@ -14,7 +14,7 @@ PROMOTE promotes each selected meat word into an intent. The tip reads "PROMOTE.
 
 DEMOTE turns each selected intent into a meat word of every intent it joins. The tip reads "DEMOTE. Turn each selected intent into a meat word of every intent it joins." The button acts on an intent.
 
-A right-click on an intent opens a menu. The menu offers Exclude or Include, and the menu offers Color. Exclude draws the intent dark gray. The hover text reads "Exclude. Seat E on the cards this intent names." Include releases that gray. The hover text reads "Include. Seat I on the cards this include releases." The letter E is the mark [the canvas](../../user-guide-tree/the-canvas/README.md) writes on an excluded card. The letter I is the mark that page writes on an included card.
+A right-click on an intent opens a menu. The menu offers Exclude or Include, and the menu offers Color. Exclude draws the intent dark gray. The hover text reads "Exclude. Seat E on the cards this intent names." Include releases that gray. The hover text reads "Include. Seat I on the cards this include releases." The letter E is the mark [the canvas](../../user-guide/the-canvas/README.md) writes on an excluded card. The letter I is the mark that page writes on an included card.
 
 A command the selection does not allow shows the yellow caution line. The line sits under the actions. The color of the line is RGB 255, 225, 74. The background behind the line is RGB 58, 42, 8.
 

@@ -15,7 +15,6 @@ package org.casserole.chat.cmd;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-// @aa-sdd GK-0958 aetheris-stage-2-finessing.001.md FINESSE:f-222
 // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
 // @aa-sdd PK-1245 docs/specs/java/org/casserole/chat/cmd/cmd.spec.md
 /**

@@ -220,7 +220,7 @@ public final class AetherisStage2 {
      * @param cell The cell is the member, and it may be null.
      * @return The return value is the label text.
      */
-    public static String shownTarget(CellRecord cell) {
+    public static String shownTarget(CellRecord cell) { // @aa-sdd PK-1414 docs/specs/java/org/aetheris/swing/swing.spec.md
         if (cell == null || cell.executionTarget == null || cell.executionTarget.trim().length() == 0) {
             return "ollama";
         }

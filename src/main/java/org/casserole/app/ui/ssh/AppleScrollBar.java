@@ -319,7 +319,7 @@ public final class AppleScrollBar {
      * @param host The component the pointer is tested against.
      * @param bar The bar to arm.
      */
-    public static void armStrip(JComponent host, JScrollBar bar) {
+    public static void armStrip(JComponent host, JScrollBar bar) { // @aa-sdd PK-1439 docs/specs/java/org/aetheris/swing/swing.spec.md
         if (host == null || bar == null) {
             return;
         }

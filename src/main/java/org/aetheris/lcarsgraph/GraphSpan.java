@@ -41,7 +41,7 @@ final class GraphSpan {
      * @return The return value is the letter face.
      */
     // @aa-sdd L40 aetheris-plan-f-460.001.md FINESSE:f-460
-    static int letterFace(int points) {
+    static int letterFace(int points) { // @aa-sdd PK-1518 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int size = points < 1 ? 1 : points;
         return size * 3 / 2;
     }
@@ -142,7 +142,7 @@ final class GraphSpan {
      * @return The return value is the stone diameter.
      */
     // @aa-sdd L40 aetheris-plan-f-462.001.md FINESSE:f-462
-    static int stone(int reached) {
+    static int stone(int reached) { // @aa-sdd PK-1521 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int count = reached < 0 ? 0 : reached;
         return 48 + 12 * root(count);
     }

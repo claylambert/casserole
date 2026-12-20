@@ -41,7 +41,7 @@ import org.roux.layout.RouxLayout;
 // @aa-sdd PK-638 docs/specs/common/formal-plan.spec.md
 public final class FrameHeader {
 
-    public static final int SIZE = 56;
+    public static final int SIZE = 56; // @aa-sdd PK-1426 docs/specs/java/org/roux/frame/frame.spec.md
     public static final int OFF_LENGTH = 0;
     public static final int OFF_TYPE = 4;
     public static final int OFF_FLAGS = 5;

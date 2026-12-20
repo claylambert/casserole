@@ -71,7 +71,6 @@ import org.springframework.ai.chat.prompt.Prompt;
 
 // @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md FINESSE:f-173
 // @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md FINESSE:f-185
-// @aa-sdd GK-1015 aetheris-stage-2-finessing.001.md FINESSE:f-222
 // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
 // @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md FINESSE:f-38
 // @aa-sdd PK-1053 docs/specs/common/formal-plan.spec.md FINESSE:f-39
@@ -1079,7 +1078,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
                 try {
                     stopSpinner();
                     if ("engine-down".equals(ex.getMessage())) {
-                        write(Ansi.yellow(configurationCheck()) + "\r\n");
+                        write(Ansi.yellow(configurationCheck()) + "\r\n"); // @aa-sdd PK-1413 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
                     } else if (ex.getMessage() != null && ex.getMessage().startsWith("pool ceiling")) {
                         write(Ansi.yellow(ex.getMessage()) + "\r\n");
                     } else {
@@ -2613,7 +2612,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
      *
      * @return The return value is the yellow configuration sentence.
      */
-    private String configurationCheck() {
+    private String configurationCheck() { // @aa-sdd PK-1413 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
         String model = consoleTargetLabel();
         if (model == null || model.trim().length() == 0) {
             return "Check the Casserole configuration for the model selected for this SSH session.";

@@ -157,7 +157,7 @@ public final class ReasonSpinner extends JPanel {
     /**
      * The method paints the glyph and the word for this frame.
      */
-    private void paintFrame() {
+    private void paintFrame() { // @aa-sdd PK-1221 docs/specs/java/org/aetheris/swing/swing.spec.md
         long at = follow == null ? ownStartedAtMs : follow.startedAtMs();
         glyph.setForeground(GLYPH_INK);
         words.setForeground(WORD_INK);
@@ -172,7 +172,7 @@ public final class ReasonSpinner extends JPanel {
      * The method sizes the glyph and the word to one row of the current face.
      * The row can go wide. The height stays one line.
      */
-    private void fit() {
+    private void fit() { // @aa-sdd PK-91 docs/specs/java/org/aetheris/swing/swing.spec.md
         if (glyph == null || words == null) {
             return;
         }

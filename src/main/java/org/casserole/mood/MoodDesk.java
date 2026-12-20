@@ -104,7 +104,7 @@ public final class MoodDesk implements MoodDoor {
      * @param line The saved mood line.
      * @return The opener, the constructed mood, and the closer, or an empty list.
      */
-    public static List<String> canvasSystems(boolean on, String line) {
+    public static List<String> canvasSystems(boolean on, String line) { // @aa-sdd PK-1430 docs/specs/common/stages.spec.md
         ArrayList<String> systems = new ArrayList<String>();
         String trimmed = normalize(line);
         if (!on || trimmed == null) {
@@ -147,7 +147,7 @@ public final class MoodDesk implements MoodDoor {
      * @param line The saved mood line.
      * @return The trimmed line, or null when the shell stays clear.
      */
-    public static String sshLine(boolean armed, boolean on, String line) {
+    public static String sshLine(boolean armed, boolean on, String line) { // @aa-sdd PK-1430 docs/specs/common/stages.spec.md
         if (!armed || !on) {
             return null;
         }
@@ -420,7 +420,7 @@ public final class MoodDesk implements MoodDoor {
      * @param line The mood line, or null when the splice should clear.
      * @return The turn the prompt sends.
      */
-    public static String spliceTurn(String turn, String line) {
+    public static String spliceTurn(String turn, String line) { // @aa-sdd PK-1431 docs/specs/common/stages.spec.md
         String next = normalize(line);
         String raw = unspliceTurn(turn);
         if (next == null) {
@@ -440,7 +440,7 @@ public final class MoodDesk implements MoodDoor {
      * @param turn The prompt turn to strip.
      * @return The turn with one spliced mood removed.
      */
-    public static String unspliceTurn(String turn) {
+    public static String unspliceTurn(String turn) { // @aa-sdd PK-1431 docs/specs/common/stages.spec.md
         String line = lineAtTurnHead(turn);
         if (line == null || turn == null) {
             return turn == null ? "" : turn;
@@ -474,7 +474,7 @@ public final class MoodDesk implements MoodDoor {
      * @param turn The prompt turn to read.
      * @return The mood at the head of the turn, or null when no head matches.
      */
-    public static String lineAtTurnHead(String turn) {
+    public static String lineAtTurnHead(String turn) { // @aa-sdd PK-1431 docs/specs/common/stages.spec.md
         if (turn == null) {
             return null;
         }

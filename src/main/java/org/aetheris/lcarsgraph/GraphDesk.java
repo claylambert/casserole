@@ -863,7 +863,7 @@ public final class GraphDesk {
      * @param canvasId The canvas whose graph goes.
      * @param fallback A connection to use when that login has no seated connection. It may be null.
      */
-    public static void zero(final String username, final String canvasId, final Connection fallback) {
+    public static void zero(final String username, final String canvasId, final Connection fallback) { // @aa-sdd PK-1500 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (username == null || username.isEmpty() || canvasId == null || canvasId.isEmpty()) {
             closeQuiet(fallback);
             return;
@@ -1187,7 +1187,7 @@ public final class GraphDesk {
      */
     // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
-    public static void sealPosted(final String username, final Sealed sealed) {
+    public static void sealPosted(final String username, final Sealed sealed) { // @aa-sdd PK-1519 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (username == null || username.isEmpty() || sealed == null) {
             return;
         }
@@ -2398,7 +2398,7 @@ public final class GraphDesk {
      * @param pane The pane is that login's graph.
      */
     // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
-    private static void noteEmpty(String username, String canvasId, GraphPane pane) {
+    private static void noteEmpty(String username, String canvasId, GraphPane pane) { // @aa-sdd PK-1488 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (username == null || canvasId == null || pane == null || pane.model() == null) {
             return;
         }
@@ -2456,7 +2456,7 @@ public final class GraphDesk {
      * @param ids The ids are the sealed cards, oldest first. A null list returns.
      */
     // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
-    private static void notePosted(String username, List<String> ids) {
+    private static void notePosted(String username, List<String> ids) { // @aa-sdd PK-1510 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (username == null || username.isEmpty() || ids == null) {
             return;
         }
@@ -2558,7 +2558,7 @@ public final class GraphDesk {
      * @param count The count is the number of turns waiting for a walk.
      */
     // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
-    private static void showPending(final String username, final int count) {
+    private static void showPending(final String username, final int count) { // @aa-sdd PK-1501 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         final GraphPane pane = PANES.get(username);
         if (pane == null) {
             return;

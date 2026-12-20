@@ -31,7 +31,6 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
 // @aa-sdd PK-1187 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-10
-// @aa-sdd GK-0727 aetheris-stage-2-finessing.001.md FINESSE:f-222
 // @aa-sdd PK-1057 docs/specs/common/formal-plan.spec.md FINESSE:f-35
 // @aa-sdd PK-1198 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-9
 // @aa-sdd PK-1224 docs/specs/java/org/aetheris/vault/vault.spec.md
@@ -422,7 +421,7 @@ public final class VaultStore {
      * @return The return value is the new cells, in order.
      * @throws SQLException The exception is a JDBC failure, or the two lists disagree.
      */
-    public List<CellRecord> replaceCanvas(String canvasId, List<String> prompts, List<String> replies,
+    public List<CellRecord> replaceCanvas(String canvasId, List<String> prompts, List<String> replies, // @aa-sdd PK-1417 docs/specs/java/org/aetheris/vault/vault.spec.md
             String model)
             throws SQLException {
         if (prompts == null || replies == null || prompts.size() != replies.size()) {

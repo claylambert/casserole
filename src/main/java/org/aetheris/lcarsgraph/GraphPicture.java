@@ -1377,7 +1377,7 @@ public final class GraphPicture extends JComponent {
      * @return The return value is the canvas span.
      */
     // @aa-sdd L40 aetheris-plan-f-356.001.md FINESSE:f-356
-    private static int kept(int span) {
+    private static int kept(int span) { // @aa-sdd PK-1486 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (span < 1) {
             return span;
         }
@@ -3218,7 +3218,7 @@ public final class GraphPicture extends JComponent {
      * @param vertical True for the upright bar. False for the bottom bar.
      */
     // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
-    private void watchDrag(JScrollBar bar, boolean vertical) {
+    private void watchDrag(JScrollBar bar, boolean vertical) { // @aa-sdd PK-1523 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (bar == null) {
             return;
         }
@@ -3344,7 +3344,7 @@ public final class GraphPicture extends JComponent {
      */
     // @aa-sdd L40 aetheris-plan-f-404.001.md FINESSE:f-404
     // @aa-sdd L40 aetheris-plan-f-405.001.md FINESSE:f-405
-    private void paintPortal(Graphics2D g, int width, int height) {
+    private void paintPortal(Graphics2D g, int width, int height) { // @aa-sdd PK-1520 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         double userX = 1d;
         double userY = 1d;
         double userW = Math.max(1, width - 3);
@@ -3388,7 +3388,7 @@ public final class GraphPicture extends JComponent {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(FRAME);
-        g.setStroke(new BasicStroke((float) (1d / sx), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
+        g.setStroke(new BasicStroke((float) (1d / sx), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)); // @aa-sdd PK-1516 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         g.draw(new RoundRectangle2D.Double(ux, uy, uw, uh, 16d, 16d));
     }
 
@@ -3777,7 +3777,7 @@ public final class GraphPicture extends JComponent {
      * @param h The height is the node span.
      */
     // @aa-sdd L40 aetheris-plan-f-364.001.md FINESSE:f-364
-    private void paintRejectSlash(Graphics2D g, int left, int top, int w, int h) {
+    private void paintRejectSlash(Graphics2D g, int left, int top, int w, int h) { // @aa-sdd PK-1494 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int span = Math.min(w, h);
         int pad = Math.max(6, span / 6);
         int thick = Math.max(6, span / 8);
@@ -3795,7 +3795,7 @@ public final class GraphPicture extends JComponent {
     }
 
     // @aa-sdd L40 aetheris-plan-f-369.001.md FINESSE:f-369
-    private void paintIntentRing(Graphics2D g, int left, int top, int d, Color ink, boolean chosen, boolean pinned) {
+    private void paintIntentRing(Graphics2D g, int left, int top, int d, Color ink, boolean chosen, boolean pinned) { // @aa-sdd PK-1499 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int band = pinned ? Math.max(3, d / 12) : d / 3;
         if (!pinned && band < 10) {
             band = 10;
@@ -3915,7 +3915,7 @@ public final class GraphPicture extends JComponent {
      * @param chosen The chosen flag is the seated selection.
      */
     // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
-    private void paintReferentMark(Graphics2D g, int left, int top, int w, int h, Color ink, boolean chosen) {
+    private void paintReferentMark(Graphics2D g, int left, int top, int w, int h, Color ink, boolean chosen) { // @aa-sdd PK-1492 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         Stroke keptStroke = g.getStroke();
         Paint keptPaint = g.getPaint();
         double cx = left + w / 2.0;
@@ -5064,7 +5064,7 @@ public final class GraphPicture extends JComponent {
      * A paint keeps this choice until it ends.
      * A non-mood intent with no color takes the next palette color and stores it.
      */
-    private void openPalette() {
+    private void openPalette() { // @aa-sdd PK-1487 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         // @aa-sdd L40 aetheris-plan-f-328.001.md FINESSE:f-328
         // @aa-sdd L40 aetheris-plan-f-357.001.md FINESSE:f-357
         if (paintHex != null) {

@@ -68,7 +68,7 @@ public final class ConsoleCopyChord {
      * @param shift The flag is true when the shift key is down.
      * @return The return value is the {@link Kind} for that key.
      */
-    public static Kind kind(int keyCode, boolean ctrl, boolean shift) {
+    public static Kind kind(int keyCode, boolean ctrl, boolean shift) { // @aa-sdd PK-1423 docs/specs/common/canvas.spec.md
         if (keyCode != KeyEvent.VK_C || !ctrl) {
             return Kind.PASS;
         }

@@ -592,7 +592,7 @@ public final class GraphModel {
      * @param line The saved mood line.
      */
     // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
-    public void seatMood(List<String> aims, boolean on, String line) {
+    public void seatMood(List<String> aims, boolean on, String line) { // @aa-sdd PK-1522 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md // @aa-sdd PK-1490 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         LinkedHashSet<String> next = new LinkedHashSet<String>();
         if (aims != null) {
             for (int i = 0; i < aims.size(); i++) {
@@ -1019,7 +1019,7 @@ public final class GraphModel {
         return true;
     }
 
-    public boolean merge(String first, String second) {
+    public boolean merge(String first, String second) { // @aa-sdd PK-1491 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
         if (block("merge", first, second) != null) {
             return false;
@@ -1064,7 +1064,7 @@ public final class GraphModel {
      * @return The return value is true when the intent is seated.
      */
     // @aa-sdd L40 aetheris-plan-f-366.001.md FINESSE:f-366
-    public boolean promote(String word) {
+    public boolean promote(String word) { // @aa-sdd PK-1496 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
         if (block("promote", word, null) != null) {
             return false;
@@ -1124,7 +1124,7 @@ public final class GraphModel {
      * @return The return value is true when the intent became meat.
      */
     // @aa-sdd L40 aetheris-plan-f-374.001.md FINESSE:f-374
-    public boolean demote(String id) {
+    public boolean demote(String id) { // @aa-sdd PK-1504 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md // @aa-sdd PK-1505 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
         if (block("demote", id, null) != null) {
             return false;

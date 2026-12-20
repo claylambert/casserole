@@ -2403,7 +2403,7 @@ impl ModelSession {
     /// A graph dialog stores that stream on the seat.
     /// Turning the box off leaves stream as it is.
     /// A console dialog returns a shell set. Any other dialog returns the snap with `grok_on` set.
-    pub fn set_grok_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect {
+    pub fn set_grok_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect { // @aa-sdd PK-1404 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md
         self.grok_think = on;
         if on && self.family == Some(Family::Grok) {
             self.stream = true;

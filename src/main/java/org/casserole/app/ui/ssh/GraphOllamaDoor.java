@@ -155,7 +155,7 @@ final class GraphOllamaDoor implements GraphDoor {
      */
     // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     @Override
-    public String ask(String brief) throws Exception {
+    public String ask(String brief) throws Exception { // @aa-sdd PK-1514 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (model.length() == 0) {
             throw new GrokLlmService.NoModelException();
         }
