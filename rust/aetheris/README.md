@@ -36,11 +36,11 @@ The sink chooses this slice only when the allowance is greater than `0` and at l
 
 ## Fast path
 
-[app/start.ps1](../../rust/aetheris/app/start.ps1) on Windows and [app/start.sh](../../rust/aetheris/app/start.sh) on Linux are the start scripts for the Rust Aetheris Client. A start script is designed to check the environment, check the pre-build, build, bind and install, and run the Rust Aetheris Client in one operation. Check the environment selects the Rust toolchain. Check the pre-build prints the tools on one screen. Build compiles the Rust Aetheris Client. Bind and install places the binary in the app folder the start launches. The goal is to get you up and running fast. Run the start from the repository root when the Casserole Server is already running. The Casserole Server is up when its terminal still shows `casserole-server 1.0.2`, the log is still printing, and port `2222` is open on this machine. Port `2222` is the SSH port the Casserole Server opens. The Rust Aetheris Client will ask for `localhost` and that port. `localhost` means this same machine.
+[app/start.ps1](../../rust/aetheris/app/start.ps1) on Windows and [app/start.sh](../../rust/aetheris/app/start.sh) on Linux are the start scripts for the Rust Aetheris Client. A start script is designed to check the environment, check the pre-build, build, bind and install, and run the Rust Aetheris Client in one operation. Check the environment selects the Rust toolchain. Check the pre-build prints the tools on one screen. Build compiles the Rust Aetheris Client. Bind and install places the binary in the app folder the start launches. The goal is to get you up and running fast. Run the start from the repository root when the Casserole Server is already running. The Casserole Server is up when its terminal still shows `casserole-server 1.1.0`, the log is still printing, and port `2222` is open on this machine. Port `2222` is the SSH port the Casserole Server opens. The Rust Aetheris Client will ask for `localhost` and that port. `localhost` means this same machine.
 
-If that start runs into trouble, walk the checklist in this section, one script at a time. The numbered sections repeat the scripts and put the finished lines beside them. Match the window to the quote after each script. The finished lines to recognize are `rust-env ready`, the installed line, and `aetheris-client 1.0.2`.
+If that start runs into trouble, walk the checklist in this section, one script at a time. The numbered sections repeat the scripts and put the finished lines beside them. Match the window to the quote after each script. The finished lines to recognize are `rust-env ready`, the installed line, and `aetheris-client 1.1.0`.
 
-The toolchain script is finished when the window shows `rust-env ready` and a line that prints the Cargo version. `cargo is not on PATH after rustup` means the install landed and the current window cannot see Cargo yet. rustup is the installer that places the Rust compiler and Cargo on the machine. Open a new PowerShell and run the toolchain script again. The install script is finished when the window shows `aetheris-client installed to rust\aetheris\app`. On Windows the build reads [aetheris.jpg](../../src/main/resources/icons/aetheris.jpg). A missing file stops the build. The start script is finished when the window shows `aetheris-client 1.0.2` and the Rust Aetheris Client window opens. `1.0.2` is the version of the Rust Aetheris Client crate. The login is `localhost` port `2222`, user `admin`, password `demo-admin`.
+The toolchain script is finished when the window shows `rust-env ready` and a line that prints the Cargo version. `cargo is not on PATH after rustup` means the install landed and the current window cannot see Cargo yet. rustup is the installer that places the Rust compiler and Cargo on the machine. Open a new PowerShell and run the toolchain script again. The install script is finished when the window shows `aetheris-client installed to rust\aetheris\app`. On Windows the build reads [aetheris.jpg](../../src/main/resources/icons/aetheris.jpg). A missing file stops the build. The start script is finished when the window shows `aetheris-client 1.1.0` and the Rust Aetheris Client window opens. `1.1.0` is the version of the Rust Aetheris Client crate. The login is `localhost` port `2222`, user `admin`, password `demo-admin`.
 
 Windows 11, from the repository root. The scripts are [bin/rust-env.ps1](../../bin/rust-env.ps1), [bin/install.ps1](../../rust/aetheris/bin/install.ps1), and [app/start.ps1](../../rust/aetheris/app/start.ps1).
 
@@ -131,7 +131,7 @@ The line `aetheris-client installed to rust\aetheris\app` confirms the copy.
 powershell -File rust\aetheris\app\start.ps1
 ```
 
-[app/start.ps1](../../rust/aetheris/app/start.ps1) prints `aetheris-client 1.0.2` and opens the window. The binary's entry point is [main.rs](../../rust/aetheris/aetheris-client/src/main.rs). When the Rust Aetheris Client binary is absent, start runs the install, then opens the window. Connect to `localhost` port `2222` as the user `admin` with the password `demo-admin`. Import [demo/first-canvas.toon](../../demo/first-canvas.toon) after you are connected. The file is a version-1 canvas export with three cells. The cells are a hello, an air-gap question, and an empty next prompt. The vault file stays on your machine.
+[app/start.ps1](../../rust/aetheris/app/start.ps1) prints `aetheris-client 1.1.0` and opens the window. The binary's entry point is [main.rs](../../rust/aetheris/aetheris-client/src/main.rs). When the Rust Aetheris Client binary is absent, start runs the install, then opens the window. Connect to `localhost` port `2222` as the user `admin` with the password `demo-admin`. Import [demo/first-canvas.toon](../../demo/first-canvas.toon) after you are connected. The file is a version-1 canvas export with three cells. The cells are a hello, an air-gap question, and an empty next prompt. The vault file stays on your machine.
 
 ## Linux
 
@@ -143,7 +143,7 @@ bash rust/aetheris/bin/install.sh
 bash rust/aetheris/app/start.sh
 ```
 
-[bin/rust-env.sh](../../bin/rust-env.sh) prints `rust-env ready`. [bin/install.sh](../../rust/aetheris/bin/install.sh) places the release binary in `rust/aetheris/app`. [app/start.sh](../../rust/aetheris/app/start.sh) prints `aetheris-client 1.0.2` and opens the window. The binary name on Linux is `aetheris-client`.
+[bin/rust-env.sh](../../bin/rust-env.sh) prints `rust-env ready`. [bin/install.sh](../../rust/aetheris/bin/install.sh) places the release binary in `rust/aetheris/app`. [app/start.sh](../../rust/aetheris/app/start.sh) prints `aetheris-client 1.1.0` and opens the window. The binary name on Linux is `aetheris-client`.
 
 ## macOS
 
@@ -155,7 +155,7 @@ zsh rust/aetheris/bin/install.zsh
 zsh rust/aetheris/app/start.zsh
 ```
 
-[bin/rust-env.zsh](../../bin/rust-env.zsh) prints `rust-env ready`. An installed Homebrew `rustup` stays. Homebrew is the package manager a Mac usually has. [bin/install.zsh](../../rust/aetheris/bin/install.zsh) runs `cargo build --release` and copies `aetheris-client` into `rust/aetheris/app`. The install prints `aetheris-client 1.0.2`. [app/start.zsh](../../rust/aetheris/app/start.zsh) launches that binary. The binary name is `aetheris-client` on macOS.
+[bin/rust-env.zsh](../../bin/rust-env.zsh) prints `rust-env ready`. An installed Homebrew `rustup` stays. Homebrew is the package manager a Mac usually has. [bin/install.zsh](../../rust/aetheris/bin/install.zsh) runs `cargo build --release` and copies `aetheris-client` into `rust/aetheris/app`. The install prints `aetheris-client 1.1.0`. [app/start.zsh](../../rust/aetheris/app/start.zsh) launches that binary. The binary name is `aetheris-client` on macOS.
 
 > **Failed line**
 >

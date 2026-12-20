@@ -31,7 +31,7 @@ zsh rust/aetheris/bin/install.zsh
 zsh rust/aetheris/app/start.zsh
 ```
 
-The start script is finished when the window prints the line `aetheris-client 1.0.2`. The macOS install script prints that line when it copies the binary. The binary name is `aetheris-client` on macOS. `1.0.2` is the version of the Rust Aetheris Client crate you just launched. The Rust Aetheris Client's own window then opens.
+The start script is finished when the window prints the line `aetheris-client 1.1.0`. The macOS install script prints that line when it copies the binary. The binary name is `aetheris-client` on macOS. `1.1.0` is the version of the Rust Aetheris Client crate you just launched. The Rust Aetheris Client's own window then opens.
 
 ## build
 
@@ -91,7 +91,7 @@ macOS:
 zsh rust/aetheris/bin/install.zsh
 ```
 
-The macOS script prints `aetheris-client 1.0.2`. A missing binary prints `aetheris-client is missing`.
+The macOS script prints `aetheris-client 1.1.0`. A missing binary prints `aetheris-client is missing`.
 
 > **What appears**
 >
@@ -131,7 +131,7 @@ The script prints `aetheris-client reset finished`. A missing binary is already 
 
 ## start
 
-Start prints the crate version and opens the window. When the binary is not in `app/` yet, start installs it, then opens the window. [start.ps1](../../../../rust/aetheris/app/start.ps1) and [start.sh](../../../../rust/aetheris/app/start.sh) print `aetheris-client 1.0.2`. On macOS [start.zsh](../../../../rust/aetheris/app/start.zsh) loads the Rust toolchain and launches `aetheris-client`. The install script prints `aetheris-client 1.0.2` when it copies the binary. They then launch the binary in the same directory. When that binary is absent, start runs [install.ps1](../../../../rust/aetheris/bin/install.ps1) or [install.sh](../../../../rust/aetheris/bin/install.sh), then opens the window. The installer still runs alone when you call it by itself, and that call only installs.
+Start prints the crate version and opens the window. When the binary is not in `app/` yet, start installs it, then opens the window. [start.ps1](../../../../rust/aetheris/app/start.ps1) and [start.sh](../../../../rust/aetheris/app/start.sh) print `aetheris-client 1.1.0`. On macOS [start.zsh](../../../../rust/aetheris/app/start.zsh) loads the Rust toolchain and launches `aetheris-client`. The install script prints `aetheris-client 1.1.0` when it copies the binary. They then launch the binary in the same directory. When that binary is absent, start runs [install.ps1](../../../../rust/aetheris/bin/install.ps1) or [install.sh](../../../../rust/aetheris/bin/install.sh), then opens the window. The installer still runs alone when you call it by itself, and that call only installs.
 
 Windows:
 
