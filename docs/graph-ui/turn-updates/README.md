@@ -1,6 +1,8 @@
 # Turn updates
 
-A sealed turn is a turn the canvas has finished. The turn sends an update. The send returns at once. You do not wait. The update asks the model for the newest turn when the graph already holds rows. The request is sent at the moment the turn finishes. A build that is still running has not ended. Turns that continue faster than that build wait in a queue. The queued turns update when the build ends.
+A sealed turn is a turn the canvas has finished. When the graph already holds rows, that turn sends an update to the model so the picture stays current without a second press of Load. The send returns at once. You do not wait. The request is sent at the moment the turn finishes.
+
+A build that is still running has not ended. Turns that finish faster than that build wait in a queue. The queued turns update when the build ends.
 
 The inspector foot shows the waiting count. The line reads "pending updates: " and the count. A count of zero hides the row. The hidden row is the ordinary picture. When Enable Graph is off, the window does not ask. That picture is the grey Graph tab in [The Graph tab](../the-graph-tab/README.md). An empty graph still waits for Load. That picture is [Load](../load/README.md).
 

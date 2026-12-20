@@ -1,6 +1,6 @@
 # Color
 
-Color is the palette color stored on an intent. PALETTE is the button on the first bar. The tip reads "PALETTE. Store a chosen ink." The button opens a dialog. The title of the dialog reads Palette. The dialog lists one bar for each color in use. A color in use is a color that at least one intent is using. A color that no intent is using is absent. An edit of a color gives the new color to every node that used the old color. The window stores the color for the connected user.
+Color is the ink you store on an intent. PALETTE is the button on the first bar. The tip reads "PALETTE. Store a chosen ink." The button opens a dialog. The title of the dialog reads Palette. The dialog lists one bar for each color in use. A color in use is a color that at least one intent is using. A color that no intent is using is absent. An edit of a color gives the new color to every node that used the old color. The window stores the color for the connected user.
 
 Color on the right-click menu stores the chosen palette color on the selected intent. The menu item reads Color. A missing palette color shows the caution line. The line reads "Color is not possible. Choose a palette color first." A click on a color bar in use selects every intent that uses that color. The picture centers the last of those intents.
 
