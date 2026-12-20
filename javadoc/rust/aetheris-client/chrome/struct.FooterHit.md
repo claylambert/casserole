@@ -13,7 +13,7 @@ The flags record clicks and edits. The positions record where the rows were pain
 
 | | |
 | --- | --- |
-| **Specification** | PK-1123 docs/specs/common/formal-plan.spec.md FINESSE:f-144 |
+| **Specification** | PK-1123 docs/specs/common/formal-plan.spec.md |
 
 ## Field Summary
 

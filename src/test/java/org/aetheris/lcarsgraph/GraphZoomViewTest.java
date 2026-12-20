@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  */
 class GraphZoomViewTest {
 
+    /**
+     * A zoom to 150 keeps the pane center on the same graph point.
+     * The model holds house and bird on page 12.
+     * The frame sits off the screen.
+     * House is seated at the center of the view. Bird sits 40 to the right and 20 down.
+     * The view center and both layout seats are recorded, then the zoom is set to 150.
+     * The recorded center, scaled by 150 over 100, is the new view center.
+     * The layout seats stay. The zoom reads 150.
+     * The frame is disposed.
+     */
     @Test
     void aZoomKeepsThePointAtTheCenterOfThePane() throws Exception {
         GraphModel model = new GraphModel("zoom-place");
@@ -97,6 +107,16 @@ class GraphZoomViewTest {
         }
     }
 
+    /**
+     * A zoom to 400 centers the graph, and the layout seats stay.
+     * The model holds house and bird on page 12.
+     * The frame sits off the screen.
+     * House starts inside the view, near the right edge and on the vertical center. Bird sits 16 to its right.
+     * The zoom is set to 400.
+     * The midpoint of the two spots is within two pixels of the view center on each axis.
+     * The layout seats stay. The zoom reads 400.
+     * The frame is disposed.
+     */
     @Test
     void aZoomCentersTheGraphWhenANodeLeaves() throws Exception {
         GraphModel model = new GraphModel("zoom-center");
@@ -145,6 +165,14 @@ class GraphZoomViewTest {
         }
     }
 
+    /**
+     * A held view is seated, and home returns the view to the origin while the zoom stays.
+     * The model holds house. The frame sits off the screen.
+     * The view is held at 180, 90. That position is read back. The zoom is 100.
+     * Home runs, then the held view is seated again.
+     * The view reads 0, 0. The zoom is still 100.
+     * The frame is disposed.
+     */
     @Test
     void aSavedViewReturnsAndZoomStays() throws Exception {
         GraphModel model = new GraphModel("view-place");
@@ -186,6 +214,15 @@ class GraphZoomViewTest {
         }
     }
 
+    /**
+     * The method tests whether the screen spot of one node lies in the viewport.
+     * The view position is subtracted. The right edge and the bottom edge are open.
+     * The view is not moved.
+     *
+     * @param pane The pane that holds the viewport.
+     * @param id The id is the node.
+     * @return True when the spot is inside the view.
+     */
     private static boolean inside(GraphPane pane, String id) {
         GraphPicture picture = pane.picture();
         JViewport port = pane.canvasScroll().getViewport();
@@ -197,6 +234,16 @@ class GraphZoomViewTest {
         return x >= 0 && y >= 0 && x < port.getWidth() && y < port.getHeight();
     }
 
+    /**
+     * The method measures how far the midpoint of house and bird sits from the view center.
+     * The work runs on the event thread.
+     * The spots are ordered so the lower value is first on each axis.
+     * The seats and the zoom are not changed.
+     *
+     * @param pane The pane that holds the two nodes.
+     * @return The horizontal offset and the vertical offset.
+     * @throws Exception The event thread failed.
+     */
     private static int[] gap(final GraphPane pane) throws Exception {
         final int[] held = new int[2];
         onEdt(new Runnable() {
@@ -228,6 +275,16 @@ class GraphZoomViewTest {
         return held;
     }
 
+    /**
+     * The method shows the canvas scroll in a frame off the screen.
+     * The frame is titled zoom-view, placed at -2400, -2400, and sized to 900 by 700.
+     * The frame is validated, the preferred size is read, and the frame is validated again.
+     * The frame is left visible.
+     *
+     * @param pane The pane whose scroll is shown.
+     * @param held The first slot receives the frame.
+     * @throws Exception The event thread failed.
+     */
     private static void show(final GraphPane pane, final JFrame[] held) throws Exception {
         onEdt(new Runnable() {
             @Override
@@ -245,6 +302,14 @@ class GraphZoomViewTest {
         });
     }
 
+    /**
+     * The method hides and disposes the frame on the event thread.
+     * A missing frame returns without a call.
+     * The pane model is not changed.
+     *
+     * @param held The first slot is the frame.
+     * @throws Exception The event thread failed.
+     */
     private static void close(final JFrame[] held) throws Exception {
         if (held[0] == null) {
             return;
@@ -258,7 +323,17 @@ class GraphZoomViewTest {
         });
     }
 
+    /**
+     * The method runs the work on the event thread and waits.
+     * It does not catch a failure from the work.
+     *
+     * @param work The work to run.
+     * @throws Exception The event thread failed.
+     */
     private static void onEdt(Runnable work) throws Exception {
         SwingUtilities.invokeAndWait(work);
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphZoomViewTest.java 122026
+ ****************************************************************************************/

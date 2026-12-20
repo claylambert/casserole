@@ -19,7 +19,7 @@ pub enum NoticeMark
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`word`](#method-word) |  |
+| fn | [`word`](#method-word) | The `word` method returns the stored word for this mark. |
 
 ## Enum Constant Detail
 
@@ -48,6 +48,10 @@ Included
 ```rust
 pub fn word(self) -> &'static str
 ```
+
+The `word` method returns the stored word for this mark.
+`Excluded` returns `excluded`. `Included` returns `included`.
+It does not change `self`. It returns that word.
 
 ---
 

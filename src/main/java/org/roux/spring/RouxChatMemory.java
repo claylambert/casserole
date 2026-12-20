@@ -24,7 +24,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.stereotype.Component;
 
-// @aa-sdd PK-1269 docs/specs/java/org/roux/spring/spring.spec.md FINESSE:f-222
+// @aa-sdd PK-1269 docs/specs/java/org/roux/spring/spring.spec.md
 /**
  * The RouxChatMemory stores Spring chat messages by calling {@link RouxEngine}.
  * The full history is stored.
@@ -33,7 +33,6 @@ import org.springframework.stereotype.Component;
  * {@link #closeConversation} asks the engine to close the region.
  * A caller can switch the live pack and read the live session name.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#RouxChatMemory roux-design.md
  *
  * @author clayl (2026-08-25)
  */
@@ -156,7 +155,6 @@ public class RouxChatMemory implements ChatMemory {
      * The call does not take a file lock.
      * The call does not open a disk pack.
      *
-     * // @aa-sdd G-08 aetheris-stages-1-3.finalize.md
      *
      * @param regionId The region id is the name passed to the engine.
      * @return The result is the open result from the engine.
@@ -227,8 +225,12 @@ public class RouxChatMemory implements ChatMemory {
 
     /**
      * The method returns a window at or after one floor.
-     * A floor of {@code 0} or less uses the four-argument window.
-     * The forward gains no tag.
+     * A null conversation id returns an empty list.
+     * A floor of {@code 0} or less returns the four-argument window.
+     * Otherwise the engine's window ids at that floor are read in order.
+     * A frame that is present is mapped to a Spring message and added.
+     * A missing frame is skipped.
+     * The region is not changed.
      *
      * @param conversationId The conversation id is the region name.
      * @param maxNonSystem The cap is the maximum number of non-system messages.
@@ -259,6 +261,8 @@ public class RouxChatMemory implements ChatMemory {
     /**
      * The method returns the live head origin.
      * A null conversation id returns {@code 0}.
+     * Any other id returns {@code engine.clipOrigin} for that id.
+     * The region is not changed.
      *
      * @param conversationId The conversation id is the region name.
      * @return The origin is the floor, or {@code 0}.
@@ -273,6 +277,8 @@ public class RouxChatMemory implements ChatMemory {
     /**
      * The method returns the clip status line.
      * A null conversation id returns {@code head: 0 auto 0 0 0}.
+     * Any other id returns {@code engine.headLine} for that id.
+     * The region is not changed.
      *
      * @param conversationId The conversation id is the region name.
      * @return The line is the head line from the engine.
@@ -286,6 +292,9 @@ public class RouxChatMemory implements ChatMemory {
 
     /**
      * The method sums the token count of the current head.
+     * A null conversation id returns {@code extraTokens} when that count is positive, and {@code 0} otherwise.
+     * Any other id returns {@code engine.clipEstimate} for that id and the three counts.
+     * The region is not changed.
      *
      * @param conversationId The conversation id is the region name.
      * @param maxNonSystem The cap is the maximum number of non-system messages.
@@ -302,7 +311,9 @@ public class RouxChatMemory implements ChatMemory {
 
     /**
      * The method rolls the head for one region.
-     * A null conversation id returns without a change.
+     * A null conversation id returns without calling the engine.
+     * Any other id calls {@code engine.rollHead} with the caps, the capacity, the extra count, and the mood mark.
+     * This method does not rewind.
      *
      * @param conversationId The conversation id is the region name.
      * @param maxNonSystem The cap is the maximum number of non-system messages.
@@ -321,6 +332,10 @@ public class RouxChatMemory implements ChatMemory {
 
     /**
      * The method sets or clears a rewind.
+     * A null conversation id and a bare call return null.
+     * A null conversation id with a sequence returns {@code No message seq } plus that sequence.
+     * Any other id returns {@code engine.rewind} for that id, the bare flag, and the sequence.
+     * The message text is not rewritten here.
      *
      * @param conversationId The conversation id is the region name.
      * @param bare The flag is true when no sequence was named.
@@ -339,6 +354,9 @@ public class RouxChatMemory implements ChatMemory {
 
     /**
      * The method clears a rewind after a successful complete.
+     * A null conversation id returns without calling the engine.
+     * Any other id calls {@code engine.noteClipSuccess}.
+     * This method does not roll the head.
      *
      * @param conversationId The conversation id is the region name.
      */

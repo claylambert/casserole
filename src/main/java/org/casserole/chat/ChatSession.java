@@ -31,9 +31,9 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 
-// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md FINESSE:f-185
-// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
-// @aa-sdd PK-1243 docs/specs/java/org/casserole/chat/chat.spec.md FINESSE:f-222
+// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1243 docs/specs/java/org/casserole/chat/chat.spec.md
 // @aa-sdd PK-1243 docs/specs/java/org/casserole/chat/chat.spec.md
 /**
  * The {@code ChatSession} type is the chat state for one SSH connection.
@@ -110,7 +110,7 @@ public class ChatSession {
      * The opener, the mood line, and the closer are written at the head of one user turn.
      * A transcript of one user turn, or of no user turns, puts that text on the first user turn.
      * A longer transcript puts a new or updated line on the user turn that is being sent.
-     * // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md FINESSE:f-196
+     * @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
      */
     private String moodLine;
 
@@ -374,7 +374,7 @@ public class ChatSession {
         int ordinal = countStoredUsers();
         String storedText = text == null ? "" : text;
         if (moodLine != null && !moodMovePending && ordinal == moodPinOrdinal) {
-            // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md FINESSE:f-196
+            // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
             storedText = MoodDesk.spliceTurn(storedText, moodLine);
         }
         List<Message> batch = new ArrayList<Message>();
@@ -579,7 +579,7 @@ public class ChatSession {
             memory.applyHeadCount(conversationId, headCount);
         }
         if (moodLine != null && moodMovePending && countStoredUsers() > 1) {
-            // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md FINESSE:f-196
+            // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
             dropSystemMoodRows();
             stripStoredSplice();
             moodPinOrdinal = countStoredUsers();
@@ -639,10 +639,11 @@ public class ChatSession {
     }
 
     /**
-     * The {@code headLine} method returns the clip status line.
-     * An absent clip returns {@code head: 0 auto 0 0 0}.
+     * The {@code headLine} method returns the clip status line for this conversation.
+     * It calls {@link RouxChatMemory#headLine} with this conversation id and returns that line.
+     * It does not change the mood line or the message list.
      *
-     * @return The line is the origin, the mode, the capacity, the estimate, and the remaining count.
+     * @return The return value is the line from that call.
      */
     // @aa-sdd PK-1470 docs/specs/java/org/roux/roux.spec.md
     public synchronized String headLine() {
@@ -650,20 +651,24 @@ public class ChatSession {
     }
 
     /**
-     * The {@code clipEstimate} method sums the current head.
+     * The {@code clipEstimate} method returns the token count of the current head.
+     * It calls {@link RouxChatMemory#clipEstimate} with this conversation id and the three caps.
+     * It returns that count.
+     * It does not change the mood line or the message list.
      *
      * @param maxMessages The cap on non-system history.
      * @param maxTokens The token cap.
      * @param extraTokens The extra count is the live line.
-     * @return The estimate is the token count of that head.
+     * @return The return value is the count from that call.
      */
     public synchronized int clipEstimate(int maxMessages, int maxTokens, int extraTokens) {
         return memory.clipEstimate(conversationId, maxMessages, maxTokens, extraTokens);
     }
 
     /**
-     * The {@code rollHead} method rolls the stored head.
-     * The live line stays in the extra count.
+     * The {@code rollHead} method asks memory to roll the stored head.
+     * It calls {@link RouxChatMemory#rollHead} with this conversation id and the five arguments.
+     * It does not change the mood line stored on this session.
      *
      * @param maxMessages The cap on non-system history.
      * @param maxTokens The token cap.
@@ -676,27 +681,34 @@ public class ChatSession {
     }
 
     /**
-     * The {@code rewindBare} method clears the head origin.
+     * The {@code rewindBare} method asks memory to rewind with no sequence.
+     * It calls {@link RouxChatMemory#rewind} with this conversation id, bare true, and sequence {@code 0}.
+     * It returns the text from that call.
+     * It does not change the mood line.
      *
-     * @return The text is null when the origin was cleared, or the refusal sentence.
+     * @return The return value is the text from that call.
      */
     public synchronized String rewindBare() {
         return memory.rewind(conversationId, true, 0L);
     }
 
     /**
-     * The {@code rewindTo} method sets the head origin to one sequence.
+     * The {@code rewindTo} method asks memory to rewind to one sequence.
+     * It calls {@link RouxChatMemory#rewind} with this conversation id, bare false, and {@code seq}.
+     * It returns the text from that call.
+     * It does not change the mood line.
      *
      * @param seq The sequence is the requested origin.
-     * @return The text is null when the origin was stored, or the refusal sentence.
+     * @return The return value is the text from that call.
      */
     public synchronized String rewindTo(long seq) {
         return memory.rewind(conversationId, false, seq);
     }
 
     /**
-     * The {@code noteClipSuccess} method clears a rewind after a stored turn.
-     * A roll origin stays.
+     * The {@code noteClipSuccess} method tells memory that a turn was stored.
+     * It calls {@link RouxChatMemory#noteClipSuccess} with this conversation id.
+     * It does not change the mood line.
      */
     public synchronized void noteClipSuccess() {
         memory.noteClipSuccess(conversationId);
@@ -704,8 +716,12 @@ public class ChatSession {
 
     /**
      * The {@code moodOn} method reports whether a console mood is set.
+     * It reads {@code moodLine}.
+     * It returns true when that field is not null.
+     * It returns false when that field is null.
+     * It does not change the mood line or the message list.
      *
-     * @return {@code true} when a mood line is set.
+     * @return The return value is true when a mood line is set.
      */
     public synchronized boolean moodOn() {
         return moodLine != null;
@@ -805,7 +821,7 @@ public class ChatSession {
         moodLine = next;
         moodHeld = next;
         if (turns > 1) {
-            // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md FINESSE:f-196
+            // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
             moodMovePending = true;
             return;
         }

@@ -32,6 +32,15 @@ import org.junit.jupiter.api.Test;
  */
 class GraphPinMarkTest {
 
+    /**
+     * Held is pinned and open is not. The page is one and the zoom is one hundred.
+     * The center of held is bright and the center of open is not.
+     * A third of the held width from the center is dark. Three pixels inside the held edge is bright.
+     * An aim on held keeps the pin and the pick. A second aim lifts the pin, keeps the pick, and the center goes dark.
+     * The zoom stays one hundred.
+     * Two aims on open leave open unpinned and picked.
+     * The test does not open a window.
+     */
     @Test
     void aPinnedIntentWearsASolidDisk() throws Exception {
         GraphModel model = new GraphModel("mark-pin");
@@ -71,6 +80,17 @@ class GraphPinMarkTest {
         });
     }
 
+    /**
+     * The method paints the picture at nine hundred eighty by six hundred forty.
+     * It reads the screen pixel at the node spot plus the offset.
+     * A pixel outside the image is not bright.
+     *
+     * @param picture The picture under test.
+     * @param id The node.
+     * @param dx The layout offset across.
+     * @param dy The layout offset down.
+     * @return True when red, green, and blue sum to more than two hundred eighty.
+     */
     private static boolean bright(GraphPicture picture, String id, int dx, int dy) {
         picture.setSize(980, 640);
         BufferedImage image = new BufferedImage(980, 640, BufferedImage.TYPE_INT_RGB);
@@ -89,6 +109,13 @@ class GraphPinMarkTest {
         return red + green + blue > 280;
     }
 
+    /**
+     * The method builds one graph pane on the event thread.
+     *
+     * @param model The graph the pane shows.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -100,3 +127,6 @@ class GraphPinMarkTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPinMarkTest.java 122026
+ ****************************************************************************************/

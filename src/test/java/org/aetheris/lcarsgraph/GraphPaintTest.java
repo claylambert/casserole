@@ -58,12 +58,22 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 /**
- * The paint proof runs off the window.
+ * The class checks how a graph pane paints, how the strip is built, and how zoom and drag move the picture.
+ * Each proof builds an in-memory pane and reads colors, pixels, or component state.
+ * One proof opens a frame off the desktop and disposes that frame.
+ * The class does not write a database and it does not edit the graph sources.
  *
  * @author clayl (2026-11-24)
  */
 class GraphPaintTest {
 
+    /**
+     * The test builds the shared pane {@code pt1} and opens page 1.
+     * The test checks that {@code home} is a chip, that its fill and stroke are both {@code 0xE4DED6}, and that the chip is 88 wide and 50 high.
+     * The test does not open another page and it does not move a seat.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt1ChipOnACloserView() {
         GraphPane pane = fixture("pt1");
@@ -76,6 +86,14 @@ class GraphPaintTest {
         assertEquals(50, picture.height("home"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt2}.
+     * The test opens pages 10, 11, 12, and 13 in that order.
+     * Each page is checked with {@code assertCircle}: {@code home} is a circle of diameter 32 whose fill is {@code 0xE4DED6}.
+     * The test does not change that fill and it does not add an intent.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt2PageTenUsesTheSmallerCircle() {
         GraphPane pane = fixture("pt2");
@@ -90,6 +108,15 @@ class GraphPaintTest {
         assertCircle(picture);
     }
 
+    /**
+     * The test builds the shared pane {@code pt3} and presses EVERYTHING.
+     * The test checks that the page is 10, that page 9 is not opened, and that the filter is WHOLE.
+     * The test then clicks at 10, 20.
+     * The test checks that the page is 1, that the force seat of {@code house} is 10, 20, and that LAYERED is not visible.
+     * The test does not press FORCE and it does not change the pin.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt3EverythingOpensPageTen() {
         GraphPane pane = fixture("pt3");
@@ -104,6 +131,14 @@ class GraphPaintTest {
         assertFalse(pane.strip().visible("LAYERED"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt4} and reads the diameters of {@code house} and {@code lane}.
+     * The test checks that {@code house} is larger than 28, larger than 16, larger than the word dot, larger than the intent dot, and larger than {@code lane}.
+     * The test checks that {@code lane} is larger than 28.
+     * The test does not exclude an intent and it does not change a seat.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt4IntentIsLargerWhenTheNeighborhoodIsLarger() {
         GraphPane pane = fixture("pt4");
@@ -118,6 +153,15 @@ class GraphPaintTest {
         assertTrue(lane > 28);
     }
 
+    /**
+     * The test builds the shared pane {@code pt5}.
+     * The test checks that the alpha of quiet {@code lane} is 0.28.
+     * The test excludes {@code house} and checks that its fill is dark gray.
+     * The test includes {@code house} and checks that its fill is {@code 0xE4DED6} again.
+     * The test does not change the quiet flag on {@code lane}.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt5QuietAndExcluded() {
         GraphPane pane = fixture("pt5");
@@ -129,6 +173,17 @@ class GraphPaintTest {
         assertEquals(new Color(0xE4DED6), picture.fill("house"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt6} and places the force layout at 10, 20.
+     * The test records the force seat of {@code house}, sizes the picture to 640 by 480, and paints it into an image.
+     * The test checks that both antialias hints are on.
+     * The test checks that the force seat and the picture seat of {@code house} are still the recorded pair.
+     * The test checks that the picture tip contains Drag.
+     * The paint does not move the seat. The test does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void pt6HintsDoNotMoveTheLayout() throws Exception {
         GraphPane pane = fixture("pt6");
@@ -151,6 +206,14 @@ class GraphPaintTest {
         assertTrue(picture.getToolTipText().contains("Drag"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt7}, clears the stored color of {@code house}, and stores badge {@code #FFFFFF}.
+     * The test checks that the ink of {@code house} is {@code 0x6B93FF}, the ink of {@code bird} is {@code 0xE879F9}, and the ink of {@code lane} is {@code 0x00C853}.
+     * The test checks that the stored badge is still {@code #FFFFFF}.
+     * The test does not replace those three inks.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt7ThemeRingStaysWhenPaletteStores() {
         GraphPane pane = fixture("pt7");
@@ -163,6 +226,13 @@ class GraphPaintTest {
         assertEquals("#FFFFFF", pane.stored("badge"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt8} and adds intents {@code n4}, {@code n5}, {@code n6}, and {@code n7}.
+     * The test checks that the ink of {@code n7} is {@code 0x73AEFF} and that the relation ink of {@code supports} is {@code 0x00FF66}.
+     * The test does not call {@code setColor}.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt8LaterIntentAndRelationTakeTheWell() {
         GraphPane pane = fixture("pt8");
@@ -175,6 +245,15 @@ class GraphPaintTest {
         assertEquals(new Color(0x00FF66), picture.relationInk("supports"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt9} and opens page 1.
+     * The test checks that SPLIT, MERGE, REJECT, PROMOTE, and PIN share the fill {@code 0x7A4444}, and that PIN ink is white.
+     * The test selects {@code house}.
+     * The test checks that PIN fill is {@code 0x522E2E}, that PIN ink is still white, that the PIN and EVERYTHING tips contain those names, and that the bridge is not visible.
+     * The test does not press SPLIT, MERGE, REJECT, or PROMOTE.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void actButtonsWearTheDarkRed() {
         GraphPane pane = fixture("pt9");
@@ -194,6 +273,18 @@ class GraphPaintTest {
         assertFalse(strip.bridgeVisible());
     }
 
+    /**
+     * The test builds the shared pane {@code ft-bars}, opens page 1, and syncs the strip.
+     * The test checks WHOLE fill {@code 0x547AAA} and white ink, REICHENBACH fill {@code 0x7A447A} and white ink, and the fills of MODEL, PALETTE, and LAYERED at {@code 0x7A447A}, with LAYERED ink white.
+     * The test opens page 12.
+     * The test checks FORCE fill {@code 0x547AAA} and white ink, RADIAL fill {@code 0x7A447A}, and RESET LAYOUT and SPLIT fill {@code 0x7A4444}, with RESET LAYOUT ink white.
+     * The test checks that the two fold buttons are {@code 0x7A447A} with white text, and that the zoom minus and plus buttons are {@code 0x7A4444} with white text.
+     * The test selects {@code house} and checks that PIN fill is {@code 0x522E2E} and REJECT ink is white.
+     * The test rejects {@code house}, syncs the strip, and checks that REJECT fill is {@code 0x522E2E} and REJECT ink is white.
+     * The test does not open a window.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void theGraphBarsWearPurpleAndRed() {
         GraphPane pane = fixture("ft-bars");
@@ -236,6 +327,20 @@ class GraphPaintTest {
         assertEquals(new Color(0xFFFFFF), strip.ink("REJECT"));
     }
 
+    /**
+     * The test builds the shared pane {@code ft-paint}, opens page 1, and syncs the strip.
+     * The test takes {@code seatPlateFace} from {@link org.casserole.app.ui.ssh.SshClientTheme} and makes that method accessible.
+     * The test finds WHOLE, REICHENBACH, RESET LAYOUT, PIN, both fold buttons, and both zoom buttons.
+     * For each of those buttons the test checks the client property {@code aetheris.graph}, seats the plate face, and checks that the button is not opaque, that its UI is a {@link javax.swing.plaf.basic.BasicButtonUI}, and that its foreground is white.
+     * The test checks the fill pixels: WHOLE {@code 0x547AAA}, REICHENBACH and both fold buttons {@code 0x7A447A}, and RESET LAYOUT and both zoom buttons {@code 0x7A4444}.
+     * The test checks that REICHENBACH and RESET LAYOUT paint a white pixel, and that the zoom label foreground is {@code 0xFFF8E8}.
+     * The test selects {@code house}, syncs, seats PIN, and checks PIN background and fill pixel {@code 0x522E2E} and a white pixel on PIN.
+     * The test builds a separate opaque magenta button named Command, seats the plate face, and checks background {@code 0x323232} and a UI class whose name ends with PlateFaceUi.
+     * The test does not edit {@code SshClientTheme} and it does not put the plain button on the strip.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because the reflective call can throw that failure.
+     */
     @Test
     void theGraphBarsPaintTheAskedColors() throws Exception {
         GraphPane pane = fixture("ft-paint");
@@ -285,6 +390,20 @@ class GraphPaintTest {
         assertTrue(plain.getUI().getClass().getName().endsWith("PlateFaceUi"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt10} and reads its divider.
+     * The test checks breadth 11, preferred width 11, share 0.72, a null shell key, fill {@code 0x3A3A3A}, and edge {@code 0x8A8A8A}.
+     * The test reads {@code GraphDivider.java} and checks that the text has no {@code ui.aetheris.inspector.divider} and no {@code new Timer}, and that it contains {@code 0x5C5C5C} and {@code 0xDCDCDC}.
+     * The test records the per-mille, moves by 0 at 400, and checks that the per-mille is unchanged and that a picture edge of 1011 is 720.
+     * The test moves by 16 at 400 and checks per-mille 400, share 0.4, picture edge 400 for 1011, and picture edge 472 for 1111.
+     * The test presses the upper control and checks per-mille 0 and a hidden picture. A second upper press stays at 0.
+     * The test presses the lower control and checks per-mille 429 with neither side hidden. The next lower press sets 1000 and hides the inspector. A further lower press stays at 1000.
+     * The test presses the upper control and checks per-mille 429 and a null shell key.
+     * The test does not write {@code GraphDivider.java}.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because reading the source can throw that failure.
+     */
     @Test
     void pt10DividerKeepsItsShare() throws Exception {
         GraphPane pane = fixture("pt10");
@@ -330,6 +449,19 @@ class GraphPaintTest {
         assertNull(divider.shellKey());
     }
 
+    /**
+     * The test builds the shared pane {@code pt-split} and reads the inspector scroll.
+     * The test checks both scroll-bar policies are as-needed, that the viewport view is the inspector, that the scroll is focusable and may request focus, and that the border is null.
+     * The test sizes the pane to 1111 by 280, lays the tree out, and checks that the scroll width is greater than 0.
+     * The test adds intents named {@code row-} plus a count until the inspector preferred height passes the scroll height, and it stops at 40 adds.
+     * The test checks that the preferred height is greater, presses the lower divider control, lays the tree out, and checks width 0 and a hidden inspector.
+     * The test presses the upper control, lays the tree out, and checks that the width is the open width and the inspector is not hidden.
+     * The test moves the divider by 16 at 400, lays the tree out, and checks per-mille 400 and a width different from the open width.
+     * The test does not change the scroll-bar policies.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void aDividerDragSnapsAndScrolls() throws Exception {
         GraphPane pane = fixture("pt-split");
@@ -364,6 +496,14 @@ class GraphPaintTest {
         assertTrue(scroll.getWidth() != open);
     }
 
+    /**
+     * The test builds the shared pane {@code pt11}.
+     * The test checks that the page is 12, the layout name is force, and the label is INTENT SHAPE GRAPH.
+     * The test checks that FORCE and PIN are visible.
+     * The test does not press a strip button and it does not change the page.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void pt11PaneOpensOnForce() {
         GraphPane pane = fixture("pt11");
@@ -374,6 +514,16 @@ class GraphPaintTest {
         assertTrue(pane.strip().visible("PIN"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt-acts} and checks that the page is 12.
+     * The test checks that PIN, REJECT, SPLIT, MERGE, and PROMOTE are visible.
+     * The test checks that calling pin on {@code house} returns false.
+     * The test opens page 12, aims the picture at the {@code house} spot, and checks that the selection is {@code house}.
+     * The test presses PIN and checks that {@code house} is pinned.
+     * The test does not change the page away from 12.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void actsSitOnTheForcePage() {
         GraphPane pane = fixture("pt-acts");
@@ -391,6 +541,16 @@ class GraphPaintTest {
         assertTrue(pane.model().pinned("house"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt-reset}, opens page 12, and checks that RESET LAYOUT is visible and that the picture parent is a viewport.
+     * The test records the force x of {@code house} and the force y of {@code bird}.
+     * The test seats {@code house}, {@code bird}, {@code lane}, and {@code home} out at 4000 and beyond.
+     * The test presses RESET LAYOUT and checks that those two recorded coordinates are back.
+     * The test records the preferred width, sets the zoom to 200, checks the percent and that the preferred width grew, and sets the zoom to 100.
+     * The test does not leave the page and it does not leave the zoom at 200.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void resetLayoutLaysTheNodesAgain() {
         GraphPane pane = fixture("pt-reset");
@@ -413,6 +573,18 @@ class GraphPaintTest {
         pane.picture().seatZoom(100);
     }
 
+    /**
+     * The test builds the shared pane {@code pt-zoom}, opens page 12, and reads the zoom field.
+     * The test checks the label Zoom, the field text 100, and that ZOOM IN and ZOOM OUT are not visible.
+     * The test reads the preferred size, records the {@code house} spot, and records the preferred width.
+     * Zoom in checks percent 125, field 125, the same spot x, and a larger preferred width.
+     * Zoom out checks percent 100, field 100, and the recorded width.
+     * The test sets the zoom to 200 and releases the mouse on the screen seat of {@code house}. The selection is {@code house}.
+     * The test sets the zoom to 400 and checks that zoom in stays at 400. It sets the zoom to 25 and checks that zoom out stays at 25. It sets the zoom back to 100.
+     * The test does not show a ZOOM IN or ZOOM OUT button.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void zoomButtonsScaleTheNodes() {
         GraphPane pane = fixture("pt-zoom");
@@ -461,6 +633,19 @@ class GraphPaintTest {
         picture.seatZoom(100);
     }
 
+    /**
+     * The test builds the shared pane {@code pt-zoom-type}, opens page 12, and checks the field text 100.
+     * Zoom in checks 125. Zoom out checks 100. A second zoom out checks 75.
+     * The test sets the zoom to 400, syncs, checks the field 400, zooms in, and checks that the percent stays 400.
+     * The test sets the zoom to 25, syncs, checks the field 25, zooms out, and checks that the percent stays 25.
+     * The test writes 150 in the field and checks that the percent is still 25 until {@code applyZoomText}, which sets 150.
+     * The test applies 10 and checks the clamp 25. It applies 500 and checks the clamp 400.
+     * The test applies {@code nope} and blank text and checks that the percent stays 400.
+     * The test applies {@code 0150} and checks percent 150 and field 150.
+     * The test does not change the page.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aTypedZoomShowsTheClampedPercent() {
         GraphPane pane = fixture("pt-zoom-type");
@@ -516,6 +701,19 @@ class GraphPaintTest {
         assertEquals("150", field.getText());
     }
 
+    /**
+     * The test builds the shared pane {@code pt-center}, opens page 12, reads the preferred size, and sizes the canvas scroll to 480 by 360.
+     * The test records the {@code house} spot, the force seats of {@code house}, {@code bird}, {@code lane}, and {@code home}, and the quiet view position.
+     * Zoom in checks percent 125 and field 125, leaves the {@code house} spot, and puts the view at the quiet center scaled by 125 and clamped at 0.
+     * Zoom out checks percent 100. A mouse release on the {@code house} screen seat selects {@code house}.
+     * Zoom in checks 125, the same force seats, the same spot gap from {@code house} to {@code bird}, and a centered {@code house}.
+     * Another zoom in checks 150, the same {@code house} force x, the same spot gap, and a centered {@code house}.
+     * Three zoom-out clicks check 75, the same force x for {@code house} and {@code lane}, the same spot gap, and a centered {@code house}.
+     * The test opens page 11, records the layered x of {@code house} and {@code bird}, zooms in, and checks percent 100, layout name layered, those layered seats, the spot gap, and a centered {@code house}.
+     * The test does not change the recorded layout seats.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aSelectedNodeStaysCenteredOnZoom() {
         GraphPane pane = fixture("pt-center");
@@ -606,6 +804,17 @@ class GraphPaintTest {
         assertCentered(picture, port, "house");
     }
 
+    /**
+     * The method checks that {@code id} is painted at the center of {@code port}.
+     * The method reads the screen point of the spot and the view position.
+     * The method checks that the screen x minus the view x is half the port width, and the same for y and the height.
+     * The method does not move the view and it does not change the zoom.
+     *
+     * @param picture The picture is the graph being measured.
+     * @param port The port is the viewport whose center is the target.
+     * @param id The id is the intent that should sit on that center.
+     * @return The method returns nothing.
+     */
     private static void assertCentered(GraphPicture picture, JViewport port, String id) {
         int zx = picture.screen(picture.spotX(id));
         int zy = picture.screen(picture.spotY(id));
@@ -614,6 +823,16 @@ class GraphPaintTest {
         assertEquals(port.getHeight() / 2, zy - view.y);
     }
 
+    /**
+     * The test builds the shared pane {@code pt-field}, opens page 12, and checks that both canvas scroll bars are as-needed.
+     * The test reads the preferred size and the screen seat of {@code house}, sizes the scroll to 180 by 120, and drags from that seat by 2400 and 1800.
+     * The test checks that the preferred size grew, that the force x of {@code house} changed, and that the view x and y are both greater than 0.
+     * The test records the force x of {@code house} and {@code lane} and drags from 2, 2 to 90, 50.
+     * The test checks that those two force x values are unchanged.
+     * The test does not change the scroll-bar policies.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void theCanvasScrollsPastTheViewport() {
         GraphPane pane = fixture("pt-field");
@@ -644,6 +863,18 @@ class GraphPaintTest {
         assertEquals(lane, pane.forceLayout().x("lane"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt-drag}, opens page 12, reads the preferred size, and sizes the scroll to 900 by 700.
+     * The test records the {@code house} spot, the force seat of {@code house}, the force x of {@code home}, and the view position.
+     * The test drags {@code house} by 36 and 18.
+     * The test checks that the force seat and the {@code home} x move by that step times {@code GraphPicture.ZOOM_BASIS} divided by the zoom percent, that the spot moves by the same step, and that the view stays put.
+     * The test reads the preferred size and checks that the force x and the spot x of {@code house} stay at the moved values.
+     * The test drags back by the screen distance that lands 4 layout units left of the original spot.
+     * The test checks force x and spot x at the original minus 4, reads the preferred size, and checks those two values again.
+     * The test does not change the view position.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aDragKeepsTheNodeOnThePointer() {
         GraphPane pane = fixture("pt-drag");
@@ -688,6 +919,17 @@ class GraphPaintTest {
         assertEquals(sx - 4, picture.spotX("house"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt-side}, opens page 12, reads the preferred size, and sizes the scroll to 220 by 220.
+     * The test places the view near the screen seat of {@code house} and records the view and the force x.
+     * The test drags {@code house} to the right by 640.
+     * The test checks that the force x grew by 640 times {@code GraphPicture.ZOOM_BASIS} divided by the zoom percent, that the view x grew, and that the view y stayed.
+     * The test checks that the screen x of {@code house}, minus the view, sits inside the viewport width.
+     * The test reads the preferred size and checks that the force x and the spot x stay at the moved values.
+     * The test does not change the view y.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aDragOffTheSideScrollsThatAxis() {
         GraphPane pane = fixture("pt-side");
@@ -723,6 +965,19 @@ class GraphPaintTest {
         assertEquals(keptSpot, picture.spotX("house"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt-grown} and opens page 12.
+     * On the event thread the test opens a frame titled {@code pt-grown} at -2400, -2400, adds the canvas scroll, sizes the frame to 420 by 320, shows it, and installs the apple scroll bar.
+     * The test places the view near {@code house} and records the force x, the preferred width, and the view.
+     * The test dispatches a press, 24 drags that step the pointer by 48 and 32, and a release.
+     * The test records the new force x, the new preferred width, the picture width, and the screen x of {@code house} relative to the view.
+     * The test hides and disposes the frame before leaving the event thread.
+     * The test checks that the force x moved by 24 times 48 times {@code GraphPicture.ZOOM_BASIS} divided by the zoom percent, that the preferred width grew, that the picture is at least that wide, and that the relative screen x sits in 0 through 419.
+     * The test does not leave the frame visible and it does not change the zoom percent.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     @Test
     void aDropKeepsTheGrownCanvas() throws Exception {
         final GraphPane pane = fixture("pt-grown");
@@ -793,10 +1048,36 @@ class GraphPaintTest {
         assertTrue(held[5] >= 0 && held[5] < 420, "screen " + held[5]);
     }
 
+    /**
+     * The method builds one button-1 mouse event.
+     * The click count is 1, the modifiers are 0, and the popup flag is false.
+     * The method does not dispatch the event and it does not change {@code source}.
+     *
+     * @param source The source is the component named on the event.
+     * @param id The id is the mouse-event kind.
+     * @param when The when is the event time in milliseconds.
+     * @param x The x is the event x.
+     * @param y The y is the event y.
+     * @return The method returns that event.
+     */
     private static MouseEvent pointerEvent(Component source, int id, long when, int x, int y) {
         return new MouseEvent(source, id, when, 0, x, y, 1, false, MouseEvent.BUTTON1);
     }
 
+    /**
+     * The test builds the shared pane {@code pt-east}, opens page 12, and checks that rendering is off.
+     * The test checks that the north bar has no west component and that its east component is not a {@link org.casserole.chat.ReasonSpinner}.
+     * The test checks that the rendering cluster has no parent.
+     * On the event thread the test sets a 20-point sans font, turns rendering on, and checks that the words start with {@code rendering }, contain neither {@code <} nor a newline, and match the font height.
+     * The test checks that the cluster preferred size covers that line, that the layout is a border layout and not a flow layout, and that a layout at the preferred size puts the glyph and the words on one y with the words to the right.
+     * The test widens the cluster to 640 at that line height and checks that the height, the preferred height, and the maximum height stay on that line, and that the words are wider than their preferred width.
+     * The test builds a separate thinking spinner, starts it at time 0, and checks the text {@code thinking 0:00}, the font height, a border layout, and a wide layout that keeps the glyph and the words on one y. The test then stops that spin.
+     * On the event thread the test turns rendering off and checks that it is off.
+     * The test does not leave rendering on and it does not add a west component.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     @Test
     void theRenderingSpinnerKeepsOneLine() throws Exception {
         final GraphPane pane = fixture("pt-east");
@@ -874,6 +1155,16 @@ class GraphPaintTest {
         });
     }
 
+    /**
+     * The test builds the shared panes {@code pt-own-a} and {@code pt-own-b}.
+     * The test checks that the two rendering clusters are not the same object.
+     * On the event thread the test turns rendering on for the first pane and checks that the second pane stays off.
+     * On the event thread the test turns the first pane off and checks that both panes are off.
+     * The test does not turn the second cluster on.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     @Test
     void eachGraphKeepsItsOwnRenderingSpinner() throws Exception {
         final GraphPane one = fixture("pt-own-a");
@@ -897,6 +1188,18 @@ class GraphPaintTest {
         });
     }
 
+    /**
+     * The method dispatches a press at {@code x0}, {@code y0}, then a drag and a release at {@code x1}, {@code y1}.
+     * All three events share one timestamp, use button 1, and carry no modifiers.
+     * The method does not set the picture size.
+     *
+     * @param picture The picture receives the three events.
+     * @param x0 The x0 is the press x.
+     * @param y0 The y0 is the press y.
+     * @param x1 The x1 is the drag and release x.
+     * @param y1 The y1 is the drag and release y.
+     * @return The method returns nothing.
+     */
     private static void drag(GraphPicture picture, int x0, int y0, int x1, int y1) {
         long when = System.currentTimeMillis();
         picture.dispatchEvent(new MouseEvent(
@@ -907,6 +1210,13 @@ class GraphPaintTest {
                 picture, MouseEvent.MOUSE_RELEASED, when, 0, x1, y1, 1, false, MouseEvent.BUTTON1));
     }
 
+    /**
+     * The test asks the desk for panes {@code g1-ada} on {@code canvas-ada} and {@code g1-grace} on {@code canvas-grace}.
+     * The test checks that the panes are different objects, that the models are different objects, and that each conversation name is the name passed for that login.
+     * The test does not give the two logins one model.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void g1EachLoginKeepsItsOwnGraph() {
         GraphPane ada = GraphDesk.pane("g1-ada", "canvas-ada");
@@ -917,6 +1227,13 @@ class GraphPaintTest {
         assertEquals("canvas-grace", grace.model().conversation());
     }
 
+    /**
+     * The test asks the desk for {@code g2-user} on {@code canvas-one} and asks again on {@code canvas-two}.
+     * The test checks that both calls return the same pane and the same model, and that the conversation is still {@code canvas-one}.
+     * The test does not build a second pane for that login.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void g2SameLoginReturnsTheSamePane() {
         GraphPane first = GraphDesk.pane("g2-user", "canvas-one");
@@ -926,6 +1243,13 @@ class GraphPaintTest {
         assertEquals("canvas-one", first.model().conversation());
     }
 
+    /**
+     * The test asks the desk for a null username, an empty username, and a null username again, each with conversation {@code canvas}.
+     * The test checks that every call returns null.
+     * The test does not ask for a named login and it does not build a pane.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void g3EmptyUsernameReturnsNothing() {
         assertNull(GraphDesk.pane(null, "canvas"));
@@ -933,6 +1257,16 @@ class GraphPaintTest {
         assertNull(GraphDesk.pane(null, "canvas"));
     }
 
+    /**
+     * The test lists {@code src/main/java/org/aetheris/lcarsgraph} and checks that the list is not empty.
+     * For each file whose name ends with {@code .java}, the test reads the text and checks every trimmed line that starts with {@code import }.
+     * Those import lines must not contain {@code AetherisNotebookPanel}, {@code org.casserole.app.ui.ssh}, {@code org.aetheris.swing}, {@code org.aetheris.vault}, {@code CellRecord}, {@code CellCard}, or {@code CanvasRecord}.
+     * A file that is not Java is skipped. A line that is not an import is not checked.
+     * The test does not edit the files.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because reading a source file can throw that failure.
+     */
     @Test
     void g4GraphPackageDoesNotImportTheShell() throws Exception {
         File folder = new File("src/main/java/org/aetheris/lcarsgraph");
@@ -960,6 +1294,16 @@ class GraphPaintTest {
         }
     }
 
+    /**
+     * The test checks that every current window is not visible.
+     * The test reads each {@code .java} file under {@code src/main/java/org/aetheris/lcarsgraph}.
+     * The test checks that the text does not contain {@code JFrame}, {@code JDialog}, or {@code JColorChooser}.
+     * A file that is not Java is skipped.
+     * The test does not open a window and it does not edit the files.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because reading a source file can throw that failure.
+     */
     @Test
     void g5WindowStaysClosed() throws Exception {
         Window[] windows = Window.getWindows();
@@ -979,12 +1323,29 @@ class GraphPaintTest {
         }
     }
 
+    /**
+     * The method checks the small circle used on the later pages.
+     * The method checks that {@code home} is a circle of diameter 32 whose fill is {@code 0xE4DED6}.
+     * The method does not change the picture and it does not open a page.
+     *
+     * @param picture The picture is the graph being measured.
+     * @return The method returns nothing.
+     */
     private static void assertCircle(GraphPicture picture) {
         assertEquals("circle", picture.shape("home"));
         assertEquals(32, picture.diameter("home"));
         assertEquals(new Color(0xE4DED6), picture.fill("home"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt-type} and sets the type size to 28.
+     * The test checks 28 on the pane, on MODEL and RELOAD, on the zoom field, on the zoom label, on the minus and plus buttons, on the picture, and on the inspector.
+     * The test sets the type size to 4.
+     * The test checks the clamp 8 on the pane, on WHOLE, on the zoom field, on the picture, and on the inspector.
+     * The test does not leave the type size at 4.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void typeSizeReachesTheGraph() {
         GraphPane pane = fixture("pt-type");
@@ -1006,6 +1367,16 @@ class GraphPaintTest {
         assertEquals(8, pane.inspector().typePoints());
     }
 
+    /**
+     * The test builds the shared pane {@code pt-reload}.
+     * The test checks that RELOAD and STOP are visible and that each tip starts with that name.
+     * The test presses STOP, then hears reload, then presses RELOAD.
+     * The test checks that the heard runnable ran once.
+     * The test opens page 1 and checks that RELOAD and MODEL are visible.
+     * The STOP press happens before the listener and does not add a hit. The test does not press RELOAD a second time.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void reloadSitsOnTheBar() {
         GraphPane pane = fixture("pt-reload");
@@ -1029,6 +1400,15 @@ class GraphPaintTest {
         assertTrue(strip.visible("MODEL"));
     }
 
+    /**
+     * The test builds the shared pane {@code pt-render}.
+     * On the event thread the test turns rendering on and checks that it is on and that the rendering width is at least 80.
+     * On the event thread the test turns rendering off and checks that it is off. That second call is in a finally.
+     * The test does not leave rendering on.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     @Test
     void renderingShowsOnTheBar() throws Exception {
         final GraphPane pane = fixture("pt-render");
@@ -1052,6 +1432,16 @@ class GraphPaintTest {
         }
     }
 
+    /**
+     * The test builds the shared pane {@code pt-foot} and a panel.
+     * On the event thread the test seats that panel as the foot and checks that the foot band is the panel, that the pane is its parent, and that the south layout slot is the panel.
+     * The test seats the same panel again and checks that the parent is still the pane.
+     * The test clears the foot with null and checks that the foot band is null and that the panel has no parent.
+     * The test does not leave the panel attached.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     @Test
     void aFootSitsOnTheSouth() throws Exception {
         final GraphPane pane = fixture("pt-foot");
@@ -1072,6 +1462,29 @@ class GraphPaintTest {
         });
     }
 
+    /**
+     * The test builds the shared pane {@code pt-bars} and checks page 12 and filter WHOLE.
+     * The test checks that the north component is a panel whose center is the strip, and that the strip uses a border layout.
+     * The test checks that the east of that north bar is a non-opaque panel with a border layout, that its north child exists, and that sizing the seat to 200 by 90 puts that child at y 0 with a positive height shorter than the seat.
+     * The test checks that the bars, both rows, both fold buttons, and the fold line exist.
+     * The test checks that the bars are visible, that the second row and the fold line are not, that both fold buttons read {@code v}, and that both are parented by the first row.
+     * The test checks that both rows use a left flow layout with horizontal and vertical gaps of 4.
+     * The first row holds WHOLE, REICHENBACH, MODEL, RELOAD, STOP, PALETTE, EVERYTHING, LAYERED, FORCE, and RADIAL. The second row does not hold those names.
+     * The second row holds RESET LAYOUT, PIN, SPLIT, MERGE, REJECT, and PROMOTE. The first row does not hold those names.
+     * WHOLE sits before RADIAL, and RADIAL sits before the tools fold. RELOAD sits before STOP, and STOP sits before PALETTE.
+     * On the second row, RESET LAYOUT sits before the zoom panel, the zoom panel sits before the divider tip, and that tip sits before PIN. ZOOM IN and ZOOM OUT are absent.
+     * The zoom panel is a left flow with horizontal gap 4 and vertical gap 0. Its children are Zoom, {@code -}, {@code 100}, and {@code +}.
+     * The tools tip contains Zoom and does not contain ZOOM IN or ZOOM OUT. The divider tip is absent from the first row. PIN and RADIAL are visible. The bridge is not.
+     * The test clicks the tools fold and checks that the second row is visible, the tools text is {@code ^}, and the page and filter are unchanged.
+     * The test sizes the strip to 1400 by 160, lays it out, and checks that the second row sits at or below the bottom of the first row.
+     * The test clicks the parent fold and checks that the bars hide, the line shows, the parent text is {@code ^}, and the parent moves onto the line. Page 12, filter WHOLE, and zoom 100 stay.
+     * The test clicks the parent fold again and checks that the bars show, the line hides, the text is {@code v}, and the parent returns to the first row. The second row stays visible with tools text {@code ^}.
+     * The test clicks the tools fold and checks that the second row hides and the tools text is {@code v}.
+     * The test sets the type size to 16 and checks that size on both fold buttons, on WHOLE, and on every zoom child.
+     * The test does not leave page 12 and it does not change the filter.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void theGraphBarFoldsInTwoRows() {
         GraphPane pane = fixture("pt-bars");
@@ -1204,6 +1617,25 @@ class GraphPaintTest {
         assertEquals(16, ((JButton) zoom.getComponent(3)).getFont().getSize());
     }
 
+    /**
+     * The test builds the shared pane {@code pt-focus}, opens page 12, and links the word {@code home} from {@code house} to {@code lane}.
+     * The test records the layout x of {@code house}.
+     * On the event thread the test presses and releases button 1 at the {@code house} screen seat with click count 2, and records the page and the zoom.
+     * The test checks focus {@code house}, page 12, zoom 100, field 100, and that {@code house}, {@code home}, {@code bird}, and {@code lane} are shown.
+     * The test checks that {@code home} is a chip, {@code house} is an intent, FORCE is visible, the inspector names contain {@code lane}, and the layout x of {@code house} is unchanged.
+     * The test focuses {@code bird} and checks that {@code bird} and {@code house} are shown and that {@code home} and {@code lane} are not.
+     * The test presses FORCE and checks focus {@code bird}, page 12, layout name force, zoom 100, and the same layout x.
+     * The test presses EVERYTHING and checks a null focus, {@code lane} and {@code home} shown, page 12, layout name force, zoom 100, field 100, and the same layout x.
+     * A second EVERYTHING checks page 10 and a null focus. FORCE then checks page 12, layout name force, a null focus, and zoom 100.
+     * The test opens page 11, records the layout x, focuses {@code house}, presses FORCE, and checks focus {@code house}, page 12, layout name force, and zoom 100.
+     * EVERYTHING then checks a null focus, page 11, layout name layered, the recorded layout x, and zoom 100.
+     * The test sets the zoom to 150, focuses {@code house}, and checks focus {@code house}, zoom 150, field 150, and that {@code house}, {@code home}, and {@code lane} are shown.
+     * EVERYTHING then checks a null focus, page 11, layout name layered, zoom 150, and field 150.
+     * The double-click does not change the layout x of {@code house}. The later focus does not clear the zoom of 150.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     @Test
     void aDoubleClickFocusesTheIntentAndItsChildren() throws Exception {
         final GraphPane pane = fixture("pt-focus");
@@ -1298,6 +1730,16 @@ class GraphPaintTest {
         assertEquals("150", zoomField(pane).getText());
     }
 
+    /**
+     * The test builds a pane for {@code ft-ring} on conversation {@code conversation}, adds intent {@code mark}, and opens page 1.
+     * The test checks that {@code mark} is an intent of diameter 48.
+     * The test paints the picture and checks that the center pixel is near {@code 0x121212} or {@code 0x0C0C0C}, that the band inside the ring is closer to {@code 0x6B93FF} than to {@code 0x121212}, and that a pixel outside the ring is closer to {@code 0x121212} than to {@code 0x6B93FF}.
+     * The test gives {@code mark} the word {@code home}, opens page 12, and opens page 1 again.
+     * The test checks that {@code home} is a chip and that its painted center is closer to {@code 0x6B93FF} than to {@code 0x121212}.
+     * The test does not pin {@code mark} and it does not open a window.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void anIntentWearsAHollowRing() {
         GraphPane pane = GraphDesk.pane("ft-ring", "conversation");
@@ -1325,6 +1767,16 @@ class GraphPaintTest {
         assertTrue(dist(chip, 0x6B93FF) < dist(chip, 0x121212), hex(chip));
     }
 
+    /**
+     * The test builds a pane for {@code ft-stone}, adds {@code mark}, gives it the words {@code home kiln}, and opens page 1.
+     * The test checks that {@code home} and {@code kiln} are chips, that the fill and stroke of {@code home} are both {@code 0x6B93FF}, and that the chip is 88 by 50.
+     * The test paints the chip and checks that the center is closer to {@code 0x6B93FF} than to {@code 0x121212}, and that a pixel up and left is brighter than a pixel down and right.
+     * The test opens page 12 and checks that {@code home} is a circle of diameter 32.
+     * The test paints again and checks the same center and brightness relation on the circle, that {@code mark} is still an intent, and that the center of {@code mark} is near {@code 0x121212} or {@code 0x0C0C0C}.
+     * The test does not change the intent shape of {@code mark}.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aMeatWordWearsASolidStone() {
         GraphPane pane = GraphDesk.pane("ft-stone", "conversation");
@@ -1362,6 +1814,15 @@ class GraphPaintTest {
         assertTrue(near(hole, 0x121212) || near(hole, 0x0C0C0C), hex(hole));
     }
 
+    /**
+     * The test builds a pane for {@code ft-join}, adds {@code mark} and {@code kiln}, gives them {@code home}, {@code clay}, and {@code shared}, and links {@code shared} between {@code mark} and {@code kiln}.
+     * The test opens page 1 and checks fill {@code 0x6B93FF} on {@code home}, {@code 0xE879F9} on {@code clay}, and {@code 0xFFC14D} on {@code shared}, with the shared stroke equal to that fill and the chip 88 by 50.
+     * The test opens page 12, opens page 1, and paints.
+     * The test checks that the shared pixel is closer to {@code 0xFFC14D} than to {@code 0x6B93FF} or {@code 0x121212}, and that the home pixel is closer to {@code 0x6B93FF} than to {@code 0xFFC14D}.
+     * The test does not give {@code home} the join fill.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aJoinedMeatWordWearsTheJoinColor() {
         GraphPane pane = GraphDesk.pane("ft-join", "conversation");
@@ -1389,6 +1850,21 @@ class GraphPaintTest {
         assertTrue(dist(home, 0x6B93FF) < dist(home, 0xFFC14D), hex(home));
     }
 
+    /**
+     * The test builds the shared pane {@code ft-cluster}, opens page 12, and links {@code home} from {@code house} to {@code lane}.
+     * The test nudges {@code bird} by 900, 0 and {@code lane} by 0, 900, and records the layout seats.
+     * The test checks that the layout distance from {@code house} to {@code bird} and from {@code house} to {@code lane} is greater than 800 squared.
+     * The test focuses {@code house} and checks that the layout x of {@code bird}, {@code lane}, and {@code house} is unchanged.
+     * The test checks that the picture spots of {@code bird} and {@code lane} sit inside 400 of {@code house} and outside 70, and that {@code bird} and {@code lane} stay outside 70 of each other.
+     * The test checks that the spot gap from {@code house} to {@code home} matches the layout gap.
+     * The test paints and checks that a pixel 18 left of the {@code bird} spot is farther than 800 from {@code 0x121212}.
+     * The test shifts the close seat of {@code bird} by 48, 0 and checks that every recorded layout x stays, that the {@code bird} spot moved by 48, and that the {@code lane} spot stayed.
+     * The test focuses {@code lane} and checks that the shifted {@code bird} spot and the layout x values stay.
+     * The test presses EVERYTHING and checks a null focus, the same layout x values, and picture gaps that match the layout gaps.
+     * The focus does not write a new layout seat.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aFocusedDoorSitsNearTheIntent() {
         GraphPane pane = fixture("ft-cluster");
@@ -1457,10 +1933,26 @@ class GraphPaintTest {
         assertEquals(pane.layoutY("lane") - pane.layoutY("house"), picture.spotY("lane") - picture.spotY("house"));
     }
 
+    /**
+     * The method squares the two distances and adds those squares.
+     * The method does not change {@code dx} or {@code dy}.
+     *
+     * @param dx The dx is the horizontal distance.
+     * @param dy The dy is the vertical distance.
+     * @return The method returns the sum of the squares.
+     */
     private static int span(int dx, int dy) {
         return dx * dx + dy * dy;
     }
 
+    /**
+     * The method reads the preferred size, sets the picture to that size, and paints into a new RGB image.
+     * The method disposes the graphics.
+     * The method does not change the preferred size.
+     *
+     * @param picture The picture is the component that is painted.
+     * @return The method returns the painted image.
+     */
     private static BufferedImage paintOf(GraphPicture picture) {
         Dimension size = picture.getPreferredSize();
         picture.setSize(size);
@@ -1474,10 +1966,25 @@ class GraphPaintTest {
         return image;
     }
 
+    /**
+     * The method asks {@code dist} for the squared channel distance.
+     * The method does not change {@code rgb} or {@code ink}.
+     *
+     * @param rgb The rgb is the pixel.
+     * @param ink The ink is the color being compared.
+     * @return The method returns true when that distance is below 48.
+     */
     private static boolean near(int rgb, int ink) {
         return dist(rgb, ink) < 48;
     }
 
+    /**
+     * The method splits {@code rgb} into red, green, and blue.
+     * The method does not change {@code rgb}.
+     *
+     * @param rgb The rgb is the pixel.
+     * @return The method returns red times 3, plus green times 6, plus blue.
+     */
     private static int lum(int rgb) {
         int red = (rgb >> 16) & 255;
         int green = (rgb >> 8) & 255;
@@ -1485,6 +1992,14 @@ class GraphPaintTest {
         return red * 3 + green * 6 + blue;
     }
 
+    /**
+     * The method subtracts each channel of {@code ink} from the same channel of {@code rgb}.
+     * The method does not change either color.
+     *
+     * @param rgb The rgb is the first color.
+     * @param ink The ink is the second color.
+     * @return The method returns the sum of the squared channel differences.
+     */
     private static int dist(int rgb, int ink) {
         int dr = ((rgb >> 16) & 255) - ((ink >> 16) & 255);
         int dg = ((rgb >> 8) & 255) - ((ink >> 8) & 255);
@@ -1492,10 +2007,25 @@ class GraphPaintTest {
         return dr * dr + dg * dg + db * db;
     }
 
+    /**
+     * The method masks {@code rgb} with {@code 0xFFFFFF} and formats that value as hex.
+     * The method does not change {@code rgb}.
+     *
+     * @param rgb The rgb is the pixel.
+     * @return The method returns that hex text.
+     */
     private static String hex(int rgb) {
         return Integer.toHexString(rgb & 0xFFFFFF);
     }
 
+    /**
+     * The method starts from 8 by 8 and grows each side to the preferred size when that size is larger.
+     * The method sets the button to that size, paints it into an RGB image, and disposes the graphics.
+     * The method does not change the button text.
+     *
+     * @param button The button is the component that is painted.
+     * @return The method returns the painted image.
+     */
     private static BufferedImage plate(JButton button) {
         Dimension size = button.getPreferredSize();
         int width = 8;
@@ -1519,11 +2049,28 @@ class GraphPaintTest {
         return image;
     }
 
+    /**
+     * The method paints {@code button} through {@code plate}.
+     * The method reads the pixel at half the image width and y 2, and masks it with {@code 0xFFFFFF}.
+     * The size change is the one {@code plate} makes. The method does not change the button text.
+     *
+     * @param button The button is the component that is painted.
+     * @return The method returns that pixel.
+     */
     private static int fillPixel(JButton button) {
         BufferedImage image = plate(button);
         return image.getRGB(image.getWidth() / 2, 2) & 0xFFFFFF;
     }
 
+    /**
+     * The method paints {@code button} through {@code plate}.
+     * The method scans pixels inset by 2 from each edge.
+     * The method returns true at the first pixel whose red, green, and blue are all at least 250.
+     * The method returns false when no such pixel is present. It does not change the button text.
+     *
+     * @param button The button is the component that is painted.
+     * @return The method returns whether a white pixel was found.
+     */
     private static boolean wearsWhite(JButton button) {
         BufferedImage image = plate(button);
         int width = image.getWidth();
@@ -1542,6 +2089,16 @@ class GraphPaintTest {
         return false;
     }
 
+    /**
+     * The method returns {@code root} when {@code root} is a button whose text is {@code text}.
+     * When {@code root} is a container, the method searches each child in order and returns the first match.
+     * A component that is neither that button nor a container adds no children.
+     * The method does not change the tree.
+     *
+     * @param root The root is the component where the search starts.
+     * @param text The text is the button label.
+     * @return The method returns the matching button, or null when none is found.
+     */
     private static JButton buttonText(Component root, String text) {
         if (root instanceof JButton && text.equals(((JButton) root).getText())) {
             return (JButton) root;
@@ -1559,18 +2116,49 @@ class GraphPaintTest {
         return null;
     }
 
+    /**
+     * The method looks up {@code graph-zoom-field} under the strip of {@code pane}.
+     * The method does not change the field text.
+     *
+     * @param pane The pane is the graph whose strip holds the field.
+     * @return The method returns that field.
+     */
     private static JTextField zoomField(GraphPane pane) {
         return (JTextField) named(pane.strip(), "graph-zoom-field");
     }
 
+    /**
+     * The method clicks the button named {@code graph-zoom-plus}.
+     * The method does not type into the zoom field.
+     *
+     * @param pane The pane is the graph whose strip holds the button.
+     * @return The method returns nothing.
+     */
     private static void zoomIn(GraphPane pane) {
         ((JButton) named(pane.strip(), "graph-zoom-plus")).doClick();
     }
 
+    /**
+     * The method clicks the button named {@code graph-zoom-minus}.
+     * The method does not type into the zoom field.
+     *
+     * @param pane The pane is the graph whose strip holds the button.
+     * @return The method returns nothing.
+     */
     private static void zoomOut(GraphPane pane) {
         ((JButton) named(pane.strip(), "graph-zoom-minus")).doClick();
     }
 
+    /**
+     * The method returns {@code root} when its name is {@code name}.
+     * When {@code root} is a container, the method searches each child in order and returns the first match.
+     * A component that is not a container adds no children.
+     * The method does not change the tree.
+     *
+     * @param root The root is the component where the search starts.
+     * @param name The name is the component name.
+     * @return The method returns the matching component, or null when none is found.
+     */
     private static Component named(Component root, String name) {
         if (name.equals(root.getName())) {
             return root;
@@ -1588,6 +2176,16 @@ class GraphPaintTest {
         return null;
     }
 
+    /**
+     * The method walks the direct children of {@code row}.
+     * The method returns the index of the first button whose text is {@code text}.
+     * The method returns -1 when no such button is a direct child.
+     * The method does not search nested components and it does not change {@code row}.
+     *
+     * @param row The row is the container whose direct children are scanned.
+     * @param text The text is the button label.
+     * @return The method returns that index, or -1.
+     */
     private static int indexOfText(Container row, String text) {
         int count = row.getComponentCount();
         for (int i = 0; i < count; i++) {
@@ -1599,6 +2197,16 @@ class GraphPaintTest {
         return -1;
     }
 
+    /**
+     * The method walks the direct children of {@code row}.
+     * The method returns the index of the first child whose component name is {@code name}.
+     * The method returns -1 when no direct child has that name.
+     * The method does not search nested components and it does not change {@code row}.
+     *
+     * @param row The row is the container whose direct children are scanned.
+     * @param name The name is the component name.
+     * @return The method returns that index, or -1.
+     */
     private static int indexOfName(Container row, String name) {
         int count = row.getComponentCount();
         for (int i = 0; i < count; i++) {
@@ -1609,6 +2217,16 @@ class GraphPaintTest {
         return -1;
     }
 
+    /**
+     * The method walks the direct children of {@code row}.
+     * The method returns the index of the first {@link javax.swing.JComponent} whose tip text is {@code tip}.
+     * The method returns -1 when no direct child has that tip.
+     * The method does not search nested components and it does not change {@code row}.
+     *
+     * @param row The row is the container whose direct children are scanned.
+     * @param tip The tip is the tooltip text.
+     * @return The method returns that index, or -1.
+     */
     private static int indexOfTip(Container row, String tip) {
         int count = row.getComponentCount();
         for (int i = 0; i < count; i++) {
@@ -1620,6 +2238,14 @@ class GraphPaintTest {
         return -1;
     }
 
+    /**
+     * The method returns at once when {@code component} is not a container.
+     * Otherwise the method calls {@code doLayout} and then lays out each direct child.
+     * The method does not set a size.
+     *
+     * @param component The component is the root of the layout walk.
+     * @return The method returns nothing.
+     */
     private static void layoutTree(Component component) {
         if (!(component instanceof Container)) {
             return;
@@ -1632,6 +2258,15 @@ class GraphPaintTest {
         }
     }
 
+    /**
+     * When the caller is already on the dispatch thread, the method runs {@code work} and returns.
+     * Otherwise the method waits until the event thread has run {@code work}.
+     * The method does not replace {@code work}.
+     *
+     * @param work The work is the runnable to run on the event thread.
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     private static void onEdt(Runnable work) throws Exception {
         if (EventQueue.isDispatchThread()) {
             work.run();
@@ -1640,6 +2275,19 @@ class GraphPaintTest {
         SwingUtilities.invokeAndWait(work);
     }
 
+    /**
+     * The test builds the shared pane {@code ft-floor}, opens page 12, selects {@code house}, and nudges {@code bird} by 900, 0.
+     * The test checks that {@code bird} and {@code lane} are intents, that {@code home} is a circle, that {@code house} is wider than {@code lane}, and that {@code bird} is wider than the intent dot.
+     * The test reads the house seat, opens page 11, and checks that {@code bird} is an intent and {@code home} is a circle.
+     * The test opens page 13 and checks that {@code lane} is an intent and {@code home} is a circle.
+     * The test reads the house seat again, sets the zoom to 150, and checks that the seat is unchanged, that {@code house} is wider than {@code lane}, and that the scaled width of {@code lane} is at least 32.
+     * The test sets the zoom to 25 and checks that the seat is unchanged, that the scaled widths of {@code bird} and {@code lane} are at least 32, and that the scaled {@code home} is 25 by 25.
+     * The test sets the zoom to 100, opens page 1, sets the zoom to 25, and checks scaled {@code home} width 44 and height 25.
+     * The test sets the zoom to 100 and checks that {@code home} is 88 by 50, that {@code house} is an intent, and that the scaled width of {@code house} is at least 32.
+     * The zoom changes do not move the recorded house seat.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aLayoutKeepsALegibleNode() {
         GraphPane pane = fixture("ft-floor");
@@ -1686,6 +2334,15 @@ class GraphPaintTest {
         assertTrue(picture.width("house") * picture.zoomPercent() / GraphPicture.ZOOM_BASIS >= 32);
     }
 
+    /**
+     * The test builds the shared pane {@code ft-meat} and opens page 1.
+     * The test checks that {@code home} is a chip, that {@code house} is an intent, and that the chip is 88 by 50.
+     * The test reads the width of {@code house} and checks that it is at least the diameter and at least 48.
+     * The test opens page 12 and checks that {@code home} is a circle of diameter 32 whose width and height are 50, and that the width of {@code house} is still the recorded width.
+     * The page change does not change the width of {@code house}.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void aBareMeatNodeKeepsSeventyNinePercent() {
         GraphPane pane = fixture("ft-meat");
@@ -1706,6 +2363,16 @@ class GraphPaintTest {
         assertEquals(ring, picture.width("house"));
     }
 
+    /**
+     * The method asks the desk for {@code username} on the conversation {@code conversation}.
+     * The method adds intents {@code house}, {@code bird}, and {@code lane}.
+     * The method relates {@code supports} from {@code house} to {@code bird} and from {@code bird} to {@code house}.
+     * The method gives {@code house} the word {@code home}, pins {@code house}, sets its color to {@code #E4DED6}, and sets {@code lane} quiet.
+     * The method does not call {@code showPage} and it does not open a frame.
+     *
+     * @param username The username is the login the desk keeps for this pane.
+     * @return The method returns that pane.
+     */
     private static GraphPane fixture(String username) {
         GraphPane pane = GraphDesk.pane(username, "conversation");
         GraphModel model = pane.model();
@@ -1721,3 +2388,6 @@ class GraphPaintTest {
         return pane;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPaintTest.java 122026
+ ****************************************************************************************/

@@ -12,8 +12,6 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 
 | | |
 | --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
-| **Specification** | L40 aa-sdd-source-prose.md#RustSshDoor |
 | **Author** | clayl (2026-10-23) |
 
 ## Type Summary
@@ -85,7 +83,7 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 | fn | [`split_property`](#function-split_property) | The `split_property` function splits one properties line on `=` or `:`. |
 | fn | [`accounts_of`](#function-accounts_of) | The `accounts_of` function reads the `accounts` sequence. |
 | fn | [`touch_account`](#function-touch_account) | The `touch_account` function updates one account row in the map. |
-| fn | [`graph_view_px`](#function-graph_view_px) | A picture viewport coordinate. A missing or unreadable text is 0. A negative value is 0. |
+| fn | [`graph_view_px`](#function-graph_view_px) | The `graph_view_px` function reads one picture viewport coordinate from `text`. |
 | fn | [`parse_view_rows`](#function-parse_view_rows) | The `parse_view_rows` function reads an open-card row count. |
 | fn | [`parse_wrap_columns`](#function-parse_wrap_columns) | The `parse_wrap_columns` function reads a wrap width. |
 | fn | [`parse_line_chars`](#function-parse_line_chars) | The `parse_line_chars` function reads an inspector line length. |
@@ -96,14 +94,14 @@ A missing YAML file can be filled once from `.ssh-client.properties` in the home
 | fn | [`put_str`](#function-put_str) |  |
 | fn | [`dump_map`](#function-dump_map) | The `dump_map` function writes the map as YAML text. |
 | fn | [`replace_file`](#function-replace_file) | The `replace_file` function replaces `path` by writing a temporary file and renaming it. |
-| fn | [`write_file`](#function-write_file) |  |
-| fn | [`door_sender`](#function-door_sender) |  |
-| fn | [`queue_door`](#function-queue_door) |  |
-| fn | [`flush_door_lane`](#function-flush_door_lane) | The last queued door bytes are on disk when this returns. |
-| fn | [`hold_door_lane`](#function-hold_door_lane) | While held, a UI write stays queued. `false` lets the lane rename again. |
-| fn | [`door_worker`](#function-door_worker) |  |
-| fn | [`door_apply`](#function-door_apply) |  |
-| fn | [`door_write`](#function-door_write) |  |
+| fn | [`write_file`](#function-write_file) | The `write_file` function replaces `path` with `bytes`. |
+| fn | [`door_sender`](#function-door_sender) | The `door_sender` function returns the lane sender. |
+| fn | [`queue_door`](#function-queue_door) | The `queue_door` function queues one settings write. |
+| fn | [`flush_door_lane`](#function-flush_door_lane) | The `flush_door_lane` function waits until the lane has applied the queue. |
+| fn | [`hold_door_lane`](#function-hold_door_lane) | The `hold_door_lane` function sets the lane hold and then flushes. |
+| fn | [`door_worker`](#function-door_worker) | The `door_worker` function is the door-lane thread. |
+| fn | [`door_apply`](#function-door_apply) | The `door_apply` function handles one lane message. |
+| fn | [`door_write`](#function-door_write) | The `door_write` function renames every waiting file. |
 
 ## Constant Detail
 
@@ -563,7 +561,10 @@ No matching row appends a new row. The new row stores a password only under that
 fn graph_view_px(text: Option<&str>) -> i32
 ```
 
-A picture viewport coordinate. A missing or unreadable text is 0. A negative value is 0.
+The `graph_view_px` function reads one picture viewport coordinate from `text`.
+A missing `text` returns 0. A missing or unreadable text is 0. A negative value is 0.
+The remaining text is trimmed and parsed as an `i32`. A parsed value below 0 becomes 0.
+`text` is not changed. The return is that coordinate.
 
 ### parse_view_rows
 
@@ -683,6 +684,13 @@ On the UI thread the bytes wait on the door lane. The caller returns before the 
 fn write_file(path: &Path, bytes: &[u8]) -> Result<(), ()>
 ```
 
+The `write_file` function replaces `path` with `bytes`.
+It writes `bytes` to the path whose extension is `yaml.writing`.
+A rename of that temporary file onto `path` returns `Ok`.
+A failed write returns `Err` and does not rename. `path` stays.
+A failed rename deletes `path` and tries the rename again. A second failed rename returns `Err`.
+The door map is not touched.
+
 ### door_sender
 
 <a id="function-door_sender"></a>
@@ -690,6 +698,11 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<(), ()>
 ```rust
 fn door_sender() -> &'static std::sync::mpsc::Sender<DoorMsg>
 ```
+
+The `door_sender` function returns the lane sender.
+The first call builds a channel, starts a thread named `aetheris-door`, and that thread runs `door_worker`.
+A later call returns the same sender and does not start another thread.
+It takes no argument. The return is that sender.
 
 ### queue_door
 
@@ -699,6 +712,11 @@ fn door_sender() -> &'static std::sync::mpsc::Sender<DoorMsg>
 fn queue_door(path: PathBuf, bytes: Vec<u8>) -> Result<(), ()>
 ```
 
+The `queue_door` function queues one settings write.
+It sends `DoorMsg::Write` carrying `path` and `bytes` on the sender from `door_sender`.
+A failed send returns `Err`. A queued send returns `Ok`.
+The file is not renamed in this call. The map is not touched.
+
 ### flush_door_lane
 
 <a id="function-flush_door_lane"></a>
@@ -707,7 +725,12 @@ fn queue_door(path: PathBuf, bytes: Vec<u8>) -> Result<(), ()>
 pub(crate) fn flush_door_lane()
 ```
 
-The last queued door bytes are on disk when this returns.
+The `flush_door_lane` function waits until the lane has applied the queue.
+It takes no argument. It builds an acknowledgement channel.
+It sends `DoorMsg::Flush` with that sender. A failed send returns without waiting.
+Otherwise it waits until the acknowledgement arrives, or until that wait fails.
+A received acknowledgement follows the worker write, so the queued bytes are on disk.
+A failed send or a failed wait does not show that write. It returns nothing.
 
 ### hold_door_lane
 
@@ -717,7 +740,11 @@ The last queued door bytes are on disk when this returns.
 pub(crate) fn hold_door_lane(held: bool)
 ```
 
+The `hold_door_lane` function sets the lane hold and then flushes.
+It sends `DoorMsg::Hold` with `held` and ignores a failed send.
+It then calls `flush_door_lane`.
 While held, a UI write stays queued. `false` lets the lane rename again.
+It returns nothing.
 
 ### door_worker
 
@@ -726,6 +753,12 @@ While held, a UI write stays queued. `false` lets the lane rename again.
 ```rust
 fn door_worker(rx: std::sync::mpsc::Receiver<DoorMsg>)
 ```
+
+The `door_worker` function is the door-lane thread.
+`held` starts false. `pending` starts empty.
+Each `DoorMsg` from `rx` is passed to `door_apply` with those two.
+A disconnected `rx` ends the loop. Pending bytes still in the map are dropped with it.
+It returns nothing. It does not write on that disconnect.
 
 ### door_apply
 
@@ -740,6 +773,19 @@ fn door_apply(
 )
 ```
 
+The `door_apply` function handles one lane message.
+`held` is the hold flag. `pending` maps each path to the latest bytes. `msg` is the message. `rx` is the lane receiver.
+A `Write` stores `bytes` under `path`, replacing an older write for that path.
+Further messages are taken with `try_recv`. Another `Write` is stored the same way.
+Any other message writes `pending` when `held` is false, then this function calls itself with that message and returns.
+When `held` is true, that other message is handled without a write first.
+After only writes, `pending` is written when `held` is false and left in the map when `held` is true.
+A `Hold` stores `on` in `held`. When `on` is false, `pending` is written. When `on` is true, `pending` stays.
+A `Flush` takes further messages. A nested `Write` is stored. A nested `Hold` stores its flag and does not write by itself.
+A nested `Flush` writes `pending` and acknowledges that extra sender, then the loop continues.
+The outer flush then writes `pending` and acknowledges its sender, even when `held` is true.
+It returns nothing. A write error is ignored inside `door_write`.
+
 ### door_write
 
 <a id="function-door_write"></a>
@@ -747,6 +793,10 @@ fn door_apply(
 ```rust
 fn door_write(pending: &mut std::collections::HashMap<PathBuf, Vec<u8>>)
 ```
+
+The `door_write` function renames every waiting file.
+It drains `pending`. Each path is passed to `write_file` with its bytes. A write error is ignored.
+`pending` is empty when this returns. Other maps are not touched. It returns nothing.
 
 ---
 

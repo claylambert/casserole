@@ -22,11 +22,11 @@ pub struct GraphInspector
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`pending_line`](#method-pending_line) | The waiting line. A zero count hides it. |
-| fn | [`ui`](#method-ui) |  |
-| fn | [`strip_font`](#method-strip_font) | Sans serif at the control-bar size. A size below 8 seats as 8. |
-| fn | [`seated_points`](#method-seated_points) |  |
-| fn | [`strip_height`](#method-strip_height) | The band is the face height plus the Java inset of 4 above and 4 below. |
+| fn | [`pending_line`](#method-pending_line) | The `pending_line` method returns the waiting line. A zero count hides it. |
+| fn | [`ui`](#method-ui) | The `ui` method paints the intent list and the pending strip, and returns a clicked name. |
+| fn | [`strip_font`](#method-strip_font) | The `strip_font` method returns the pending-strip font. Sans serif at the control-bar size. A size below 8 seats as 8. |
+| fn | [`seated_points`](#method-seated_points) | The `seated_points` method returns the control-bar size used for the strip. |
+| fn | [`strip_height`](#method-strip_height) | The `strip_height` method returns the pending band height. |
 
 ## Field Detail
 
@@ -88,7 +88,9 @@ Each intent row, in list order. The click test aims at the row.
 pub fn pending_line(&self) -> Option<String>
 ```
 
-The waiting line. A zero count hides it.
+The `pending_line` method returns the waiting line. A zero count hides it.
+`pending` above zero returns `pending updates:` plus that count. Zero or less returns nothing.
+It does not change `self`. It returns that line or nothing.
 
 ### ui
 
@@ -104,6 +106,10 @@ pub fn ui(
 ) -> Option<(String, bool)>
 ```
 
+The `ui` method paints the intent list and the pending strip, and returns a clicked name.
+The list keeps the host above the pending strip. A pending count of zero leaves no strip. A test build clears `scroll` and `rows` first. A list at least one pixel wide and tall is filled with the pane color, clipped, and scrolled in both directions. Only rows inside the clip are painted. A name in `moods` is sapphire. A name in `picked` that is not a mood is `0x00D7FF` on the selection fill. Any other name is `INK`. A click returns that name and whether control or command is down. The pending line, when present, stores `foot`, paints a one-pixel rule, paints the badge gradient under that rule, and draws the line. A missing line clears `foot`. The host is then allocated for hover.
+It does not change `names`, `picked`, `moods`, or `pending`. It returns the click, or nothing when no row was clicked.
+
 ### strip_font
 
 <a id="method-strip_font"></a>
@@ -112,7 +118,9 @@ pub fn ui(
 fn strip_font(&self) -> egui::FontId
 ```
 
-Sans serif at the control-bar size. A size below 8 seats as 8.
+The `strip_font` method returns the pending-strip font. Sans serif at the control-bar size. A size below 8 seats as 8.
+It asks `seated_points` for the size and builds a proportional font at that size.
+It does not change `self`. It returns that font.
 
 ### seated_points
 
@@ -122,6 +130,10 @@ Sans serif at the control-bar size. A size below 8 seats as 8.
 fn seated_points(&self) -> i32
 ```
 
+The `seated_points` method returns the control-bar size used for the strip.
+`type_points` below `TYPE_FLOOR` returns `TYPE_FLOOR`. Any other `type_points` is returned as it stands.
+It does not change `self`. It returns that size.
+
 ### strip_height
 
 <a id="method-strip_height"></a>
@@ -130,7 +142,9 @@ fn seated_points(&self) -> i32
 fn strip_height(&self, ui: &egui::Ui) -> f32
 ```
 
-The band is the face height plus the Java inset of 4 above and 4 below.
+The `strip_height` method returns the pending band height.
+The band is the face height plus the inset of 4 above and 4 below, plus `RULE_PX`. The face height is the row height of `strip_font` from `ui`.
+It does not change `self`. It returns that height.
 
 ## impl Default for GraphInspector
 
@@ -145,6 +159,10 @@ impl Default for GraphInspector
 ```rust
 fn default() -> Self
 ```
+
+The `default` method returns an inspector with no pending count.
+`pending` is 0. `type_points` is `TYPE_OPEN`. `foot` is empty. A test build also leaves `scroll` empty and `rows` empty.
+It does not paint. It returns that inspector.
 
 ---
 

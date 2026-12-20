@@ -49,16 +49,16 @@ import javax.swing.text.StyledDocument;
 import org.casserole.app.ui.ssh.SshClientTheme;
 import org.casserole.app.ui.ssh.ToolsThinking;
 
-// @aa-sdd PK-1154 docs/specs/common/formal-plan.spec.md FINESSE:f-102
-// @aa-sdd PK-1152 docs/specs/common/formal-plan.spec.md FINESSE:f-104
-// @aa-sdd PK-1146 docs/specs/common/formal-plan.spec.md FINESSE:f-111
-// @aa-sdd PK-1135 docs/specs/common/formal-plan.spec.md FINESSE:f-124
-// @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md FINESSE:f-219
-// @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
-// @aa-sdd PK-1021 docs/specs/common/formal-plan.spec.md FINESSE:f-74
-// @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md FINESSE:f-91
-// @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
-// @aa-sdd PK-998 docs/specs/common/formal-plan.spec.md FINESSE:f-97
+// @aa-sdd PK-1154 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1152 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1146 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1135 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1021 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-998 docs/specs/common/formal-plan.spec.md
 /**
  * The {@code ThinkStrip} class is the thinking pane.
  * One instance slides up from the bottom on the notebook.
@@ -92,7 +92,7 @@ public final class ThinkStrip extends JPanel {
      */
     static final Color VT_THINK_BODY = lightenTowardWhite(SELECTION_SAPPHIRE, 33);
 
-    // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+    // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code Host} interface holds the facts the strip does not own.
      * A notebook host writes the vault log and the notebook chrome.
@@ -159,15 +159,14 @@ public final class ThinkStrip extends JPanel {
     }
 
     /**
-     * The method lays the strip's parent out.
+     * The {@code liftParent} method lays the strip's parent out.
      * A null strip returns.
      * A strip with no parent returns.
-     * Revalidate alone leaves the south at height 0.
-     * The parent is laid out on this call.
+     * The parent is revalidated, laid out, and repainted.
+     * The strip text and the closed flag are left as they are.
      *
      * @param strip the thinking pane
      */
-    // @aa-sdd L40 aetheris-plan-f-415.001.md FINESSE:f-415
     static void liftParent(ThinkStrip strip) {
         if (strip == null) {
             return;
@@ -287,7 +286,7 @@ public final class ThinkStrip extends JPanel {
          * @param e The event is the toggle click.
          */
         toggle.addActionListener(new ActionListener() {
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 fold();
@@ -310,7 +309,7 @@ public final class ThinkStrip extends JPanel {
          * @param e The event is the Close click.
          */
         closeButton.addActionListener(new ActionListener() {
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 hideStrip();
@@ -344,8 +343,8 @@ public final class ThinkStrip extends JPanel {
          * @param g The graphics is the grip surface.
          */
         grip = new JPanel(new BorderLayout()) {
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
-            // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
@@ -380,7 +379,7 @@ public final class ThinkStrip extends JPanel {
          * @param e The event is the mouse event on the grip.
          */
         grip.addMouseListener(new MouseAdapter() {
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
             @Override
             public void mousePressed(MouseEvent e) {
                 pressGrip(e);
@@ -398,7 +397,7 @@ public final class ThinkStrip extends JPanel {
          * @param e The event is the drag event.
          */
         grip.addMouseMotionListener(new MouseMotionAdapter() {
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
             @Override
             public void mouseDragged(MouseEvent e) {
                 dragGrip(e);
@@ -424,7 +423,7 @@ public final class ThinkStrip extends JPanel {
          * @param e The event is the clear click.
          */
         clearButton.addActionListener(new ActionListener() {
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 clearLog();
@@ -521,18 +520,17 @@ public final class ThinkStrip extends JPanel {
     }
 
     /**
-     * The method opens a block and leaves the log alone.
-     * A null pane returns without writing.
-     * The tail is pinned once.
-     * The strip is repainted.
-     * The host is not asked to store the log.
-     * The host is not asked to lay the picture out.
+     * The {@code beginLive} method writes a banner and then shows the strip.
+     * It calls {@link #insertBegin} with the tag, the text, and pin-first false.
+     * A false result returns without calling {@link #showLive}.
+     * A true result calls {@link #showLive}.
+     * This method does not pin the tail before the insert.
+     * It does not call {@link #persistLog}.
      *
      * @param tag The tag is the model word.
      * @param text The text is the first chunk.
      */
     void beginLive(String tag, String text) {
-        // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
         if (!insertBegin(tag, text, false)) {
             return;
         }
@@ -540,15 +538,24 @@ public final class ThinkStrip extends JPanel {
     }
 
     /**
-     * The method writes the banner and the first chunk.
+     * The {@code insertBegin} method writes the banner and the first chunk.
      * A null pane returns false.
-     * A pin before the insert follows {@code pinFirst}.
+     * When {@code pinFirst} is true, {@link #pinTail} runs before the insert.
+     * When {@code pinFirst} is false, the tail is not pinned here.
+     * The tag is passed through {@link #tagWord}.
+     * The banner line is two box-drawing characters, that word, two more, and a newline.
+     * A pane that already has text gets a blank line in the body face first.
+     * The banner is written in the tag face.
+     * A non-empty chunk is written in the body face.
+     * A null or empty chunk writes no body text.
      * A {@link BadLocationException} returns false.
+     * A finished insert returns true.
+     * The host is not called, and the closed flag is not changed.
      *
      * @param tag The tag is the model word.
      * @param text The text is the first chunk.
      * @param pinFirst The flag is true when the tail is pinned before the insert.
-     * @return true when the banner is in the pane
+     * @return The return value is true when the banner is in the pane.
      */
     private boolean insertBegin(String tag, String text, boolean pinFirst) {
         if (pane == null) {
@@ -593,18 +600,16 @@ public final class ThinkStrip extends JPanel {
     }
 
     /**
-     * The method writes a later chunk and leaves the log alone.
-     * A null pane returns without writing.
-     * A null or empty chunk returns without writing.
-     * The tail is pinned once.
-     * The strip is repainted.
-     * The host is not asked to store the log.
-     * The host is not asked to lay the picture out.
+     * The {@code appendLive} method writes a later chunk and then shows the strip.
+     * It calls {@link #insertChunk} with the text and pin-first false.
+     * A false result returns without calling {@link #showLive}.
+     * A true result calls {@link #showLive}.
+     * This method does not pin the tail before the insert.
+     * It does not call {@link #persistLog}.
      *
      * @param text The text is the chunk.
      */
     void appendLive(String text) {
-        // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
         if (!insertChunk(text, false)) {
             return;
         }
@@ -612,15 +617,18 @@ public final class ThinkStrip extends JPanel {
     }
 
     /**
-     * The method writes a later chunk.
-     * A null pane returns false.
-     * A null or empty chunk returns false.
-     * A pin before the insert follows {@code pinFirst}.
+     * The {@code insertChunk} method writes a later chunk at the end of the pane.
+     * A null pane, a null chunk, or an empty chunk returns false.
+     * When {@code pinFirst} is true, {@link #pinTail} runs before the insert.
+     * When {@code pinFirst} is false, the tail is not pinned here.
+     * The chunk is inserted at the document end in the body face.
      * A {@link BadLocationException} returns false.
+     * A finished insert returns true.
+     * The host is not called, and the closed flag is not changed.
      *
      * @param text The text is the chunk.
      * @param pinFirst The flag is true when the tail is pinned before the insert.
-     * @return true when the chunk is in the pane
+     * @return The return value is true when the chunk is in the pane.
      */
     private boolean insertChunk(String text, boolean pinFirst) {
         if (pane == null || text == null || text.length() == 0) {
@@ -775,7 +783,7 @@ public final class ThinkStrip extends JPanel {
      * @param text the stored log, or empty
      */
     void showLog(String text) {
-        // @aa-sdd PK-1067 docs/specs/common/formal-plan.spec.md FINESSE:f-225
+        // @aa-sdd PK-1067 docs/specs/common/formal-plan.spec.md
         if (pane == null) {
             return;
         }
@@ -923,10 +931,10 @@ public final class ThinkStrip extends JPanel {
          * The runnable validates the scroll pane and moves the bar to its maximum.
          */
         SwingUtilities.invokeLater(new Runnable() {
-            // @aa-sdd PK-1154 docs/specs/common/formal-plan.spec.md FINESSE:f-102
-            // @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md FINESSE:f-219
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
-            // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
+            // @aa-sdd PK-1154 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
             @Override
             public void run() {
                 host.validate();
@@ -972,22 +980,23 @@ public final class ThinkStrip extends JPanel {
     }
 
     /**
-     * The method shows the tail and leaves the picture alone.
-     * {@link #pinTail} runs once.
+     * The {@code showLive} method opens a closed or hidden strip and pins the tail.
+     * It marks the session open.
+     * A closed, hiding, invisible, or flat strip counts as a rise.
+     * It calls {@link #cancelHide}.
+     * A closed strip is marked open, {@link #note} runs, and a host writes the chrome.
+     * A hidden strip becomes visible.
+     * A scroll pane on that hidden strip is shown when the strip is not folded, and hidden when it is folded.
+     * A hidden folded strip with a host calls {@link Host#noteSeat} with shut false and folded true.
+     * A rise, a hidden strip, a flat strip, or a stuck slide stops the timer, clears a stored slide height, revalidates, and lays the parent out.
+     * A strip that is already open, visible, tall, and not stuck does not lay the parent out.
+     * {@link #pinTail} runs once, then the strip repaints.
      * {@link #persistLog} does not run.
      * {@link Host#relayout} does not run.
-     * A hidden strip becomes visible once.
-     * A closed strip opens once.
-     * A strip that is still sliding shut opens once.
-     * A stuck slide height is cleared before the parent is laid out.
-     * A strip with no height lays its parent out now.
-     * A strip that already has a height does not lay the parent out again.
-     * The strip repaints itself.
+     * The pane text is not rewritten here.
      */
     private void showLive() {
-        // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
         sessionOpen = true;
-        // @aa-sdd L40 aetheris-plan-f-409.001.md FINESSE:f-409
         boolean shutRise = closed || hiding || !isVisible() || getHeight() < 1;
         cancelHide();
         if (closed) {
@@ -1009,9 +1018,6 @@ public final class ThinkStrip extends JPanel {
                 host.noteSeat(false, true);
             }
         }
-        // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
-        // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
-        // @aa-sdd L40 aetheris-plan-f-409.001.md FINESSE:f-409
         if (shutRise || hidden || flat || stuck) {
             if (timer != null) {
                 timer.stop();
@@ -1436,7 +1442,7 @@ public final class ThinkStrip extends JPanel {
          * @param e The event is the timer tick.
          */
         timer = new Timer(16, new ActionListener() {
-            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+            // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (mine != motion) {
@@ -1867,3 +1873,6 @@ public final class ThinkStrip extends JPanel {
         return "<html>" + body + "</html>";
     }
 }
+/*****************************************************************************************
+ * End of Class: ThinkStrip.java 122026
+ ****************************************************************************************/

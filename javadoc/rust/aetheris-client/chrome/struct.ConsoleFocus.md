@@ -15,10 +15,6 @@ arms the paint after a session opens. [`ConsoleFocus::take`](#method-take) is th
 A click or a drag also takes focus. After the arm fires, a quiet paint
 leaves focus where the person put it.
 
-| | |
-| --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
-
 ## Field Summary
 
 | Modifier and Type | Member | Description |

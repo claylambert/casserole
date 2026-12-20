@@ -58,15 +58,6 @@ import org.casserole.chat.ReasonSpinner;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-// @aa-sdd L40 aetheris-plan-f-308.001.md FINESSE:f-308
-// @aa-sdd L40 aetheris-plan-f-309.001.md FINESSE:f-309
-// @aa-sdd L40 aetheris-plan-f-311.001.md FINESSE:f-311
-// @aa-sdd L40 aetheris-plan-f-313.001.md FINESSE:f-313
-// @aa-sdd L40 aetheris-plan-f-320.001.md FINESSE:f-320
-// @aa-sdd L40 aetheris-plan-f-321.001.md FINESSE:f-321
-// @aa-sdd L40 aetheris-plan-f-331.001.md FINESSE:f-331
-// @aa-sdd L40 aetheris-plan-f-333.001.md FINESSE:f-333
-// @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
 public final class GraphPane extends JPanel {
 
     public static final String LABEL = "INTENT SHAPE GRAPH";
@@ -125,6 +116,27 @@ public final class GraphPane extends JPanel {
     /** True while this pane is writing the viewport, so that write is not a user pan. */
     private boolean placingView;
 
+    /**
+     * The method builds the graph pane around one model.
+     * The layout is a border.
+     * The layered, force, and radial layouts are born empty.
+     * The picture, the divider, and the inspector are born for this pane.
+     * The pending row is hidden. The caution row is hidden.
+     * The rendering spinner is named rendering and is not opaque.
+     * The pane is opaque. The ground is {@code 0x0C0C0C}.
+     * The north bar is opaque and takes the strip ground.
+     * The mark sits above the user seat, on the east of that bar.
+     * The strip sits in the center of the bar. The caution row sits on the south of the bar.
+     * The bar is seated on the north. The share row is seated in the center.
+     * A viewport change that this pane is not writing clears a waiting viewport.
+     * A viewport resize seats a waiting viewport.
+     * A call off the event thread places the active layout.
+     * A call on the event thread does not place.
+     * The strip is synced.
+     * The page stays 12. The active layout stays force. The filter stays WHOLE.
+     *
+     * @param model The model is the conversation this pane draws.
+     */
     public GraphPane(GraphModel model) {
         super(new BorderLayout());
         this.model = model;
@@ -147,17 +159,23 @@ public final class GraphPane extends JPanel {
         JPanel markSeat = new JPanel(new BorderLayout());
         markSeat.setOpaque(false);
         markSeat.add(new GraphMark(), BorderLayout.NORTH);
-        // @aa-sdd L40 aetheris-plan-f-379.001.md FINESSE:f-379
         markSeat.add(strip.userSeat(), BorderLayout.SOUTH);
         north.add(strip, BorderLayout.CENTER);
         north.add(markSeat, BorderLayout.EAST);
-        // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
         north.add(cautionLabel, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
         this.share = new ShareRow();
         add(share, BorderLayout.CENTER);
         JViewport picturePort = canvasScroll().getViewport();
         picturePort.addChangeListener(new ChangeListener() {
+            /**
+             * The method clears a waiting viewport when the view moves.
+             * A move this pane is writing keeps the wait.
+             * A move with no waiting point does nothing.
+             * The viewport position is not written here.
+             *
+             * @param e The event is the viewport change. The method does not read it.
+             */
             @Override
             public void stateChanged(ChangeEvent e) {
                 if (!placingView && heldView != null) {
@@ -166,24 +184,39 @@ public final class GraphPane extends JPanel {
             }
         });
         picturePort.addComponentListener(new ComponentAdapter() {
+            /**
+             * The method seats a waiting viewport after the viewport changes size.
+             * A viewport that is not waiting returns inside that seat.
+             * The new size is not stored on the pane.
+             *
+             * @param e The event is the resize. The method does not read it.
+             */
             @Override
             public void componentResized(ComponentEvent e) {
                 seatHeldView();
             }
         });
-        // @aa-sdd L40 aetheris-plan-f-388.001.md FINESSE:f-388
         if (!EventQueue.isDispatchThread()) {
             placeActive();
         }
         strip.sync();
     }
 
+    /**
+     * The method returns the model this pane was built with.
+     * The model is not copied.
+     *
+     * @return The return value is that model.
+     */
     public GraphModel model() {
         return model;
     }
 
     /**
-     * The method places the picture again after a fill.
+     * The method places the active layout.
+     * It does that through the stored-seat place and does nothing else.
+     * A layout that already holds every painted id is left as it stands.
+     * The other layouts stay. The picture is not repainted.
      */
     void settle() {
         placeActive();
@@ -217,7 +250,6 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask reads the selected cell and fills the allow list.
      */
-    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
     public void hearSink(Runnable ask) {
         sinkAsk = ask;
     }
@@ -228,7 +260,6 @@ public final class GraphPane extends JPanel {
      *
      * @param pick The pick focuses that connected user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     public void hearUser(Consumer<String> pick) {
         userPick = pick;
     }
@@ -244,7 +275,6 @@ public final class GraphPane extends JPanel {
      * @param names The names are the connected users.
      * @param selected The selected name is the focused user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     public void showUsers(List<String> names, String selected) {
         final List<String> copy = distinctUsers(names);
         final String chosen = selected == null ? "" : selected;
@@ -253,6 +283,11 @@ public final class GraphPane extends JPanel {
             return;
         }
         SwingUtilities.invokeLater(new Runnable() {
+            /**
+             * The method fills the pull-down on the event thread.
+             * The names and the chosen user were copied before the post.
+             * The model is not changed.
+             */
             @Override
             public void run() {
                 applyUsers(copy, chosen);
@@ -267,17 +302,16 @@ public final class GraphPane extends JPanel {
      * @param names The names are the connected users.
      * @param selected The selected name is the focused user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     void applyUsers(List<String> names, String selected) {
         strip.showUsers(names, selected);
     }
 
     /**
-     * The method reports the user pull-down.
+     * The method returns the user pull-down the strip holds.
+     * The names are not copied. The selection is not changed.
      *
      * @return The return value is that pull-down.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     public JComboBox<String> userCombo() {
         return strip.userCombo();
     }
@@ -291,7 +325,6 @@ public final class GraphPane extends JPanel {
      *
      * @param name The name is the connected user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     void pickUser(String name) {
         if (name == null || name.isEmpty()) {
             return;
@@ -312,7 +345,6 @@ public final class GraphPane extends JPanel {
      * @param names The names are the connected users.
      * @return The return value is that copy.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     private static List<String> distinctUsers(List<String> names) {
         List<String> copy = new ArrayList<String>();
         if (names == null) {
@@ -334,7 +366,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     public boolean fast() {
         return fast;
     }
@@ -345,7 +376,6 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask stores the flag for this user.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     public void hearFast(Runnable ask) {
         fastAsk = ask;
     }
@@ -384,7 +414,6 @@ public final class GraphPane extends JPanel {
      *
      * @param on The flag is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     void seatFast(boolean on) {
         fast = on;
         strip.showFast(on);
@@ -399,7 +428,6 @@ public final class GraphPane extends JPanel {
      *
      * @param on The flag is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     public void showFast(boolean on) {
         fast = on;
         strip.showFast(on);
@@ -422,13 +450,13 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask opens the color chooser for this graph.
      */
-    // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
     public void hearPaletteOpen(Runnable ask) {
         paletteOpenAsk = ask;
     }
 
     /**
      * The method reports the palette size this picture uses.
+     * The slots are not changed.
      *
      * @return The return value is from 1 through 100.
      */
@@ -438,6 +466,7 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method returns the color stored on one palette slot.
+     * The slot is not changed.
      *
      * @param index The index is the palette slot.
      * @return The return value is the hex color.
@@ -454,7 +483,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is those slot indexes.
      */
-    // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
     public List<Integer> wornPaletteSlots() {
         List<Integer> worn = new ArrayList<Integer>();
         int span = paletteSpan();
@@ -495,7 +523,6 @@ public final class GraphPane extends JPanel {
      * @param home The home is the {@code .casserole} directory.
      * @param user The user is the login that owns the overrides.
      */
-    // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
     public void bindPaletteUser(File home, String user) {
         picture.bindPaletteUser(home, user);
     }
@@ -512,7 +539,6 @@ public final class GraphPane extends JPanel {
      *
      * @param index The index is the palette slot.
      */
-    // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
     public void focusPalette(int index) {
         focusPalette(index, null);
     }
@@ -528,7 +554,6 @@ public final class GraphPane extends JPanel {
      * @param index The index is the palette slot.
      * @param palette The palette is the open chooser. The window stays where it is.
      */
-    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
     public void focusPalette(int index, Window palette) {
         String want = GraphPalette.normalize(paletteInk(index));
         List<String> matched = new ArrayList<String>();
@@ -596,7 +621,6 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask stores the share for this user.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     public void hearDivider(Runnable ask) {
         dividerAsk = ask;
     }
@@ -607,7 +631,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is from 0 through 1000.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     public int dividerPerMille() {
         return divider.perMille();
     }
@@ -618,7 +641,6 @@ public final class GraphPane extends JPanel {
      *
      * @param perMille The share is from 0 through 1000.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     public void showDivider(int perMille) {
         divider.recall(perMille);
     }
@@ -627,7 +649,6 @@ public final class GraphPane extends JPanel {
      * The method tells the saver that the operator moved the divider.
      * A null saver leaves the share on the pane.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     void noteDivider() {
         if (dividerAsk != null) {
             dividerAsk.run();
@@ -643,6 +664,11 @@ public final class GraphPane extends JPanel {
     public void rendering(final boolean on) {
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
+                /**
+                 * The method shows or hides the rendering spinner on the event thread.
+                 * The flag was captured before the post.
+                 * The walk is not started here.
+                 */
                 @Override
                 public void run() {
                     rendering(on);
@@ -691,6 +717,11 @@ public final class GraphPane extends JPanel {
     public void foot(final JComponent band) {
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
+                /**
+                 * The method seats the south band on the event thread.
+                 * The band was captured before the post.
+                 * A null band still clears the south on that thread.
+                 */
                 @Override
                 public void run() {
                     foot(band);
@@ -699,7 +730,6 @@ public final class GraphPane extends JPanel {
             return;
         }
         if (band == foot) {
-            // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
             if (band != null && band.isVisible() && band.getHeight() < 1 && getHeight() > 0) {
                 doLayout();
                 repaint();
@@ -715,7 +745,6 @@ public final class GraphPane extends JPanel {
         }
         revalidate();
         repaint();
-        // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
         if (band != null && band.isVisible() && getHeight() > 0) {
             doLayout();
         }
@@ -731,10 +760,14 @@ public final class GraphPane extends JPanel {
      *
      * @param band The supplier builds the thinking pane, or returns null.
      */
-    // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
     public void seatFoot(final Supplier<JComponent> band) { // @aa-sdd PK-1515 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
+                /**
+                 * The method seats the supplied band on the event thread.
+                 * The supplier was captured before the post.
+                 * The supplier runs inside that seat, on this thread.
+                 */
                 @Override
                 public void run() {
                     seatFoot(band);
@@ -747,6 +780,7 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method reports whether the rendering spinner is showing.
+     * The spinner is not started and is not stopped.
      *
      * @return The return value is true when the spinner is visible.
      */
@@ -756,6 +790,7 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method reports the width reserved for the word and the clock.
+     * The width is the spinner's preferred width. The spinner is not resized.
      *
      * @return The return value is that width in pixels.
      */
@@ -765,6 +800,7 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method returns the band seated on the south.
+     * A pane with no band returns null. The band is not removed.
      *
      * @return The return value is that band, or null.
      */
@@ -794,7 +830,6 @@ public final class GraphPane extends JPanel {
      * @param dx The dx is the horizontal move.
      * @param dy The dy is the vertical move.
      */
-    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
     void moveSeat(String id, int dx, int dy) {
         if (id == null) {
             return;
@@ -810,6 +845,9 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method writes every painted id on the active layout.
+     * Each intent and each meat word is seated at the point that layout already holds.
+     * The desk then keeps that layout.
+     * The coordinates are not moved. The other layouts stay.
      */
     public void keepSeats() {
         List<String> ids = paintedIds();
@@ -821,7 +859,9 @@ public final class GraphPane extends JPanel {
     }
 
     /**
-     * The method clears the three layouts and reads the active layout.
+     * The method clears the layered seats, then the force seats, then the radial seats.
+     * It places the active layout again and repaints the picture.
+     * The model stays. The page stays. The active name stays.
      */
     void recallCanvas() {
         layered.clearSeats();
@@ -874,6 +914,8 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method reports whether this layout's seats were read.
+     * A null layout is not a read.
+     * The held rows are not copied and are not changed.
      *
      * @param layout The layout name is layered, force, or radial.
      * @return The return value is true when a read has landed.
@@ -884,6 +926,7 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method reports that a seat read is already posted.
+     * The flag is not changed. A read is not posted here.
      *
      * @return The return value is true while that read has not landed.
      */
@@ -893,6 +936,7 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method marks the posted seat read.
+     * The flag takes the given value. A read is not posted here.
      *
      * @param on True while the read is in flight.
      */
@@ -945,7 +989,6 @@ public final class GraphPane extends JPanel {
      *
      * @param frozen The snapshot the model thread handed over.
      */
-    // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
     void landWalk(GraphModel frozen) {
         GraphModel source = frozen == null ? model : frozen;
         if (source == null || source.intentIds().isEmpty()) {
@@ -1018,11 +1061,20 @@ public final class GraphPane extends JPanel {
      * A loaded picture calls this method.
      * The next walk keeps the seats already held.
      */
-    // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
     void forgetWalk() {
         walkSeats = null;
     }
 
+    /**
+     * The method reports whether the active layout already holds one model.
+     * A null model returns false.
+     * A model with no intents returns false.
+     * Each intent must already be seated, and each of its meat words must already be seated.
+     * The first miss returns false. The seats are not written.
+     *
+     * @param source The source is the model to test. Null is not the live model.
+     * @return The return value is true when every intent and every meat word is seated.
+     */
     private boolean coveredModel(GraphModel source) {
         if (source == null) {
             return false;
@@ -1046,6 +1098,14 @@ public final class GraphPane extends JPanel {
         return true;
     }
 
+    /**
+     * The method reads the seats the active layout holds.
+     * Layered reads the layered ids. Radial reads the radial ids. Any other active name reads the force ids.
+     * Each row is the id, the x, and the y.
+     * The seats are not moved.
+     *
+     * @return The return value is those rows.
+     */
     private List<String[]> seatedNow() {
         List<String[]> rows = new ArrayList<String[]>();
         List<String> ids;
@@ -1067,6 +1127,13 @@ public final class GraphPane extends JPanel {
         return rows;
     }
 
+    /**
+     * The method lists the intents and their meat words.
+     * An intent is added once. A meat word already listed is not added again.
+     * The model is not changed.
+     *
+     * @return The return value is those ids, each intent before its words.
+     */
     List<String> paintedIds() {
         List<String> ids = new ArrayList<String>();
         List<String> intents = model.intentIds();
@@ -1086,6 +1153,16 @@ public final class GraphPane extends JPanel {
         return ids;
     }
 
+    /**
+     * The method moves one id on the active layout.
+     * Layered, radial, and force each move their own seats.
+     * Any other active name moves the force seat.
+     * A null id is not seated. Meat words are not moved with the id. The picture is not repainted.
+     *
+     * @param id The id is an intent or a meat word.
+     * @param dx The dx is the horizontal move.
+     * @param dy The dy is the vertical move.
+     */
     private void nudgeOne(String id, int dx, int dy) {
         if ("layered".equals(active)) {
             layered.nudge(id, dx, dy);
@@ -1105,7 +1182,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that page.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     public int page() {
         if (focusLayout != null) {
             return pageFor(focusLayout);
@@ -1113,6 +1189,12 @@ public final class GraphPane extends JPanel {
         return page;
     }
 
+    /**
+     * The method returns the graph name.
+     * The name is the constant {@code INTENT SHAPE GRAPH}. The mark is not repainted.
+     *
+     * @return The return value is that name.
+     */
     public String label() {
         return LABEL;
     }
@@ -1124,7 +1206,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     public String layoutName() {
         if (focusLayout != null) {
             return focusLayout;
@@ -1138,7 +1219,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     String openLayout() {
         return active;
     }
@@ -1152,7 +1232,6 @@ public final class GraphPane extends JPanel {
      * @param button The button is LAYERED, FORCE, or RADIAL.
      * @return The return value is true when that button is the choice.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     boolean layoutMarked(String button) {
         int shown = page();
         if (button == null || shown < 10 || shown > 13) {
@@ -1173,16 +1252,36 @@ public final class GraphPane extends JPanel {
         return false;
     }
 
+    /**
+     * The method returns the filter the bar last set.
+     * The filter starts as WHOLE. This method does not change it.
+     *
+     * @return The return value is that filter.
+     */
     public String filter() {
         return filter;
     }
 
+    /**
+     * The method returns the selected intent.
+     * A selection that holds no intent returns null. The selection is not changed.
+     *
+     * @return The return value is that intent id, or null.
+     */
     public String selected() {
         return selected;
     }
 
+    /**
+     * The method seats one node as the only selection.
+     * The call is a plain pick. A null id clears the selection. An empty id clears the selection.
+     * An intent becomes the selected intent. A meat word clears the selected intent.
+     * The word list follows that set. The strip syncs. The picture and the inspector repaint.
+     * The layout and the zoom stay.
+     *
+     * @param id The id is an intent or a meat word.
+     */
     public void select(String id) {
-        // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
         pick(id, false);
     }
 
@@ -1196,7 +1295,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is an intent or a meat word.
      * @param more True when the click keeps the nodes already seated.
      */
-    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     public void pick(String id, boolean more) { // @aa-sdd PK-1491 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || id.isEmpty()) {
             if (!more) {
@@ -1233,7 +1331,6 @@ public final class GraphPane extends JPanel {
      *
      * @param id The id is the selected intent.
      */
-    // @aa-sdd L40 aetheris-plan-f-369.001.md FINESSE:f-369
     void liftPin(String id) {
         if (id == null || !model.hasIntent(id) || !picked(id) || !model.pinned(id)) {
             return;
@@ -1245,17 +1342,19 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method reports whether the group selection holds this node.
+     * A null id is not in the selection.
+     * The selection is not changed.
      *
      * @param id The id is an intent or a meat word.
      * @return The return value is true when the blue stroke belongs on it.
      */
-    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     public boolean picked(String id) {
         return id != null && picks.contains(id);
     }
 
     /**
      * The method returns the group selection in click order.
+     * The list is a copy. The selection stays.
      *
      * @return The return value is those node ids.
      */
@@ -1263,6 +1362,13 @@ public final class GraphPane extends JPanel {
         return new ArrayList<>(picks);
     }
 
+    /**
+     * The method returns the last intent in the group selection.
+     * Meat words are skipped. A selection with no intent returns null.
+     * The selection is not changed.
+     *
+     * @return The return value is that intent id, or null.
+     */
     private String lastIntent() {
         String found = null;
         for (String id : picks) {
@@ -1273,6 +1379,12 @@ public final class GraphPane extends JPanel {
         return found;
     }
 
+    /**
+     * The method rebuilds the meat-word selection from the group.
+     * The word list is cleared first.
+     * An id that is not an intent, and that the model still holds as a node, is added.
+     * An intent is not added. The group selection stays.
+     */
     private void syncWords() {
         words.clear();
         for (String id : picks) {
@@ -1282,10 +1394,20 @@ public final class GraphPane extends JPanel {
         }
     }
 
+    /**
+     * The method returns a copy of the meat-word selection.
+     * The word list stays.
+     *
+     * @return The return value is those words.
+     */
     private List<String> meatPicks() {
         return new ArrayList<>(words);
     }
 
+    /**
+     * The method syncs the strip and repaints the picture and the inspector.
+     * The selection is not changed.
+     */
     private void refreshPick() {
         strip.sync();
         picture.repaint();
@@ -1300,7 +1422,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is the intent.
      */
     void centerIntent(String id) {
-        // @aa-sdd L40 aetheris-plan-f-339.001.md FINESSE:f-339
         if (id == null || !model.hasIntent(id)) {
             return;
         }
@@ -1316,7 +1437,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is the intent.
      * @param more True when the click keeps the nodes already seated.
      */
-    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     void centerIntent(String id, boolean more) {
         if (id == null || !model.hasIntent(id)) {
             return;
@@ -1341,7 +1461,6 @@ public final class GraphPane extends JPanel {
      *
      * @param id The id is the intent under the double-click.
      */
-    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void focusIntent(String id) { // @aa-sdd PK-1489 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md // @aa-sdd PK-1502 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || !model.hasIntent(id)) {
             return;
@@ -1359,7 +1478,6 @@ public final class GraphPane extends JPanel {
         select(id);
         page = heldPage;
         picture.frameFocus();
-        // @aa-sdd L40 aetheris-plan-f-352.001.md FINESSE:f-352
         strip.sync();
         picture.repaint();
     }
@@ -1370,7 +1488,6 @@ public final class GraphPane extends JPanel {
      * A layout choice on the closer picture leaves with it.
      * The zoom stays where the user set it.
      */
-    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void releaseFocus() {
         if (focusId == null) {
             return;
@@ -1383,24 +1500,40 @@ public final class GraphPane extends JPanel {
         showPage(back);
     }
 
+    /**
+     * The method returns the intent the closer picture is open on.
+     * A picture that is not the closer picture returns null.
+     * The closer picture is not released.
+     *
+     * @return The return value is that intent id, or null.
+     */
     String focusId() {
         return focusId;
     }
 
     /**
      * The method reports whether a closer-picture layout is still the one in flight.
+     * The wave must still be the current wave.
+     * The name must be non-null and equal the layout chosen for that picture.
+     * The focus must be non-null and equal the intent that picture is open on.
+     * The focus is not changed.
      *
      * @param token The token is the wave that started the choice.
      * @param name The name is layered, force, or radial.
      * @param focus The focus is the intent that was open.
      * @return The return value is true when that choice is still current.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     boolean focusLive(int token, String name, String focus) {
         return token == focusWave && name != null && name.equals(focusLayout) && focus != null
                 && focus.equals(focusId);
     }
 
+    /**
+     * The method reports whether the closer picture is open.
+     * The closer picture is not changed.
+     *
+     * @return The return value is true when one intent is focused.
+     */
     boolean focused() {
         return focusId != null;
     }
@@ -1423,7 +1556,6 @@ public final class GraphPane extends JPanel {
             return true;
         }
         if (model.hasIntent(id)) {
-            // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
             return door(id) || model.referentMates(focusId).contains(id);
         }
         if (model.meatWords(focusId).contains(id)) {
@@ -1441,7 +1573,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that copy.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     GraphModel shownCopy() {
         GraphModel copy = new GraphModel(model.conversation());
         if (focusId == null || !model.hasIntent(focusId)) {
@@ -1510,6 +1641,16 @@ public final class GraphPane extends JPanel {
         return copy;
     }
 
+    /**
+     * The method reports whether the copy already holds one word on these intents.
+     * The intents are checked in order. The first hit returns true.
+     * The copy is not changed. The word is not added.
+     *
+     * @param copy The copy is the closer-picture model.
+     * @param intents The intents are the ids already copied.
+     * @param word The word is one meat word.
+     * @return The return value is true when one of those intents already has the word.
+     */
     private static boolean copyHasWord(GraphModel copy, List<String> intents, String word) {
         for (int i = 0; i < intents.size(); i++) {
             if (copy.meatWords(intents.get(i)).contains(word)) {
@@ -1519,6 +1660,15 @@ public final class GraphPane extends JPanel {
         return false;
     }
 
+    /**
+     * The method reports whether one intent is a door of the focused intent.
+     * A door is an end of supports, refines, contains, pulls against, sits, heads, founded, parent, or partner, in either direction.
+     * A meat word of the focused intent that names this intent is also a door.
+     * The relations are not written.
+     *
+     * @param id The id is the other intent.
+     * @return The return value is true when that link is present.
+     */
     private boolean door(String id) {
         String[] relations = new String[] {
             "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
@@ -1547,7 +1697,6 @@ public final class GraphPane extends JPanel {
      *
      * @param name The name is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     private void showFocusLayout(String name) {
         if (focusId == null || name == null) {
             return;
@@ -1561,6 +1710,12 @@ public final class GraphPane extends JPanel {
         focusLayout = name;
         if (EventQueue.isDispatchThread()) {
             GraphDesk.place(this, new Runnable() {
+                /**
+                 * The method lays the closer picture out for one captured choice.
+                 * The layout name, the focused intent, the anchor, and the wave were taken before the post.
+                 * The call asks the picture to post the seats onto the event thread.
+                 * The strip is not synced here.
+                 */
                 @Override
                 public void run() {
                     picture.layFocus(name, focus, anchorX, anchorY, token, true);
@@ -1575,6 +1730,14 @@ public final class GraphPane extends JPanel {
         picture.repaint();
     }
 
+    /**
+     * The method returns the page number for one layout name.
+     * Layered is 11. Radial is 13. Force, a null name, and any other name are 12.
+     * The stored page is not changed.
+     *
+     * @param layout The layout name is layered, force, or radial.
+     * @return The return value is that page.
+     */
     private static int pageFor(String layout) {
         if ("layered".equals(layout)) {
             return 11;
@@ -1585,6 +1748,14 @@ public final class GraphPane extends JPanel {
         return 12;
     }
 
+    /**
+     * The method adds one meat word to the group selection.
+     * A null word returns. An empty word returns. A word already in the selection returns.
+     * The add keeps the nodes already seated.
+     * The layout and the zoom stay.
+     *
+     * @param word The word is one meat word.
+     */
     public void selectWord(String word) {
         if (word == null || word.isEmpty() || picks.contains(word)) {
             return;
@@ -1592,10 +1763,26 @@ public final class GraphPane extends JPanel {
         pick(word, true);
     }
 
+    /**
+     * The method returns a copy of the meat-word selection.
+     * The word list stays.
+     *
+     * @return The return value is those words.
+     */
     public List<String> selectedWords() {
         return new ArrayList<>(words);
     }
 
+    /**
+     * The method replaces the allow list.
+     * A null list becomes empty. A null id is skipped. A repeated id is kept once.
+     * The order is the order given.
+     * A list equal to the list already held returns without a repaint.
+     * A different list is stored, and the inspector and the picture repaint.
+     * The filter is not changed.
+     *
+     * @param ids The ids are the allowed intents.
+     */
     public void allow(List<String> ids) {
         ArrayList<String> next = new ArrayList<String>();
         if (ids != null) {
@@ -1614,10 +1801,26 @@ public final class GraphPane extends JPanel {
         picture.repaint();
     }
 
+    /**
+     * The method reports whether the allow list holds this id.
+     * The list is not changed.
+     *
+     * @param id The id is one intent.
+     * @return The return value is true when the id is in the list.
+     */
     public boolean allowed(String id) {
         return allowed.contains(id);
     }
 
+    /**
+     * The method reports whether this id is hidden by the Reichenbach filter.
+     * A filter that is not REICHENBACH returns false.
+     * An id in the allow list returns false.
+     * The filter and the allow list stay.
+     *
+     * @param id The id is one intent.
+     * @return The return value is true when the filter is REICHENBACH and the id is not allowed.
+     */
     public boolean lost(String id) {
         if (!"REICHENBACH".equals(filter)) {
             return false;
@@ -1625,6 +1828,15 @@ public final class GraphPane extends JPanel {
         return !allowed.contains(id);
     }
 
+    /**
+     * The method reports whether one numbered page is the open page.
+     * Page 9 returns the nine-opened flag. This pane never sets that flag.
+     * Any other number is compared with the stored page.
+     * The page is not changed.
+     *
+     * @param number The number is the page to test.
+     * @return The return value is true when that page is open.
+     */
     public boolean opened(int number) {
         if (number == 9) {
             return nineOpened;
@@ -1632,6 +1844,14 @@ public final class GraphPane extends JPanel {
         return page == number;
     }
 
+    /**
+     * The method stores one ink under a group name.
+     * A null group returns. A null ink returns.
+     * The picture is not recolored. The palette slots on the picture stay.
+     *
+     * @param group The group is the name of the ink.
+     * @param ink The ink is the stored color.
+     */
     public void store(String group, String ink) {
         if (group == null || ink == null) {
             return;
@@ -1639,6 +1859,13 @@ public final class GraphPane extends JPanel {
         palette.put(group, ink);
     }
 
+    /**
+     * The method returns the ink stored under a group name.
+     * A missing group returns null. The map is not changed.
+     *
+     * @param group The group is the name of the ink.
+     * @return The return value is that ink, or null.
+     */
     public String stored(String group) {
         return palette.get(group);
     }
@@ -1734,18 +1961,42 @@ public final class GraphPane extends JPanel {
         return share.inspectorScroll;
     }
 
+    /**
+     * The method returns the node picture.
+     * The picture is not rebuilt.
+     *
+     * @return The return value is that picture.
+     */
     public GraphPicture picture() {
         return picture;
     }
 
+    /**
+     * The method returns the control strip.
+     * The strip is not rebuilt.
+     *
+     * @return The return value is that strip.
+     */
     public GraphStrip strip() {
         return strip;
     }
 
+    /**
+     * The method returns the divider between the picture and the inspector.
+     * The share is not changed.
+     *
+     * @return The return value is that divider.
+     */
     public GraphDivider divider() {
         return divider;
     }
 
+    /**
+     * The method returns the inspector.
+     * The inspector is not rebuilt.
+     *
+     * @return The return value is that inspector.
+     */
     public GraphInspector inspector() {
         return inspector;
     }
@@ -1758,10 +2009,14 @@ public final class GraphPane extends JPanel {
      *
      * @param count The count is the number of turns waiting for a walk.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     void pendingUpdates(final int count) {
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
+                /**
+                 * The method seats the waiting count on the event thread.
+                 * The count was captured before the post.
+                 * The model is not changed.
+                 */
                 @Override
                 public void run() {
                     pendingUpdates(count);
@@ -1785,7 +2040,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is the line, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     String pendingLine() {
         if (!pendingLabel.isVisible()) {
             return null;
@@ -1799,13 +2053,29 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that row.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     JComponent pendingRow() {
         return pendingLabel;
     }
 
+    /**
+     * The method builds the waiting row.
+     * The row paints a vertical gradient from {@code 0x994444} to {@code 0x662E2E}, then the text.
+     * The row is not opaque. The ground is {@code 0x994444}. The ink is {@code 0xE0F4FF}.
+     * The face is sans serif, plain, 20 points. The border is 4, 8, 4, and 8.
+     * The row starts hidden. It is not added to a parent.
+     *
+     * @return The return value is that row.
+     */
     private static JLabel newPendingLabel() {
         JLabel label = new JLabel() {
+            /**
+             * The method paints the waiting-row ground, then the text.
+             * A copy of the graphics takes a vertical gradient from {@code 0x994444} to {@code 0x662E2E} and fills the row.
+             * The copy is disposed. The text is painted on the graphics Swing passed in.
+             * A width or a height below 1 is painted as 1. The text is not changed.
+             *
+             * @param graphics The graphics Swing passed for this row.
+             */
             @Override
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
@@ -1833,10 +2103,14 @@ public final class GraphPane extends JPanel {
      *
      * @param line The line is the reason. A null line hides it.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     void caution(final String line) { // @aa-sdd PK-1506 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
+                /**
+                 * The method seats the yellow reason on the event thread.
+                 * The line was captured before the post.
+                 * The model is not changed.
+                 */
                 @Override
                 public void run() {
                     caution(line);
@@ -1861,7 +2135,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is the line, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     String cautionLine() {
         if (!cautionLabel.isVisible()) {
             return null;
@@ -1875,7 +2148,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that ink.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     Color cautionInk() {
         return cautionLabel.getForeground();
     }
@@ -1885,7 +2157,6 @@ public final class GraphPane extends JPanel {
      * A missing intent names that block.
      * A missing palette color names that block.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     void colorSelected() {
         String id = selected;
         String ink = stored("intent");
@@ -1907,7 +2178,6 @@ public final class GraphPane extends JPanel {
      * A missing intent names that block.
      * A stored intent changes its mark.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     void excludeSelected() {
         String id = selected;
         if (id == null || !model.hasIntent(id)) {
@@ -1924,6 +2194,15 @@ public final class GraphPane extends JPanel {
         picture.repaint();
     }
 
+    /**
+     * The method builds the caution row.
+     * The name is {@code graph-caution}. The row is opaque.
+     * The ground is {@code 0x3A2A08}. The ink is {@code 0xFFE14A}.
+     * The face is sans serif, plain, 20 points. The border is 4, 8, 4, and 8.
+     * The row starts hidden and has no text. It is not added to a parent.
+     *
+     * @return The return value is that row.
+     */
     private static JLabel newCautionLabel() {
         JLabel label = new JLabel();
         label.setName("graph-caution");
@@ -1949,7 +2228,6 @@ public final class GraphPane extends JPanel {
      */
     public void typeSize(int size) {
         int seated = size < 8 ? 8 : size;
-        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
         boolean held = seated == typePoints;
         typePoints = seated;
         strip.seatType(seated);
@@ -1968,6 +2246,7 @@ public final class GraphPane extends JPanel {
 
     /**
      * The method reports the seated point size.
+     * The size is not changed.
      *
      * @return The return value is that size.
      */
@@ -1975,18 +2254,44 @@ public final class GraphPane extends JPanel {
         return typePoints;
     }
 
+    /**
+     * The method returns the force layout.
+     * The seats are not cleared and are not placed.
+     *
+     * @return The return value is that layout.
+     */
     public ForceLayout forceLayout() {
         return force;
     }
 
+    /**
+     * The method returns the layered layout.
+     * The seats are not cleared and are not placed.
+     *
+     * @return The return value is that layout.
+     */
     public LayeredLayout layeredLayout() {
         return layered;
     }
 
+    /**
+     * The method returns the radial layout.
+     * The seats are not cleared and are not placed.
+     *
+     * @return The return value is that layout.
+     */
     public RadialLayout radialLayout() {
         return radial;
     }
 
+    /**
+     * The method returns the horizontal seat of one id on the active layout.
+     * Layered and radial read their own layouts. Any other active name reads force.
+     * The seat is not moved.
+     *
+     * @param id The id is an intent or a meat word.
+     * @return The return value is that x.
+     */
     public int layoutX(String id) {
         if ("layered".equals(active)) {
             return layered.x(id);
@@ -1997,6 +2302,14 @@ public final class GraphPane extends JPanel {
         return force.x(id);
     }
 
+    /**
+     * The method returns the vertical seat of one id on the active layout.
+     * Layered and radial read their own layouts. Any other active name reads force.
+     * The seat is not moved.
+     *
+     * @param id The id is an intent or a meat word.
+     * @return The return value is that y.
+     */
     public int layoutY(String id) {
         if ("layered".equals(active)) {
             return layered.y(id);
@@ -2007,6 +2320,18 @@ public final class GraphPane extends JPanel {
         return force.y(id);
     }
 
+    /**
+     * The method shows one page.
+     * Page 9 leaves the pane as it stands. A number below 1 does the same. A number above 13 does the same.
+     * The focus wave moves on. The closer-picture layout choice is cleared. The page is stored.
+     * Page 11 selects layered. Page 12 selects force and clears the force point. Page 13 selects radial.
+     * Those three drop the shown cluster and start a layout of mode 0.
+     * On the event thread that start returns after the strip syncs.
+     * Off the event thread, and for every other accepted page, the strip syncs and the picture revalidates and repaints.
+     * The model stays. The group selection stays.
+     *
+     * @param next The next page is the page to show.
+     */
     public void showPage(int next) {
         if (next == 9 || next < 1 || next > 13) {
             return;
@@ -2047,12 +2372,23 @@ public final class GraphPane extends JPanel {
      *
      * @param next The next page is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-373.001.md FINESSE:f-373
     private void showOpenLayout(int next) { // @aa-sdd PK-1503 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         placeCenters = true;
         showPage(next);
     }
 
+    /**
+     * The method starts a force layout from a click on page 10.
+     * Any other page leaves the pane as it stands.
+     * The force point takes the click. The active layout becomes force. The page becomes 1.
+     * A layout of mode 2 begins.
+     * On the event thread the method returns after that start.
+     * Off the event thread the strip syncs and the picture repaints.
+     * The model stays.
+     *
+     * @param x The x is the horizontal click on the picture.
+     * @param y The y is the vertical click on the picture.
+     */
     public void click(int x, int y) {
         if (page != 10) {
             return;
@@ -2069,6 +2405,28 @@ public final class GraphPane extends JPanel {
         picture.repaint();
     }
 
+    /**
+     * The method runs one bar control.
+     * WHOLE sets the filter to WHOLE and falls through.
+     * REICHENBACH sets the filter to REICHENBACH, runs the sink reader when one is seated, and falls through.
+     * MODEL runs the model opener when one is seated, syncs the strip, and returns. A null opener still syncs and returns.
+     * LOAD runs the reload opener when one is seated, syncs the strip, and returns. A null opener still syncs and returns.
+     * STOP stops the live load for this pane, syncs the strip, and returns.
+     * PALETTE runs the palette opener when one is seated, syncs the strip, and returns. A null opener still syncs and returns.
+     * EVERYTHING leaves the closer picture when one is open, and otherwise shows page 10. Either path returns.
+     * LAYERED, FORCE, and RADIAL lay out the closer picture when one is open.
+     * On an open picture those three open that whole-graph layout. Each returns.
+     * RESET LAYOUT drops a closer picture when one is open, then begins a layout of mode 1.
+     * On the event thread that reset returns after the start.
+     * Off the event thread the frame is reset, the strip syncs, the picture revalidates and repaints, and the inspector repaints.
+     * PIN and REJECT mark the selected intents. A mark that changes nothing refreshes and returns.
+     * SPLIT, MERGE, PROMOTE, and DEMOTE do the same with their own acts.
+     * A mark that changes a node tells the desk the model was written.
+     * WHOLE, REICHENBACH, a changed mark, and an unknown name then sync the strip and repaint the picture and the inspector.
+     * An unknown name does not change the filter.
+     *
+     * @param name The name is the control the bar sent.
+     */
     public void onControl(String name) {
         boolean wrote = false;
         if ("WHOLE".equals(name)) {
@@ -2084,7 +2442,6 @@ public final class GraphPane extends JPanel {
             }
             strip.sync();
             return;
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         } else if ("LOAD".equals(name)) {
             if (reloadAsk != null) {
                 reloadAsk.run();
@@ -2096,13 +2453,11 @@ public final class GraphPane extends JPanel {
             strip.sync();
             return;
         } else if ("PALETTE".equals(name)) {
-            // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
             if (paletteOpenAsk != null) {
                 paletteOpenAsk.run();
             }
             strip.sync();
             return;
-        // @aa-sdd L40 aetheris-plan-f-352.001.md FINESSE:f-352
         } else if ("EVERYTHING".equals(name)) {
             if (focusId != null) {
                 releaseFocus();
@@ -2149,7 +2504,6 @@ public final class GraphPane extends JPanel {
             inspector.repaint();
             return;
         } else if ("PIN".equals(name)) {
-            // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
             if (!markIntents(true)) {
                 refreshPick();
                 return;
@@ -2194,6 +2548,19 @@ public final class GraphPane extends JPanel {
         inspector.repaint();
     }
 
+    /**
+     * The method pins or rejects each selected intent.
+     * The walk uses a copy of the selection. A meat word is skipped.
+     * An intent the model blocks is skipped, and the first block sentence is kept.
+     * An intent that is clear is pinned or rejected.
+     * A selection with no intent takes the block for a missing intent.
+     * When that block is null, the sentence says the act is not possible and acts on an intent.
+     * The caution row takes that sentence, or hides when the sentence is null.
+     * The desk is not told. The selection is not cleared.
+     *
+     * @param pin True pins. False rejects.
+     * @return The return value is true when one intent was marked.
+     */
     private boolean markIntents(boolean pin) {
         String act = pin ? "pin" : "reject";
         String title = pin ? "Pin" : "Reject";
@@ -2229,6 +2596,16 @@ public final class GraphPane extends JPanel {
         return any;
     }
 
+    /**
+     * The method splits each selected meat word.
+     * A selection with no meat word shows the split block and returns false.
+     * A word the model blocks is skipped, and the first block sentence is kept.
+     * A clear word is split when the model splits it.
+     * The caution row takes that sentence, or hides when the sentence is null.
+     * The desk is not told. The selection is not cleared.
+     *
+     * @return The return value is true when one word was split.
+     */
     private boolean splitPicked() {
         List<String> meat = meatPicks();
         if (meat.isEmpty()) {
@@ -2254,6 +2631,16 @@ public final class GraphPane extends JPanel {
         return any;
     }
 
+    /**
+     * The method merges the later selected meat words into the first.
+     * Fewer than two meat words shows the merge block and returns false.
+     * A pair the model blocks is skipped, and the first block sentence is kept.
+     * A clear pair is merged when the model merges it.
+     * The caution row takes that sentence, or hides when the sentence is null.
+     * The desk is not told. The selection is not cleared.
+     *
+     * @return The return value is true when one merge landed.
+     */
     private boolean mergePicked() {
         List<String> meat = meatPicks();
         if (meat.size() < 2) {
@@ -2286,7 +2673,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is true when one intent became meat.
      */
-    // @aa-sdd L40 aetheris-plan-f-374.001.md FINESSE:f-374
     private boolean demotePicked() {
         boolean any = false;
         boolean release = false;
@@ -2327,6 +2713,17 @@ public final class GraphPane extends JPanel {
         return any;
     }
 
+    /**
+     * The method promotes each selected meat word.
+     * A selection with no meat word walks the selected intents, keeps the first promote block, and returns false.
+     * A selection with neither meat nor an intent takes the promote block for a missing name.
+     * A word the model blocks is skipped, and the first block sentence is kept.
+     * A clear word that the model promotes is seated apart from the intent that held it.
+     * The caution row takes that sentence, or hides when the sentence is null.
+     * The written mark is left to the caller. The selection is not cleared.
+     *
+     * @return The return value is true when one word was promoted.
+     */
     private boolean promotePicked() {
         List<String> meat = meatPicks();
         if (meat.isEmpty()) {
@@ -2363,7 +2760,6 @@ public final class GraphPane extends JPanel {
             if (!model.promote(word)) {
                 continue;
             }
-            // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
             seatApart(word, home);
             any = true;
         }
@@ -2379,7 +2775,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is the promoted intent.
      * @param home The home is the intent that held the word.
      */
-    // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
     private void seatApart(String id, String home) {
         if (id == null || home == null || home.equals(id)) {
             return;
@@ -2402,6 +2797,15 @@ public final class GraphPane extends JPanel {
         GraphDesk.keep(this);
     }
 
+    /**
+     * The method returns the horizontal seat of one id on one named layout.
+     * Layered and radial read their own layouts. Any other name reads force.
+     * The seat is not moved.
+     *
+     * @param layout The layout name is layered, force, or radial.
+     * @param id The id is an intent or a meat word.
+     * @return The return value is that x.
+     */
     private int layoutSeatX(String layout, String id) {
         if ("layered".equals(layout)) {
             return layered.x(id);
@@ -2412,6 +2816,15 @@ public final class GraphPane extends JPanel {
         return force.x(id);
     }
 
+    /**
+     * The method returns the vertical seat of one id on one named layout.
+     * Layered and radial read their own layouts. Any other name reads force.
+     * The seat is not moved.
+     *
+     * @param layout The layout name is layered, force, or radial.
+     * @param id The id is an intent or a meat word.
+     * @return The return value is that y.
+     */
     private int layoutSeatY(String layout, String id) {
         if ("layered".equals(layout)) {
             return layered.y(id);
@@ -2422,6 +2835,18 @@ public final class GraphPane extends JPanel {
         return force.y(id);
     }
 
+    /**
+     * The method replaces one id in the held rows for a layout.
+     * A layout with no held rows returns.
+     * Rows for other ids are kept in order. A null row is dropped. A short row is dropped. A row for this id is dropped.
+     * The id is appended with the new x and the new y.
+     * The live layout seats are not written here.
+     *
+     * @param layout The layout name is layered, force, or radial.
+     * @param id The id is the row to replace.
+     * @param px The px is the horizontal seat.
+     * @param py The py is the vertical seat.
+     */
     private void rewriteHeld(String layout, String id, int px, int py) {
         List<String[]> rows = heldSeats.get(layout);
         if (rows == null) {
@@ -2439,6 +2864,14 @@ public final class GraphPane extends JPanel {
         heldSeats.put(layout, next);
     }
 
+    /**
+     * The method returns the intent a radial place would center.
+     * The selected intent is used when it is still an intent.
+     * Otherwise the first intent is used. An empty model returns null.
+     * The selection is not changed.
+     *
+     * @return The return value is that intent id, or null.
+     */
     private String radialCenter() {
         if (selected != null && model.hasIntent(selected)) {
             return selected;
@@ -2450,6 +2883,17 @@ public final class GraphPane extends JPanel {
         return ids.get(0);
     }
 
+    /**
+     * The method starts one layout pass.
+     * A center is used only when the center flag is set and the mode is 0. The flag is then cleared.
+     * Off the event thread the layout runs at once, and a kept center moves the shown cluster.
+     * On the event thread the mode is stored, the place wave moves on, and the pass is posted.
+     * A posted pass whose wave is no longer current returns without placing.
+     * A current pass runs the layout, then posts the paint. The paint does not run on the picture lane.
+     * The model is not edited here.
+     *
+     * @param mode The mode is stored and passed to the layout run. The paint uses the same mode.
+     */
     private void beginLayout(final int mode) {
         final boolean center = placeCenters && mode == 0;
         placeCenters = false;
@@ -2464,6 +2908,12 @@ public final class GraphPane extends JPanel {
         placeWave++;
         final int token = placeWave;
         GraphDesk.place(this, new Runnable() {
+            /**
+             * The method runs one posted layout when its wave is still current.
+             * A later wave returns and does not place.
+             * A current wave runs the layout, then posts the paint for that same wave.
+             * The paint does not run on this thread.
+             */
             @Override
             public void run() {
                 if (token != placeWave) {
@@ -2472,6 +2922,12 @@ public final class GraphPane extends JPanel {
                 runLayout(waveMode);
                 final int seen = placeWave;
                 SwingUtilities.invokeLater(new Runnable() {
+                    /**
+                     * The method paints one layout when its wave is still current.
+                     * A later wave returns and does not paint.
+                     * A current wave paints the mode captured for this pass.
+                     * The seats are not placed again here.
+                     */
                     @Override
                     public void run() {
                         if (seen != placeWave) {
@@ -2484,6 +2940,15 @@ public final class GraphPane extends JPanel {
         });
     }
 
+    /**
+     * The method places for one mode.
+     * Mode 1 drops the stored seats of the active layout, places fresh, and keeps the painted seats.
+     * Mode 2 drops the stored force seats and places fresh. Those seats are not kept.
+     * Any other mode places the active layout from stored seats or from a fresh place.
+     * The picture is not painted here.
+     *
+     * @param mode The mode is 1 for a reset, 2 for a force click, and any other value for a stored place.
+     */
     private void runLayout(int mode) {
         if (mode == 1) {
             GraphDesk.drop(this, active);
@@ -2499,6 +2964,17 @@ public final class GraphPane extends JPanel {
         runPlace();
     }
 
+    /**
+     * The method paints after a layout pass.
+     * Mode 1 resets the picture frame.
+     * Any other mode centers the shown cluster when center is true.
+     * The strip syncs. The picture revalidates and repaints.
+     * Mode 1 also repaints the inspector.
+     * The seats are not moved here.
+     *
+     * @param mode The mode is the pass that just placed.
+     * @param center True when the shown cluster should move to the center of the view.
+     */
     private void paintLayout(int mode, boolean center) {
         if (mode == 1) {
             picture.resetFrame();
@@ -2513,15 +2989,29 @@ public final class GraphPane extends JPanel {
         }
     }
 
+    /**
+     * The method places the active layout through the stored-seat place.
+     * A layout that already holds every painted id is left as it stands.
+     * The other layouts stay. The picture is not repainted.
+     */
     private void placeActive() {
         runPlace();
     }
 
+    /**
+     * The method places the active layout from stored seats when it can.
+     * A layout that already holds every painted id returns.
+     * On the event thread, a layout that has not been read and a desk that holds a connection asks for those seats and returns.
+     * Otherwise the stored seats are read.
+     * A non-empty list is applied. A layout that is then covered returns.
+     * A list that still misses an id places fresh and applies that list again.
+     * An empty list places fresh.
+     * The other layouts stay. The picture is not repainted.
+     */
     private void runPlace() {
         if (covered(active)) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
         if (EventQueue.isDispatchThread() && !knowsSeats(active) && GraphDesk.holdsSeat(this)) {
             GraphDesk.seats(this);
             return;
@@ -2539,6 +3029,11 @@ public final class GraphPane extends JPanel {
         placeFresh();
     }
 
+    /**
+     * The method clears the seats of the active layout.
+     * Layered and radial clear their own seats. Any other active name clears force.
+     * The other layouts stay. The model stays.
+     */
     private void clearActive() {
         if ("layered".equals(active)) {
             layered.clearSeats();
@@ -2551,10 +3046,24 @@ public final class GraphPane extends JPanel {
         force.clearSeats();
     }
 
+    /**
+     * The method places the live model on the active layout.
+     * The other layouts stay. Stored seats are not applied after the place.
+     */
     private void placeFresh() {
         placeFresh(model);
     }
 
+    /**
+     * The method places one model on the active layout at the seated point size.
+     * A null model places the live model.
+     * Layered places that model.
+     * Radial centers the selected intent when that model still has it, otherwise the first intent, and otherwise no intent.
+     * Any other active name places force at the stored force point.
+     * The other layouts stay. Stored seats are not applied after the place.
+     *
+     * @param source The source is the model to place. Null means the live model.
+     */
     private void placeFresh(GraphModel source) {
         GraphModel use = source == null ? model : source;
         int points = typePoints;
@@ -2574,6 +3083,15 @@ public final class GraphPane extends JPanel {
         force.place(use, forceX, forceY, points);
     }
 
+    /**
+     * The method reports whether one layout holds every painted id.
+     * An empty painted list returns false.
+     * The first missing id returns false.
+     * The seats are not written.
+     *
+     * @param layout The layout name is layered, force, or radial. Any other name is read as force.
+     * @return The return value is true when every painted id is seated.
+     */
     private boolean covered(String layout) {
         List<String> ids = paintedIds();
         if (ids.isEmpty()) {
@@ -2587,6 +3105,22 @@ public final class GraphPane extends JPanel {
         return true;
     }
 
+    /**
+     * The method keeps a meat word with the intent that held it.
+     * An intent row is returned as it stands. A null source returns the row as it stands.
+     * A word with no home intent is returned as it stands. A home that is in the move list is returned as it stands.
+     * A home missing from the fresh rows or from the prior rows is returned as it stands.
+     * A home whose fresh seat matches its prior seat is returned as it stands.
+     * Otherwise the word is shifted by the distance from the fresh home to the prior home.
+     * The live seats are not written.
+     *
+     * @param source The source is the model that owns the word.
+     * @param prior The prior rows are the seats before the fresh place.
+     * @param fresh The fresh rows are the seats after the fresh place.
+     * @param move The move list is the ids that take a new place.
+     * @param row The row is the id, the x, and the y under test.
+     * @return The return value is the row to keep, or the same row.
+     */
     private String[] keptMeat(GraphModel source, List<String[]> prior, List<String[]> fresh,
             List<String> move, String[] row) {
         if (source == null || source.hasIntent(row[0])) {
@@ -2613,6 +3147,19 @@ public final class GraphPane extends JPanel {
         };
     }
 
+    /**
+     * The method pulls a kept seat off a node it covers.
+     * The pass count is the number of fresh rows.
+     * A row that was not in the prior seats is skipped.
+     * A row whose live seat is no longer the prior seat is skipped.
+     * A row that covers another node seats that id's family at the fresh places.
+     * A pass that seats nothing returns.
+     * The fresh rows themselves are not rewritten.
+     *
+     * @param source The source is the model the spans are read from.
+     * @param prior The prior rows are the seats before the fresh place.
+     * @param fresh The fresh rows are the seats after the fresh place.
+     */
     private void separateOverlaps(GraphModel source, List<String[]> prior, List<String[]> fresh) {
         int guard = fresh.size();
         for (int pass = 0; pass < guard; pass++) {
@@ -2638,6 +3185,17 @@ public final class GraphPane extends JPanel {
         }
     }
 
+    /**
+     * The method seats one id and its meat words at the fresh places.
+     * The id is seated when the fresh rows hold it.
+     * An intent then seats each meat word the fresh rows hold.
+     * A word the fresh rows do not hold stays. A source that does not hold the id as an intent seats only the id.
+     * The other families stay.
+     *
+     * @param source The source is the model that owns the meat words.
+     * @param id The id is the intent or the word that overlapped.
+     * @param fresh The fresh rows are the seats after the fresh place.
+     */
     private void seatFamily(GraphModel source, String id, List<String[]> fresh) {
         int[] at = findSeat(fresh, id);
         if (at != null) {
@@ -2655,6 +3213,18 @@ public final class GraphPane extends JPanel {
         }
     }
 
+    /**
+     * The method reports whether one id's box covers another node.
+     * An id with no box returns false.
+     * The home intent of an intent is that intent. The home of a meat word is the intent that holds it.
+     * That home, including its meat words, is skipped.
+     * Another intent's box, and each of that intent's meat words, can hit.
+     * The id itself is not a hit. The seats are not moved.
+     *
+     * @param source The source is the model the boxes are read from.
+     * @param id The id is the node that kept its prior seat.
+     * @return The return value is true when one other box hits.
+     */
     private boolean overlapsAnother(GraphModel source, String id) {
         int[] mine = spanOf(source, id);
         if (mine == null) {
@@ -2684,6 +3254,18 @@ public final class GraphPane extends JPanel {
         return false;
     }
 
+    /**
+     * The method returns the box of one seated id.
+     * A null id returns null. An id the active layout does not hold returns null.
+     * An intent gathers its reached count. A meat word gathers none.
+     * The box is the glyph and the letters at the seated point size, placed on the layout point.
+     * The four values are the left, the top, the right, and the bottom.
+     * The seats are not moved.
+     *
+     * @param source The source tells an intent from a meat word.
+     * @param id The id is an intent or a meat word.
+     * @return The return value is that box, or null.
+     */
     private int[] spanOf(GraphModel source, String id) {
         if (id == null || !placedOn(active, id)) {
             return null;
@@ -2696,6 +3278,16 @@ public final class GraphPane extends JPanel {
         return new int[] {x - box[0], y - box[2], x + box[1], y + box[3]};
     }
 
+    /**
+     * The method reports whether two boxes overlap.
+     * A null box does not overlap.
+     * Edges that only touch do not count.
+     * The boxes are not changed.
+     *
+     * @param one The one box is left, top, right, and bottom.
+     * @param two The two box is left, top, right, and bottom.
+     * @return The return value is true when the interiors overlap.
+     */
     private static boolean hits(int[] one, int[] two) {
         if (one == null || two == null) {
             return false;
@@ -2703,6 +3295,16 @@ public final class GraphPane extends JPanel {
         return one[0] < two[2] && two[0] < one[2] && one[1] < two[3] && two[1] < one[3];
     }
 
+    /**
+     * The method copies seat rows.
+     * A null list returns an empty list.
+     * A null row is skipped. A row shorter than three fields is skipped. A null id is skipped.
+     * Each kept row is a new three-field array of the id, the x, and the y.
+     * The source rows are not changed.
+     *
+     * @param rows The rows are the seats to copy.
+     * @return The return value is that copy.
+     */
     private static List<String[]> copySeats(List<String[]> rows) {
         List<String[]> copy = new ArrayList<String[]>();
         if (rows == null) {
@@ -2718,6 +3320,16 @@ public final class GraphPane extends JPanel {
         return copy;
     }
 
+    /**
+     * The method finds one id in seat rows.
+     * A null list returns null. A null id returns null.
+     * A short row is skipped. The first matching id returns its x and its y.
+     * A missing id returns null. The rows are not changed.
+     *
+     * @param rows The rows are the seats to search.
+     * @param id The id is an intent or a meat word.
+     * @return The return value is the x and the y, or null.
+     */
     private static int[] findSeat(List<String[]> rows, String id) {
         if (rows == null || id == null) {
             return null;
@@ -2732,6 +3344,14 @@ public final class GraphPane extends JPanel {
         return null;
     }
 
+    /**
+     * The method seats each stored row on the active layout.
+     * A null row is skipped. A row shorter than three fields is skipped. A null id is skipped.
+     * The x and the y are parsed. A value that is not an integer seats at 0.
+     * The active layout is not cleared first. The other layouts stay.
+     *
+     * @param stored The stored rows are the id, the x, and the y.
+     */
     private void applySeats(List<String[]> stored) {
         for (int i = 0; i < stored.size(); i++) {
             String[] row = stored.get(i);
@@ -2742,6 +3362,13 @@ public final class GraphPane extends JPanel {
         }
     }
 
+    /**
+     * The method parses one seat coordinate.
+     * A null value returns 0. A value that is not an integer returns 0.
+     *
+     * @param raw The raw value is the coordinate text.
+     * @return The return value is that integer, or 0.
+     */
     private static int parseSeat(String raw) {
         if (raw == null) {
             return 0;
@@ -2753,6 +3380,15 @@ public final class GraphPane extends JPanel {
         }
     }
 
+    /**
+     * The method reports whether one layout holds an id.
+     * Layered and radial read their own layouts. Any other name reads force.
+     * The seats are not written.
+     *
+     * @param layout The layout name is layered, force, or radial.
+     * @param id The id is an intent or a meat word.
+     * @return The return value is true when that layout has a seat for the id.
+     */
     private boolean placedOn(String layout, String id) {
         if ("layered".equals(layout)) {
             return layered.placed(id);
@@ -2763,6 +3399,16 @@ public final class GraphPane extends JPanel {
         return force.placed(id);
     }
 
+    /**
+     * The method seats one id on one named layout.
+     * Layered and radial write their own layouts. Any other name writes force.
+     * A null id is not seated. The other layouts stay. The picture is not repainted.
+     *
+     * @param layout The layout name is layered, force, or radial.
+     * @param id The id is an intent or a meat word.
+     * @param px The px is the horizontal seat.
+     * @param py The py is the vertical seat.
+     */
     private void seatOn(String layout, String id, int px, int py) {
         if ("layered".equals(layout)) {
             layered.seat(id, px, py);
@@ -2775,8 +3421,21 @@ public final class GraphPane extends JPanel {
         force.seat(id, px, py);
     }
 
+    /**
+     * The mark paints the graph name on the east of the bar.
+     * The ground is a red gradient. The rim is orange. The letters are the constant name.
+     * A type-size change follows the pane. The name is not edited.
+     */
     private final class GraphMark extends JComponent {
 
+        /**
+         * The method returns the size of the name at the seated point size.
+         * The width is the name width plus 16, and at least 176.
+         * The height is the font height plus 8, and at least 24.
+         * The mark is not painted.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getPreferredSize() {
             Font font = new Font(Font.SANS_SERIF, Font.PLAIN, typePoints);
@@ -2792,6 +3451,15 @@ public final class GraphPane extends JPanel {
             return new Dimension(wide, high);
         }
 
+        /**
+         * The method paints the mark.
+         * The ground is a vertical gradient from {@code 0x994444} to {@code 0x662E2E}, in a round rectangle of radius 8.
+         * The rim is {@code 0xFF6600}, inset by one pixel.
+         * The name is {@code 0xE0F4FF}, sans serif, plain, at the seated point size, eight pixels from the left and centered on the height.
+         * A width or a height below 1 is painted as 1. The graphics Swing passed in are used. The name is not changed.
+         *
+         * @param graphics The graphics Swing passed for this mark.
+         */
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics;
@@ -2810,12 +3478,29 @@ public final class GraphPane extends JPanel {
         }
     }
 
+    /**
+     * The row is the center of the pane.
+     * It lays the picture scroll, the divider, and the inspector column side by side.
+     * The divider chooses the picture width. This row does not change that share.
+     * The pending row stays on the south of the inspector column.
+     */
     private final class ShareRow extends JPanel {
 
         private final JScrollPane pictureScroll;
         private final JScrollPane inspectorScroll;
         private final JPanel inspectorColumn;
 
+        /**
+         * The method builds the picture scroll, the inspector scroll, and the inspector column.
+         * The layout is null. The row is not opaque.
+         * Both scrolls show a bar when the child is larger than the view, and neither has a border.
+         * The picture viewport scrolls in simple mode, so a blit does not carry the portal frame.
+         * The picture viewport is opaque and the ground is {@code 0x0C0C0C}. The picture takes the wheel.
+         * The inspector scroll can take focus. Its viewport is opaque and the ground is {@code 0x2A1B42}.
+         * A press on the inspector asks that scroll for the focus. The selection is not changed by that press.
+         * The inspector column is opaque on that same ground, with the scroll in the center and the pending row on the south.
+         * The picture scroll, the divider, and the column are added. The bounds wait for a layout.
+         */
         private ShareRow() {
             setOpaque(false);
             setLayout(null);
@@ -2828,7 +3513,6 @@ public final class GraphPane extends JPanel {
             pictureScroll.setOpaque(false);
             pictureScroll.getViewport().setOpaque(true);
             pictureScroll.getViewport().setBackground(new Color(0x0C0C0C));
-            // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
             picture.seatWheel(pictureScroll);
             inspectorScroll = new JScrollPane(inspector);
             inspectorScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -2840,6 +3524,12 @@ public final class GraphPane extends JPanel {
             inspectorScroll.getViewport().setOpaque(true);
             inspectorScroll.getViewport().setBackground(new Color(0x2A1B42));
             inspector.addMouseListener(new MouseAdapter() {
+                /**
+                 * The method asks the inspector scroll for the focus.
+                 * The selection is not changed. The press point is not read.
+                 *
+                 * @param event The event is the press on the inspector.
+                 */
                 @Override
                 public void mousePressed(MouseEvent event) {
                     inspectorScroll.requestFocusInWindow();
@@ -2849,18 +3539,32 @@ public final class GraphPane extends JPanel {
             inspectorColumn.setOpaque(true);
             inspectorColumn.setBackground(new Color(0x2A1B42));
             inspectorColumn.add(inspectorScroll, BorderLayout.CENTER);
-            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
             inspectorColumn.add(pendingLabel, BorderLayout.SOUTH);
             add(pictureScroll);
             add(divider);
             add(inspectorColumn);
         }
 
+        /**
+         * The method returns a fixed preferred size.
+         * The width is 640. The height is 420.
+         * The children are not measured.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(640, 420);
         }
 
+        /**
+         * The method lays the picture, the divider, and the inspector across the row.
+         * The picture width is the divider's edge for this span.
+         * The divider breadth is the divider constant, and no wider than the span.
+         * The inspector takes what remains, and never less than zero.
+         * The picture starts at the left. The divider follows it. The inspector column takes the rest.
+         * Each child is as tall as the row. The divider share is not changed.
+         */
         @Override
         public void doLayout() {
             int span = getWidth();
@@ -2880,3 +3584,6 @@ public final class GraphPane extends JPanel {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPane.java 122026
+ ****************************************************************************************/

@@ -34,7 +34,6 @@ import org.casserole.mood.MoodDesk;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1477 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-// @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
 public final class GraphDslDriver {
 
     /** One step stays inside this many characters. A longer turn stands alone. */
@@ -48,6 +47,10 @@ public final class GraphDslDriver {
     private static final String[] ACTS = {"born", "reinforced", "revised", "retired"};
     private static final String[] SHIFTS = {"added", "dropped", "changed"};
 
+    /**
+     * The constructor builds no driver state.
+     * The body is empty. No model, door, or turn is read or written.
+     */
     private GraphDslDriver() {
     }
 
@@ -69,7 +72,6 @@ public final class GraphDslDriver {
      * A count of zero is the last turn.
      * A null listener is left alone.
      */
-    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     static abstract class Remain {
         /**
          * The method receives the turns that still sit after this ask.
@@ -103,7 +105,15 @@ public final class GraphDslDriver {
     /**
      * The method fills an empty model from the turns.
      * Fast on and fast off send the same situation. The door sends the preamble for the flag.
+     * A null model, a null door, a null turn list, or an empty turn list returns zero and does not ask.
+     * A model whose every intent is the map phrase is cleared.
+     * A model that already holds an aim, and is not mood only, returns zero and does not ask.
      * The door opens one session before the first cell. The flag stays for the whole walk.
+     * The turns are grouped into steps. A null turn is left out of those steps.
+     * One turn in the list opens as fresh. More than one turn opens as import. Every step shares that opening.
+     * Each step sends the brief for the flag, then resolves one passing reply.
+     * A miss skips that step and leaves the model as it stands.
+     * A pass is applied. Land stores that step when land is present. A null land only fills the model.
      *
      * @param model The model receives a passing block.
      * @param turns The turns are the conversation, oldest first.
@@ -113,9 +123,6 @@ public final class GraphDslDriver {
      * @return The return value is the number of steps applied.
      * @throws Exception The exception is a door that does not send.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     public static int importEmpty(GraphModel model, List<GraphTurn> turns, GraphDoor door, Land land,
             boolean fast) throws Exception {
         if (model == null || door == null || turns == null || turns.isEmpty()) {
@@ -124,7 +131,6 @@ public final class GraphDslDriver {
         if (phraseGraph(model)) {
             model.vacant();
         }
-        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if (model.intentCount() > 0 && !model.moodOnly()) {
             return 0;
         }
@@ -187,10 +193,6 @@ public final class GraphDslDriver {
      * @return The return value is the number of steps applied.
      * @throws Exception The exception is a door that does not send.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     public static int grow(GraphModel model, List<GraphTurn> turns, GraphDoor door, Land land, boolean fast)
             throws Exception {
         return grow(model, turns, door, land, fast, null);
@@ -198,9 +200,21 @@ public final class GraphDslDriver {
 
     /**
      * The method walks a fresh graph, then each later turn.
+     * A null model, a null door, a null turn list, or an empty turn list returns zero.
+     * A model whose every intent is the map phrase is cleared. The flag is set for the whole walk.
+     * An empty model, or a mood-only model, opens one session.
+     * Each non-null turn is one ask. A null turn is skipped.
      * Before each ask the listener hears how many turns still sit after that ask.
      * The last turn hears zero. A null listener is left alone.
+     * The opening is fresh while no step has been applied. After a step is applied, a later turn opens as turn.
+     * A mood aim that is still open hears every turn through the one being asked.
+     * Opening turn otherwise hears each earlier carried turn, then the sealed turn.
+     * Fresh asks with that window as the known list. A later turn asks with the whole conversation as the known list.
+     * A model that already holds an aim does not open a session.
      * A model that already holds an aim asks once and hears zero.
+     * That one ask uses opening turn, the whole conversation, and the same mood span or carried window.
+     * A conversation of only null turns returns zero on that path and does not ask.
+     * Each ask resolves one reply. A miss leaves the model as it stands.
      *
      * @param model The model receives a passing block.
      * @param turns The turns are the conversation, oldest first.
@@ -211,7 +225,6 @@ public final class GraphDslDriver {
      * @return The return value is the number of steps applied.
      * @throws Exception The exception is a door that does not send.
      */
-    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     static int grow(GraphModel model, List<GraphTurn> turns, GraphDoor door, Land land, boolean fast,
             Remain remain) throws Exception {
         if (model == null || door == null || turns == null || turns.isEmpty()) {
@@ -222,7 +235,6 @@ public final class GraphDslDriver {
         }
         door.fast(fast);
         int applied = 0;
-        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if (model.intentCount() == 0 || model.moodOnly()) {
             door.begin();
             for (int i = 0; i < turns.size(); i++) {
@@ -234,8 +246,6 @@ public final class GraphDslDriver {
                 List<GraphTurn> window = new ArrayList<GraphTurn>();
                 window.add(turn);
                 String opening = applied == 0 ? "fresh" : "turn";
-                // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
-                // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
                 if (moodOpen(model)) {
                     window = moodThrough(turns, i);
                 } else if ("turn".equals(opening)) {
@@ -256,28 +266,15 @@ public final class GraphDslDriver {
         if (newest == null) {
             return 0;
         }
-        // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
         if (remain != null) {
             remain.left(0);
         }
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
-        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         List<GraphTurn> window = moodOpen(model)
                 ? moodThrough(turns, indexOfTurn(turns, newest))
                 : openingWindow(turns, newest);
         return askOne(model, turns, window, "turn", door, land, fast);
     }
 
-    /**
-     * The method lists every turn through the one being asked.
-     * A new mood intent is resolved against that span.
-     * A turn that is not carried still sits in the span.
-     *
-     * @param turns The turns are the conversation, oldest first.
-     * @param index The index is the turn being asked.
-     * @return The return value is that span.
-     */
-    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
     /**
      * The method reports a live mood aim that the conversation still has to relate.
      * An unborn aim is this case. A bare mood intent on a graph that already holds another aim is this case.
@@ -286,7 +283,6 @@ public final class GraphDslDriver {
      * @param model The model is the graph already accepted.
      * @return True when the ask hears every turn through the one being asked.
      */
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     static boolean moodOpen(GraphModel model) {
         if (model == null) {
             return false;
@@ -325,7 +321,6 @@ public final class GraphDslDriver {
      * @param opening The opening is fresh, import, turn, or map.
      * @return The return value is the span the brief and the cite check use.
      */
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     static List<GraphTurn> moodSpan(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening) {
         if (window == null) {
@@ -354,6 +349,19 @@ public final class GraphDslDriver {
         return span;
     }
 
+    /**
+     * The method lists every turn through the one being asked.
+     * A null list or an index below zero returns an empty list.
+     * An empty list returns an empty span. An index past the last turn stops at the last turn.
+     * A null turn is left out.
+     * A turn that is not carried still sits in the span.
+     * The conversation list is not rewritten.
+     * A new mood intent is resolved against that span.
+     *
+     * @param turns The turns are the conversation, oldest first.
+     * @param index The index is the turn being asked.
+     * @return The return value is that span.
+     */
     static List<GraphTurn> moodThrough(List<GraphTurn> turns, int index) {
         List<GraphTurn> window = new ArrayList<GraphTurn>();
         if (turns == null || index < 0) {
@@ -369,6 +377,18 @@ public final class GraphDslDriver {
         return window;
     }
 
+    /**
+     * The method finds the turn by object identity.
+     * A null list or a null turn returns minus one.
+     * The first same object returns that index.
+     * A non-empty list that does not hold the object returns the last index.
+     * An empty list returns minus one.
+     * The list is not rewritten.
+     *
+     * @param turns The turns are the conversation, oldest first.
+     * @param newest The newest turn is the object to find.
+     * @return The return value is the index, the last index, or minus one.
+     */
     private static int indexOfTurn(List<GraphTurn> turns, GraphTurn newest) {
         if (turns == null || newest == null) {
             return -1;
@@ -390,7 +410,6 @@ public final class GraphDslDriver {
      * @param turns The turns are the conversation, oldest first.
      * @param index The index is the turn about to be asked.
      */
-    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     private static void reportLeft(Remain remain, List<GraphTurn> turns, int index) {
         if (remain == null || turns == null) {
             return;
@@ -415,7 +434,6 @@ public final class GraphDslDriver {
      * @param newest The newest turn is the sealed turn.
      * @return The return value is the window for that ask.
      */
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     static List<GraphTurn> openingWindow(List<GraphTurn> turns, GraphTurn newest) {
         List<GraphTurn> window = new ArrayList<GraphTurn>();
         if (turns != null) {
@@ -448,14 +466,13 @@ public final class GraphDslDriver {
      * @param model The model the fault reads.
      * @param known The known list maps a protocol label to a vault card.
      * @param window The window is this step.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      * @param door The door sends one brief and keeps the thought from that ask.
      * @param sent The sent text is the brief.
      * @param fast The flag is true when the fast preamble is the grammar.
      * @return The return value is the passing text, or null when the step misses.
      * @throws Exception The exception is a door that does not send.
      */
-    // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
     private static String resolve(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening, GraphDoor door, String sent, boolean fast) throws Exception {
         String reply = door.ask(sent);
@@ -478,13 +495,16 @@ public final class GraphDslDriver {
     /**
      * The method reads the thought that arrived with the last ask.
      * An empty thought returns null.
+     * The fault reads that thought on the fast flag.
      * A thought that fails the fault returns null.
+     * The model is left as it stands.
      *
      * @param model The model the fault reads.
      * @param known The known list maps a protocol label to a vault card.
      * @param window The window is this step.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      * @param door The door kept the thought.
+     * @param fast The flag is true when the fast preamble is the grammar.
      * @return The return value is the thought when it passes, or null.
      */
     private static String passingThought(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
@@ -499,6 +519,25 @@ public final class GraphDslDriver {
         return null;
     }
 
+    /**
+     * The method asks once for this window and applies a passing reply.
+     * Fast sends the fast brief. Fast off sends the ordinary brief. The step is one of one.
+     * The reply is resolved on this opening.
+     * A miss returns zero. The model is left as it stands and land is not called.
+     * A pass is applied. Land stores the card and node pairs when land is present.
+     * A null land only fills the model.
+     * The method does not open a session and does not clear the model.
+     *
+     * @param model The model receives a passing block.
+     * @param known The known list maps a protocol label to a vault card.
+     * @param window The window is this step.
+     * @param opening The opening is fresh, import, turn, or map.
+     * @param door The door sends one brief.
+     * @param land The land stores one passing step. A null land only fills the model.
+     * @param fast The flag is true when the fast preamble is the grammar.
+     * @return The return value is 1 when a reply is applied, or 0.
+     * @throws Exception The exception is a door that does not send.
+     */
     private static int askOne(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening, GraphDoor door, Land land, boolean fast) throws Exception {
         String sent = fast
@@ -518,7 +557,10 @@ public final class GraphDslDriver {
 
     /**
      * The method groups the next unread turns while their words fit in one step.
-     * A turn longer than the step stands in its own group.
+     * A null list returns an empty step list. A null turn is left out.
+     * A turn with no words counts as no characters and still joins the step.
+     * A full step is closed before the next turn is added. A turn longer than the step stands in its own group.
+     * The conversation list is not rewritten.
      *
      * @param turns The turns are oldest first.
      * @return The return value is the steps.
@@ -551,14 +593,18 @@ public final class GraphDslDriver {
 
     /**
      * The method writes already-read when an earlier turn sits outside this window.
-     * Opening turn omits the group. An empty group is omitted.
+     * Opening turn omits the group. Opening map omits the group.
+     * A null conversation, a null window, or an empty window omits the group.
+     * A null turn is left out. A turn that is the same object as a window turn is left out.
+     * A turn that is not earlier than the first turn of the window is left out.
+     * Each kept turn is written as its label.
+     * An empty group is omitted. The conversation list is not rewritten.
      *
      * @param sb The brief receives the group.
      * @param all The all list is the whole conversation.
      * @param window The window is this step.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      */
-    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
     private static void appendAlreadyRead(StringBuilder sb, List<GraphTurn> all, List<GraphTurn> window,
             String opening) {
         if ("turn".equals(opening) || "map".equals(opening) || all == null || window == null
@@ -587,17 +633,27 @@ public final class GraphDslDriver {
      * The method builds one intent ask.
      * The grammar stays in the preamble. This ask names the cell and the graph.
      * The aim list names each live aim and leaves the meat words off the wire.
+     * The ask opens with intent-ask and the opening name.
+     * Import adds the step count. Fresh, turn, and map do not.
+     * The window is the mood span. The turn line is the newest label in that span.
+     * Each turn in the span is a window line of the label and the words.
+     * Already-read follows. That group is omitted for turn, for map, and when it would be empty.
+     * The graph lists each aim that is not quiet, bracketed when the name has a space, with its mark.
+     * A quiet aim stays off that list. An empty live list writes none.
+     * The quiet list names each quiet aim. An empty quiet list writes none.
+     * The constraint list names each pin, exclude, and reject. An empty constraint list writes none.
+     * A live mood writes the mood aims, the opener, the mood line on one line, the closer,
+     * and the instruction for a new aim, a bare aim, or an aim already seated.
+     * A map opening adds the mapping-check lines. The model is not rewritten.
      *
      * @param model The model is the graph already accepted.
      * @param all The all list is the whole conversation.
      * @param window The window is this step.
      * @param step The step is one-based.
      * @param count The count is the number of steps.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      * @return The return value is the brief.
      */
-    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     public static String brief(GraphModel model, List<GraphTurn> all, List<GraphTurn> window,
             int step, int count, String opening) {
         StringBuilder sb = new StringBuilder();
@@ -606,7 +662,6 @@ public final class GraphDslDriver {
         if ("import".equals(opening)) {
             sb.append("step: ").append(step).append(" of ").append(count).append('\n');
         }
-        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         List<GraphTurn> span = moodSpan(model, all, window, opening);
         GraphTurn newest = span.get(span.size() - 1);
         sb.append("turn: ").append(newest.label()).append('\n');
@@ -670,7 +725,6 @@ public final class GraphDslDriver {
         if (!held) {
             sb.append("- none\n");
         }
-        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if (model != null && model.moodLive()) {
             sb.append("mood:\n");
             List<String> mood = model.moodAimIds();
@@ -680,14 +734,12 @@ public final class GraphDslDriver {
             sb.append(MoodDesk.OPENER).append('\n');
             sb.append(oneLine(model.moodLine())).append('\n');
             sb.append(MoodDesk.CLOSER).append('\n');
-            // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
             if (model.moodNew()) {
                 sb.append("An aim that is not on the graph yet is a new intent node. ");
                 sb.append("Insert each new aim through this ask. ");
                 sb.append("Resolve each new aim against the turns up to this point. ");
                 sb.append("Do not write a mood group in the reply.\n");
             } else if (moodOpen(model)) {
-                // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
                 sb.append("Resolve each mood aim against the turns up to this point. ");
                 sb.append("Do not retire them. Do not drop them. ");
                 sb.append("Do not write a mood group in the reply.\n");
@@ -770,6 +822,17 @@ public final class GraphDslDriver {
         return askOne(model, window, window, "map", door, land, fast);
     }
 
+    /**
+     * The method reports whether two mood-word lists are the same sequence.
+     * A null list counts as empty.
+     * Different lengths are not the same.
+     * A null word is not the same. Comparison ignores case.
+     * Neither list is rewritten.
+     *
+     * @param prior The prior list is the last seated mood words.
+     * @param next The next list is the mood words now.
+     * @return True when the words match in order.
+     */
     private static boolean sameAims(List<String> prior, List<String> next) {
         int left = prior == null ? 0 : prior.size();
         int right = next == null ? 0 : next.size();
@@ -795,12 +858,9 @@ public final class GraphDslDriver {
      * @param window The window is this step.
      * @param step The step is one-based.
      * @param count The count is the number of steps.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      * @return The return value is the ask.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     public static String briefFast(GraphModel model, List<GraphTurn> all, List<GraphTurn> window,
             int step, int count, String opening) {
         return brief(model, all, window, step, count, opening);
@@ -808,7 +868,8 @@ public final class GraphDslDriver {
 
     /**
      * The method builds the one repair.
-     * The original ask follows the fault. The first reply's talk does not.
+     * The rule for the fault is written, then the original ask. The first reply's talk does not follow.
+     * A null brief follows as an empty ask.
      *
      * @param problem The problem is the fault name.
      * @param brief The brief is the ask that faulted.
@@ -828,7 +889,7 @@ public final class GraphDslDriver {
      * @param model The model is the graph already accepted.
      * @param known The known list is every turn in the conversation.
      * @param window The window is this step.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      * @param reply The reply is the model text.
      * @return The return value is the fault, or null when the block passes.
      */
@@ -841,24 +902,30 @@ public final class GraphDslDriver {
      * The method checks one reply on the grammar the walk sent.
      * Fast reads supports, refines, contains, and pulls against.
      * Deep also reads sits, heads, founded, parent, and partner.
+     * The reply is parsed on that grammar. A missing block returns missing block.
+     * A mood hold, a pinned drop, and a block that is only a forbidden aim are noted before any line is dropped.
+     * The lines that must not refuse the block are then dropped.
+     * A block that still holds a write returns null.
+     * A block with no write returns name when that noted block was only a forbidden aim,
+     * or when a forbidden aim still sits in the block.
+     * The next fault, in order, is mood held, missing act, missing shift, the echo, then pinned drop.
      * A null return is a passing block.
+     * The model and the reply text are left as they stand.
      *
      * @param model The model is the graph already accepted.
      * @param known The known list is every turn in the conversation.
      * @param window The window is this step.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      * @param reply The reply is the model text.
      * @param fast The flag is true when the fast preamble is the grammar.
      * @return The return value is the fault, or null when the block passes.
      */
-    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
     public static String fault(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening, String reply, boolean fast) {
         Pass pass = read(reply, fast);
         if (pass == null) {
             return "missing block";
         }
-        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
         boolean held = moodHeld(model, pass);
         boolean pinned = pinnedDrop(model, pass);
         boolean nameOnly = forbiddenAim(pass) && !legalWrite(pass);
@@ -920,7 +987,6 @@ public final class GraphDslDriver {
      * @param feeds The feeds receive card and node pairs.
      * @param fast The flag is true when the fast preamble is the grammar.
      */
-    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
     public static void apply(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String reply, List<String[]> feeds, boolean fast) {
         apply(model, known, window, reply, feeds, fast, "turn");
@@ -928,17 +994,40 @@ public final class GraphDslDriver {
 
     /**
      * The method applies the lines that pass.
+     * A null block or a null model returns. The model is left as it stands.
+     * The lines that must not refuse the block are dropped first.
      * A line that fails is dropped. The opening fresh leaves a birth and drops a changed line.
+     * A birth longer than 64 characters, a birth the model already holds, a forbidden birth,
+     * a birth whose meat is already tethered, or a birth that is already a node, is skipped.
+     * Any other birth is added. A stated birth does not set a mark. Any other mark is stored as inferred.
+     * A revised act on an aim the model holds sets stated or inferred. Any other revised mark is left.
+     * A retired act on an aim the model holds sets that aim quiet. An aim the model does not hold is skipped.
+     * A referent whose right word is tethered binds the left word to that referent.
+     * A missing referent id is created and the right word is bound first. A right word with no tether is skipped.
+     * A glue meat word, a meat aim longer than 64 characters, or a meat aim the model does not hold is skipped.
+     * A meat word already tethered to another aim links those aims.
+     * The meat word is then stored as a referent of its aim. An existing referent id is reused.
+     * A mention whose seen word is tethered takes the seen word and the mention word onto that aim.
+     * A seen word with no tether is skipped.
+     * Each relation is written as its verb, its from aim, and its targets.
+     * Evidence uses the named turn's card when that token resolves. Otherwise it uses the last turn's card in the window.
+     * Evidence for an aim the model does not hold is skipped.
+     * Each quiet aim is set quiet.
+     * Each word drop detaches that word from its aim.
+     * A cell whose token resolves, and whose aim the model holds, carries that card.
+     * The pair is added to the feeds when the feeds list is present. A null feeds list does not receive the pair.
+     * A birth that does not already cite the window carries the last turn's card when that card is present,
+     * and adds that card and the new aim when the feeds list is present.
+     * The new-mood mark is then settled.
      *
      * @param model The model receives the block.
      * @param known The known list maps a protocol label to a vault card.
      * @param window The window is this step.
      * @param reply The reply is the passing text.
-     * @param feeds The feeds receive card and node pairs.
+     * @param feeds The feeds receive card and node pairs. A null list only fills the model.
      * @param fast The flag is true when the fast preamble is the grammar.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     private static void apply(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String reply, List<String[]> feeds, boolean fast, String opening) {
         Pass pass = read(reply, fast);
@@ -958,7 +1047,6 @@ public final class GraphDslDriver {
                 continue;
             }
             // A name that is already meat stays meat.
-            // @aa-sdd L40 aetheris-plan-f-374.001.md FINESSE:f-374
             if (model.node(act[0])) {
                 continue;
             }
@@ -1051,7 +1139,6 @@ public final class GraphDslDriver {
                 }
             }
         }
-        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
         if (card != null && card.length() > 0) {
             for (int i = 0; i < pass.acts.size(); i++) {
                 String[] act = pass.acts.get(i);
@@ -1070,6 +1157,19 @@ public final class GraphDslDriver {
         model.settleMoodNew();
     }
 
+    /**
+     * The method reports an aim whose meat words are already tethered.
+     * A glue word is ignored.
+     * The first meat word for that aim with no referent returns false.
+     * An aim with no meat word returns false.
+     * True requires at least one meat word and a referent on each of them.
+     * The model and the pass are not rewritten.
+     *
+     * @param model The model is the graph already accepted.
+     * @param pass The pass is the parsed reply.
+     * @param intent The intent is the aim being born.
+     * @return True when that aim is already held as meat.
+     */
     private static boolean alreadyHeld(GraphModel model, Pass pass, String intent) {
         boolean any = false;
         for (int i = 0; i < pass.meats.size(); i++) {
@@ -1085,6 +1185,17 @@ public final class GraphDslDriver {
         return any;
     }
 
+    /**
+     * The method removes one meat word from an aim.
+     * An aim the model does not hold returns without a write.
+     * The other meat words stay, in order, joined by one space.
+     * A word that is not on the aim still writes that same text back.
+     * Other aims are left alone.
+     *
+     * @param model The model receives the updated meat text.
+     * @param intent The intent is the aim that holds the word.
+     * @param word The word is the meat word to drop.
+     */
     private static void detach(GraphModel model, String intent, String word) {
         if (!model.hasIntent(intent)) {
             return;
@@ -1103,11 +1214,35 @@ public final class GraphDslDriver {
         model.update(intent, sb.toString());
     }
 
+    /**
+     * The method builds a stable referent id from an aim and a word.
+     * The id is the name UUID of the aim, a line break, and the word, in UTF-8.
+     * The same pair returns the same id. The model is not written.
+     *
+     * @param intent The intent is the aim.
+     * @param word The word is the meat or referent word.
+     * @return The return value is that id.
+     */
     private static String referentId(String intent, String word) {
         String key = intent + "\n" + word;
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
+    /**
+     * The method checks that a stored user act is echoed.
+     * A null model returns null.
+     * Each aim is checked in list order.
+     * A pinned aim with no pin echo returns missing echo.
+     * An excluded aim with no exclude echo returns missing echo, unless that aim is a mood aim or a spent mood aim.
+     * A rejected aim with no reject echo returns missing echo.
+     * A pinned aim with a dropped intent shift returns pinned drop.
+     * None of those faults returns null.
+     * The model and the pass are not rewritten.
+     *
+     * @param model The model is the graph already accepted.
+     * @param pass The pass is the parsed reply.
+     * @return The return value is the fault, or null when every stored act is echoed.
+     */
     private static String echo(GraphModel model, Pass pass) {
         if (model == null) {
             return null;
@@ -1119,7 +1254,6 @@ public final class GraphDslDriver {
                 return "missing echo";
             }
             if (model.excluded(id) && !kept(pass, "exclude", id)) {
-                // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                 if (!model.moodAim(id) && !model.moodSpent(id)) {
                     return "missing echo";
                 }
@@ -1134,6 +1268,16 @@ public final class GraphDslDriver {
         return null;
     }
 
+    /**
+     * The method reports a constraint echo for one aim.
+     * A kept row matches when the act and the id are the same text.
+     * No match returns false. The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @param act The act is pin, exclude, or reject.
+     * @param id The id is the aim.
+     * @return True when that echo is present.
+     */
     private static boolean kept(Pass pass, String act, String id) {
         for (int i = 0; i < pass.kept.size(); i++) {
             String[] row = pass.kept.get(i);
@@ -1144,6 +1288,20 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method checks that a card named in the block is already known.
+     * A cell whose token matches no turn returns unknown card.
+     * Evidence that names a turn token matching no turn returns unknown card.
+     * Evidence with no turn token is not this check.
+     * A birth that does not cite the window returns birth card.
+     * None of those faults returns null.
+     * The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @param known The known list maps a protocol label to a vault card.
+     * @param window The window is this step.
+     * @return The return value is the fault, or null when the cites hold.
+     */
     private static String cites(Pass pass, List<GraphTurn> known, List<GraphTurn> window) {
         for (int i = 0; i < pass.cells.size(); i++) {
             if (cardOf(known, pass.cells.get(i)[0]) == null) {
@@ -1168,6 +1326,20 @@ public final class GraphDslDriver {
         return null;
     }
 
+    /**
+     * The method reports a birth that cites this window.
+     * A null window or an empty window returns false.
+     * A cell for that aim whose token is a label or a card in the window returns true.
+     * Evidence for that aim with no turn token returns true.
+     * Evidence for that aim whose turn token is a label or a card in the window returns true.
+     * Any other block returns false.
+     * The pass and the window are not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @param intent The intent is the aim that was born.
+     * @param window The window is this step.
+     * @return True when the birth cites the window.
+     */
     private static boolean citesWindow(Pass pass, String intent, List<GraphTurn> window) {
         if (window == null || window.isEmpty()) {
             return false;
@@ -1190,6 +1362,15 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports a token that is a label or a card in the window.
+     * The first turn whose label or card equals the token returns true.
+     * No match returns false. The window is not rewritten.
+     *
+     * @param window The window is this step.
+     * @param token The token is a protocol label or a vault card.
+     * @return True when the window holds that token.
+     */
     private static boolean inLabels(List<GraphTurn> window, String token) {
         for (int i = 0; i < window.size(); i++) {
             GraphTurn turn = window.get(i);
@@ -1200,6 +1381,17 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method maps a protocol label or a vault card to the vault card.
+     * A null list or a null token returns null.
+     * A null turn is skipped.
+     * The first turn whose label or card equals the token returns that turn's card.
+     * No match returns null. The list is not rewritten.
+     *
+     * @param known The known list is the conversation, oldest first.
+     * @param token The token is a protocol label or a vault card.
+     * @return The return value is the vault card, or null.
+     */
     private static String cardOf(List<GraphTurn> known, String token) {
         if (known == null || token == null) {
             return null;
@@ -1213,6 +1405,24 @@ public final class GraphDslDriver {
         return null;
     }
 
+    /**
+     * The method checks that each act sits with its shift.
+     * An act name longer than 64 characters returns length.
+     * Reinforced on a null model, or on an aim the model does not hold, returns reinforced.
+     * Reinforced with an added, dropped, or changed intent shift returns reinforced.
+     * Only an intent shift is checked after the acts.
+     * An intent shift whose name is longer than 64 characters returns length.
+     * Added with no birth returns added.
+     * Changed with no revised act returns changed.
+     * Dropped with no retired act returns dropped.
+     * Dropped with a retired act returns dropped unknown when the model is null or does not hold the aim.
+     * None of those faults returns null.
+     * The model and the pass are not rewritten.
+     *
+     * @param model The model is the graph already accepted. It may be null.
+     * @param pass The pass is the parsed reply.
+     * @return The return value is the fault, or null when the pairs hold.
+     */
     private static String pairs(GraphModel model, Pass pass) {
         for (int i = 0; i < pass.acts.size(); i++) {
             String[] act = pass.acts.get(i);
@@ -1259,6 +1469,16 @@ public final class GraphDslDriver {
         return null;
     }
 
+    /**
+     * The method reports an act row for one aim and one verb.
+     * The first row whose aim and verb match returns true.
+     * No match returns false. The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @param intent The intent is the aim.
+     * @param act The act is the verb to match.
+     * @return True when that act is present.
+     */
     private static boolean hasAct(Pass pass, String intent, String act) {
         for (int i = 0; i < pass.acts.size(); i++) {
             String[] row = pass.acts.get(i);
@@ -1269,6 +1489,16 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports an intent shift for one aim and one kind.
+     * A shift counts when its subject is intent, its aim matches, and its kind matches.
+     * No match returns false. The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @param intent The intent is the aim.
+     * @param kind The kind is added, dropped, or changed.
+     * @return True when that shift is present.
+     */
     private static boolean hasIntentShift(Pass pass, String intent, String kind) {
         for (int i = 0; i < pass.shifts.size(); i++) {
             String[] row = pass.shifts.get(i);
@@ -1279,6 +1509,15 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports any intent shift of one kind.
+     * A shift counts when its subject is intent and its kind matches.
+     * No match returns false. The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @param kind The kind is added, dropped, or changed.
+     * @return True when that kind is present.
+     */
     private static boolean hasShift(Pass pass, String kind) {
         for (int i = 0; i < pass.shifts.size(); i++) {
             if (kind.equals(pass.shifts.get(i)[2]) && "intent".equals(pass.shifts.get(i)[0])) {
@@ -1288,6 +1527,13 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports a word drop in the block.
+     * An empty word-drop list returns false. The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @return True when at least one word was dropped.
+     */
     private static boolean hasWordDrop(Pass pass) {
         return !pass.wordDrops.isEmpty();
     }
@@ -1300,7 +1546,6 @@ public final class GraphDslDriver {
      * @param pass The pass is the parsed reply.
      * @return True when a live mood intent is retired or dropped.
      */
-    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
     private static boolean moodHeld(GraphModel model, Pass pass) {
         if (model == null || !model.moodLive()) {
             return false;
@@ -1320,6 +1565,25 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method parses one reply into a block.
+     * A null reply returns null.
+     * The parse starts at the first line that begins with intent-pass.
+     * A reply with no such line returns null.
+     * A fence line is skipped. A blank line ends the block.
+     * A bullet is taken under the group already open.
+     * A line with no key is skipped. An unknown key is skipped and the open group stays.
+     * intent-pass must be 1. Any other value returns null and drops the block.
+     * A value of none on act or shift records that the group was seen and that it was none, then clears the open group.
+     * Any other known key opens that group for the bullets that follow. The value on that key is not a line.
+     * Act and shift record that the group was seen.
+     * A block that never records intent-pass 1 returns null.
+     * The reply text is not rewritten. The model is not written.
+     *
+     * @param reply The reply is the model text.
+     * @param fast The flag is true when the fast verbs are the grammar.
+     * @return The return value is the parsed block, or null.
+     */
     private static Pass read(String reply, boolean fast) {
         if (reply == null) {
             return null;
@@ -1347,7 +1611,6 @@ public final class GraphDslDriver {
                 break;
             }
             if (trimmed.startsWith("- ")) {
-                // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
                 takeBullet(pass, group, trimmed.substring(2).trim(), fast);
                 continue;
             }
@@ -1397,6 +1660,34 @@ public final class GraphDslDriver {
         return pass;
     }
 
+    /**
+     * The method stores one line when it matches the open group.
+     * The word none is accepted and stores nothing.
+     * An act is an aim, then born, reinforced, revised, or retired, then at most one mark.
+     * The verb is stored in lower case. A missing mark is empty. Two tokens after the verb are refused.
+     * A word drop is the meat word, then dropped word on, then the aim. Both names must pass the aim check.
+     * That line stores the word drop and records that a shift was seen.
+     * Any other shift is an aim and then added, dropped, or changed as the last token. The subject stored is intent.
+     * A meat line is one word, the word on, and an aim. A word that already contains a space is refused.
+     * A cell line is a token and then an aim.
+     * Evidence with sees takes the aim before sees and the proof after it.
+     * A last token that is a turn label is peeled off as the turn when at least two proof tokens were present.
+     * A proof that fails the aim check refuses the line.
+     * Two tokens and no sees store the aim and the proof with no turn.
+     * A relation is read on the fast flag.
+     * A referent is the left aim, the word same, and the right aim.
+     * A mention is three tokens whose middle word is sees.
+     * A constraint echo is the act and then the aim. The act is stored in lower case.
+     * A quiet line is the aim.
+     * An aim that fails the aim check refuses that line. A line that matches is stored and returns true.
+     * A line that matches no shape returns false and stores nothing.
+     *
+     * @param pass The pass receives an accepted line.
+     * @param group The group is the key already open. It may be empty.
+     * @param line The line is the bullet text.
+     * @param fast The flag is true when the fast verbs are the grammar.
+     * @return True when the line is accepted.
+     */
     private static boolean takeList(Pass pass, String group, String line, boolean fast) {
         if ("none".equalsIgnoreCase(line)) {
             return true;
@@ -1538,6 +1829,21 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reads one relation from tokens.
+     * Fewer than three tokens returns null.
+     * The verb is the leftmost match that is not the first token and leaves a target after it.
+     * Pulls against counts on the fast grammar and the deep grammar.
+     * Fast also reads supports, refines, and contains.
+     * Deep also reads sits, heads, founded, parent, and partner.
+     * The words before the verb are the from aim. The words after the verb are the one target.
+     * An aim that fails the aim check returns null.
+     * A match returns the from aim, the verb, and the target. The verb is stored in lower case.
+     *
+     * @param parts The parts are the tokens.
+     * @param fast The flag is true when the fast verbs are the grammar.
+     * @return The return value is the relation row, or null.
+     */
     private static String[] relation(String[] parts, boolean fast) {
         if (parts == null || parts.length < 3) {
             return null;
@@ -1568,7 +1874,6 @@ public final class GraphDslDriver {
         if (!aimOk(from)) {
             return null;
         }
-        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
         String target = joinRange(parts, at + width, parts.length);
         if (!aimOk(target)) {
             return null;
@@ -1576,6 +1881,14 @@ public final class GraphDslDriver {
         return new String[] {from, name, target};
     }
 
+    /**
+     * The method joins every token with one space.
+     * An empty array returns an empty string.
+     * The token array is not rewritten.
+     *
+     * @param parts The parts are the tokens.
+     * @return The return value is the joined text.
+     */
     private static String join(String[] parts) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < parts.length; i++) {
@@ -1587,6 +1900,17 @@ public final class GraphDslDriver {
         return sb.toString();
     }
 
+    /**
+     * The method splits a line into tokens.
+     * A null line returns no tokens.
+     * Spaces and tabs are skipped.
+     * A bracketed span is one token. The brackets are dropped and the inside collapses to single spaces.
+     * A missing close bracket takes the rest of the line, trimmed, and stops.
+     * Any other token runs until the next space or tab.
+     *
+     * @param line The line is one reply line.
+     * @return The return value is the tokens.
+     */
     private static String[] split(String line) {
         List<String> out = new ArrayList<String>();
         if (line == null) {
@@ -1620,6 +1944,16 @@ public final class GraphDslDriver {
         return out.toArray(new String[out.size()]);
     }
 
+    /**
+     * The method folds a mood line onto one line.
+     * A null text returns an empty string.
+     * Spaces, tabs, and line breaks collapse to one space.
+     * A leading gap is dropped. A trailing gap is dropped.
+     * Any other character stays.
+     *
+     * @param text The text is the mood line.
+     * @return The return value is that one line.
+     */
     private static String oneLine(String text) {
         if (text == null) {
             return "";
@@ -1641,6 +1975,14 @@ public final class GraphDslDriver {
         return sb.toString();
     }
 
+    /**
+     * The method collapses spaces and tabs to one space.
+     * A leading gap is dropped. A trailing gap is dropped.
+     * Any other character stays, including a line break.
+     *
+     * @param text The text is the inside of a bracket.
+     * @return The return value is the collapsed text.
+     */
     private static String collapse(String text) {
         StringBuilder sb = new StringBuilder();
         boolean gap = false;
@@ -1659,6 +2001,17 @@ public final class GraphDslDriver {
         return sb.toString();
     }
 
+    /**
+     * The method joins a slice of tokens with one space.
+     * The slice starts at from and stops before to.
+     * A start past the end, or a start that is not before the stop, returns an empty string.
+     * The token array is not rewritten.
+     *
+     * @param parts The parts are the tokens.
+     * @param from The from index is inclusive.
+     * @param to The to index is exclusive.
+     * @return The return value is the joined text.
+     */
     private static String joinRange(String[] parts, int from, int to) {
         StringBuilder sb = new StringBuilder();
         for (int i = from; i < to && i < parts.length; i++) {
@@ -1670,6 +2023,14 @@ public final class GraphDslDriver {
         return sb.toString();
     }
 
+    /**
+     * The method brackets an aim that contains a space.
+     * A null id returns null.
+     * An id with no space is returned as it stands.
+     *
+     * @param id The id is the aim.
+     * @return The return value is the wire form of that aim.
+     */
     private static String bracket(String id) {
         if (id != null && id.indexOf(' ') >= 0) {
             return "[" + id + "]";
@@ -1691,7 +2052,6 @@ public final class GraphDslDriver {
      *
      * @return The return value is the preferred word count.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     public static int aimWords() {
         int[] pair = aimPair(null);
         return pair[0];
@@ -1703,7 +2063,6 @@ public final class GraphDslDriver {
      *
      * @return The return value is the word cap.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     public static int aimWordsMax() {
         int[] pair = aimPair(null);
         return pair[1];
@@ -1712,15 +2071,30 @@ public final class GraphDslDriver {
     /**
      * The method reads the two aim counts from one yaml text.
      * A missing preferred count reads 3. A missing cap reads 4.
+     * A count below 1 reads 1. A cap above 8 reads 8.
+     * A preferred count above the cap reads the cap.
+     * A document that does not parse reads those same defaults.
      *
      * @param yaml The yaml is a sample document. A null text reads application.yaml.
      * @return The return value is the preferred count, then the cap.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     static int[] aimLimits(String yaml) {
         return aimPair(yaml);
     }
 
+    /**
+     * The method reads the preferred aim count and the cap.
+     * A null document loads application.yaml. Any other text is parsed as yaml.
+     * The counts sit at casserole, graph, aim-words and aim-words-max.
+     * A missing document, a missing key, or a value that is not a number leaves that count at 3 or 4.
+     * A document that does not parse resets both counts to 3 and 4.
+     * A cap below 1 reads 1. A cap above 8 reads 8.
+     * A preferred count below 1 reads 1. A preferred count above the cap reads the cap.
+     * The return is the preferred count, then the cap.
+     *
+     * @param yaml The yaml is a sample document. A null text reads application.yaml.
+     * @return The return value is the preferred count, then the cap.
+     */
     private static int[] aimPair(String yaml) {
         int preferred = AIM_WORDS;
         int max = AIM_WORDS_MAX;
@@ -1761,6 +2135,14 @@ public final class GraphDslDriver {
         return new int[] {preferred, max};
     }
 
+    /**
+     * The method loads the application yaml from the classpath.
+     * The stream is application.yaml at the classpath root.
+     * A missing stream returns null. A document that does not parse returns null.
+     * The stream is closed either way. No graph is read.
+     *
+     * @return The return value is the parsed root, or null.
+     */
     private static Object yamlRoot() {
         try (InputStream in = GraphDslDriver.class.getResourceAsStream("/application.yaml")) {
             if (in == null) {
@@ -1774,14 +2156,22 @@ public final class GraphDslDriver {
 
     /**
      * The method drops the lines that must not refuse the block.
-     * Opening fresh keeps a birth. A bad card, a pinned drop, and an unpaired shift leave.
+     * Opening fresh keeps a birth and drops every other act.
+     * Opening fresh drops a dropped shift and a changed shift, and clears the word drops.
+     * A cell whose token matches no turn is dropped.
+     * Evidence that names a turn token matching no turn is dropped. Evidence with no turn token stays.
+     * When the model is present, a retired act on a pinned aim or a live mood aim is dropped,
+     * and a dropped intent shift on those aims is dropped.
+     * An unpaired act or intent shift is dropped.
+     * When a write still remains, a forbidden name is dropped from the acts, the shifts, the meats, the cells, and the evidence.
+     * Relations, referents, mentions, word drops, and quiet aims are not stripped by that forbidden pass.
+     * A bad card, a pinned drop, and an unpaired shift leave.
      *
      * @param model The model is the graph already accepted.
      * @param known The known list maps a protocol label to a vault card.
-     * @param opening The opening is fresh, import, or turn.
+     * @param opening The opening is fresh, import, turn, or map.
      * @param pass The pass is the parsed reply.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     private static void prepare(GraphModel model, List<GraphTurn> known, String opening, Pass pass) {
         if ("fresh".equals(opening)) {
             pass.acts.removeIf(act -> !"born".equals(act[1]));
@@ -1805,6 +2195,16 @@ public final class GraphDslDriver {
         }
     }
 
+    /**
+     * The method reports an aim a retire or a drop must not remove.
+     * A pinned aim returns true.
+     * A live mood aim returns true.
+     * Any other aim returns false.
+     *
+     * @param model The model is the graph already accepted.
+     * @param aim The aim is the intent name.
+     * @return True when that aim is held back.
+     */
     private static boolean heldBack(GraphModel model, String aim) {
         if (model.pinned(aim)) {
             return true;
@@ -1812,6 +2212,23 @@ public final class GraphDslDriver {
         return model.moodLive() && model.moodAim(aim);
     }
 
+    /**
+     * The method drops an act or an intent shift that has no pair.
+     * Shift checks use the act list from before those acts are dropped.
+     * A shift whose subject is not intent stays.
+     * An intent shift longer than 64 characters is dropped.
+     * Added is dropped when that act list has no birth for the aim.
+     * Changed is dropped when that act list has no revised act for the aim.
+     * Dropped is dropped when that act list has no retired act for the aim.
+     * Dropped is also dropped when a retired act is present, no birth is present, and the model is null or does not hold the aim.
+     * An act longer than 64 characters is then dropped.
+     * Reinforced is dropped when the model is null or does not hold the aim.
+     * Reinforced is dropped when an added, dropped, or changed intent shift remains.
+     * Every other act stays.
+     *
+     * @param model The model is the graph already accepted. It may be null.
+     * @param pass The pass loses the unpaired rows.
+     */
     private static void dropUnpaired(GraphModel model, Pass pass) {
         List<String[]> acts = new ArrayList<String[]>(pass.acts);
         pass.shifts.removeIf(shift -> {
@@ -1852,6 +2269,16 @@ public final class GraphDslDriver {
         });
     }
 
+    /**
+     * The method reports an act in a snapshot of the act list.
+     * The first row whose aim and verb match returns true.
+     * No match returns false. The list is not rewritten.
+     *
+     * @param acts The acts are the rows copied before shifts are dropped.
+     * @param aim The aim is the intent name.
+     * @param verb The verb is the act name to match.
+     * @return True when that act is in the snapshot.
+     */
     private static boolean listedAct(List<String[]> acts, String aim, String verb) {
         for (int i = 0; i < acts.size(); i++) {
             String[] act = acts.get(i);
@@ -1862,6 +2289,15 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports a block that still holds a write.
+     * A write is an act, a relation, a meat line, a cell, evidence, a referent, a mention, a word drop, or a quiet aim.
+     * A shift is not a write. A constraint echo is not a write.
+     * An empty block returns false. The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @return True when one of those lines is present.
+     */
     private static boolean hasWrite(Pass pass) {
         return !pass.acts.isEmpty() || !pass.relations.isEmpty() || !pass.meats.isEmpty()
                 || !pass.cells.isEmpty() || !pass.evidence.isEmpty() || !pass.referents.isEmpty()
@@ -1870,12 +2306,17 @@ public final class GraphDslDriver {
 
     /**
      * The method reports a line whose aim is not a forbidden name.
+     * Acts, shifts, meats, cells, and evidence are scanned on the aim, in that order.
+     * A relation counts when neither the from aim nor the target is forbidden.
+     * A referent counts when neither word is forbidden.
+     * A mention counts on its first word. A word drop counts on the aim. A quiet line counts on that aim.
+     * The first such line returns true.
      * A block of only forbidden names is not a write.
+     * The pass is not rewritten.
      *
      * @param pass The pass is the parsed reply.
      * @return True when one line can still land.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     private static boolean legalWrite(Pass pass) {
         for (int i = 0; i < pass.acts.size(); i++) {
             if (!forbidden(pass.acts.get(i)[0])) {
@@ -1932,6 +2373,17 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports a dropped shift on a pinned aim.
+     * A null model returns false.
+     * An intent shift whose kind is dropped, and whose aim is pinned, returns true.
+     * Any other block returns false.
+     * The pass is not rewritten.
+     *
+     * @param model The model is the graph already accepted.
+     * @param pass The pass is the parsed reply.
+     * @return True when a pinned aim is dropped.
+     */
     private static boolean pinnedDrop(GraphModel model, Pass pass) {
         if (model == null) {
             return false;
@@ -1945,6 +2397,19 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method stores one bullet when a parse accepts it.
+     * A leading group word is tried first, on the text after that word.
+     * A miss then tries the group already open, on the whole bullet.
+     * A miss that is not already a relation tries a relation on the whole bullet.
+     * A bullet that no parse accepts is left out.
+     * A bullet that is accepted is stored by that parse.
+     *
+     * @param pass The pass receives an accepted line.
+     * @param group The group is the key already open. It may be empty.
+     * @param line The line is the bullet text.
+     * @param fast The flag is true when the fast verbs are the grammar.
+     */
     private static void takeBullet(Pass pass, String group, String line, boolean fast) {
         String[] parts = split(line);
         if (parts.length > 0 && groupWord(parts[0])) {
@@ -1960,6 +2425,15 @@ public final class GraphDslDriver {
         }
     }
 
+    /**
+     * The method reports a token that names a reply group.
+     * A null token returns false.
+     * The groups are act, shift, meat, relation, evidence, cell, referent, mention, constraint-kept, and quiet.
+     * Case does not matter.
+     *
+     * @param token The token is the first word of a bullet.
+     * @return True when the token names a group.
+     */
     private static boolean groupWord(String token) {
         if (token == null) {
             return false;
@@ -1970,6 +2444,18 @@ public final class GraphDslDriver {
                 || "mention".equals(key) || "constraint-kept".equals(key) || "quiet".equals(key);
     }
 
+    /**
+     * The method drops the first token of a bullet.
+     * Leading spaces and tabs are skipped.
+     * A bracketed first token is dropped through its close bracket.
+     * A missing close drops the rest and returns empty.
+     * Any other first token is dropped through the next space or tab.
+     * The following spaces and tabs are skipped. The remainder is returned.
+     * A line with nothing left returns an empty string.
+     *
+     * @param line The line is the bullet text.
+     * @return The return value is the line after the first token.
+     */
     private static String stripFirst(String line) {
         int i = 0;
         int n = line.length();
@@ -1990,6 +2476,15 @@ public final class GraphDslDriver {
         return i >= n ? "" : line.substring(i);
     }
 
+    /**
+     * The method reports a turn label.
+     * A null token returns false.
+     * The token must start with turn- and the rest must be digits.
+     * turn- alone returns false. Case does not matter.
+     *
+     * @param token The token is one word from an evidence line.
+     * @return True when the token is a turn label.
+     */
     private static boolean turnLabel(String token) {
         if (token == null) {
             return false;
@@ -2006,6 +2501,17 @@ public final class GraphDslDriver {
         return true;
     }
 
+    /**
+     * The method reports an aim the parser can keep.
+     * A null aim returns false.
+     * A blank aim returns false. A bracket character returns false.
+     * The word count starts at one. Each space is a word break. The cap is the configured maximum.
+     * More words than that cap returns false.
+     * An aim inside the cap returns true.
+     *
+     * @param aim The aim is the joined name.
+     * @return True when the aim can be stored.
+     */
     private static boolean aimOk(String aim) {
         if (aim == null) {
             return false;
@@ -2027,6 +2533,16 @@ public final class GraphDslDriver {
         return true;
     }
 
+    /**
+     * The method finds the first token that is one of the verbs.
+     * A null token list returns minus one.
+     * The match ignores case.
+     * No verb returns minus one.
+     *
+     * @param parts The parts are the tokens.
+     * @param verbs The verbs are the accepted words.
+     * @return The return value is the index, or minus one.
+     */
     private static int verbAt(String[] parts, String[] verbs) {
         if (parts == null) {
             return -1;
@@ -2039,6 +2555,15 @@ public final class GraphDslDriver {
         return -1;
     }
 
+    /**
+     * The method reports a reply key the parser accepts.
+     * The keys are intent-pass, turn, mention, referent, meat, relation, evidence,
+     * constraint-kept, quiet, cell, act, and shift.
+     * Any other key returns false.
+     *
+     * @param key The key is the text before the colon, already lowercased.
+     * @return True when the key is known.
+     */
     private static boolean known(String key) {
         return "intent-pass".equals(key) || "turn".equals(key) || "mention".equals(key)
                 || "referent".equals(key) || "meat".equals(key) || "relation".equals(key)
@@ -2046,6 +2571,16 @@ public final class GraphDslDriver {
                 || "cell".equals(key) || "act".equals(key) || "shift".equals(key);
     }
 
+    /**
+     * The method reports a token that sits in a word list.
+     * A null token returns false.
+     * The match ignores case.
+     * The list is not rewritten.
+     *
+     * @param words The words are the accepted tokens.
+     * @param token The token is the candidate.
+     * @return True when the list holds the token.
+     */
     private static boolean word(String[] words, String token) {
         if (token == null) {
             return false;
@@ -2059,10 +2594,27 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports a glue word.
+     * The words are and, a, the, and then. Case does not matter.
+     * A null word returns false.
+     *
+     * @param word The word is one meat word.
+     * @return True when the word is glue.
+     */
     private static boolean glue(String word) {
         return word(GLUE, word);
     }
 
+    /**
+     * The method names the mark written on the wire.
+     * An inferred aim returns inferred.
+     * Any other mark returns stated.
+     *
+     * @param model The model is the graph already accepted.
+     * @param id The id is the aim.
+     * @return The return value is inferred or stated.
+     */
     private static String markOf(GraphModel model, String id) {
         String mark = model.mark(id);
         if ("inferred".equals(mark)) {
@@ -2071,6 +2623,15 @@ public final class GraphDslDriver {
         return "stated";
     }
 
+    /**
+     * The method reports whether this turn object sits in the window.
+     * The match is object identity.
+     * No match returns false. The window is not rewritten.
+     *
+     * @param window The window is this step.
+     * @param turn The turn is the conversation turn.
+     * @return True when the window holds that object.
+     */
     private static boolean inWindow(List<GraphTurn> window, GraphTurn turn) {
         for (int i = 0; i < window.size(); i++) {
             if (window.get(i) == turn) {
@@ -2080,6 +2641,15 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method finds a turn by object identity.
+     * The first same object returns that index.
+     * No match returns minus one. The list is not rewritten.
+     *
+     * @param turns The turns are the conversation, oldest first.
+     * @param turn The turn is the object to find.
+     * @return The return value is the index, or minus one.
+     */
     private static int indexOf(List<GraphTurn> turns, GraphTurn turn) {
         for (int i = 0; i < turns.size(); i++) {
             if (turns.get(i) == turn) {
@@ -2104,7 +2674,6 @@ public final class GraphDslDriver {
         List<String> ids = model.intentIds();
         boolean phrase = false;
         for (int i = 0; i < ids.size(); i++) {
-            // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
             if (model.moodAim(ids.get(i)) || model.moodSpent(ids.get(i))) {
                 continue;
             }
@@ -2116,6 +2685,17 @@ public final class GraphDslDriver {
         return phrase;
     }
 
+    /**
+     * The method reports a forbidden aim in the block.
+     * An act matches on its aim.
+     * A shift, a meat line, or a cell matches on its aim when the row holds one.
+     * Evidence matches on its aim.
+     * The first forbidden aim returns true.
+     * A block with none of those returns false. The pass is not rewritten.
+     *
+     * @param pass The pass is the parsed reply.
+     * @return True when a forbidden aim is present.
+     */
     private static boolean forbiddenAim(Pass pass) {
         for (int i = 0; i < pass.acts.size(); i++) {
             if (forbidden(pass.acts.get(i)[0])) {
@@ -2148,6 +2728,15 @@ public final class GraphDslDriver {
         return false;
     }
 
+    /**
+     * The method reports a name the walk must not accept as an aim.
+     * The name is folded first.
+     * Conversation map, intent pass, intent ask, and intent repair are forbidden.
+     * Any other name returns false.
+     *
+     * @param id The id is the aim.
+     * @return True when that name is forbidden.
+     */
     private static boolean forbidden(String id) {
         String name = flat(id);
         return "conversation map".equals(name)
@@ -2156,6 +2745,16 @@ public final class GraphDslDriver {
                 || "intent repair".equals(name);
     }
 
+    /**
+     * The method folds an aim for the forbidden-name check.
+     * A null id returns an empty string.
+     * The text is lowercased.
+     * A hyphen or a space becomes a single space. A leading or trailing gap is dropped.
+     * Any other character stays.
+     *
+     * @param id The id is the aim.
+     * @return The return value is the folded name.
+     */
     private static String flat(String id) {
         if (id == null) {
             return "";
@@ -2178,6 +2777,31 @@ public final class GraphDslDriver {
         return sb.toString();
     }
 
+    /**
+     * The method names the repair rule for one fault.
+     * missing act names one act line or the line act none.
+     * missing shift names one shift line or the line shift none.
+     * color says a color line is a fault.
+     * dropped on fresh says a fresh canvas has no dropped line.
+     * changed on fresh says a fresh canvas has no changed line.
+     * pinned drop says a pinned intent stays on the graph.
+     * unknown card says to name a card the conversation already holds.
+     * birth card says a birth cites a card inside the window.
+     * missing echo says to echo every stored user act.
+     * length says a name stays within 64 characters.
+     * line names a meat line as one word, the word on, and one aim, and names the aim cap.
+     * reinforced says a new intent is born and added, and that reinforced names an aim the graph already holds.
+     * name says an aim is at most the cap in words the window holds, that conversation-map is not an aim,
+     * and that each distinct aim is named.
+     * dropped unknown says a node the walk has not accepted cannot be dropped.
+     * mood held says a mood intent stays, is not retired, is not dropped,
+     * and that another aim is related when the cell sits with that mood.
+     * Any other fault says to pair each act with its shift.
+     * The problem text is not rewritten.
+     *
+     * @param problem The problem is the fault name.
+     * @return The return value is the rule sentence.
+     */
     private static String ruleFor(String problem) {
         if ("missing act".equals(problem)) {
             return "name one act line or the line act none";
@@ -2223,13 +2847,17 @@ public final class GraphDslDriver {
         if ("dropped unknown".equals(problem)) {
             return "a node the walk has not accepted cannot be dropped";
         }
-        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if ("mood held".equals(problem)) {
             return "a mood intent stays. do not retire it. do not drop it. relate another aim when the cell sits with that mood";
         }
         return "pair each act with its shift";
     }
 
+    /**
+     * One parsed intent block.
+     * The lists hold the lines the parser accepted. A line that failed the parse is not stored.
+     * The block does not write the model.
+     */
     private static final class Pass {
         private boolean sawPass;
         private boolean sawAct;
@@ -2252,3 +2880,6 @@ public final class GraphDslDriver {
         private final List<String> quiet = new ArrayList<String>();
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDslDriver.java 122026
+ ****************************************************************************************/

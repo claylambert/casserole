@@ -4,7 +4,9 @@
 
 **Source** `rust/aetheris/aetheris-client/src/graph/strip.rs`
 
-The two-row bar. Faces are custom. ZOOM IN and ZOOM OUT are not on the bar.
+The two-row graph bar. The faces are painted here.
+Row A carries the filter, the load, the palette, and the layout names. Row B carries the reset, the zoom marks, and the six acts. A folded parent leaves only the unfold line. ZOOM IN and ZOOM OUT are not on the bar.
+This module does not place the picture.
 
 ## Type Summary
 
@@ -31,14 +33,14 @@ The two-row bar. Faces are custom. ZOOM IN and ZOOM OUT are not on the bar.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`layout_visible`](#function-layout_visible) | Pages 10 through 13 show the layout buttons. |
-| fn | [`act_visible`](#function-act_visible) | The six acts show on pages 1 through 8 and on pages 10 through 13. |
-| fn | [`bridge_visible`](#function-bridge_visible) | The bridge stays hidden. A page is never both a closer page and a layout page. |
-| fn | [`fast_reads_on`](#function-fast_reads_on) | An unstored Fast flag reads on. |
-| fn | [`zoom_step`](#function-zoom_step) |  |
-| fn | [`full_row`](#function-full_row) |  |
-| fn | [`rail`](#function-rail) |  |
-| fn | [`face`](#function-face) |  |
+| fn | [`layout_visible`](#function-layout_visible) | The `layout_visible` function reports whether `page` shows the layout buttons. |
+| fn | [`act_visible`](#function-act_visible) | The `act_visible` function reports whether `page` shows the six acts. |
+| fn | [`bridge_visible`](#function-bridge_visible) | The `bridge_visible` function reports whether `page` would show the bridge. |
+| fn | [`fast_reads_on`](#function-fast_reads_on) | The `fast_reads_on` function reads the Fast flag. |
+| fn | [`zoom_step`](#function-zoom_step) | The `zoom_step` function adds `delta` to `percent` and clamps the result. |
+| fn | [`full_row`](#function-full_row) | The `full_row` function paints one horizontal row at `width` and returns its rectangle. |
+| fn | [`rail`](#function-rail) | The `rail` function paints one vertical separator. |
+| fn | [`face`](#function-face) | The `face` function paints one bar button and returns its response. |
 
 ## Constant Detail
 
@@ -155,7 +157,9 @@ pub const ROW_B: &[&str] = &[
 pub fn layout_visible(page: i32) -> bool
 ```
 
-Pages 10 through 13 show the layout buttons.
+The `layout_visible` function reports whether `page` shows the layout buttons.
+Pages 10 through 13 return true. Any other `page` returns false.
+It does not paint. It returns that flag.
 
 ### act_visible
 
@@ -165,7 +169,9 @@ Pages 10 through 13 show the layout buttons.
 pub fn act_visible(page: i32) -> bool
 ```
 
-The six acts show on pages 1 through 8 and on pages 10 through 13.
+The `act_visible` function reports whether `page` shows the six acts.
+The six acts show on pages 1 through 8 and on pages 10 through 13. Any other `page` returns false.
+It does not paint. It returns that flag.
 
 ### bridge_visible
 
@@ -175,7 +181,9 @@ The six acts show on pages 1 through 8 and on pages 10 through 13.
 pub fn bridge_visible(page: i32) -> bool
 ```
 
-The bridge stays hidden. A page is never both a closer page and a layout page.
+The `bridge_visible` function reports whether `page` would show the bridge.
+It is true only when `page` is a layout page and also a page from 1 through 8. The bridge stays hidden. A page is never both a closer page and a layout page, so the result is false.
+It does not paint. It returns that flag.
 
 ### fast_reads_on
 
@@ -185,7 +193,9 @@ The bridge stays hidden. A page is never both a closer page and a layout page.
 pub fn fast_reads_on(stored: Option<bool>) -> bool
 ```
 
-An unstored Fast flag reads on.
+The `fast_reads_on` function reads the Fast flag.
+An unstored Fast flag reads on. `stored` of `None` returns true. `Some` returns the stored bool.
+It does not write the flag. It returns that flag.
 
 ### zoom_step
 
@@ -195,6 +205,10 @@ An unstored Fast flag reads on.
 pub fn zoom_step(percent: i32, delta: i32) -> i32
 ```
 
+The `zoom_step` function adds `delta` to `percent` and clamps the result.
+The sum is clamped to 25 through 400. A sum below 25 becomes 25. A sum above 400 becomes 400.
+It does not change `percent`. It returns the clamped percent.
+
 ### full_row
 
 <a id="function-full_row"></a>
@@ -202,6 +216,10 @@ pub fn zoom_step(percent: i32, delta: i32) -> i32
 ```rust
 fn full_row(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) -> egui::Rect
 ```
+
+The `full_row` function paints one horizontal row at `width` and returns its rectangle.
+It sets the minimum width, opens a horizontal layout, sets that width again, and calls `add`.
+It does not choose the faces. It returns the layout rectangle.
 
 ### rail
 
@@ -211,6 +229,10 @@ fn full_row(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) -> e
 fn rail(ui: &mut egui::Ui)
 ```
 
+The `rail` function paints one vertical separator.
+It allocates an 8 by 18 hover rectangle and draws a 2-pixel gray line through its horizontal center.
+It does not take a click. It returns nothing.
+
 ### face
 
 <a id="function-face"></a>
@@ -218,6 +240,10 @@ fn rail(ui: &mut egui::Ui)
 ```rust
 fn face(ui: &mut egui::Ui, label: &str, bb1: bool, selected: bool) -> egui::Response
 ```
+
+The `face` function paints one bar button and returns its response.
+`selected` true fills with `SELECTED`. Otherwise `bb1` true fills with `BB1_REST` and false fills with `BB2_REST`. The edge is `EDGE_BB2` when the button is selected and `label` is `WHOLE` or `REICHENBACH`. Otherwise `bb1` true uses `EDGE_BB1` and false uses `EDGE_BB2`. The button text is white, the corner is `CORNER`, and the stroke is painted inside the laid-out rectangle when that rectangle is visible.
+It does not store `pressed`. It returns the button response.
 
 ---
 

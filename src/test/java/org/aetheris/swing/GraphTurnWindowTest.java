@@ -23,6 +23,7 @@ import org.aetheris.vault.CellState;
 import org.junit.jupiter.api.Test;
 
 /**
+ * The class checks which card halves {@link AetherisNotebookPanel#graphTurnWords} keeps and which cards {@link AetherisNotebookPanel#graphCarried} marks.
  * The context-window proof stays off the wire.
  * The proof does not open a window and does not call a model.
  *
@@ -31,9 +32,17 @@ import org.junit.jupiter.api.Test;
 class GraphTurnWindowTest {
 
     /**
-     * The context state chooses which half of a card the graph may read.
+     * The method builds excluded, input-only, output-only, included, and null context states over the words {@code prompt} and {@code reply}.
+     * The method calls {@link AetherisNotebookPanel#graphTurnWords} once for each state.
+     * An excluded state returns an empty string.
+     * An input-only state returns {@code prompt}.
+     * An output-only state returns {@code reply}.
+     * An included state returns {@code promptreply}.
+     * A null state returns {@code promptreply}.
+     * The method does not open a window and does not call a model.
+     *
+     * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     @Test
     void theContextStateChoosesTheHalves() {
         assertEquals("", AetherisNotebookPanel.graphTurnWords(CellState.EXCLUDED, "prompt", "reply"));
@@ -44,10 +53,15 @@ class GraphTurnWindowTest {
     }
 
     /**
+     * The method builds two included cards, the second holding 400 prompt characters and 400 reply characters, and neither card is a packed head.
+     * The method calls {@link AetherisNotebookPanel#graphCarried} with allowance {@code 0} and with allowance {@code 20}.
      * A closed gate carries every card.
      * A list with no packed head carries every card.
+     * Both flags are true for both allowances.
+     * The method does not open a window and does not call a model.
+     *
+     * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     @Test
     void aClosedGateCarriesEveryCard() {
         ArrayList<CellRecord> cells = new ArrayList<CellRecord>();
@@ -64,10 +78,15 @@ class GraphTurnWindowTest {
     }
 
     /**
+     * The method builds a packed head whose texts are {@code hi} and {@code yo}, then a later card of 400 prompt characters and 400 reply characters.
+     * The method calls {@link AetherisNotebookPanel#graphCarried} with allowance {@code 20}.
      * A packed head and a tight allowance keep the head.
      * The later card that does not fit stays out.
+     * The method does not open a window and does not call a model.
+     * The method does not change the card texts.
+     *
+     * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     @Test
     void aTightAllowanceLeavesTheLaterCardOut() {
         ArrayList<CellRecord> cells = new ArrayList<CellRecord>();
@@ -80,6 +99,18 @@ class GraphTurnWindowTest {
         assertFalse(carried[1]);
     }
 
+    /**
+     * The method builds one included cell record.
+     * The method stores the id, the user text, the assistant text, and the head-lock flag.
+     * The method sets the state to included.
+     * The method does not open a window.
+     *
+     * @param id The id is the cell id.
+     * @param user The user text is the prompt half.
+     * @param reply The reply is the assistant half.
+     * @param head The head flag marks a packed head when true.
+     * @return The method returns that cell record.
+     */
     private static CellRecord card(String id, String user, String reply, boolean head) {
         CellRecord cell = new CellRecord();
         cell.id = id;
@@ -90,6 +121,14 @@ class GraphTurnWindowTest {
         return cell;
     }
 
+    /**
+     * The method builds a string of the letter {@code x} repeated {@code count} times.
+     * A count of zero returns an empty string.
+     * The method does not open a window.
+     *
+     * @param count The count is the number of characters.
+     * @return The method returns that string.
+     */
     private static String words(int count) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < count; i++) {
@@ -98,3 +137,6 @@ class GraphTurnWindowTest {
         return sb.toString();
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphTurnWindowTest.java 122026
+ ****************************************************************************************/

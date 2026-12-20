@@ -29,12 +29,12 @@ The view the field lane walks. The UI thread copies it. The lane does not borrow
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`glyph_span`](#method-glyph_span) |  |
-| fn | [`draw_at`](#method-draw_at) |  |
-| fn | [`map`](#method-map) |  |
-| fn | [`intent_mark`](#method-intent_mark) |  |
-| fn | [`meat_mark`](#method-meat_mark) |  |
-| fn | [`segment_mark`](#method-segment_mark) |  |
+| fn | [`glyph_span`](#method-glyph_span) | The diameter one lens uses for an id. A meat word stays 28. |
+| fn | [`draw_at`](#method-draw_at) | The place a lens draws one id. The copied close ring wins. |
+| fn | [`map`](#method-map) | A layout place mapped through this lens. |
+| fn | [`intent_mark`](#method-intent_mark) | The intent ring and its name, measured through this lens. |
+| fn | [`meat_mark`](#method-meat_mark) | The meat stone and its letters, measured through this lens. |
+| fn | [`segment_mark`](#method-segment_mark) | The segment box, measured through this lens. |
 
 ## Field Detail
 
@@ -130,6 +130,14 @@ True when the copy was taken on the UI thread. A missing reach stays at diameter
 fn glyph_span(&self, model: &GraphModel, id: &str) -> i32
 ```
 
+The diameter one lens uses for an id. A meat word stays 28.
+When `model` has no intent named `id`, the result is 28.
+When the lens reach map holds `id`, the result is the intent diameter of that count.
+A lens copied on the UI thread does not gather. A missing reach there is the intent diameter of 0.
+A lens copied off the UI thread gathers the count from `model` and `id`.
+The lens is not changed.
+Returns that diameter.
+
 ### draw_at
 
 <a id="method-draw_at"></a>
@@ -137,6 +145,13 @@ fn glyph_span(&self, model: &GraphModel, id: &str) -> i32
 ```rust
 fn draw_at(&self, model: &GraphModel, seats: &[Seat], id: &str) -> Option<(f32, f32)>
 ```
+
+The place a lens draws one id. The copied close ring wins.
+When `model` does not show `id` under the lens focus, the result is none.
+When the copied close ring has `id`, that row's x and y are returned.
+Otherwise the first matching seat in `seats` is returned.
+The lens, `model`, and `seats` are not changed.
+Returns that place, or none.
 
 ### map
 
@@ -146,6 +161,11 @@ fn draw_at(&self, model: &GraphModel, seats: &[Seat], id: &str) -> Option<(f32, 
 fn map(&self, rect: egui::Rect, x: f32, y: f32) -> egui::Pos2
 ```
 
+A layout place mapped through this lens.
+The lens geometry scale multiplies the origin plus the lens pan plus the lens shift plus `x` and `y`. That vector is added to `rect`'s minimum.
+The lens is not changed.
+Returns that screen point.
+
 ### intent_mark
 
 <a id="method-intent_mark"></a>
@@ -153,6 +173,12 @@ fn map(&self, rect: egui::Rect, x: f32, y: f32) -> egui::Pos2
 ```rust
 fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect
 ```
+
+The intent ring and its name, measured through this lens.
+The center is `x` and `y` mapped through `rect`. The disk is `span` times the lens geometry scale.
+The name sits at `x` plus 8 and `y` minus 8. Its width is the character count of `label` times the intent letter times the lens letter scale, and at least 1. Its height is that letter size, and at least 1.
+Nothing is painted. The lens is not changed.
+Returns the disk union the name box.
 
 ### meat_mark
 
@@ -162,6 +188,12 @@ fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) 
 fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect
 ```
 
+The meat stone and its letters, measured through this lens.
+The stone is 28 times the lens geometry scale, centered on `x` and `y` mapped through `rect`.
+The letters sit at `x` plus 18 and `y` plus 4. Their width is the character count of `label` times the meat letter times the lens letter scale, and at least 1. Their height is that letter size, and at least 1.
+Nothing is painted. The lens is not changed.
+Returns the stone union the letter box.
+
 ### segment_mark
 
 <a id="method-segment_mark"></a>
@@ -169,6 +201,11 @@ fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect
 ```rust
 fn segment_mark(&self, rect: egui::Rect, from: (f32, f32), to: (f32, f32)) -> egui::Rect
 ```
+
+The segment box, measured through this lens.
+`from` and `to` are mapped through `rect`. The rectangle of those two screen points is expanded by 4.
+Nothing is painted. The lens is not changed.
+Returns that box.
 
 ---
 

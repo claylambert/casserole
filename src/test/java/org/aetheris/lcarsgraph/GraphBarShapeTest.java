@@ -53,13 +53,15 @@ import org.junit.jupiter.api.Test;
 class GraphBarShapeTest {
 
     /**
+     * A page-1 pane checks the bar ground, the two rows, and six round buttons.
+     * One deepen of the blue ground is the middle blue, and the bar ground is that color deepened again.
      * BB1 and BB2 keep four pixels around each button.
-     * Each bar button keeps four pixels above the text and four pixels below it.
-     * The corner of the painted button is outside the fill.
-     * The plate face leaves the round face in place.
-     * The bar ground keeps its hue.
      * BB1 keeps four more pixels above the buttons.
      * BB2 keeps four more pixels below the buttons.
+     * WHOLE, reset layout, the two fold marks, and the zoom marks each keep at least three pixels above the text and below it.
+     * Each of those buttons is not opaque, and the painted corner sits outside the fill.
+     * The plate face leaves the round face in place.
+     * The bar ground keeps its hue.
      * The ground is darkened once more.
      */
     @Test
@@ -114,6 +116,14 @@ class GraphBarShapeTest {
         }
     }
 
+    /**
+     * The method sizes the button to its preferred size, and each side is at least one pixel.
+     * It paints the button into an RGB image of that size and returns the image.
+     * It does not change the button text.
+     *
+     * @param button The button is the control to paint.
+     * @return The painted image.
+     */
     private static BufferedImage plate(JButton button) {
         int width = button.getPreferredSize().width;
         int height = button.getPreferredSize().height;
@@ -136,11 +146,13 @@ class GraphBarShapeTest {
 
     /**
      * The Fast switch sits after STOP and before PALETTE.
+     * LOAD stays immediately before STOP, and no button reads RELOAD.
+     * The knob is 36 by 22 and starts off, so the word reads Deep.
      * Off reads Deep and paints the red knob on the left.
+     * A click turns the pane fast, the word reads Fast, and the green knob sits on the right.
      * On reads Fast and paints the green knob on the right.
      * A disabled knob is grey.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     @Test
     void aFastSwitchSitsAfterStop() {
         GraphPane pane = GraphDesk.pane("fast-switch", "conversation");
@@ -180,7 +192,6 @@ class GraphBarShapeTest {
      * A fresh store with no key stays off.
      * The click does not write the client file.
      */
-    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
     @Test
     void enableGraphSitsAfterRememberPassword() {
         SshClientProperties properties = new SshClientProperties();
@@ -255,6 +266,14 @@ class GraphBarShapeTest {
         assertFalse(new SshClientProperties().isGraphEnabled());
     }
 
+    /**
+     * The method returns the child index of the component, or -1 when the container does not hold it.
+     * It does not add the child.
+     *
+     * @param box The box is the parent to search.
+     * @param child The child is the component to find.
+     * @return The index, or -1 when the child is absent.
+     */
     private static int index(Container box, Component child) {
         for (int i = 0; i < box.getComponentCount(); i++) {
             if (box.getComponent(i) == child) {
@@ -264,6 +283,13 @@ class GraphBarShapeTest {
         return -1;
     }
 
+    /**
+     * The method sizes the knob to 36 by 22 and paints it into an ARGB image of that size.
+     * It does not change the enabled state.
+     *
+     * @param knob The knob is the switch to paint.
+     * @return The painted image.
+     */
     private static BufferedImage plateKnob(Component knob) {
         knob.setSize(36, 22);
         BufferedImage image = new BufferedImage(36, 22, BufferedImage.TYPE_INT_ARGB);
@@ -276,6 +302,15 @@ class GraphBarShapeTest {
         return image;
     }
 
+    /**
+     * The method walks the component and its children and returns the first one whose name matches.
+     * It returns null when no component has that name.
+     * It does not change any name.
+     *
+     * @param root The root is the component to search.
+     * @param name The name is the component name to match.
+     * @return The matching component, or null when none matches.
+     */
     private static Component named(Component root, String name) {
         if (name.equals(root.getName())) {
             return root;
@@ -293,6 +328,15 @@ class GraphBarShapeTest {
         return null;
     }
 
+    /**
+     * The method walks the component and its children and returns the first checkbox whose text matches.
+     * It returns null when none matches.
+     * It does not change the selection.
+     *
+     * @param root The root is the component to search.
+     * @param text The text is the checkbox label to match.
+     * @return The checkbox, or null when none matches.
+     */
     private static JCheckBox checkText(Component root, String text) {
         if (root instanceof JCheckBox && text.equals(((JCheckBox) root).getText())) {
             return (JCheckBox) root;
@@ -310,6 +354,15 @@ class GraphBarShapeTest {
         return null;
     }
 
+    /**
+     * The method walks the component and its children and returns the first button whose text matches.
+     * It returns null when none matches.
+     * It does not press the button.
+     *
+     * @param root The root is the component to search.
+     * @param text The text is the button label to match.
+     * @return The button, or null when none matches.
+     */
     private static JButton buttonText(Component root, String text) {
         if (root instanceof JButton && text.equals(((JButton) root).getText())) {
             return (JButton) root;
@@ -327,3 +380,6 @@ class GraphBarShapeTest {
         return null;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphBarShapeTest.java 122026
+ ****************************************************************************************/

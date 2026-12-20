@@ -13,8 +13,9 @@
 package org.aetheris.lcarsgraph;
 
 /**
- * One notice carries the card and the mark.
- * The words are excluded and included.
+ * The listener hears one graph mark change for one card.
+ * The notice names that card and the mark, excluded or included.
+ * The listener declaration does not read the model and does not change the mark.
  *
  * @author clayl (2026-11-24)
  */
@@ -22,10 +23,15 @@ package org.aetheris.lcarsgraph;
 public interface GraphModelListener {
 
     /**
-     * The model speaks once for one card whose graph mark changed.
+     * The method is the one notice for one card whose graph mark changed.
+     * The card and the mark are received and this declaration does not read them further.
+     * The model is not edited here and the mark is not changed here.
      *
-     * @param card the card reference the evidence already stores
-     * @param mark excluded or included
+     * @param card The card is the vault id the evidence already stores.
+     * @param mark The mark is the word excluded or the word included.
      */
     void notice(String card, String mark);
 }
+/*****************************************************************************************
+ * End of Class: GraphModelListener.java 122026
+ ****************************************************************************************/

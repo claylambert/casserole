@@ -10,7 +10,6 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 
 | | |
 | --- | --- |
-| **Specification** | G-12 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-27) |
 
 ## Type Summary
@@ -84,9 +83,9 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 | fn | [`outbound_target`](#function-outbound_target) | The `outbound_target` function returns the target that goes out. |
 | fn | [`no_model`](#function-no_model) | The `no_model` function reports Grok or llama-openapi with no model id. |
 | fn | [`number_text`](#function-number_text) | The `number_text` function prints a number for a field. |
-| fn | [`push_seat`](#function-push_seat) |  |
-| fn | [`esc_seat`](#function-esc_seat) |  |
-| fn | [`unesc_seat`](#function-unesc_seat) |  |
+| fn | [`push_seat`](#function-push_seat) | The `push_seat` function appends one door line to `body`. |
+| fn | [`esc_seat`](#function-esc_seat) | The `esc_seat` function escapes one door value. |
+| fn | [`unesc_seat`](#function-unesc_seat) | The `unesc_seat` function reverses one escaped door value. |
 | fn | [`grok_path`](#function-grok_path) | The `grok_path` function joins the settings path under `home`. |
 | fn | [`parse_doc`](#function-parse_doc) | The `parse_doc` function reads YAML text into a [`Parse`]. |
 | fn | [`version_one`](#function-version_one) | The `version_one` function reports version 1. |
@@ -432,6 +431,8 @@ pub fn graph_cell() -> [u8; 16]
 ```
 
 The `graph_cell` function returns the sixteen bytes of [`GRAPH_CELL`](#constant-graph_cell).
+The bytes are six `0x11`, then `0x41`, `0x11`, `0x81`, then seven `0x11`.
+It takes no argument. It does not read a file and does not write a cell. The return is that array.
 
 ### effort_rows
 
@@ -486,7 +487,9 @@ pub fn pool_level(word: &str) -> String
 ```
 
 The `pool_level` function keeps one of the four pool effort words.
+`word` is trimmed. `low`, `medium`, `high`, and `xhigh` are returned as that trimmed text.
 Any other word, including a blank word, becomes `high`.
+No seat is written. The return is that string.
 
 ### provider_id
 
@@ -512,7 +515,10 @@ Pool returns `pool`. Grok returns `grok/` plus the id, or `grok` when the id is 
 Any other family returns `ollama/` plus the Ollama id, or `ollama` when that id is blank.
 An id that already begins with its family prefix is returned as stored. A canvas cell is not an input.
 A llama id is empty on this path. `engine_with_llama` carries that id.
-// @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+
+| | |
+| --- | --- |
+| **Specification** | PK-994 docs/specs/common/stages.spec.md |
 
 ### engine_with_llama
 
@@ -538,7 +544,10 @@ pub fn engine_from_shell_result(text: &str) -> Option<String>
 The `engine_from_shell_result` function reads a `shell_model_result:` body.
 A body that does not start with that prefix returns `None`. A missing provider line is Ollama.
 The Ollama id is `ollama_model:`, or `model:` when that line is empty. The Grok id is `grok_model:`.
-// @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+
+| | |
+| --- | --- |
+| **Specification** | PK-994 docs/specs/common/stages.spec.md |
 
 ### model_after_slash
 
@@ -560,7 +569,9 @@ pub fn grok_id(target: &str) -> String
 ```
 
 The `grok_id` function returns the Grok model id.
-A family other than grok returns an empty string. A grok word with no slash tail returns an empty string.
+`target` is read by `provider_id`. A family other than grok returns an empty string.
+A grok word is passed to `model_after_slash`. A grok word with no slash tail returns an empty string.
+`target` is not rewritten. The return is that id.
 
 ### short_model_name
 
@@ -614,6 +625,10 @@ A finite whole number whose absolute value is under `1e15` prints without a frac
 fn push_seat(body: &mut String, key: &str, value: &str)
 ```
 
+The `push_seat` function appends one door line to `body`.
+It writes `key`, then `=`, then `value`, then a newline.
+Earlier text in `body` stays. It returns nothing.
+
 ### esc_seat
 
 <a id="function-esc_seat"></a>
@@ -622,6 +637,11 @@ fn push_seat(body: &mut String, key: &str, value: &str)
 fn esc_seat(text: &str) -> String
 ```
 
+The `esc_seat` function escapes one door value.
+`text` is walked by character. A backslash becomes two backslashes. A newline becomes a backslash and `n`.
+A carriage return is dropped. Every other character is copied.
+`text` is not changed. The return is the new string.
+
 ### unesc_seat
 
 <a id="function-unesc_seat"></a>
@@ -629,6 +649,12 @@ fn esc_seat(text: &str) -> String
 ```rust
 fn unesc_seat(text: &str) -> String
 ```
+
+The `unesc_seat` function reverses one escaped door value.
+`text` is walked by character. A backslash reads the next character.
+`n` becomes a newline. A second backslash becomes one backslash. Any other character is copied as itself.
+A backslash at the end stays a backslash. A character that is not a backslash is copied.
+`text` is not changed. The return is the new string.
 
 ### grok_path
 

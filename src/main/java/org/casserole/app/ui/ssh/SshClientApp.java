@@ -135,34 +135,34 @@ import org.roux.token.Transcript;
 
 import com.jediterm.core.util.TermSize;
 
-// @aa-sdd PK-1155 docs/specs/common/formal-plan.spec.md FINESSE:f-101
-// @aa-sdd PK-1147 docs/specs/common/formal-plan.spec.md FINESSE:f-110
-// @aa-sdd PK-1141 docs/specs/common/formal-plan.spec.md FINESSE:f-116
-// @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md FINESSE:f-119
-// @aa-sdd PK-1137 docs/specs/common/formal-plan.spec.md FINESSE:f-120
-// @aa-sdd PK-1134 docs/specs/common/formal-plan.spec.md FINESSE:f-125
-// @aa-sdd PK-1133 docs/specs/common/formal-plan.spec.md FINESSE:f-127
-// @aa-sdd PK-1131 docs/specs/common/formal-plan.spec.md FINESSE:f-130
-// @aa-sdd PK-1123 docs/specs/common/formal-plan.spec.md FINESSE:f-144
-// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md FINESSE:f-149
-// @aa-sdd PK-1117 docs/specs/common/formal-plan.spec.md FINESSE:f-150
-// @aa-sdd PK-1160 docs/specs/common/stages.spec.md FINESSE:f-152
-// @aa-sdd PK-1159 docs/specs/common/stages.spec.md FINESSE:f-157
-// @aa-sdd PK-1158 docs/specs/common/stages.spec.md FINESSE:f-158
-// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md FINESSE:f-173
-// @aa-sdd PK-1100 docs/specs/common/formal-plan.spec.md FINESSE:f-179
-// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md FINESSE:f-185
-// @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md FINESSE:f-37
-// @aa-sdd PK-1050 docs/specs/common/formal-plan.spec.md FINESSE:f-42
-// @aa-sdd PK-1049 docs/specs/common/formal-plan.spec.md FINESSE:f-43
-// @aa-sdd PK-1162 docs/specs/common/stages.spec.md FINESSE:f-62
-// @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md FINESSE:f-7
-// @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
-// @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
-// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
-// @aa-sdd PK-1013 docs/specs/common/formal-plan.spec.md FINESSE:f-82
-// @aa-sdd PK-1012 docs/specs/common/formal-plan.spec.md FINESSE:f-83
-// @aa-sdd PK-996 docs/specs/common/formal-plan.spec.md FINESSE:f-99
+// @aa-sdd PK-1155 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1147 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1141 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1137 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1134 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1133 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1131 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1123 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1117 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1160 docs/specs/common/stages.spec.md
+// @aa-sdd PK-1159 docs/specs/common/stages.spec.md
+// @aa-sdd PK-1158 docs/specs/common/stages.spec.md
+// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1100 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1050 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1049 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1162 docs/specs/common/stages.spec.md
+// @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
+// @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1013 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1012 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-996 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1232 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 // @aa-sdd PK-1232 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 /**
@@ -172,7 +172,6 @@ import com.jediterm.core.util.TermSize;
  * Connect and disconnect go through {@link SshSessionController}.
  * The window uses the Metal look from {@link SshClientTheme}.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
  *
  * @author clayl (2026-08-24)
  */
@@ -375,13 +374,11 @@ public class SshClientApp extends JFrame
      * The {@code graphEpoch} count drops a graph load armed before a disconnect.
      * A clear of the graph tab moves the count.
      */
-    // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
     private int graphEpoch;
     /**
      * The word on the startup graph spinner.
      * The rendering spinner keeps its own word.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     static final String STARTUP_LOAD_WORD = "Loading";
     /**
      * True after the first startup graph read is posted.
@@ -422,7 +419,6 @@ public class SshClientApp extends JFrame
      * The {@code leaving} flag is true after a close has started.
      * A later close does not start a second leave.
      */
-    // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
     private boolean leaving;
 
     /**
@@ -488,7 +484,6 @@ public class SshClientApp extends JFrame
         theme.applyPanel(graphHost);
         productTabs.addTab("Graph", graphHost);
         productTabs.setEnabledAt(1, false);
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         productTabs.setEnabledAt(2, properties.isGraphEnabled());
         /**
          * The listener stores the product tab and repaints the status.
@@ -503,9 +498,9 @@ public class SshClientApp extends JFrame
          * {@link FoldingPanel#syncPlates} runs when the folding panel exists.
          */
         productTabs.addChangeListener(new ChangeListener() {
-            // @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md FINESSE:f-37
-            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md FINESSE:f-7
-            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+            // @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
+            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
             @Override
             public void stateChanged(ChangeEvent e) {
                 if (!suppressProductTabWrite) {
@@ -517,9 +512,7 @@ public class SshClientApp extends JFrame
                 if (foldingPanel != null) {
                     foldingPanel.syncPlates();
                 }
-                // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
                 showStartupLoad();
-                // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
                 if (!suppressProductTabWrite && productTabs.getSelectedIndex() == 2) {
                     armGraphLoad();
                 }
@@ -534,8 +527,8 @@ public class SshClientApp extends JFrame
          * The stored product tab becomes SSH.
          */
         productTabs.addMouseListener(new MouseAdapter() {
-            // @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md FINESSE:f-37
-            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md FINESSE:f-7
+            // @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             @Override
             public void mousePressed(MouseEvent e) {
                 if (suppressProductTabWrite || (!restoreAetheris && !restoreGraph)) {
@@ -561,7 +554,7 @@ public class SshClientApp extends JFrame
          * Any other index is selected.
          */
         foldingPanel = new FoldingPanel(connectionPanel, productTabs, theme, new FoldingPanel.BarPick() {
-            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
             @Override
             public void pressed(int index) {
                 if (suppressProductTabWrite) {
@@ -586,7 +579,7 @@ public class SshClientApp extends JFrame
         });
         add(foldingPanel, BorderLayout.CENTER);
         installMenu();
-        // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md FINESSE:f-180
+        // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md
         foldingPanel.seatCanvas(aetherisPanel.thinkCluster());
         seatFocusedThink();
 
@@ -620,12 +613,11 @@ public class SshClientApp extends JFrame
          * {@link #feedComposerHeat} paints the stored integer.
          */
         composerDip = new OllamaTokenDip(new OllamaTokenDip.Seat() {
-            // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md FINESSE:f-149
-            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md FINESSE:f-7
+            // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             @Override
             public void settled(int count) {
                 // The word stays the ring tally. A settled host count does not replace it.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-152
                 feedComposerHeat();
             }
         });
@@ -636,13 +628,13 @@ public class SshClientApp extends JFrame
          * {@link #feedComposerHeat} runs on every tick.
          */
         composerHeatTimer = new Timer(200, new ActionListener() {
-            // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md FINESSE:f-149
-            // @aa-sdd PK-1113 docs/specs/common/formal-plan.spec.md FINESSE:f-160
-            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+            // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1113 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(ActionEvent event) {
                 // The tick paints the stored integer. It does not count.
-                // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+                // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
                 if (productTabs != null
                         && ToolsThinking.front(productTabs.getSelectedIndex()) != ToolsThinking.Plate.AETHERIS
                         && focused != null) {
@@ -672,7 +664,7 @@ public class SshClientApp extends JFrame
          * {@link #saveFrameState} does the write.
          */
         resizeSaveTimer = new Timer(400, new ActionListener() {
-            // @aa-sdd PK-1012 docs/specs/common/formal-plan.spec.md FINESSE:f-83
+            // @aa-sdd PK-1012 docs/specs/common/formal-plan.spec.md
             // @aa-sdd PK-1233 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -687,13 +679,12 @@ public class SshClientApp extends JFrame
          * A move only restarts the timer.
          */
         addComponentListener(new ComponentAdapter() {
-            // @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md FINESSE:f-37
-            // @aa-sdd PK-1012 docs/specs/common/formal-plan.spec.md FINESSE:f-83
+            // @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1012 docs/specs/common/formal-plan.spec.md
             // @aa-sdd PK-1234 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             @Override
             public void componentResized(ComponentEvent e) {
                 resizeSaveTimer.restart();
-                // @aa-sdd G-27 aetheris-stages-1-3.finalize.md
                 foldingPanel.noteSpan(getWidth(), getHeight());
             }
 
@@ -711,9 +702,8 @@ public class SshClientApp extends JFrame
          * The same event posts {@link #syncShownFont} so the first paint uses the open window.
          */
         addWindowListener(new WindowAdapter() {
-            // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
+            // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md
             // @aa-sdd PK-1235 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
-            // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
             @Override
             public void windowClosing(WindowEvent e) {
                 try {
@@ -726,10 +716,12 @@ public class SshClientApp extends JFrame
             @Override
             public void windowOpened(WindowEvent e) {
                 paintCaption();
-                // @aa-sdd L40 aetheris-plan-f-411.001.md FINESSE:f-411
                 SwingUtilities.invokeLater(new Runnable() {
                     /**
                      * The method applies the stored font after the window is open.
+                     * It calls {@link #syncShownFont} and returns.
+                     * It does not paint the caption.
+                     * It does not change the selected tab.
                      */
                     @Override
                     public void run() {
@@ -743,7 +735,7 @@ public class SshClientApp extends JFrame
          * {@link #paintCaption} runs after that restart.
          */
         addWindowStateListener(new WindowAdapter() {
-            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md FINESSE:f-7
+            // @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             @Override
             public void windowStateChanged(WindowEvent e) {
                 resizeSaveTimer.restart();
@@ -767,7 +759,6 @@ public class SshClientApp extends JFrame
      * A read failure leaves the window able to open.
      * The stream is closed afterward.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-135
      */
     private static void printConsoleBanner() {
         InputStream in = SshClientApp.class.getResourceAsStream("/aetheris-banner.txt");
@@ -828,7 +819,6 @@ public class SshClientApp extends JFrame
          * The properties, the theme, and the yaml from {@code main} are used.
          */
         SwingUtilities.invokeLater(new Runnable() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void run() {
                 SshClientApp app = new SshClientApp(props, theme, yaml);
@@ -858,8 +848,14 @@ public class SshClientApp extends JFrame
             session.getController().reconnect(request);
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
         session.getController().armDoorSave(new Runnable() {
+            /**
+             * The {@code run} method saves the client file when a connect is armed.
+             * A null properties store returns and does not write a file.
+             * Any other call saves the properties.
+             * The connect is not started here.
+             * The focused pane is not changed.
+             */
             @Override
             public void run() {
                 if (properties != null) {
@@ -875,7 +871,6 @@ public class SshClientApp extends JFrame
      * A missing folding panel returns immediately.
      * {@link FoldingPanel#showFields} opens the bar.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-132
      */
     @Override
     public void usernameChosen() {
@@ -887,13 +882,22 @@ public class SshClientApp extends JFrame
 
     /**
      * The method stores Enable Graph and opens or greys the graph tab.
+     * A null properties store, or a null tab pane, returns before the flag is written.
+     * The flag is stored.
      * Off selects SSH when Graph is the selected tab, then stops a walk in flight.
+     * That select suppresses the product-tab listener, stores the SSH word, and clears the Graph return.
+     * Off while another tab is selected clears the Graph return and leaves the selected tab.
+     * On, when the Graph return is armed or the stored word is Graph, arms the Graph return if Graph is not already selected.
+     * A turn on that is already showing Graph leaves the selected tab.
+     * The client file is saved.
+     * When the Graph tab exists, it is enabled or disabled to match the flag.
+     * Off stops the walk for the live login and returns.
+     * That stop does not arm a load.
      * On arms a saved graph load. This path does not ask.
      * The load does not run on this turn.
      *
      * @param on The flag is true when the graph tab is open.
      */
-    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
     @Override
     public void graphEnabled(boolean on) {
         if (properties == null || productTabs == null) {
@@ -921,7 +925,6 @@ public class SshClientApp extends JFrame
             GraphDesk.halt(liveUserName(focused));
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         armGraphLoad();
     }
 
@@ -978,8 +981,9 @@ public class SshClientApp extends JFrame
      * A font change already measures again, and the full word shows.
      * This call is that same measure.
      * A missing connection bar returns immediately.
+     * That return leaves the open panes at their current size.
+     * Any other call reads the bar size and calls {@link #fontSizeChanged}.
      */
-    // @aa-sdd L40 aetheris-plan-f-411.001.md FINESSE:f-411
     private void syncShownFont() {
         if (connectionPanel == null) {
             return;
@@ -1006,7 +1010,10 @@ public class SshClientApp extends JFrame
 
     /**
      * The method seats the master size on the open graph.
+     * A missing host returns.
      * A graph that is not on the tab waits until the canvas is seated.
+     * The first child is changed only when it is a graph pane.
+     * Any other child is left in place.
      *
      * @param fontSize The size from the font control, in points.
      */
@@ -1086,7 +1093,6 @@ public class SshClientApp extends JFrame
          * {@link #sendFileAsPaste} opens the editor.
          */
         Thread worker = new Thread(new Runnable() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void run() {
                 sendFileAsPaste(file);
@@ -1111,7 +1117,7 @@ public class SshClientApp extends JFrame
          * The runnable imports a file into this pane.
          */
         session.getPanel().setImportRequest(new Runnable() {
-            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
             // @aa-sdd PK-1236 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             @Override
             public void run() {
@@ -1123,7 +1129,7 @@ public class SshClientApp extends JFrame
          * The notebook is asked for the console model.
          */
         session.getPanel().setSelectModelRequest(new Runnable() {
-            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
             @Override
             public void run() {
                 selectSession(session);
@@ -1135,7 +1141,7 @@ public class SshClientApp extends JFrame
          * The notebook transfers from the console.
          */
         session.getPanel().setTransferRequest(new Runnable() {
-            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
             // @aa-sdd PK-1237 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             @Override
             public void run() {
@@ -1148,13 +1154,13 @@ public class SshClientApp extends JFrame
          * The count is not computed on this call.
          */
         session.getPanel().setDraftBeat(new Runnable() {
-            // @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md FINESSE:f-175
-            // @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md FINESSE:f-176
-            // @aa-sdd PK-1102 docs/specs/common/formal-plan.spec.md FINESSE:f-177
+            // @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1102 docs/specs/common/formal-plan.spec.md
             @Override
             public void run() {
                 // The key wrote the line. This posts. The count is not on this call.
-                // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+                // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
                 offerSshEdit(session);
             }
         });
@@ -1333,7 +1339,7 @@ public class SshClientApp extends JFrame
          * The shown flag becomes true after the dialog returns.
          */
         Runnable show = new Runnable() {
-            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+            // @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
             @Override
             public void run() {
                 JOptionPane.showMessageDialog(
@@ -1459,7 +1465,6 @@ public class SshClientApp extends JFrame
      * A missing second file returns immediately.
      * The image list holds the master, a 32-pixel copy, and a 16-pixel copy.
      *
-     * // @aa-sdd G-26 aetheris-stages-1-3.finalize.md
      */
     private void applyWindowIcon() {
         URL url = SshClientApp.class.getResource("/icons/aetheris.jpg");
@@ -1503,7 +1508,7 @@ public class SshClientApp extends JFrame
          * Ctrl+V with terminal focus opens the paste editor and returns true.
          */
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(new KeyEventDispatcher() {
-            // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md FINESSE:f-191
+            // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
             @Override
             public boolean dispatchKeyEvent(KeyEvent e) {
                 if (e.getID() != KeyEvent.KEY_PRESSED) {
@@ -1517,7 +1522,6 @@ public class SshClientApp extends JFrame
                      * The runnable splits the focused pane side by side.
                      */
                     SwingUtilities.invokeLater(new Runnable() {
-                        // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
                         @Override
                         public void run() {
                             splitFocused(true);
@@ -1531,7 +1535,6 @@ public class SshClientApp extends JFrame
                      * The runnable splits the focused pane one above the other.
                      */
                     SwingUtilities.invokeLater(new Runnable() {
-                        // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
                         @Override
                         public void run() {
                             splitFocused(false);
@@ -1659,7 +1662,6 @@ public class SshClientApp extends JFrame
          * A send failure shows a Load File error.
          */
         Runnable show = new Runnable() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void run() {
                 Font editorFont = requireFocused().getPanel().getTerminalFont().deriveFont(
@@ -1723,7 +1725,6 @@ public class SshClientApp extends JFrame
          * The message type is an error.
          */
         SwingUtilities.invokeLater(new Runnable() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void run() {
                 JOptionPane.showMessageDialog(
@@ -1961,7 +1962,6 @@ public class SshClientApp extends JFrame
      * The mood gate is true when the focused vault user has an SSH mood line.
      * The heat bar follows the selected tab.
      */
-    // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
     private void paintFrameStatus() {
         if (statusLabel == null || productTabs == null || aetherisPanel == null || connectionPanel == null) {
             return;
@@ -2007,7 +2007,6 @@ public class SshClientApp extends JFrame
      * The bar shows that guess and budget.
      * The word label uses the bar's word and ink.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-160
      */
     private void feedComposerHeat() { // @aa-sdd PK-1422 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
         if (composerHeat == null || aetherisPanel == null || productTabs == null) {
@@ -2018,7 +2017,6 @@ public class SshClientApp extends JFrame
         int index = productTabs.getSelectedIndex();
         if (index == 2) {
             String login = liveUserName(focused);
-            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             guess = GraphDesk.dslHeat(login);
             budget = aetherisPanel.heatBudget(aetherisPanel.graphEngine(focusedVaultUser()));
         } else if (ToolsThinking.front(index) == ToolsThinking.Plate.AETHERIS) {
@@ -2026,7 +2024,7 @@ public class SshClientApp extends JFrame
             budget = aetherisPanel.tokenRingWindow();
         } else {
             // The focused pane's stored integer. The walk posted it.
-            // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+            // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
             guess = focusedLiveCount();
             budget = aetherisPanel.heatBudget(sshPaneEngine());
         }
@@ -2040,7 +2038,6 @@ public class SshClientApp extends JFrame
      * A missing pane or panel returns an empty string.
      * A null panel text returns an empty string.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-160
      *
      * @return The session text, or an empty string.
      */
@@ -2063,7 +2060,6 @@ public class SshClientApp extends JFrame
      * That path adds the draft through {@link #countDraft}.
      * Any other path counts the session text and the draft.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-177 FINESSE:f-192
      *
      * @return The integer the token window opens on.
      */
@@ -2074,7 +2070,7 @@ public class SshClientApp extends JFrame
         }
         String user = focusedVaultUser();
         if (aetherisPanel.rouxSessionHeld(user)) {
-            // @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.md FINESSE:f-174
+            // @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.md
             int base = new StoredCountEstimator(user, aetherisPanel.rouxSessionUsed(user))
                     .estimate(Transcript.empty());
             return countDraft(true, base, "", draft);
@@ -2087,7 +2083,7 @@ public class SshClientApp extends JFrame
      * A missing pane or panel returns one.
      * The value is the panel's live count.
      *
-     * // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @return The focused pane's stored estimate.
      */
@@ -2109,7 +2105,7 @@ public class SshClientApp extends JFrame
      * Any other unheld snapshot counts the memory alone.
      * Those unheld counts use {@link Vt100TokenWindow#heuristic}.
      *
-     * // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @param held True when a Roux tally is the base.
      * @param base The held integer.
@@ -2136,7 +2132,6 @@ public class SshClientApp extends JFrame
         return Vt100TokenWindow.heuristic(memory);
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code llamaBase} method reads {@code spring.ai.llama-openapi.base-url}.
      * A missing resource, a bad document, or a blank value returns {@code http://127.0.0.1:3333}.
@@ -2155,7 +2150,6 @@ public class SshClientApp extends JFrame
         return base;
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code llamaKey} method reads {@code spring.ai.llama-openapi.api-key}.
      * A missing key returns an empty string.
@@ -2229,7 +2223,6 @@ public class SshClientApp extends JFrame
         return null;
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code askTokenizer} method posts one prompt to {@code /tokenize}.
      * The call uses the yaml base URL.
@@ -2298,7 +2291,7 @@ public class SshClientApp extends JFrame
      * The edit number increases by one.
      * Older edits that have not started are dropped by the queue.
      *
-     * // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @param session The pane whose line changed, or the pane now in front.
      */
@@ -2340,7 +2333,7 @@ public class SshClientApp extends JFrame
         return new SshSeat(edit.sequence, edit.session, held, base, memory, draft, user, engine);
     }
 
-    // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+    // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code SshEdit} is one posted SSH edit.
      * The sequence is the newest number at the time it was offered.
@@ -2364,7 +2357,7 @@ public class SshClientApp extends JFrame
         }
     }
 
-    // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+    // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code SshSeat} is the text snapshot a count runs on.
      * The strings are copied before the worker counts them.
@@ -2421,7 +2414,7 @@ public class SshClientApp extends JFrame
      * The worker does not paint.
      * The keyboard path does not wait for the worker.
      *
-     * // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      */
     // @aa-sdd PK-1328 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
     // @aa-sdd PK-773 docs/specs/common/stages.spec.md
@@ -2542,7 +2535,6 @@ public class SshClientApp extends JFrame
             }
         }
 
-        // @aa-sdd aetheris-plan-f-281.001.md
         /**
          * The {@code countSeat} method counts one snapshot.
          * A word that does not start with {@code llama-openapi} calls {@link SshClientApp#countDraft}.
@@ -2623,7 +2615,7 @@ public class SshClientApp extends JFrame
                  * {@link SshClientApp#copySshSeat} stores the snapshot.
                  */
                 SwingUtilities.invokeAndWait(new Runnable() {
-                    // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+                    // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
                     @Override
                     public void run() {
                         held[0] = copySshSeat(edit);
@@ -2650,7 +2642,7 @@ public class SshClientApp extends JFrame
              * The focused pane also repaints the token bar.
              */
             SwingUtilities.invokeLater(new Runnable() {
-                // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+                // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
                 @Override
                 public void run() {
                     if (seat.sequence < sshEditSeq) {
@@ -2687,7 +2679,6 @@ public class SshClientApp extends JFrame
      * A write failure clears the told mark on a later event.
      * The status line is repainted before the write is posted.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-175 FINESSE:f-176
      */
     @Override
     public void relayArmedMoods() {
@@ -2725,13 +2716,25 @@ public class SshClientApp extends JFrame
             session.setMoodHeld(held);
             session.setMoodTold(true);
             writes.add(new Runnable() {
-                // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+                /**
+                 * The {@code run} method writes one mood frame on channel A.
+                 * {@code writeAmwp} sends the payload as data.
+                 * A write that throws posts a later event-thread turn that clears the told mark.
+                 * That later turn does not send the frame again.
+                 * A successful write leaves the told mark set and posts nothing.
+                 */
                 @Override
                 public void run() {
                     try {
                         connector.writeAmwp(AmwpConstants.CHANNEL_A, AmwpConstants.TYPE_DATA, payload);
                     } catch (Exception ignored) {
                         SwingUtilities.invokeLater(new Runnable() {
+                            /**
+                             * The {@code run} method clears the told mark after a failed mood write.
+                             * {@link TerminalSession#setMoodTold} is called with false.
+                             * The held mood line is left as it was stored.
+                             * The frame is not written again.
+                             */
                             @Override
                             public void run() {
                                 session.setMoodTold(false);
@@ -2742,12 +2745,18 @@ public class SshClientApp extends JFrame
             });
         }
         // The strip follows the seat. The switch off clears SSH mood. The checkbox only makes it available.
-        // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
+        // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
         paintFrameStatus();
         if (writes.isEmpty()) {
             return;
         }
         postMoodWrite(new Runnable() {
+            /**
+             * The {@code run} method sends each mood frame that was posted.
+             * The writes run in list order.
+             * The list is not cleared.
+             * The status line is not painted here.
+             */
             @Override
             public void run() {
                 for (int w = 0; w < writes.size(); w++) {
@@ -2767,7 +2776,6 @@ public class SshClientApp extends JFrame
      * @param write The write sends the frames.
      */
     static void postMoodWrite(Runnable write) {
-        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
         if (write == null) {
             return;
         }
@@ -2950,8 +2958,10 @@ public class SshClientApp extends JFrame
 
     /**
      * The {@code seatGraph} method puts this login's graph on the Graph tab.
+     * It calls {@link #seatGraphCanvas} with a null canvas id and returns.
      * A missing username clears the tab and does not mint a model.
      * The conversation is the vault name for that login.
+     * This method does not read the username itself.
      */
     private void seatGraph() {
         seatGraphCanvas(null);
@@ -2959,10 +2969,23 @@ public class SshClientApp extends JFrame
 
     /**
      * The {@code seatGraphCanvas} method posts the graph build and returns.
-     * This turn does not build the pane and does not borrow the vault.
-     * A null canvas id reads the canvas the notebook has focused.
-     * A missing username clears the tab and does not mint a model.
+     * A missing graph host returns and leaves the tab.
      * Enable Graph off returns and leaves the graph tab grey.
+     * A null properties store takes that same path.
+     * When the graph tab exists, that path disables it.
+     * An enabled graph enables that tab when it exists.
+     * A missing username clears the tab and does not mint a model.
+     * That clear advances {@code graphEpoch}.
+     * When the host has a child, a graph pane viewport is noted, then every child is removed, and the host is validated and repainted.
+     * A host with no child skips that removal.
+     * The rendering seat is cleared when a folding bar exists.
+     * A missing folding bar skips that clear.
+     * A startup load that has begun and has not finished is finished.
+     * A finished startup load is left finished.
+     * A null canvas id reads the canvas the notebook has focused.
+     * An empty canvas id does the same when a notebook exists.
+     * {@link #postGraphRead} schedules {@link #startGraphRead} for that canvas.
+     * This turn does not build the pane and does not borrow the vault.
      *
      * @param canvasId The canvas id, or null to read the focused canvas.
      */
@@ -2970,7 +2993,6 @@ public class SshClientApp extends JFrame
         if (graphHost == null) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         if (properties == null || !properties.isGraphEnabled()) {
             if (productTabs != null && productTabs.getTabCount() > 2) {
                 productTabs.setEnabledAt(2, false);
@@ -2982,7 +3004,6 @@ public class SshClientApp extends JFrame
         }
         String username = liveUserName(focused);
         if (username == null || username.isEmpty()) {
-            // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
             graphEpoch = graphEpoch + 1;
             if (graphHost.getComponentCount() > 0) {
                 Component child = graphHost.getComponent(0);
@@ -2996,7 +3017,6 @@ public class SshClientApp extends JFrame
             if (foldingPanel != null) {
                 foldingPanel.seatRendering(null);
             }
-            // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
             if (startupLoadBegun && !startupLoadSpent) {
                 finishStartupLoad();
             }
@@ -3007,11 +3027,14 @@ public class SshClientApp extends JFrame
             canvas = aetherisPanel.focusedCanvasId();
         }
         final String focusedCanvas = canvas;
-        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         // The event thread does not read the vault and does not paint the field.
-        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // The later event turn seats the empty shell and returns.
         postGraphRead(new Runnable() {
+            /**
+             * The {@code run} method starts the graph read for the canvas captured on the caller.
+             * It calls {@link #startGraphRead} with that canvas id.
+             * It does not build the pane itself and does not borrow the vault.
+             */
             @Override
             public void run() {
                 startGraphRead(focusedCanvas);
@@ -3024,13 +3047,49 @@ public class SshClientApp extends JFrame
      * The caller is the event thread.
      * The model is the cache. This method does not read the vault and does not paint the field.
      * A missing username returns nothing.
+     * {@link #sessionVaultUser} on the focused pane supplies the conversation.
+     * {@code GraphDesk.pane} returns the cached pane for that login and conversation.
+     * A null pane skips every listener and is returned.
+     * A pane with no model, or a missing notebook, skips the listeners below.
+     * The font seat and the theme seat still run when the pane itself exists.
+     * The model hears the notebook.
+     * The model-change runnable opens the graph model and seats the foot band for the vault user when the notebook is present.
+     * A missing notebook on that runnable does nothing.
+     * The reload runnable returns when the notebook is missing.
+     * It returns when the open vault user is missing or is not this login, and the graph is left as it was.
+     * A matching login posts {@code GraphDesk.model}.
+     * That posted runnable reloads turns through {@code graphDoor} when the notebook is still present.
+     * A missing notebook on that posted runnable skips the reload.
+     * The sink runnable fills the Reichenbach strip when the notebook is present, and does nothing when it is not.
+     * The fast runnable stores the pane fast flag when the notebook is present, and does nothing when it is not.
+     * The turn roll returns an empty list when the notebook is missing.
+     * Otherwise it returns the notebook turn rows.
+     * The roll does not change the pane.
+     * The stored fast flag is then shown.
+     * The palette runnable stores the pane palette when the notebook is present, and does nothing when it is not.
+     * The palette-open runnable opens the palette dialog on the pane window.
+     * It does not change the stored palette number.
+     * A stored palette of zero or more is shown.
+     * A negative stored palette is left unshown.
+     * The palette file under {@code .casserole} in the user home is bound to this login vault name.
+     * The divider runnable returns when the notebook is missing.
+     * It returns when the open vault user is missing or is not this login, and the divider is left.
+     * A matching login stores the pane divider in per-mille.
+     * A stored divider of zero or more is shown.
+     * A negative stored divider is left.
+     * The foot supplier returns null when the notebook is missing.
+     * Otherwise it returns the graph band for the conversation.
+     * It does not build the shell.
+     * When a connection bar exists, the pane takes that bar font size.
+     * A missing bar leaves the type size alone.
+     * A pane hears {@link #focusConnectedUser}.
+     * The theme paints the canvas scroll, the inspector scroll, and the user combo.
+     * The pane is returned.
      *
      * @param username The login that owns the graph.
      * @return The pane, or null when the username is missing.
      */
     private GraphPane assembleGraph(String username) {
-        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
-        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         if (username == null || username.isEmpty()) {
             return null;
         }
@@ -3040,6 +3099,12 @@ public class SshClientApp extends JFrame
             pane.model().hear(aetherisPanel);
             final String vaultUser = conversation;
             pane.hearModel(new Runnable() {
+                /**
+                 * The {@code run} method opens the graph model and seats the foot band.
+                 * A missing notebook returns and does not open the model.
+                 * Any other call opens the graph model, then seats {@code graphBand} for the vault user captured when the pane was built.
+                 * The vault is not read here.
+                 */
                 @Override
                 public void run() {
                     if (aetherisPanel != null) {
@@ -3049,17 +3114,29 @@ public class SshClientApp extends JFrame
                 }
             });
             pane.hearReload(new Runnable() {
+                /**
+                 * The {@code run} method posts a model reload for this login.
+                 * A missing notebook returns and does not post.
+                 * A missing open vault user returns and leaves the graph.
+                 * An open vault user that is not this login returns and leaves the graph.
+                 * A matching login posts {@code GraphDesk.model} and does not reload on this call.
+                 */
                 @Override
                 public void run() {
                     if (aetherisPanel == null) {
                         return;
                     }
                     String open = aetherisPanel.openUsername();
-                    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                     if (open == null || !open.equals(aetherisPanel.vaultName(username))) {
                         return;
                     }
                     GraphDesk.model(username, new Runnable() {
+                        /**
+                         * The {@code run} method reloads the graph turns for this login.
+                         * A missing notebook returns and does not reload.
+                         * Any other call reloads the notebook turns through {@code graphDoor}.
+                         * The shell is not rebuilt here.
+                         */
                         @Override
                         public void run() {
                             if (aetherisPanel != null) {
@@ -3069,8 +3146,13 @@ public class SshClientApp extends JFrame
                     });
                 }
             });
-            // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
             pane.hearSink(new Runnable() {
+                /**
+                 * The {@code run} method fills the Reichenbach strip from this pane.
+                 * A missing notebook returns and leaves the strip.
+                 * Any other call fills the strip from the pane.
+                 * The graph field is not painted here.
+                 */
                 @Override
                 public void run() {
                     if (aetherisPanel != null) {
@@ -3078,8 +3160,13 @@ public class SshClientApp extends JFrame
                     }
                 }
             });
-            // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
             pane.hearFast(new Runnable() {
+                /**
+                 * The {@code run} method stores the pane fast flag.
+                 * A missing notebook returns and does not store the flag.
+                 * Any other call stores {@code pane.fast()}.
+                 * The flag on the pane is not changed here.
+                 */
                 @Override
                 public void run() {
                     if (aetherisPanel != null) {
@@ -3088,6 +3175,14 @@ public class SshClientApp extends JFrame
                 }
             });
             pane.hearTurns(new GraphPicture.TurnRoll() {
+                /**
+                 * The {@code rows} method supplies the turn rows for the picture.
+                 * A missing notebook returns an empty list.
+                 * Any other call returns the notebook turn rows.
+                 * The pane is not changed.
+                 *
+                 * @return The rows, or an empty list when the notebook is missing.
+                 */
                 @Override
                 public java.util.List<GraphPicture.TurnRow> rows() {
                     if (aetherisPanel == null) {
@@ -3098,6 +3193,12 @@ public class SshClientApp extends JFrame
             });
             pane.showFast(aetherisPanel.graphFast());
             pane.hearPalette(new Runnable() {
+                /**
+                 * The {@code run} method stores the pane palette.
+                 * A missing notebook returns and does not store it.
+                 * Any other call stores {@code pane.paletteAt()}.
+                 * The palette on the pane is not changed here.
+                 */
                 @Override
                 public void run() {
                     if (aetherisPanel != null) {
@@ -3105,8 +3206,13 @@ public class SshClientApp extends JFrame
                     }
                 }
             });
-            // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
             pane.hearPaletteOpen(new Runnable() {
+                /**
+                 * The {@code run} method opens the palette dialog.
+                 * The owner is the window that holds the pane.
+                 * {@code GraphPaletteDialog.open} is called with that owner and this pane.
+                 * The stored palette number is not changed here.
+                 */
                 @Override
                 public void run() {
                     Window owner = SwingUtilities.getWindowAncestor(pane);
@@ -3117,12 +3223,18 @@ public class SshClientApp extends JFrame
             if (storedPalette >= 0) {
                 pane.showPalette(storedPalette);
             }
-            // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
             pane.bindPaletteUser(
                     new File(System.getProperty("user.home"), ".casserole"),
                     aetherisPanel.vaultName(username));
-            // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
             pane.hearDivider(new Runnable() {
+                /**
+                 * The {@code run} method stores the pane divider.
+                 * A missing notebook returns and does not store it.
+                 * A missing open vault user returns and leaves the stored divider.
+                 * An open vault user that is not this login returns and leaves the stored divider.
+                 * A matching login stores the divider in per-mille.
+                 * The divider on the pane is not changed here.
+                 */
                 @Override
                 public void run() {
                     if (aetherisPanel == null) {
@@ -3139,10 +3251,17 @@ public class SshClientApp extends JFrame
             if (dividerShare >= 0) {
                 pane.showDivider(dividerShare);
             }
-            // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
             // The graph-load thread does not build the thinking pane. The event thread does.
             final String vaultName = conversation;
             pane.seatFoot(new Supplier<JComponent>() {
+                /**
+                 * The {@code get} method supplies the foot band.
+                 * A missing notebook returns null.
+                 * Any other call returns the graph band for the conversation captured when the pane was built.
+                 * The shell is not built here.
+                 *
+                 * @return The band, or null when the notebook is missing.
+                 */
                 @Override
                 public JComponent get() {
                     if (aetherisPanel == null) {
@@ -3156,13 +3275,9 @@ public class SshClientApp extends JFrame
             pane.typeSize(connectionPanel.getFontSize());
         }
         if (pane != null) {
-            // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
-            // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
             pane.hearUser(this::focusConnectedUser);
             theme.applyScrollPane(pane.canvasScroll());
-            // @aa-sdd L40 aetheris-plan-f-311.001.md FINESSE:f-311
             theme.applyScrollPane(pane.inspectorScroll());
-            // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
             theme.applyComboBox(pane.userCombo());
         }
         return pane;
@@ -3170,18 +3285,25 @@ public class SshClientApp extends JFrame
 
     /**
      * The method puts a built pane on the graph tab.
+     * A null pane, or a missing host, returns and leaves the tab.
+     * A pane that is already the host child marks the startup pane and returns.
+     * That path does not remove the child.
+     * A picture that has not been posted holds the shell until a picture is posted.
+     * A picture that is already posted is not held again by this call.
+     * The stored viewport is handed to the pane.
+     * A folding bar seats the pane rendering cluster.
+     * A missing bar skips that seat.
+     * The host children are removed, the pane is placed in the center, and the host is validated and repainted.
+     * The startup pane is marked after the pane is shown.
      * The pane is already built. This turn does not read the vault and does not paint the field.
-     * The shell stays held until a picture is posted.
      *
      * @param pane The pane this turn already built.
      */
     private void installGraph(GraphPane pane) {
-        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         if (pane == null || graphHost == null) {
             return;
         }
         if (pane.getParent() == graphHost) {
-            // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
             markStartupPane();
             return;
         }
@@ -3196,28 +3318,39 @@ public class SshClientApp extends JFrame
         graphHost.add(pane, BorderLayout.CENTER);
         graphHost.revalidate();
         graphHost.repaint();
-        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
         markStartupPane();
     }
 
     /**
      * The method starts the graph build and returns.
      * A missing host returns.
+     * A null properties store returns.
      * Enable Graph off returns.
      * A missing username returns.
-     * A vault that is still another login returns.
+     * A missing notebook returns.
+     * A null or empty canvas id reads the focused canvas.
      * An empty canvas returns.
+     * A call off the event thread posts this method again and returns.
+     * That post does not seat the shell.
+     * A vault that is still another login returns.
+     * A missing open vault returns.
+     * The first startup load records {@code startupLoadBegun} and the start time.
+     * A startup that has already begun, or one that has finished, does not record another start.
      * This turn seats the empty shell and returns.
+     * The shell runnable builds the pane and installs it when the build returns a pane.
+     * A null build does not install a pane.
      * The shell stays held. The vault is not read on this turn. The field is not painted on this turn.
      * The read runs on {@code graph-load}. That thread does not build Swing and does not wait on this turn.
+     * The read holds the login, borrows the vault, and seats the canvas.
+     * A borrow that throws seats the canvas with a null connection.
      * The first startup load shows Loading on the graph tab.
+     * That read, when it is the startup load, asks the desk to call {@link #markStartupRead} after the seat goes quiet.
+     * A later load does not show that word and does not arm that quiet callback.
      * That word stays until the pane is installed and the vault read has finished.
-     * A later load does not show that word.
      *
      * @param canvasId The canvas id, or null to read the focused canvas.
      */
     private void startGraphRead(String canvasId) {
-        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         if (graphHost == null || properties == null || !properties.isGraphEnabled()) {
             return;
         }
@@ -3235,6 +3368,11 @@ public class SshClientApp extends JFrame
         if (!SwingUtilities.isEventDispatchThread()) {
             final String posted = canvasId;
             SwingUtilities.invokeLater(new Runnable() {
+                /**
+                 * The {@code run} method runs the graph read on the event thread.
+                 * It calls {@link #startGraphRead} with the canvas id captured off the event thread.
+                 * It does not borrow the vault itself.
+                 */
                 @Override
                 public void run() {
                     startGraphRead(posted);
@@ -3250,15 +3388,20 @@ public class SshClientApp extends JFrame
         }
         final String loadUser = username;
         final String loadCanvas = canvas;
-        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
         final boolean watchStartup = !startupLoadSpent && !startupLoadBegun;
         if (watchStartup) {
             startupLoadBegun = true;
             startupLoadAt = System.currentTimeMillis();
         }
-        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // The event thread seats the empty shell and returns. The read does not build Swing.
         seatShellThenRead(new Runnable() {
+            /**
+             * The {@code run} method seats the empty shell for the captured login.
+             * {@link #assembleGraph} builds the pane.
+             * A null build returns and does not install a pane.
+             * Any other build is installed on the graph tab.
+             * The vault is not borrowed here.
+             */
             @Override
             public void run() {
                 GraphPane built = assembleGraph(loadUser);
@@ -3267,12 +3410,25 @@ public class SshClientApp extends JFrame
                 }
             }
         }, new Runnable() {
+            /**
+             * The {@code run} method holds the login and posts the vault read.
+             * {@code GraphDesk.hold} runs first.
+             * {@code GraphDesk.vault} posts the seat.
+             * This call does not borrow the vault and does not build Swing.
+             * The caller does not wait for the seat.
+             */
             @Override
             public void run() {
-                // @aa-sdd L40 aetheris-plan-f-306.001.md FINESSE:f-306
-                // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
                 GraphDesk.hold(loadUser);
                 GraphDesk.vault(loadUser, new Runnable() {
+                    /**
+                     * The {@code run} method borrows the vault and seats the canvas.
+                     * {@code borrowVault} runs first.
+                     * A borrow that throws seats the canvas with a null connection.
+                     * A startup load that is being watched asks the desk to call {@link #markStartupRead} when the seat goes quiet.
+                     * Any other load returns after the seat and does not arm that callback.
+                     * The shell is not built here.
+                     */
                     @Override
                     public void run() {
                         try {
@@ -3284,8 +3440,12 @@ public class SshClientApp extends JFrame
                         if (!watchStartup) {
                             return;
                         }
-                        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
                         GraphDesk.whenThisSeatQuiets(loadUser, new Runnable() {
+                            /**
+                             * The {@code run} method records that the startup vault read has gone quiet.
+                             * It calls {@link #markStartupRead}.
+                             * It does not seat the canvas again.
+                             */
                             @Override
                             public void run() {
                                 markStartupRead();
@@ -3311,7 +3471,6 @@ public class SshClientApp extends JFrame
      * @param shell The shell seats the empty pane.
      * @param read The read borrows the vault.
      */
-    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     static void seatShellThenRead(Runnable shell, Runnable read) {
         if (shell != null) {
             shell.run();
@@ -3327,6 +3486,7 @@ public class SshClientApp extends JFrame
      * A tab that is not the graph tab returns null.
      * A pane that is installed and a vault read that has finished return null.
      * Any other startup graph tab returns {@link #STARTUP_LOAD_WORD}.
+     * None of the arguments are written.
      *
      * @param tab The selected product-tab index.
      * @param begun True after the first startup read is posted.
@@ -3335,7 +3495,6 @@ public class SshClientApp extends JFrame
      * @param spent True after that startup has finished or was dropped.
      * @return The word Loading, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     static String startupLoadWord(int tab, boolean begun, boolean paneReady, boolean readReady, boolean spent) {
         if (spent || !begun || tab != 2 || (paneReady && readReady)) {
             return null;
@@ -3345,11 +3504,19 @@ public class SshClientApp extends JFrame
 
     /**
      * The method seats Loading on the graph tab while the first load is open.
-     * Another tab clears that seat.
-     * A finished load returns the rendering spinner to the seat.
      * A load that has not begun returns.
+     * A startup that has already finished returns and leaves the seat.
+     * A pane that is installed and a vault read that has finished calls {@link #finishStartupLoad} and returns.
+     * A finished load returns the rendering spinner to the seat.
+     * Another tab clears that seat.
+     * A null word clears the startup seat when a folding bar exists and does not start a spinner.
+     * A missing bar on that path leaves the seat as it is.
+     * A missing spinner is created with {@link #STARTUP_LOAD_WORD}.
+     * A hidden spinner starts at the recorded time.
+     * A spinner that is already visible is left running.
+     * A folding bar seats that spinner.
+     * A missing bar leaves the spinner running and unseated.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     private void showStartupLoad() {
         if (!startupLoadBegun || startupLoadSpent) {
             return;
@@ -3380,8 +3547,9 @@ public class SshClientApp extends JFrame
      * The method records that the startup pane is on the graph tab.
      * A startup that has not begun returns.
      * A startup that has finished returns.
+     * Those returns leave {@code startupPaneReady} as it was.
+     * Any other call sets {@code startupPaneReady} and calls {@link #showStartupLoad}.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     private void markStartupPane() {
         if (!startupLoadBegun || startupLoadSpent) {
             return;
@@ -3394,8 +3562,9 @@ public class SshClientApp extends JFrame
      * The method records that the startup vault read has gone quiet.
      * A startup that has not begun returns.
      * A startup that has finished returns.
+     * Those returns leave {@code startupReadReady} as it was.
+     * Any other call sets {@code startupReadReady} and calls {@link #showStartupLoad}.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     private void markStartupRead() {
         if (!startupLoadBegun || startupLoadSpent) {
             return;
@@ -3406,10 +3575,14 @@ public class SshClientApp extends JFrame
 
     /**
      * The method stops the startup spinner.
+     * A startup that has already finished returns and leaves the spinner.
+     * The spent flag is set, so a later load does not start this spinner.
+     * A spinner that exists stops.
+     * A null spinner is left null.
      * The rendering spinner returns to the graph seat.
-     * A later load does not start this spinner.
+     * A folding bar clears the startup seat.
+     * A missing bar does not.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     private void finishStartupLoad() {
         if (startupLoadSpent) {
             return;
@@ -3425,6 +3598,9 @@ public class SshClientApp extends JFrame
 
     /**
      * The method remembers the picture viewport from a seated graph.
+     * A null pane returns and does not mark the viewport known.
+     * Any other call reads the pane view position and stores the x and the y.
+     * {@code graphViewKnown} is set.
      * A later exit writes that point. Zoom is left on the picture.
      *
      * @param pane The pane is the graph that was showing.
@@ -3442,6 +3618,9 @@ public class SshClientApp extends JFrame
     /**
      * The method hands the stored viewport to the graph once.
      * A second seat in this session keeps the picture where the user left it.
+     * A null properties store returns before the handoff and leaves the once-flag clear.
+     * A null pane returns before the handoff and leaves the once-flag clear.
+     * Any other call sets the once-flag, then hands the stored x and y to the pane.
      * Zoom is not read and not written.
      *
      * @param pane The pane is the graph being shown.
@@ -3456,8 +3635,11 @@ public class SshClientApp extends JFrame
 
     /**
      * The method writes the picture viewport.
+     * A null properties store returns and writes nothing.
      * A graph that is still on the tab is read first.
+     * A host with no graph pane skips that read.
      * A session that never showed the graph writes nothing.
+     * Any other call stores the remembered x and y.
      */
     private void persistGraphView() {
         if (properties == null) {
@@ -3477,8 +3659,10 @@ public class SshClientApp extends JFrame
 
     /**
      * The {@code graphDoor} method builds the door for one login.
-     * The vault name is the conversation that login's graph already stores.
-     * The engine and the Thinking flag are that user's seat.
+     * The vault name is the conversation that login graph already stores.
+     * A missing notebook uses an empty engine, leaves Thinking off, and passes null call options.
+     * The engine and the Thinking flag are that user seat when the notebook is present.
+     * The llama options, the ollama think word, and the DSL session are read before the door is opened.
      * The word pool opens the pool door.
      * The family llama-openapi opens the llama door.
      * The family ollama opens the ollama door.
@@ -3486,24 +3670,33 @@ public class SshClientApp extends JFrame
      * Thinking on passes the reasoning ear for that login.
      * A chunk names that login. Another login does not hear it.
      * Thinking off leaves the call unstreamed.
+     * Both paths pass the DSL session. This method does not start the walk.
      *
      * @param login The login that owns the walk.
      * @return The door for this walk.
      */
-    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
     private GraphDoor graphDoor(String login) {
         String user = vaultUser(login);
         String engine = aetherisPanel == null ? "" : aetherisPanel.graphEngine(user);
         boolean thinking = aetherisPanel != null && aetherisPanel.graphThinking(user);
         GrokCallOptions options = aetherisPanel == null ? null : aetherisPanel.graphCallOptions(user);
-        // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
         LlamaCppCallOptions llama = aetherisPanel == null ? null : aetherisPanel.graphLlamaOptions(user);
-        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
         String ollamaThink = aetherisPanel == null ? "" : aetherisPanel.graphOllamaThink(user);
         final String ear = login;
         DslSession session = graphSession(login);
         if (thinking) {
             return GraphDoors.openSeated(engine, user, true, new GrokLlmService.DeltaSink() {
+                /**
+                 * The {@code delta} method forwards one reasoning chunk for this login.
+                 * A missing notebook returns and does not record the chunk.
+                 * A null text, or an empty text, returns and does not record the chunk.
+                 * Any other text is handed to {@code graphThought} for this login.
+                 * The kind is not read.
+                 * The thought is not ended here.
+                 *
+                 * @param kind The chunk kind. This method does not read it.
+                 * @param text The chunk text. Null and empty are ignored.
+                 */
                 @Override
                 public void delta(char kind, String text) {
                     if (aetherisPanel == null || text == null || text.length() == 0) {
@@ -3512,6 +3705,12 @@ public class SshClientApp extends JFrame
                     aetherisPanel.graphThought(ear, text);
                 }
             }, new Runnable() {
+                /**
+                 * The {@code run} method ends the reasoning ear for this login.
+                 * A missing notebook returns and leaves the thought open.
+                 * Any other call ends the thought for this login.
+                 * It does not send another chunk.
+                 */
                 @Override
                 public void run() {
                     if (aetherisPanel != null) {
@@ -3525,8 +3724,10 @@ public class SshClientApp extends JFrame
 
     /**
      * The method returns the DSL session this graph login already holds.
-     * The first walk for that login opens the session.
      * A missing login returns a session that is not stored.
+     * The map is read and written under the {@code graphSessions} lock.
+     * The first walk for that login opens the session and stores it.
+     * A login that already has a session returns that session and does not open another.
      *
      * @param login The login that owns the graph. The value may be empty.
      * @return The session for that login.
@@ -3548,7 +3749,9 @@ public class SshClientApp extends JFrame
     /**
      * The {@code vaultUser} method returns the vault name for one graph login.
      * A seated graph returns the conversation stored on that model.
+     * A blank conversation falls through.
      * A missing pane returns the sanitized name of the login.
+     * A missing notebook, or a null login, returns an empty string and does not call the notebook.
      *
      * @param login The login that owns the graph.
      * @return The vault name, or an empty string.
@@ -3569,20 +3772,25 @@ public class SshClientApp extends JFrame
 
     /**
      * The {@code graphCanvas} method loads the graph for the canvas that just gained focus.
+     * It calls {@link #armGraphLoad} with that canvas id.
      * The load is armed off this turn.
+     * This call does not build the pane and does not borrow the vault.
      *
      * @param canvasId The canvas id the vault already stores.
      */
     @Override
     public void graphCanvas(String canvasId) {
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         armGraphLoad(canvasId);
     }
 
     /**
-     * The method zeros the focused login's graph for one canvas.
+     * The method zeros the focused login graph for one canvas.
      * The desk vacates that graph and arms a fresh turn, then each later turn.
      * A missing login closes the fallback connection.
+     * A null fallback on that path is left alone and the method returns.
+     * A close that throws is ignored.
+     * That path does not call {@code GraphDesk.zero}.
+     * A present login passes the canvas and the fallback to {@code GraphDesk.zero} and does not close the fallback here.
      *
      * @param canvasId The canvas whose graph goes.
      * @param fallback A vault connection for an unseated graph, or null.
@@ -3600,14 +3808,17 @@ public class SshClientApp extends JFrame
             }
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
         GraphDesk.zero(username, canvasId, fallback);
     }
 
     /**
      * The method folds one sealed turn into the enabled graph.
+     * A missing notebook returns and does not ask.
+     * A null properties store returns and does not ask.
      * Enable Graph off returns and does not ask.
+     * An empty live username returns and does not ask.
      * A vault that is not this login returns and does not ask.
+     * {@code GraphDesk.sealPosted} receives this login waiting ids, turns, and door.
      * A cleared canvas keeps the fresh walk.
      * A settled graph asks for the newest turn.
      * An empty graph walks opening fresh from the first turn.
@@ -3622,25 +3833,42 @@ public class SshClientApp extends JFrame
             return;
         }
         String open = aetherisPanel.openUsername();
-        // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
         if (open == null || !open.equals(aetherisPanel.vaultName(username))) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         final String name = username;
         GraphDesk.sealPosted(name, new GraphDesk.Sealed() {
-            // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
+            /**
+             * The {@code waitingIds} method returns the notebook turn ids for the seal.
+             * It calls {@code graphTurnIds}.
+             * It does not seal the turn and does not build a door.
+             *
+             * @return The waiting turn ids.
+             */
             @Override
             public List<String> waitingIds() {
                 return aetherisPanel.graphTurnIds();
             }
 
+            /**
+             * The {@code turns} method returns the notebook turns for the seal.
+             * It calls {@code graphTurns}.
+             * It does not seal the turn and does not build a door.
+             *
+             * @return The turns.
+             */
             @Override
             public List<GraphTurn> turns() {
                 return aetherisPanel.graphTurns();
             }
 
+            /**
+             * The {@code door} method returns the door for the login captured for this seal.
+             * It calls {@link #graphDoor} with that login.
+             * It does not seal the turn.
+             *
+             * @return The door for that login.
+             */
             @Override
             public GraphDoor door() {
                 return graphDoor(name);
@@ -3650,8 +3878,12 @@ public class SshClientApp extends JFrame
 
     /**
      * The method asks once when the mood tokens changed.
+     * A missing notebook returns and does not ask.
+     * A null properties store returns and does not ask.
      * Enable Graph off returns and does not ask.
+     * An empty live username returns and does not ask.
      * A vault that is not this login returns and does not ask.
+     * {@code GraphDesk.mapMood} is called with the notebook turns and this login door.
      * The model seat already happened. This call does not reload the graph.
      */
     @Override
@@ -3673,7 +3905,11 @@ public class SshClientApp extends JFrame
     /**
      * The method disables each intent anchored to a removed card.
      * The ask does not run.
+     * A null canvas id returns and does not disable.
      * An empty name list returns.
+     * A null name list returns.
+     * An empty live username returns and does not disable.
+     * {@code GraphDesk.disable} is called for any other login.
      * A graph that is not seated for this canvas keeps the stored act.
      *
      * @param canvasId The canvas that owned the removed cards.
@@ -3688,7 +3924,6 @@ public class SshClientApp extends JFrame
         if (username == null || username.isEmpty()) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
         GraphDesk.disable(username, canvasId, names);
     }
 
@@ -3697,6 +3932,7 @@ public class SshClientApp extends JFrame
      * Index {@code 1} is Aetheris.
      * Index {@code 2} is Graph.
      * Any other index is SSH.
+     * The window is not read and the stored word is not written.
      *
      * @param index The selected product tab.
      * @return The stored word.
@@ -3719,7 +3955,6 @@ public class SshClientApp extends JFrame
      * A yes answer calls {@link #beginLeave}.
      * A failure of the question also calls {@link #beginLeave}.
      */
-    // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
     private void confirmAndExit() {
         try {
             int result = JOptionPane.showConfirmDialog(
@@ -3748,8 +3983,6 @@ public class SshClientApp extends JFrame
      * The modal stays up until the process ends.
      * A failure to show the modal still leaves the worker running.
      */
-    // @aa-sdd L40 aetheris-plan-f-365.001.md FINESSE:f-365
-    // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
     private void beginLeave() {
         if (leaving) {
             return;
@@ -3782,11 +4015,16 @@ public class SshClientApp extends JFrame
      * The method stores the client and then ends the process.
      * The frame read runs on the event thread.
      * That read is {@link #captureForLeave}.
-     * The vault close, the pool release, and the worker wait run on this thread.
+     * An interrupt while waiting for the event thread marks this thread and the exit continues.
+     * A failure of that read is ignored and the exit continues.
+     * {@code GraphDoors.release} runs on this thread.
+     * The notebook worker is shut down on this thread.
      * Each live connector closes on this thread.
+     * A failure of the release, the shutdown, or a connector close is ignored and the exit continues.
      * The widgets and the frame close on the event thread.
      * That close is {@link #finishLeave}.
      * Both methods are already loaded with this class.
+     * A failure inside {@link #finishLeave} calls {@code System.exit} with zero.
      * {@code System.exit} is called with zero.
      */
     private void persistAndLeave() {
@@ -3826,9 +4064,15 @@ public class SshClientApp extends JFrame
 
     /**
      * The method reads the frame on the event thread.
-     * The product tab, the graph view, and the frame seat are stored.
+     * Product-tab writes from the listener are suppressed and left suppressed.
+     * The product tab is stored only when neither the Aetheris return nor the Graph return is armed.
+     * An armed return leaves the stored product word unchanged.
+     * Both return flags are cleared.
+     * The graph view and the frame seat are stored.
+     * The connection fields are stored.
      * The vault closes.
      * Each live session is copied into {@code held}.
+     * The session list on the window is not removed.
      *
      * @param held the sessions that still need a close
      */
@@ -3849,7 +4093,9 @@ public class SshClientApp extends JFrame
     /**
      * The method closes the widgets and the frame on the event thread.
      * Each held session releases its thought and then disposes.
+     * This frame is disposed after those sessions.
      * {@code System.exit} is called with zero.
+     * A session that was not copied into {@code held} is not disposed here.
      *
      * @param held the sessions copied by {@link #captureForLeave}
      */
@@ -3940,14 +4186,12 @@ public class SshClientApp extends JFrame
         markPaneFocus(session);
         if (aetherisPanel != null && session.getState() == SshConnectionState.CONNECTED) {
             // One ask when this username's mux is up.
-            // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
             aetherisPanel.requestSessionTokens();
             askPaneEngine(session);
         }
         if (seatsOnThisPass(session.getState())) {
             seatGraph();
         }
-        // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
         // A connected pass does not build the pane and does not start the read.
         seatFocusedThink();
     }
@@ -3963,12 +4207,12 @@ public class SshClientApp extends JFrame
      * @return The return value is true only while the pane is disconnected.
      */
     static boolean seatsOnThisPass(SshConnectionState state) {
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         return state == SshConnectionState.DISCONNECTED;
     }
 
     /**
      * The method arms the graph tab off this turn.
+     * It calls {@link #armGraphLoad} with a null canvas id.
      * Enable Graph off returns.
      * A missing graph host returns.
      * An empty live username returns.
@@ -3982,15 +4226,21 @@ public class SshClientApp extends JFrame
 
     /**
      * The method arms one graph load for one canvas.
-     * A null canvas id reads the canvas the notebook has focused.
+     * A missing graph host, a null properties store, or Enable Graph off returns and does not schedule a turn.
+     * An empty live username returns and does not schedule a turn.
+     * The epoch and the live username are captured.
      * The caller returns after the later turn is scheduled.
      * A disconnect before that turn drops the load.
+     * A later turn whose epoch changed returns and does not seat the canvas.
+     * A later turn whose live username changed returns and does not seat the canvas.
      * The Graph tab is selected after the picture is posted.
+     * That select is armed only when the Graph return is still set, and only for this epoch.
+     * {@link #seatGraphCanvas} runs on that later turn.
+     * A null canvas id reads the canvas the notebook has focused.
      *
      * @param canvasId The canvas id, or null to read the focused canvas.
      */
     private void armGraphLoad(final String canvasId) {
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         if (graphHost == null || properties == null || !properties.isGraphEnabled()) {
             return;
         }
@@ -4000,6 +4250,15 @@ public class SshClientApp extends JFrame
         }
         final int token = graphEpoch;
         SwingUtilities.invokeLater(new Runnable() {
+            /**
+             * The {@code run} method seats the graph on a later event-thread turn.
+             * An epoch that changed returns and does not seat the canvas.
+             * A live username that is missing or no longer the captured login returns and does not seat the canvas.
+             * When the Graph return is set, the next posted picture is asked to reveal the Graph tab.
+             * When the Graph return is clear, that reveal is not armed.
+             * {@link #seatGraphCanvas} runs with the captured canvas id.
+             * This turn does not borrow the vault.
+             */
             @Override
             public void run() {
                 if (token != graphEpoch) {
@@ -4011,6 +4270,13 @@ public class SshClientApp extends JFrame
                 }
                 if (restoreGraph) {
                     GraphDesk.afterNextPost(username, new Runnable() {
+                        /**
+                         * The {@code run} method reveals the Graph tab after the picture is posted.
+                         * An epoch that changed returns and leaves the selected tab.
+                         * A Graph return that was cleared returns and leaves the selected tab.
+                         * Any other call calls {@link #revealArmedGraph}.
+                         * It does not read the vault and does not place the picture.
+                         */
                         @Override
                         public void run() {
                             if (token != graphEpoch || !restoreGraph) {
@@ -4034,7 +4300,6 @@ public class SshClientApp extends JFrame
      * @param read The read starts {@code graph-load} and returns.
      */
     static void postGraphRead(final Runnable read) {
-        // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
         if (read == null) {
             return;
         }
@@ -4044,13 +4309,13 @@ public class SshClientApp extends JFrame
     /**
      * The method starts one graph load and returns.
      * The worker is named {@code graph-load}.
+     * The thread is a daemon.
      * A null load returns and starts nothing.
      * The caller does not wait.
      *
      * @param load The load borrows the vault and seats the canvas.
      */
     static void openGraphLoad(Runnable load) {
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         if (load == null) {
             return;
         }
@@ -4063,12 +4328,13 @@ public class SshClientApp extends JFrame
      * The method reports whether Graph waits for the posted picture.
      * Index {@code 2} waits.
      * Any other index is selected on the handshake turn.
+     * This method returns true only when the index is 2.
+     * This method does not select a tab.
      *
      * @param tabIndex The tab the stored product word chose.
      * @return The return value is true when the tab is Graph.
      */
     static boolean graphSelectWaits(int tabIndex) {
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         return tabIndex == 2;
     }
 
@@ -4076,12 +4342,15 @@ public class SshClientApp extends JFrame
      * The method selects the Graph tab after the picture is posted.
      * A missing tab returns.
      * A disabled tab returns.
+     * Those returns leave the Graph flag armed.
+     * The Graph return is cleared before the selected-index check.
      * A tab that is already selected returns.
+     * That return does not select again.
+     * Any other call suppresses the product-tab listener, selects Graph, and then allows product-tab writes again.
      * The select does not store the product tab.
      * This turn does not read the vault and does not place the picture.
      */
     private void revealArmedGraph() {
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         if (productTabs == null || productTabs.getTabCount() < 3 || !productTabs.isEnabledAt(2)) {
             return;
         }
@@ -4097,9 +4366,9 @@ public class SshClientApp extends JFrame
     /**
      * The method seats the focused SSH pane spinner.
      * A missing bar clears nothing.
-     * A missing pane clears the SSH spinner.
-     * The canvas tab does not show this spinner.
-     * The graph tab does not show this spinner.
+     * A missing pane, or a pane without a panel, clears the SSH spinner and returns.
+     * Any other call seats that pane think cluster.
+     * The selected product tab is not read.
      */
     private void seatFocusedThink() {
         if (foldingPanel == null) {
@@ -4154,7 +4423,6 @@ public class SshClientApp extends JFrame
      * More than one pane lights the focused pane.
      * A single pane clears every outline.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-155
      *
      * @param session The focused pane.
      */
@@ -4180,7 +4448,6 @@ public class SshClientApp extends JFrame
          * Any other pane is selected on the Swing thread.
          */
         Toolkit.getDefaultToolkit().addAWTEventListener(new AWTEventListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void eventDispatched(AWTEvent event) {
                 if (event.getID() != MouseEvent.MOUSE_PRESSED) {
@@ -4203,7 +4470,6 @@ public class SshClientApp extends JFrame
                  * The runnable selects the pane that was pressed.
                  */
                 SwingUtilities.invokeLater(new Runnable() {
-                    // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
                     @Override
                     public void run() {
                         selectSession(chosen);
@@ -4313,7 +4579,6 @@ public class SshClientApp extends JFrame
 
         JSplitPane inner = new JSplitPane(
                 horizontal ? JSplitPane.HORIZONTAL_SPLIT : JSplitPane.VERTICAL_SPLIT);
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-155
         inner.putClientProperty("ssh.pane.split", Boolean.TRUE);
         theme.applySplitPane(inner);
         inner.setOneTouchExpandable(true);
@@ -4338,7 +4603,6 @@ public class SshClientApp extends JFrame
          * The new pane then takes terminal focus.
          */
         SwingUtilities.invokeLater(new Runnable() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void run() {
                 int span = sideBySide ? split.getWidth() : split.getHeight();
@@ -4558,7 +4822,6 @@ public class SshClientApp extends JFrame
             }
         }
         aetherisPanel.setConnectedUsers(names, selected);
-        // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
         GraphDesk.showUsers(names, selected);
     }
 
@@ -4730,7 +4993,6 @@ public class SshClientApp extends JFrame
          * The dialog is hidden either way.
          */
         chooser.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (JFileChooser.APPROVE_SELECTION.equals(e.getActionCommand())) {
@@ -4767,7 +5029,6 @@ public class SshClientApp extends JFrame
         return selected;
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
     /**
      * The {@code RememberedChooser} opens a file dialog.
      * {@code JFileChooser.createDialog} is protected, so this subclass calls it.
@@ -4875,7 +5136,6 @@ public class SshClientApp extends JFrame
         }
         aetherisPanel.applyPending(username);
         aetherisPanel.showRunFor(username);
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         armGraphLoad();
         paintFrameStatus();
     }
@@ -4954,7 +5214,7 @@ public class SshClientApp extends JFrame
      * The byte is {@code 0x1A}.
      * A failure is ignored.
      *
-     * // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md FINESSE:f-191
+     * @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
      */
     private void writeUndoChord() {
         try {
@@ -5114,10 +5374,11 @@ public class SshClientApp extends JFrame
 
     /**
      * The {@code noteGraphEngine} method repaints the thin status strip.
+     * It calls {@link #paintFrameStatus}.
      * The Graph tab shows {@link AetherisNotebookPanel#graphEngine}.
      * A canvas status line stays as it is.
+     * This method does not read the engine word itself.
      */
-    // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
     @Override
     public void noteGraphEngine() {
         paintFrameStatus();
@@ -5285,7 +5546,6 @@ public class SshClientApp extends JFrame
      * That switch does not store the product tab.
      * The folded buttons are refreshed when the folding panel exists.
      *
-     * // @aa-sdd G-17 aetheris-stages-1-3.finalize.md
      */
     private void refreshAetherisTab() {
         SshTtyConnector connector = focusedAmwpConnector();
@@ -5317,6 +5577,16 @@ public class SshClientApp extends JFrame
         /** True when Connect should select Graph. */
         final boolean restoreGraph;
 
+        /**
+         * The constructor stores the open seat.
+         * The index, the Aetheris return, and the Graph return are assigned.
+         * No tab is selected.
+         * No flag on the window is written.
+         *
+         * @param index The tab index. SSH is 0.
+         * @param restoreAetheris True when Connect should select Aetheris.
+         * @param restoreGraph True when Connect should select Graph.
+         */
         private ProductOpen(int index, boolean restoreAetheris, boolean restoreGraph) {
             this.index = index;
             this.restoreAetheris = restoreAetheris;
@@ -5347,6 +5617,7 @@ public class SshClientApp extends JFrame
      * An armed Graph return selects Graph when that tab is enabled.
      * Aetheris wins when both returns are armed.
      * Any other call keeps the current index.
+     * The flags are not cleared and no tab is selected.
      *
      * @param current The tab showing now.
      * @param restoreAetheris True when Aetheris is waiting.
@@ -5372,20 +5643,27 @@ public class SshClientApp extends JFrame
 
     /**
      * The {@code maybeRestoreProductTab} method selects the stored tab after Connect.
+     * The current index is read.
+     * Aetheris counts as enabled when that tab exists and is enabled.
+     * Graph counts as enabled when that tab exists and is enabled.
+     * {@link #connectedProductIndex} chooses the next index.
+     * A Graph choice returns immediately.
+     * That return leaves both restore flags as they are and does not select a tab.
+     * The picture post selects Graph.
+     * Any other choice clears the Aetheris flag when that return is armed and the Aetheris tab is enabled.
+     * The same choice clears the Graph flag when that return is armed and the Graph tab is enabled.
      * A false restore flag leaves the current tab.
      * A disabled tab leaves its flag armed.
-     * An enabled Aetheris tab clears its flag and selects Aetheris.
-     * An enabled Graph tab leaves the Graph flag armed.
-     * The picture post selects Graph.
+     * A next index that is already showing returns without a select.
      * The select does not store the product tab.
      * A select of Aetheris scrolls the notebook to the newest turn.
+     * A select of any other index does not scroll the notebook.
      */
     private void maybeRestoreProductTab() {
         int current = productTabs.getSelectedIndex();
         boolean aetherisOn = productTabs.getTabCount() > 1 && productTabs.isEnabledAt(1);
         boolean graphOn = productTabs.getTabCount() > 2 && productTabs.isEnabledAt(2);
         int next = connectedProductIndex(current, restoreAetheris, restoreGraph, aetherisOn, graphOn);
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         if (graphSelectWaits(next)) {
             return;
         }
@@ -5429,7 +5707,6 @@ public class SshClientApp extends JFrame
          * The listener opens the split dialog.
          */
         newTerm.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 promptAndSplit();
@@ -5441,7 +5718,6 @@ public class SshClientApp extends JFrame
          * The listener closes the focused pane.
          */
         closePane.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 closeFocusedPane();
@@ -5453,7 +5729,6 @@ public class SshClientApp extends JFrame
          * The listener asks to exit.
          */
         exit.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 confirmAndExit();
@@ -5475,7 +5750,7 @@ public class SshClientApp extends JFrame
         file.add(closePane);
         file.add(importFile);
         file.addSeparator();
-        // @aa-sdd PK-1164 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-197
+        // @aa-sdd PK-1164 docs/specs/java/org/aetheris/swing/swing.spec.md
         JMenuItem settings = new JMenuItem("Settings...");
         settings.setToolTipText("Settings opens the global switches for this window.");
         /**
@@ -5483,7 +5758,7 @@ public class SshClientApp extends JFrame
          * A missing notebook does nothing.
          */
         settings.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd PK-1164 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-197
+            // @aa-sdd PK-1164 docs/specs/java/org/aetheris/swing/swing.spec.md
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 if (aetherisPanel != null) {
@@ -5501,7 +5776,7 @@ public class SshClientApp extends JFrame
          * The listener opens the help text.
          */
         helpItem.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md FINESSE:f-119
+            // @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 showHelp();
@@ -5513,7 +5788,6 @@ public class SshClientApp extends JFrame
          * The listener opens About.
          */
         about.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 showAbout();
@@ -5529,7 +5803,6 @@ public class SshClientApp extends JFrame
          * The listener shows thinking on the plate in front.
          */
         showThinking.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 revealFocusedThinking();
@@ -5542,7 +5815,6 @@ public class SshClientApp extends JFrame
          * The listener opens the token window.
          */
         tokenCalc.addActionListener(new java.awt.event.ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshClientApp
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 openTokenCalc();
@@ -5572,7 +5844,6 @@ public class SshClientApp extends JFrame
      * A llama-openapi word opens on the stored pane count.
      * Every other SSH count comes from {@link #sshLiveCount}.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-160 FINESSE:f-163
      */
     private void openTokenCalc() {
         int index = productTabs == null ? 0 : productTabs.getSelectedIndex();
@@ -5584,9 +5855,16 @@ public class SshClientApp extends JFrame
             aetherisPanel.revealGraphTokenWindow(
                     aetherisPanel.graphEngine(focusedVaultUser()),
                     new AetherisNotebookPanel.TokenPulse() {
+                        /**
+                         * The {@code read} method returns the DSL pulse for the login captured when this pulse was built.
+                         * It calls {@code GraphDesk.dslPulse} with that login.
+                         * It does not open the token window.
+                         * It does not change the login.
+                         *
+                         * @return The pulse ints for that login.
+                         */
                         @Override
                         public int[] read() {
-                            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
                             return GraphDesk.dslPulse(login);
                         }
                     });
@@ -5677,7 +5955,6 @@ public class SshClientApp extends JFrame
         JTextArea area = new JTextArea(ABOUT_TEXT);
         area.setEditable(false);
         // Every About line stays on one row. The width follows the copyright line.
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-146
         area.setLineWrap(false);
         area.setWrapStyleWord(false);
         java.awt.FontMetrics aboutMetrics = area.getFontMetrics(area.getFont());
@@ -5708,7 +5985,7 @@ public class SshClientApp extends JFrame
          * The listener brings the About dialog forward when it opens.
          */
         dialog.addWindowListener(new WindowAdapter() {
-            // @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md FINESSE:f-119
+            // @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md
             @Override
             public void windowOpened(WindowEvent event) {
                 dialog.toFront();
@@ -5862,8 +6139,8 @@ public class SshClientApp extends JFrame
         JOptionPane.showMessageDialog(this, scroll, "Help", JOptionPane.PLAIN_MESSAGE);
     }
 
-    // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
-    // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+    // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code UserFrameListener} receives AMWP frames for one SSH user.
      * Frames are accepted under the stored username.
@@ -5925,8 +6202,8 @@ public class SshClientApp extends JFrame
              * An end marker finishes the thought.
              */
             SwingUtilities.invokeLater(new Runnable() {
-                // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
-                // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
+                // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md
+                // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
                 @Override
                 public void run() {
                     if (!username.equals(aetherisPanel.openUsername())) {
@@ -6019,7 +6296,7 @@ public class SshClientApp extends JFrame
              * The runnable gives the model and the thought to the notebook.
              */
             SwingUtilities.invokeLater(new Runnable() {
-                // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
+                // @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md
                 @Override
                 public void run() {
                     aetherisPanel.onConsoleModel(model, think);

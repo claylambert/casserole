@@ -35,6 +35,17 @@ import org.junit.jupiter.api.Test;
  */
 class GraphFocusLayoutTest {
 
+    /**
+     * Page 11 nudges bird and lane far from house, then focuses house.
+     * The zoom stays 100, the three layout controls are visible, and their fills match the idle model fill.
+     * Bird and lane sit on the near ring, and every stored seat stays.
+     * Radial, force, and layered each lay out the closer picture only, keep the open layout layered, and leave the stored seats.
+     * Force keeps the close seat that radial wrote for house.
+     * A later focus on bird returns the three layout fills to idle and seats house just above bird in the picture.
+     * Everything clears the focus, restores the stored picture offsets, and leaves the stored seats.
+     * A radial press after that writes the open radial seats for house, bird, and barn.
+     * The window stayed closed.
+     */
     @Test
     void aFocusedViewKeepsItsOwnLayout() throws Exception {
         GraphModel model = new GraphModel("focus-layout");
@@ -155,11 +166,15 @@ class GraphFocusLayoutTest {
 
     /**
      * A double-click from the working page keeps the layout buttons.
+     * The working page is page 1, and layered, force, and radial are hidden there.
+     * Focusing house returns to page 12, keeps the open layout force, shows the three buttons at the idle fill, and leaves the stored seats.
      * Layered, force, and radial lay out that picture alone.
+     * Layered leaves the open layout force and leaves the stored seats.
      * The working page hides those buttons until the closer picture opens.
      * Everything mode lays out the stored picture.
+     * Everything clears the focus and returns page 12 with the force name and the stored seats.
+     * A radial press after that writes the open radial layout and leaves the focus empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-426.001.md FINESSE:f-426
     @Test
     void aCloserPictureFromTheWorkingPageKeepsTheLayoutButtons() throws Exception {
         GraphModel model = new GraphModel("focus-page");
@@ -217,6 +232,21 @@ class GraphFocusLayoutTest {
         assertEquals(13, pane.page());
     }
 
+    /**
+     * The method checks the stored seats of house, bird, barn, and home.
+     * Lane is not in this check.
+     * The method does not read the picture spots.
+     *
+     * @param pane The pane holds the stored seats.
+     * @param houseX The houseX is the stored house x.
+     * @param houseY The houseY is the stored house y.
+     * @param birdX The birdX is the stored bird x.
+     * @param birdY The birdY is the stored bird y.
+     * @param barnX The barnX is the stored barn x.
+     * @param barnY The barnY is the stored barn y.
+     * @param homeX The homeX is the stored home x.
+     * @param homeY The homeY is the stored home y.
+     */
     private static void assertSeats(GraphPane pane, int houseX, int houseY, int birdX, int birdY,
             int barnX, int barnY, int homeX, int homeY) {
         assertEquals(houseX, pane.layoutX("house"));
@@ -229,6 +259,14 @@ class GraphFocusLayoutTest {
         assertEquals(homeY, pane.layoutY("home"));
     }
 
+    /**
+     * The method presses the named strip control on the event thread.
+     * It does not wait for the layout to finish.
+     *
+     * @param pane The pane owns the strip.
+     * @param name The name is the control label.
+     * @throws Exception The event thread failed.
+     */
     private static void press(final GraphPane pane, final String name) throws Exception {
         SwingUtilities.invokeAndWait(new Runnable() {
             @Override
@@ -238,6 +276,18 @@ class GraphFocusLayoutTest {
         });
     }
 
+    /**
+     * The method builds the expected closer seats for the layout name and polls for up to two seconds.
+     * Each wait step revalidates the picture on the event thread.
+     * It then checks that every picture spot matches those seats relative to the focus.
+     * It does not write the stored seats.
+     *
+     * @param picture The picture is the closer picture.
+     * @param focus The focus is the node the picture is opened on.
+     * @param copy The copy is the shown graph the layout places.
+     * @param name The name is layered, force, or another layout treated as radial.
+     * @throws Exception The event thread failed or the wait was interrupted.
+     */
     private static void waitFor(GraphPicture picture, String focus, GraphModel copy, String name)
             throws Exception {
         Map<String, int[]> seats = expect(copy, name, focus);
@@ -257,6 +307,18 @@ class GraphFocusLayoutTest {
         assertTrue(matches(picture, focus, seats), name);
     }
 
+    /**
+     * The method places a fresh layout on the copy at 20 points and reads every intent and meat word.
+     * Layered places the copy alone.
+     * Force places the copy from the origin.
+     * Any other name places a radial layout around the focus.
+     * The method does not touch the pane.
+     *
+     * @param copy The copy is the graph to place.
+     * @param name The name selects the layout.
+     * @param focus The focus is the radial center, and the other layouts do not use it.
+     * @return The expected x and y of each id.
+     */
     private static Map<String, int[]> expect(GraphModel copy, String name, String focus) {
         int points = 20;
         Map<String, int[]> seats = new LinkedHashMap<String, int[]>();
@@ -276,6 +338,15 @@ class GraphFocusLayoutTest {
         return seats;
     }
 
+    /**
+     * The method copies the layered x and y of every intent and every meat word into the map.
+     * It does not skip a hidden word.
+     * It does not place the layout again.
+     *
+     * @param copy The copy supplies the ids and the meat words.
+     * @param seats The seats map receives each id.
+     * @param layout The layout supplies the x and y.
+     */
     private static void read(GraphModel copy, Map<String, int[]> seats, LayeredLayout layout) {
         List<String> ids = copy.intentIds();
         for (int i = 0; i < ids.size(); i++) {
@@ -289,6 +360,15 @@ class GraphFocusLayoutTest {
         }
     }
 
+    /**
+     * The method copies the force x and y of every intent and every meat word into the map.
+     * It does not skip a hidden word.
+     * It does not place the layout again.
+     *
+     * @param copy The copy supplies the ids and the meat words.
+     * @param seats The seats map receives each id.
+     * @param layout The layout supplies the x and y.
+     */
     private static void read(GraphModel copy, Map<String, int[]> seats, ForceLayout layout) {
         List<String> ids = copy.intentIds();
         for (int i = 0; i < ids.size(); i++) {
@@ -302,6 +382,15 @@ class GraphFocusLayoutTest {
         }
     }
 
+    /**
+     * The method copies the radial x and y of every intent and every meat word into the map.
+     * It does not skip a hidden word.
+     * It does not place the layout again.
+     *
+     * @param copy The copy supplies the ids and the meat words.
+     * @param seats The seats map receives each id.
+     * @param layout The layout supplies the x and y.
+     */
     private static void read(GraphModel copy, Map<String, int[]> seats, RadialLayout layout) {
         List<String> ids = copy.intentIds();
         for (int i = 0; i < ids.size(); i++) {
@@ -315,6 +404,16 @@ class GraphFocusLayoutTest {
         }
     }
 
+    /**
+     * The method compares each picture spot with the expected seat, both measured from the focus.
+     * It returns false when the focus has no expected seat.
+     * It does not write a seat.
+     *
+     * @param picture The picture supplies the spots.
+     * @param focus The focus is the origin of the comparison.
+     * @param seats The seats are the expected x and y of each id.
+     * @return True when every offset matches.
+     */
     private static boolean matches(GraphPicture picture, String focus, Map<String, int[]> seats) {
         int[] origin = seats.get(focus);
         if (origin == null) {
@@ -334,12 +433,36 @@ class GraphFocusLayoutTest {
         return true;
     }
 
+    /**
+     * The method checks that the squared distance from the focus to the id is under 400 squared and over 70 squared.
+     * It does not move the node.
+     *
+     * @param picture The picture supplies the spots.
+     * @param focus The focus is the ring center.
+     * @param id The id is the node that should sit on the ring.
+     */
     private static void assertNearRing(GraphPicture picture, String focus, String id) {
         int near = span(picture.spotX(id) - picture.spotX(focus), picture.spotY(id) - picture.spotY(focus));
         assertTrue(near < 400 * 400);
         assertTrue(near > 70 * 70);
     }
 
+    /**
+     * The method checks the stored seats of house, bird, lane, barn, and home.
+     * It does not read the picture spots.
+     *
+     * @param pane The pane holds the stored seats.
+     * @param houseX The houseX is the stored house x.
+     * @param houseY The houseY is the stored house y.
+     * @param birdX The birdX is the stored bird x.
+     * @param birdY The birdY is the stored bird y.
+     * @param laneX The laneX is the stored lane x.
+     * @param laneY The laneY is the stored lane y.
+     * @param barnX The barnX is the stored barn x.
+     * @param barnY The barnY is the stored barn y.
+     * @param homeX The homeX is the stored home x.
+     * @param homeY The homeY is the stored home y.
+     */
     private static void assertSeats(GraphPane pane, int houseX, int houseY, int birdX, int birdY,
             int laneX, int laneY, int barnX, int barnY, int homeX, int homeY) {
         assertEquals(houseX, pane.layoutX("house"));
@@ -354,7 +477,18 @@ class GraphFocusLayoutTest {
         assertEquals(homeY, pane.layoutY("home"));
     }
 
+    /**
+     * The method returns the squared length of the two offsets.
+     * It does not take a square root.
+     *
+     * @param dx The dx is the horizontal offset.
+     * @param dy The dy is the vertical offset.
+     * @return The sum of the squared offsets.
+     */
     private static int span(int dx, int dy) {
         return dx * dx + dy * dy;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphFocusLayoutTest.java 122026
+ ****************************************************************************************/

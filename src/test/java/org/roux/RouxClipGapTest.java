@@ -69,6 +69,10 @@ class RouxClipGapTest {
 
     /**
      * The method closes every engine and deletes every temporary directory.
+     * The method shuts each engine down with force and then clears the engine list.
+     * The method deletes each recorded directory and then clears that list.
+     * An empty list deletes nothing.
+     * The method does not open a socket.
      *
      * @return The method returns nothing.
      * @throws IOException The directory delete can fail.
@@ -89,6 +93,9 @@ class RouxClipGapTest {
      * The method stores a system row and two user rows, then rolls.
      * Page 0 stays hot.
      * The head line is {@code head: 4 auto 20 15 5}.
+     * The window still contains sequence {@code 1}. That row still has {@code 10} tokens. The pack does not exist.
+     * The three texts still read {@code init}, {@code a}, and {@code b}.
+     * The method does not publish the page.
      *
      * @return The method returns nothing.
      */
@@ -113,6 +120,9 @@ class RouxClipGapTest {
      * The method puts the mood row behind a rewind, then rolls.
      * The page stays hot.
      * The head line is {@code head: 4 auto 20 5 15}.
+     * Rewind of sequence {@code 2} returns null and the head starts with {@code head: 2 rewind }.
+     * After the roll the pack does not exist and sequence {@code 1} still reads {@code MOOD line}.
+     * The method does not publish the page.
      *
      * @return The method returns nothing.
      */
@@ -135,6 +145,8 @@ class RouxClipGapTest {
      * The method rolls through a pack whose publish throws.
      * The in-memory clip stands.
      * {@code clip.bin} remains a regular file.
+     * The origin is {@code 4}. The pack does not exist. The three texts still read {@code a}, {@code b}, and {@code c}.
+     * The method does not clear the in-memory clip.
      *
      * @return The method returns nothing.
      */
@@ -158,6 +170,10 @@ class RouxClipGapTest {
      * The method clears a region that already holds a clip file.
      * The origin returns to 0.
      * The next append starts at sequence 1.
+     * Before the clear, {@code clip.bin} is a regular file and the origin is {@code 4}.
+     * After the clear the head line is {@code head: 0 auto 0 0 0} and the clip file is gone.
+     * The append of {@code after} succeeds. The last id is {@code 1} and the text is {@code after}.
+     * The method does not open a socket.
      *
      * @return The method returns nothing.
      */
@@ -180,6 +196,10 @@ class RouxClipGapTest {
      * The method rolls a tight head and then a looser head.
      * The origin stays 4.
      * The unfloored window still contains sequence 1.
+     * The looser roll writes {@code head: 4 auto 5000 0 5000}.
+     * The clip record is live, not a rewind, origin {@code 4}, capacity {@code 5000}.
+     * The origin stays {@code 4}.
+     * The method does not rewind.
      *
      * @return The method returns nothing.
      */
@@ -201,6 +221,9 @@ class RouxClipGapTest {
     /**
      * The method rewinds, then rolls a budget that drops nothing.
      * The file bytes stay equal to the saved array.
+     * Three rows of {@code 10} tokens are stored. Rewind of sequence {@code 3} returns null and the head starts with {@code head: 3 rewind }.
+     * After the roll the origin is still {@code 3} and the head still starts with that rewind line.
+     * The method does not rewrite the file.
      *
      * @return The method returns nothing.
      * @throws IOException The file read can fail.
@@ -224,6 +247,11 @@ class RouxClipGapTest {
      * The method stores one message that occupies a MSG frame and a CONT frame.
      * Rewind of sequence 1 keeps that text.
      * Rewind of sequence 2 returns {@code No message seq 2}.
+     * The encoding length is at least {@code 65} and at most {@code 128}. The last id is {@code 1}.
+     * The first frame is {@code MSG} with chunk word {@code 2}. The next frame is {@code CONT} with the same message id.
+     * The read equals the text. Rewind of sequence {@code 1} returns null, the origin is {@code 1}, and the head starts with {@code head: 1 rewind }.
+     * The read is still that text.
+     * The method does not split the message into two sequences.
      *
      * @return The method returns nothing.
      */
@@ -255,6 +283,10 @@ class RouxClipGapTest {
 
     /**
      * The method rejects a null directory, a missing file, a short file, a long file, a wrong magic, and a wrong version.
+     * {@link ClipRecord#read} of null is null. A missing directory is null. An 8-byte file and a 65-byte file are null.
+     * A 64-byte file whose first byte is {@code X} is null.
+     * A {@code CLIP} file with version short {@code 2} and size short {@code 64} is null.
+     * The method does not repair the file.
      *
      * @return The method returns nothing.
      * @throws IOException The file write can fail.
@@ -281,6 +313,11 @@ class RouxClipGapTest {
     /**
      * The method checks the header of an auto record and of a rewind record.
      * The checksum covers bytes 0 through 39.
+     * The auto file is {@code 64} bytes and starts {@code C}, {@code L}, {@code I}, {@code P}.
+     * The shorts at {@code 4} and {@code 6} are {@code 1} and {@code 64}. The int at {@code 8} is {@link ClipRecord#LIVE}. The long at {@code 12} is the origin.
+     * The CRC32C of bytes {@code 0} through {@code 39} equals the int at {@code 40}. The read record is live, not a rewind, and its origin matches.
+     * A second seat rewinds sequence {@code 3}. The flags int is {@link ClipRecord#LIVE} with {@link ClipRecord#REWIND}. The read is a rewind at origin {@code 3}.
+     * The method does not change the auto file.
      *
      * @return The method returns nothing.
      * @throws IOException The file read can fail.
@@ -326,6 +363,9 @@ class RouxClipGapTest {
      * The method writes one auto record.
      * {@code clip.bin} is 64 bytes.
      * {@code clip.bin.tmp} is absent.
+     * The record is an auto of origin {@code 7}, capacity {@code 20}, estimate {@code 4}, remaining {@code 16}.
+     * The file is a regular file of {@code 64} bytes. The read is live, not a rewind, and keeps those four numbers.
+     * The method does not leave the temp file.
      *
      * @return The method returns nothing.
      * @throws IOException The write can fail.
@@ -351,6 +391,10 @@ class RouxClipGapTest {
     /**
      * The method runs {@link StatusCommand} after the three-user roll.
      * The builder contains the raw head line and a carriage return.
+     * The head line is {@code head: 4 auto 20 5 15}.
+     * The method builds a {@link RouxChatMemory}, a session for the user, and a {@link Tape}, then runs {@link StatusCommand} with an empty argument.
+     * The tape text contains that line and {@code \r\n}.
+     * The method does not change the clip origin.
      *
      * @return The method returns nothing.
      */
@@ -368,6 +412,10 @@ class RouxClipGapTest {
 
     /**
      * The method stores three user rows and rolls them behind the origin.
+     * The texts are {@code a}, {@code b}, and {@code c}, each with {@code 100} tokens.
+     * The roll uses allowance {@code 20} and floor {@code 5}.
+     * The head line is {@code head: 4 auto 20 5 15} and the origin is {@code 4}.
+     * The method does not rewind.
      *
      * @param seat The seat is the open engine.
      * @return The method returns nothing.
@@ -383,6 +431,8 @@ class RouxClipGapTest {
 
     /**
      * The method opens a disk region.
+     * The page size is {@code 4096}. The pack does not throw.
+     * The method does not append a message.
      *
      * @param name The name is the directory suffix.
      * @return The seat is the open engine.
@@ -393,6 +443,9 @@ class RouxClipGapTest {
 
     /**
      * The method opens a disk region whose frame cap is 120 bytes.
+     * The page size stays {@code 4096}. {@link RouxProperties#setMaxFrameBytes} stores {@code 120}.
+     * The pack does not throw.
+     * The method does not append a message.
      *
      * @param name The name is the directory suffix.
      * @return The seat is the open engine.
@@ -405,6 +458,8 @@ class RouxClipGapTest {
 
     /**
      * The method opens a disk region whose pack throws on publish.
+     * The page size is {@code 4096}. The pack is a {@link ThrowingPack}.
+     * The method does not publish a page.
      *
      * @param name The name is the directory suffix.
      * @return The seat is the open engine.
@@ -415,6 +470,9 @@ class RouxClipGapTest {
 
     /**
      * The method builds the disk properties.
+     * Resident pages are {@code 8}. Durability is {@code commit}. Spill is on and aligned to the page size.
+     * Persist and restore are on.
+     * The method does not set a directory and does not open a region.
      *
      * @param page The page size is the byte count.
      * @return The properties name a commit region.
@@ -433,6 +491,9 @@ class RouxClipGapTest {
 
     /**
      * The method opens the region on a fresh directory.
+     * The spill directory is that path. A throwing flag builds a {@link ThrowingPack}. Otherwise the pack is a {@link RegionPack}.
+     * The engine is recorded. {@link RouxEngine#openRegion} is {@link OpenResult#NEW}.
+     * The method does not append a message.
      *
      * @param name The name is the directory suffix.
      * @param properties The properties are the region settings.
@@ -453,6 +514,10 @@ class RouxClipGapTest {
 
     /**
      * The method creates a temporary spill directory.
+     * The prefix is {@code roux-clip-gap-} plus the suffix.
+     * An {@link IOException} becomes {@link IllegalStateException}.
+     * The directory is recorded for cleanup.
+     * The method does not open a region.
      *
      * @param name The name is the directory suffix.
      * @return The directory is empty.
@@ -470,6 +535,8 @@ class RouxClipGapTest {
 
     /**
      * The method writes {@code clip.bin} into a directory.
+     * The file name is {@link ClipRecord#FILE_NAME}. The method returns the same directory.
+     * The method does not open the file after the write.
      *
      * @param dir The dir receives the file.
      * @param raw The raw bytes are the file body.
@@ -483,6 +550,8 @@ class RouxClipGapTest {
 
     /**
      * The method returns the clip path.
+     * The path is the pack directory plus {@link ClipRecord#FILE_NAME}.
+     * The method does not read the file.
      *
      * @param seat The seat holds the pack.
      * @return The path is {@code clip.bin}.
@@ -493,6 +562,9 @@ class RouxClipGapTest {
 
     /**
      * The method returns the clipped window.
+     * A positive origin calls {@link RouxEngine#windowIds} with that floor.
+     * A zero origin calls the window without a floor.
+     * The method does not change the origin.
      *
      * @param engine The engine holds the region.
      * @param region The region is the conversation id.
@@ -508,6 +580,9 @@ class RouxClipGapTest {
 
     /**
      * The method reports whether an id is in the window.
+     * The scan stops at the first equal id.
+     * No match returns false.
+     * The method does not copy the array.
      *
      * @param ids The ids are the window.
      * @param id The id is the candidate.
@@ -524,6 +599,10 @@ class RouxClipGapTest {
 
     /**
      * The method reports whether a slot has the page magic.
+     * The method reads the pack and looks at four bytes at {@code pageId} times {@code 4096}.
+     * A slot past the file returns false.
+     * The magic bytes are {@code R}, {@code O}, {@code U}, and {@code X}.
+     * The method does not write the pack.
      *
      * @param seat The seat holds the pack.
      * @param pageId The page id is the slot.
@@ -542,6 +621,10 @@ class RouxClipGapTest {
 
     /**
      * The method builds a body whose encoding needs the given chunk count.
+     * The low bound is one past the previous chunk's room. The high bound is the chunk count times the room.
+     * The method appends {@code a} until the encoding reaches the low bound.
+     * An encoding past the high bound throws {@link AssertionError} with {@code chunk size}.
+     * The method does not append the text to an engine.
      *
      * @param chunks The count is the number of chunks.
      * @param room The room is the most payload bytes in one chunk.
@@ -564,8 +647,12 @@ class RouxClipGapTest {
 
     /**
      * The method deletes a temporary directory and the files inside it.
+     * A null directory returns. A missing directory returns.
+     * Children are deleted before the directory.
+     * The method does not open a socket.
      *
      * @param dir The directory is the spill root.
+     * @return The method returns nothing.
      * @throws IOException A file delete can fail.
      */
     private static void deleteTree(Path dir) throws IOException {
@@ -588,11 +675,14 @@ class RouxClipGapTest {
 
     /**
      * The pack throws from {@link RegionPack#publishPage}.
+     * The class does not write a page.
      */
     private static final class ThrowingPack extends RegionPack {
 
         /**
          * The constructor stores the properties.
+         * The properties are passed to {@link RegionPack}.
+         * The constructor does not publish a page.
          *
          * @param properties The properties are the region settings.
          */
@@ -602,9 +692,12 @@ class RouxClipGapTest {
 
         /**
          * The method refuses the publish.
+         * The method throws {@link IOException} with {@code page has no RAM segment}.
+         * The method does not write the page.
          *
-         * @param regionId The region id is the folder name.
-         * @param page The page is the page being published.
+         * @param regionId The region id is the folder name. The method does not read it.
+         * @param page The page is the page being published. The method does not read it.
+         * @return The method returns nothing.
          * @throws IOException The page has no RAM segment.
          */
         @Override
@@ -614,7 +707,8 @@ class RouxClipGapTest {
     }
 
     /**
-     * The Seat type holds one engine and its pack.
+     * The class holds one engine, its pack, and the open result.
+     * The class does not open a region.
      */
     private static final class Seat {
         private final RouxEngine engine;
@@ -623,6 +717,8 @@ class RouxClipGapTest {
 
         /**
          * The constructor stores the collaborators.
+         * The three fields are assigned.
+         * The constructor does not open a region.
          *
          * @param engine The engine is the open engine.
          * @param pack The pack is the region file.
@@ -646,6 +742,8 @@ class RouxClipGapTest {
 
         /**
          * The constructor stores the session.
+         * The user is stored. The written buffer starts empty.
+         * The constructor does not write a line.
          *
          * @param session The session is the disk conversation.
          * @param user The user is the SSH name.
@@ -657,6 +755,8 @@ class RouxClipGapTest {
 
         /**
          * The method returns the recorded text.
+         * The text is the builder contents.
+         * The method does not clear the builder.
          *
          * @return The text is everything {@link #write} received.
          */
@@ -664,78 +764,183 @@ class RouxClipGapTest {
             return written.toString();
         }
 
+        /**
+         * The method returns the stored session.
+         * The method does not open a new session.
+         *
+         * @return The session is the disk conversation.
+         */
         @Override
         public ChatSession getSession() {
             return session;
         }
 
+        /**
+         * The method returns command mode.
+         * The method does not change the session.
+         *
+         * @return The mode is {@link ShellMode#COMMAND}.
+         */
         @Override
         public ShellMode getShellMode() {
             return ShellMode.COMMAND;
         }
 
+        /**
+         * The method returns no properties.
+         * The method does not build a properties object.
+         *
+         * @return The properties are null.
+         */
         @Override
         public CasseroleProperties getProperties() {
             return null;
         }
 
+        /**
+         * The method returns an empty model name.
+         * The method does not read a config file.
+         *
+         * @return The name is empty.
+         */
         @Override
         public String getModelName() {
             return "";
         }
 
+        /**
+         * The method returns an empty think setting.
+         * The method does not read a config file.
+         *
+         * @return The setting is empty.
+         */
         @Override
         public String getConsoleThink() {
             return "";
         }
 
+        /**
+         * The method returns the provider name {@code ollama}.
+         * The method does not open a provider.
+         *
+         * @return The name is {@code ollama}.
+         */
         @Override
         public String getConsoleProvider() {
             return "ollama";
         }
 
+        /**
+         * The method ignores the status write.
+         * The method does not append text.
+         *
+         * @return The method returns nothing.
+         */
         @Override
         public void writeModelStatus() {
         }
 
+        /**
+         * The method refuses the family.
+         * The method does not store the family.
+         *
+         * @param family The family is unused.
+         * @return The flag is false.
+         */
         @Override
         public boolean selectConsoleFamily(String family) {
             return false;
         }
 
+        /**
+         * The method returns the stored user.
+         * The method does not open a session.
+         *
+         * @return The name is the SSH user.
+         */
         @Override
         public String getSshUsername() {
             return user;
         }
 
+        /**
+         * The method returns no processor.
+         * The method does not build a processor.
+         *
+         * @return The processor is null.
+         */
         @Override
         public CommandProcessor getProcessor() {
             return null;
         }
 
+        /**
+         * The method appends the text to the builder.
+         * The method does not write a file.
+         *
+         * @param text The text is the command output.
+         * @return The method returns nothing.
+         */
         @Override
         public void write(String text) {
             written.append(text);
         }
 
+        /**
+         * The method ignores the error text.
+         * The method does not append the text.
+         *
+         * @param text The text is unused.
+         * @return The method returns nothing.
+         */
         @Override
         public void writeError(String text) {
         }
 
+        /**
+         * The method ignores the active flag.
+         * The method does not change the session.
+         *
+         * @param active The flag is unused.
+         * @return The method returns nothing.
+         */
         @Override
         public void setChatActive(boolean active) {
         }
 
+        /**
+         * The method ignores the exit request.
+         * The method does not close the session.
+         *
+         * @return The method returns nothing.
+         */
         @Override
         public void requestExit() {
         }
 
+        /**
+         * The method ignores the model name.
+         * The method does not store the name.
+         *
+         * @param modelName The name is unused.
+         * @return The method returns nothing.
+         */
         @Override
         public void setModelName(String modelName) {
         }
 
+        /**
+         * The method ignores the sequence.
+         * The method does not edit a message.
+         *
+         * @param seq The sequence is unused.
+         * @return The method returns nothing.
+         */
         @Override
         public void collectMessageEdit(long seq) {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: RouxClipGapTest.java 122026
+ ****************************************************************************************/

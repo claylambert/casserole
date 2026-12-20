@@ -28,9 +28,17 @@ import org.junit.jupiter.api.Test;
  * A graph that still holds another intent is not mood-only.
  * A graph that holds only the new mood words is mood-only.
  */
-// @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
 class GraphMoodReplaceTest {
 
+    /**
+     * Warm and hearth are live mood words. Warm is pinned and carries card-1. Bird supports warm.
+     * The line becomes quiet.
+     * Warm and hearth leave the graph and stay spent. Quiet arrives as a live mood aim and is not excluded.
+     * Bird stays. The graph is not mood-only and still holds intents.
+     * The supports targets of bird are empty. The carries are empty.
+     * The inspector names quiet and bird and does not name warm or hearth.
+     * The test does not open a window.
+     */
     @Test
     void aDepartedMoodWordLeavesTheGraphAndTheInspector() {
         GraphModel model = new GraphModel("conversation-1");
@@ -59,6 +67,13 @@ class GraphMoodReplaceTest {
         assertTrue(names.contains("bird"));
     }
 
+    /**
+     * Warm and hearth are live mood words and hearth is pinned.
+     * The next line is empty and the switch is off.
+     * The intent count is zero. Warm and hearth are spent.
+     * The mood is not live. The inspector names nothing.
+     * The test does not open a window.
+     */
     @Test
     void anEmptyMoodLineLeavesNoMoodIntent() {
         GraphModel model = new GraphModel("conversation-1");
@@ -73,6 +88,11 @@ class GraphMoodReplaceTest {
         assertTrue(new GraphPane(model).inspector().names().isEmpty());
     }
 
+    /**
+     * A live mood of warm is replaced by quiet and rain.
+     * Warm leaves. Quiet and rain stay. The graph is mood-only.
+     * The test does not open a window.
+     */
     @Test
     void aMoodOnlyGraphReplacesTheNodes() {
         GraphModel model = new GraphModel("conversation-1");
@@ -84,6 +104,13 @@ class GraphMoodReplaceTest {
         assertTrue(model.moodOnly());
     }
 
+    /**
+     * Warm and hearth are live, and warm is pinned.
+     * The same words are seated with the switch off.
+     * Warm and hearth stay. Warm stays pinned and becomes disabled.
+     * Warm is not excluded. The mood is not live.
+     * The test does not open a window.
+     */
     @Test
     void aQuietSwitchOnTheSameWordsKeepsThePin() {
         GraphModel model = new GraphModel("conversation-1");
@@ -98,3 +125,6 @@ class GraphMoodReplaceTest {
         assertFalse(model.moodLive());
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphMoodReplaceTest.java 122026
+ ****************************************************************************************/

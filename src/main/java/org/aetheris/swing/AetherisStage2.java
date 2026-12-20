@@ -20,14 +20,13 @@ import java.util.UUID;
 import org.aetheris.vault.CellRecord;
 import org.aetheris.vault.CellState;
 
-// @aa-sdd PK-1191 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-14
+// @aa-sdd PK-1191 docs/specs/java/org/aetheris/swing/swing.spec.md
 /**
  * The {@code AetherisStage2} class holds the notebook rules the canvas shares.
  * A pin search splits text into tokens and matches every token.
  * A pipe replaces {@code {{cell[k].output}}} from an earlier cell.
  * CONCAT joins member replies under a {@code JOIN} line.
  * The version-1 exchange writes and reads a canvas as line text.
- * // @aa-sdd S1-09 G-12 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-10-20)
  */
@@ -182,13 +181,14 @@ public final class AetherisStage2 {
 
     /**
      * The method returns the Grok model id.
+     * {@link #providerId} is read first.
      * A family other than grok returns an empty string.
-     * A grok word with no slash tail returns an empty string.
+     * A grok target returns {@link #modelAfterSlash}.
+     * The target string is not changed.
      *
      * @param target The target is the stored execution target, and it may be null.
      * @return The return value is the model id, or an empty string.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     public static String grokId(String target) {
         if (!"grok".equals(providerId(target))) {
             return "";
@@ -196,7 +196,6 @@ public final class AetherisStage2 {
         return modelAfterSlash(target);
     }
 
-    // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The method reports whether the provider is not a local family.
      * The provider comes from {@link #providerId}.
@@ -238,7 +237,6 @@ public final class AetherisStage2 {
      * @param cell The cell is the member, and it may be null.
      * @return The return value is the model word on the join line.
      */
-    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-168
     private static String joinWord(CellRecord cell) {
         String target = cell == null ? null : cell.executionTarget;
         String provider = providerId(target);
@@ -269,7 +267,6 @@ public final class AetherisStage2 {
      * @param line The line is one stored line, and it may be null.
      * @return The return value is true when the line is a join banner.
      */
-    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-168
     private static boolean joinBannerLine(String line) {
         if (line == null || !line.startsWith("JOIN ")) {
             return false;

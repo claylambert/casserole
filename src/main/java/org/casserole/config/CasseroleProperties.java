@@ -17,7 +17,6 @@ import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-// @aa-sdd L40 app-design.md
 /**
  * The {@code CasseroleProperties} type is the bound {@code casserole.*} configuration.
  * The type holds the SSH listen settings, the chat settings, the Lamina settings, the Grok settings, and the pool settings.
@@ -138,7 +137,6 @@ public class CasseroleProperties {
         this.pool = pool == null ? new Pool() : pool;
     }
 
-    // @aa-sdd L40 app-design.md
     /**
      * The {@code Ssh} type holds the SSH server bind and password defaults.
      * The port starts at {@code 2222}.
@@ -253,7 +251,7 @@ public class CasseroleProperties {
         }
     }
 
-    // @aa-sdd PK-1252 docs/specs/java/org/casserole/config/config.spec.md FINESSE:f-222
+    // @aa-sdd PK-1252 docs/specs/java/org/casserole/config/config.spec.md
     /**
      * The {@code Chat} type holds the chat session defaults.
      * The system prompt starts empty, so a new session has no system message until a prompt is set.
@@ -534,8 +532,9 @@ public class CasseroleProperties {
 
         /**
          * The {@code getClipRemainingPercent} method returns the percent that fires a roll.
-         * A missing key reads as {@code 1}.
-         * A value below {@code 0} reads as {@code 0}.
+         * A stored value below {@code 0} returns {@code 0}.
+         * Any other stored value is returned. The field starts at {@code 1}.
+         * The stored percent and the other chat fields are not changed.
          *
          * @return The percent, which starts at {@code 1}.
          */
@@ -549,7 +548,8 @@ public class CasseroleProperties {
         /**
          * The {@code setClipRemainingPercent} method stores the percent.
          * A value below {@code 0} is stored as {@code 0}.
-         * The method does not throw.
+         * Any other value is stored as given.
+         * The method does not throw, and the other chat fields are not changed.
          *
          * @param clipRemainingPercent The percent to store.
          */
@@ -562,7 +562,6 @@ public class CasseroleProperties {
         }
     }
 
-    // @aa-sdd L40 app-design.md
     /**
      * The {@code Lamina} type holds the executor settings.
      * Metrics start off.
@@ -590,7 +589,6 @@ public class CasseroleProperties {
         }
     }
 
-    // @aa-sdd L40 app-design.md
     /**
      * The {@code Grok} type holds the API settings from {@code casserole.grok}.
      * A blank key is absent.
@@ -663,7 +661,6 @@ public class CasseroleProperties {
         }
     }
 
-    // @aa-sdd L40 app-design.md
     // @aa-sdd PK-1273 docs/specs/java/org/casserole/config/config.spec.md
     /**
      * The {@code Pool} type holds the pool settings from {@code casserole.pool}.

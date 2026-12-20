@@ -35,6 +35,15 @@ import org.junit.jupiter.api.Test;
  */
 class GraphNeighborhoodDragTest {
 
+    /**
+     * House supports bird. The word far nudges the picture four thousand pixels across.
+     * The zoom is one hundred and the focus is house. The viewport is smaller than the picture.
+     * Bird starts outside that viewport. Bird's center is still a legal view.
+     * A control drag moves the view. If the first drag does not move it, a drag the other way does.
+     * The test then seats the view on bird's center, and bird is inside the port.
+     * The layout seats of house and bird stay. The focus stays house.
+     * The test does not open a window.
+     */
     @Test
     void aNeighborhoodDragBringsTheOutsideNodeIn() throws Exception {
         GraphModel model = new GraphModel("neighborhood-drag");
@@ -100,6 +109,13 @@ class GraphNeighborhoodDragTest {
         });
     }
 
+    /**
+     * The picture background is the charcoal 0x0C0C0C.
+     * A plate drawn at four hundred eighty by three hundred twenty has a charcoal corner that is not black.
+     * An inset twelve pixels in is not black.
+     * On a nine hundred by seven hundred canvas, the pixel at seven hundred by five hundred and the plate corner at forty by thirty are that same charcoal.
+     * The test does not open a window.
+     */
     @Test
     void aScrolledPlatePaintsCharcoal() throws Exception {
         GraphModel model = new GraphModel("charcoal-plate");
@@ -123,6 +139,17 @@ class GraphNeighborhoodDragTest {
         });
     }
 
+    /**
+     * The method posts a press, a drag, and a release on the left button.
+     * The three events share one time and the given modifiers.
+     *
+     * @param picture The picture that receives the drag.
+     * @param x0 The press x.
+     * @param y0 The press y.
+     * @param x1 The drag and release x.
+     * @param y1 The drag and release y.
+     * @param modifiers The modifier mask.
+     */
     private static void drag(GraphPicture picture, int x0, int y0, int x1, int y1, int modifiers) {
         long when = System.currentTimeMillis();
         picture.dispatchEvent(pointer(picture, MouseEvent.MOUSE_PRESSED, when, x0, y0, modifiers));
@@ -130,11 +157,29 @@ class GraphNeighborhoodDragTest {
         picture.dispatchEvent(pointer(picture, MouseEvent.MOUSE_RELEASED, when, x1, y1, modifiers));
     }
 
+    /**
+     * The method builds a left-button pointer event.
+     *
+     * @param picture The picture that owns the event.
+     * @param id The mouse event id.
+     * @param when The event time.
+     * @param x The pointer x.
+     * @param y The pointer y.
+     * @param modifiers The modifier mask.
+     * @return The pointer event.
+     */
     private static MouseEvent pointer(
             GraphPicture picture, int id, long when, int x, int y, int modifiers) {
         return new MouseEvent(picture, id, when, modifiers, x, y, 1, false, MouseEvent.BUTTON1);
     }
 
+    /**
+     * The method builds one graph pane on the event thread.
+     *
+     * @param model The graph the pane shows.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -146,3 +191,6 @@ class GraphNeighborhoodDragTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphNeighborhoodDragTest.java 122026
+ ****************************************************************************************/

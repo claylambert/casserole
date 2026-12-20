@@ -15,13 +15,15 @@
 //! @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
 //! @author clayl (2026-11-04)
 
-/// `LIMIT` is the longest undo stack. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
+/// `LIMIT` is the longest undo stack.
 /// Oldest edits leave once the stack is longer than 100 steps.
+// @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
 pub(crate) const LIMIT: usize = 100;
 
 /// @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
 /// The `Span` struct is one queued insert or remove.
-/// `at` is the character index. `removed` is the text that left. `inserted` is the text that arrived. `cursor_before` and `cursor_after` are caret indexes. The stack receives the span when the queue is drained. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
+/// `at` is the character index. `removed` is the text that left. `inserted` is the text that arrived. `cursor_before` and `cursor_after` are caret indexes. The stack receives the span when the queue is drained.
+// @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
 struct Span {
     at: usize,
     removed: String,
@@ -31,8 +33,9 @@ struct Span {
 }
 
 /// @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
-/// The `Step` enum is one entry on the undo stack. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
+/// The `Step` enum is one entry on the undo stack.
 /// `Span` is a contiguous insert or remove. `Note` is a whole-text change.
+// @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
 enum Step {
     Span(Span),
     /// The `Note` variant is a whole-text change.
@@ -718,3 +721,6 @@ mod tests {
         assert_eq!(memory.steps.len(), 2);
     }
 }
+/*****************************************************************************************
+ * End of Class: edit.rs 122026
+ ****************************************************************************************/

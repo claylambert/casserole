@@ -46,7 +46,8 @@ final class OllamaTokenDip {
     /**
      * The {@code HOST} constant is the only request address this type opens.
      * The address is {@code http://192.168.1.162:11434/api/generate}.
-     */ // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+     */
+// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
     static final String HOST = "http://192.168.1.162:11434/api/generate";
 
     /**
@@ -62,12 +63,13 @@ final class OllamaTokenDip {
      * The method starts no request for that text.
      */
     static final int MAX_CHARS = 8000;
- // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+
     // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code Seat} type receives one settled count.
      * The count is {@code prompt_eval_count} from a finished reply.
      */
+// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
     interface Seat {
         /**
          * The settled method accepts one model count.
@@ -324,3 +326,6 @@ final class OllamaTokenDip {
         return digit ? value : 0;
     }
 }
+/*****************************************************************************************
+ * End of Class: OllamaTokenDip.java 122026
+ ****************************************************************************************/

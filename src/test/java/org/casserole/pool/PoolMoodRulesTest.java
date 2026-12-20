@@ -32,8 +32,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
-// @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md FINESSE:f-190
+// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
 /**
  * The class checks {@link ChatSession#porchRules} and the session parameters from {@link PoolChatServer}.
  * A placed mood pair becomes porch rules.
@@ -58,11 +58,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 // @aa-sdd PK-691 docs/specs/common/pre-plan.spec.md
 // @aa-sdd PK-692 docs/specs/common/pre-plan.spec.md
 // @aa-sdd PK-694 docs/specs/common/pre-plan.spec.md
-// @aa-sdd GK-1989 aetheris-pre-plan-f-196.001.md
-// @aa-sdd GK-1993 aetheris-pre-plan-f-198.001.md
-// @aa-sdd GK-2420 rust-aetheris-blank-host.draft.001.md
-// @aa-sdd GK-2440 rust-aetheris-client.draft.001.md
-// @aa-sdd GK-2502 rust-aetheris-ssh-pool-mood.draft.001.md
 // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
@@ -294,10 +289,12 @@ class PoolMoodRulesTest {
 
     /**
      * The method checks the four pool effort words and the config parameters.
-     * {@code minimal} and a boolean are empty. The parameters name {@code reasoning_effort}.
-     * The value object carries the level.
+     * {@code low}, a padded {@code Medium}, {@code HIGH}, and {@code xhigh} return those words in lower case.
+     * {@code true}, {@code minimal}, and null return empty.
+     * Parameters for session {@code sess-1} and level {@code high} store that session, {@code reasoning_effort}, and a text value {@code high}.
+     * That value is not a boolean.
+     * No child is started and no file is written.
      */
-    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     @Test
     void aPoolEffortIsALevel() {
         assertEquals("low", PoolChatServer.poolLevel("low"));
@@ -330,3 +327,6 @@ class PoolMoodRulesTest {
         file.delete();
     }
 }
+/*****************************************************************************************
+ * End of Class: PoolMoodRulesTest.java 122026
+ ****************************************************************************************/

@@ -38,7 +38,6 @@ public interface GraphDoor {
      *
      * @return The return value is that thought. It may be empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
     default String thought() {
         return "";
     }
@@ -62,7 +61,6 @@ public interface GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     default int heat() {
         return 0;
     }
@@ -73,7 +71,6 @@ public interface GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     default int heatChars() {
         return 0;
     }
@@ -84,7 +81,6 @@ public interface GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     default int heatBlocks() {
         return 0;
     }
@@ -94,7 +90,6 @@ public interface GraphDoor {
      * A door that keeps no call returns.
      * The desk does not wait for the cut.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     default void halt() {
     }
 
@@ -105,8 +100,6 @@ public interface GraphDoor {
      *
      * @param on The flag is true when the fast preamble is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     default void fast(boolean on) {
     }
 
@@ -115,7 +108,9 @@ public interface GraphDoor {
      * The next ask sends the preamble. A later ask in that session sends the brief alone.
      * A door that keeps no session returns.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     default void begin() {
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDoor.java 122026
+ ****************************************************************************************/

@@ -24,12 +24,22 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The model proof runs in memory.
+ * One model holds one conversation and keeps that graph off the other conversation.
+ * The model holds meat, referents, edges, quiet, exclude, color, and pin.
+ * It declares no cell, position, or coordinate method.
+ * A fast door is a script. The proof does not call a model.
+ * The proof does not open a window.
  *
  * @author clayl (2026-11-24)
  */
 class GraphModelTest {
 
+    /**
+     * One model is built for conversation-1 and another for conversation-2.
+     * The first model returns that same conversation object and returns itself.
+     * Shelter added to the first model stays off the second.
+     * The second conversation stays conversation-2.
+     */
     @Test
     void m1OneInstanceHoldsOneConversation() {
         Object conversation = "conversation-1";
@@ -44,6 +54,12 @@ class GraphModelTest {
         assertEquals("conversation-2", other.conversation());
     }
 
+    /**
+     * Shelter holds the meat word house, the referent home, a supports edge to itself, evidence on card-1, a quiet mark on house, an exclude, a color, and a pin.
+     * The meat words are house and home. The referent of home is home-place.
+     * The supports target is shelter. House is quiet. Shelter is excluded, colored #6B93FF, and pinned.
+     * No declared method name contains cell, position, or coordinate.
+     */
     @Test
     void m2TheModelHoldsTheGraphAndNoCellOrPosition() {
         GraphModel model = new GraphModel("conversation-1");
@@ -72,6 +88,12 @@ class GraphModelTest {
         }
     }
 
+    /**
+     * Shelter is pinned. It holds the quiet meat word lane, evidence card-7, and a supports edge to place.
+     * A drop of shelter is refused.
+     * Shelter stays. The walk is lane, card-7, and place. Lane stays tethered to shelter.
+     * The walk from place does not contain shelter.
+     */
     @Test
     void m3APinnedDropIsRefused() {
         GraphModel model = new GraphModel("conversation-1");
@@ -90,6 +112,11 @@ class GraphModelTest {
         assertFalse(model.walk("place").contains("shelter"));
     }
 
+    /**
+     * Shelter pulls against place.
+     * The target from shelter is place.
+     * The target from place is empty.
+     */
     @Test
     void m4PullsAgainstHasNoReturnEdge() {
         GraphModel model = new GraphModel("conversation-1");
@@ -106,7 +133,6 @@ class GraphModelTest {
      * Parent runs from a person to a person.
      * The block stays legal.
      */
-    // @aa-sdd L40 aetheris-plan-f-439.001.md FINESSE:f-439
     @Test
     void aPersonSitsAnOrganization() {
         GraphModel model = new GraphModel("talk");
@@ -136,8 +162,6 @@ class GraphModelTest {
      * The word parent stays in the aim when supports is the relation.
      * Deep still reads sits and parent.
      */
-    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aFastPathKeepsTheFourRelations() throws Exception {
         GraphModel model = new GraphModel("talk");
@@ -197,7 +221,6 @@ class GraphModelTest {
      * A relation written under meat still seats.
      * The birth lines beside it stay.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aRelationBulletUnderMeatStillSeats() {
         GraphModel model = new GraphModel("talk");
@@ -217,6 +240,11 @@ class GraphModelTest {
         assertEquals(List.of("lane"), model.targets("shelter", "supports"));
     }
 
+    /**
+     * Shelter is colored #6B93FF and pinned, then updated to the red barn.
+     * The meat words become red and barn.
+     * The color and the pin stay.
+     */
     @Test
     void m5AnUpdateKeepsColorAndPin() {
         GraphModel model = new GraphModel("conversation-1");
@@ -230,6 +258,12 @@ class GraphModelTest {
         assertTrue(model.pinned("shelter"));
     }
 
+    /**
+     * Shelter takes a line of glue and content words.
+     * The meat words are Bird, house, lane, red, nice, and tangent. The words the and and are not nodes.
+     * An update to Bird and it leaves only Bird. The word it binds to Bird and is not a node.
+     * The word and stays off the graph.
+     */
     @Test
     void m6GlueLeavesAndAMentionBindsFirst() {
         GraphModel model = new GraphModel("conversation-1");
@@ -247,6 +281,11 @@ class GraphModelTest {
         assertFalse(model.node("and"));
     }
 
+    /**
+     * One referent named dwelling is seated on shelter for house, home, and place.
+     * The intent count stays one.
+     * Each surface word reports dwelling. The surfaces of dwelling are those three words.
+     */
     @Test
     void m7OneReferentKeepsManySurfaceWords() {
         GraphModel model = new GraphModel("conversation-1");
@@ -260,6 +299,11 @@ class GraphModelTest {
         assertEquals(List.of("house", "home", "place"), model.surfaces("dwelling"));
     }
 
+    /**
+     * Shelter contains place and path. Wing is present and is not a target of that relation.
+     * The contains targets are place and path.
+     * Wing stays. The intent count stays four.
+     */
     @Test
     void m8ARelationKeepsTheNamedIntents() {
         GraphModel model = new GraphModel("conversation-1");
@@ -274,6 +318,10 @@ class GraphModelTest {
         assertEquals(4, model.intentCount());
     }
 
+    /**
+     * The word lane is linked to shelter and to place.
+     * The word edges are shelter and place, in that order.
+     */
     @Test
     void m9AWordKeepsOneEdgeToEachIntent() {
         GraphModel model = new GraphModel("conversation-1");
@@ -284,6 +332,13 @@ class GraphModelTest {
         assertEquals(List.of("shelter", "place"), model.wordEdges("lane"));
     }
 
+    /**
+     * Pin on shelter presses pin, and a second pin releases it.
+     * Reject presses reject and quiets shelter, and a second reject releases both.
+     * Split of house does not stay pressed and seats the referent house-referent.
+     * Merge of house with home does not stay pressed and gives both words one referent.
+     * Promote of home births the intent and does not stay pressed.
+     */
     @Test
     void m10PinAndRejectStayPressed() {
         GraphModel model = new GraphModel("conversation-1");
@@ -313,6 +368,11 @@ class GraphModelTest {
         assertFalse(model.pressed("home", "promote"));
     }
 
+    /**
+     * Exclude marks shelter excluded and not rejected. Include clears the exclude.
+     * Reject marks shelter rejected and quiet, and not excluded.
+     * Retire leaves the intent in place and leaves it quiet.
+     */
     @Test
     void m11ExcludeIsNotReject() {
         GraphModel model = new GraphModel("conversation-1");
@@ -333,3 +393,6 @@ class GraphModelTest {
         assertTrue(model.quiet("shelter"));
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphModelTest.java 122026
+ ****************************************************************************************/

@@ -23,8 +23,10 @@ const HEAD: egui::Color32 = egui::Color32::from_rgb(0xdc, 0xdc, 0xdc);
 
 /// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
 /// @aa-sdd PK-1109 docs/specs/common/formal-plan.spec.md
-/// The [`Beat`] struct is the animation state stored on the egui context. // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
-/// `shown` is the token count last accepted. `lunge` is the extra pixels on the needle. `flash` is the remaining head-color frames. `flash_post` is the band that flashed. `seated` is false until the first `step` call. `eased` is the egui time of the last animation step. // @aa-sdd PK-1109 docs/specs/common/formal-plan.spec.md
+/// The [`Beat`] struct is the animation state stored on the egui context.
+/// `shown` is the token count last accepted. `lunge` is the extra pixels on the needle. `flash` is the remaining head-color frames. `flash_post` is the band that flashed. `seated` is false until the first `step` call. `eased` is the egui time of the last animation step.
+// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1109 docs/specs/common/formal-plan.spec.md
 #[derive(Clone)]
 struct Beat {
     shown: i32,
@@ -204,3 +206,6 @@ fn post(painter: &egui::Painter, rect: egui::Rect, at: f32, ink: egui::Color32, 
     let mark = egui::Rect::from_min_size(egui::pos2(x, rect.top()), egui::vec2(1.0, 9.0));
     painter.rect_filled(mark, 0.0, color);
 }
+/*****************************************************************************************
+ * End of Class: heatbar.rs 122026
+ ****************************************************************************************/

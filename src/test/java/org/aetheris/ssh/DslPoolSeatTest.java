@@ -34,7 +34,18 @@ import org.springframework.ai.chat.messages.UserMessage;
 class DslPoolSeatTest {
 
     /**
-     * The method checks the DSL boot and the raw user body.
+     * The method builds the condition that a graph load names {@code dsl} or {@code dsl-deep}, and the condition that it does not.
+     * The method calls {@link AmwpFacade#poolSeat} with {@code dsl}, {@code dsl-deep}, null, an empty word, and {@code canvas-boot}.
+     * {@code dsl} and {@code dsl-deep} select {@link PoolChat.Seat#DSL}.
+     * A null boot, an empty boot, and {@code canvas-boot} select {@link PoolChat.Seat#CANVAS}.
+     * The method then builds a system message whose text is {@code porch} and a user message whose text is the graph brief.
+     * The method calls {@link AmwpFacade#dslBody} on that list.
+     * The body equals the user text, including the trailing newline.
+     * The body does not start with {@code user} and a newline.
+     * The body does not contain {@code porch}.
+     * The method does not open a pool connection.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aDslBootUsesTheDslSeat() {
@@ -52,3 +63,6 @@ class DslPoolSeatTest {
         assertFalse(body.contains("porch"));
     }
 }
+/*****************************************************************************************
+ * End of Class: DslPoolSeatTest.java 122026
+ ****************************************************************************************/

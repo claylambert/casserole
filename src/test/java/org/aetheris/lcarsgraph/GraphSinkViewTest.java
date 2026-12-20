@@ -28,9 +28,16 @@ import org.junit.jupiter.api.Test;
  *
  * @author clayl (2026-12-12)
  */
-// @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
 class GraphSinkViewTest {
 
+    /**
+     * A wide cell window keeps a small conversation.
+     * The model holds older with dust, newer with spark, and bare.
+     * The older card is not locked.
+     * The window is 256000.
+     * The ids include older, dust, newer, spark, and bare.
+     * The test does not open a socket or a window.
+     */
     @Test
     void aWideCellWindowKeepsASmallConversation() {
         GraphModel model = conversation();
@@ -42,6 +49,13 @@ class GraphSinkViewTest {
         assertTrue(ids.contains("bare"));
     }
 
+    /**
+     * A narrow window keeps the newer atom and drops the older atom.
+     * The model holds older with dust, newer with spark, and bare.
+     * The older card is not locked. The window is 8.
+     * Older and dust are absent. Newer, spark, and bare stay.
+     * The test does not open a socket or a window.
+     */
     @Test
     void aNarrowWindowKeepsTheNewerAtom() {
         GraphModel model = conversation();
@@ -53,6 +67,14 @@ class GraphSinkViewTest {
         assertTrue(ids.contains("bare"));
     }
 
+    /**
+     * A window of zero keeps every intent.
+     * The model holds older with dust, newer with spark, and bare.
+     * The older card is not locked.
+     * Older, newer, and bare are present.
+     * The test does not assert the meat words.
+     * The test does not open a socket or a window.
+     */
     @Test
     void aClosedWindowKeepsEveryIntent() {
         GraphModel model = conversation();
@@ -62,6 +84,14 @@ class GraphSinkViewTest {
         assertTrue(ids.contains("bare"));
     }
 
+    /**
+     * A locked older card that exceeds the window stays, and the newer card drops.
+     * The model holds older with dust, newer with spark, and bare.
+     * The older card is locked. The window is 4.
+     * Older and dust stay. Newer and spark are absent. Bare stays.
+     * The newer card is not locked.
+     * The test does not open a socket or a window.
+     */
     @Test
     void aLockedPrefixThatExceedsTheWindowKeepsThatCard() {
         GraphModel model = conversation();
@@ -73,6 +103,15 @@ class GraphSinkViewTest {
         assertTrue(ids.contains("bare"));
     }
 
+    /**
+     * The method builds the small conversation the window tests share.
+     * Older takes the word dust and evidence on card-old.
+     * Newer takes the word spark and evidence on card-new.
+     * Bare is added with no words.
+     * The method does not ask the sink view.
+     *
+     * @return The model.
+     */
     private static GraphModel conversation() {
         GraphModel model = new GraphModel("sink-view");
         model.addIntent("older");
@@ -85,6 +124,14 @@ class GraphSinkViewTest {
         return model;
     }
 
+    /**
+     * The method builds the two canvas cards, older first.
+     * The older card carries forty marks on each half and the lock flag.
+     * The newer card carries the short halves and is not locked.
+     *
+     * @param lockOlder True when the older card is the locked prefix.
+     * @return The seats.
+     */
     private static List<GraphSinkView.Seat> seats(boolean lockOlder) {
         ArrayList<GraphSinkView.Seat> seats = new ArrayList<GraphSinkView.Seat>();
         seats.add(new GraphSinkView.Seat("card-old", marks(40), marks(40), lockOlder));
@@ -92,6 +139,13 @@ class GraphSinkViewTest {
         return seats;
     }
 
+    /**
+     * The method builds a string of the requested count of the mark character.
+     * It does not insert a separator.
+     *
+     * @param count The count is how many marks.
+     * @return The marks.
+     */
     private static String marks(int count) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < count; i++) {
@@ -100,3 +154,6 @@ class GraphSinkViewTest {
         return sb.toString();
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphSinkViewTest.java 122026
+ ****************************************************************************************/

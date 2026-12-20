@@ -35,6 +35,14 @@ import org.junit.jupiter.api.Test;
  */
 class GraphCanvasHoldTest {
 
+    /**
+     * A placed graph keeps house still under a plain drag and scrolls under ctrl.
+     * Bird is seated far to the right, the zoom is 100, and the scroll is 240 by 180.
+     * A plain drag from a point near the origin leaves the house seat, the house spot, and the view.
+     * The same drag with ctrl leaves the house seat and spot and moves the view.
+     * A ctrl drag that starts on the house glyph leaves that seat and spot and still moves the view.
+     * The window stayed closed.
+     */
     @Test
     void aCtrlDragScrollsThePictureAndAPlainDragStays() throws Exception {
         GraphModel model = new GraphModel("canvas-hold");
@@ -83,6 +91,14 @@ class GraphCanvasHoldTest {
         });
     }
 
+    /**
+     * Reset puts the midpoint of house and bird near the middle of the port.
+     * House sits at the origin and bird sits far down and to the right, at zoom 100, in a 320 by 240 scroll.
+     * After the frame resets, each axis of that midpoint is within 48 of the port center, and bird starts outside the port.
+     * A ctrl drag moves the view, reversing direction when the first drag does not.
+     * The view can then be set so bird sits inside the port.
+     * The house seat stays 0 and the bird seat stays 3000.
+     */
     @Test
     void resetLayoutCentersTheGraphAndACanvasDragReachesTheFarNode() throws Exception {
         GraphModel model = new GraphModel("reset-center");
@@ -156,6 +172,18 @@ class GraphCanvasHoldTest {
         });
     }
 
+    /**
+     * The method posts a press, a drag, and a release on the picture.
+     * The three events share one time and the same modifier mask.
+     * The method does not set the view or the seats itself.
+     *
+     * @param picture The picture receives the three events.
+     * @param x0 The x0 is the press coordinate.
+     * @param y0 The y0 is the press coordinate.
+     * @param x1 The x1 is the drag and release coordinate.
+     * @param y1 The y1 is the drag and release coordinate.
+     * @param modifiers The modifiers are the pointer mask, and zero is a plain drag.
+     */
     private static void drag(GraphPicture picture, int x0, int y0, int x1, int y1, int modifiers) {
         long when = System.currentTimeMillis();
         picture.dispatchEvent(pointer(picture, MouseEvent.MOUSE_PRESSED, when, x0, y0, modifiers));
@@ -163,11 +191,31 @@ class GraphCanvasHoldTest {
         picture.dispatchEvent(pointer(picture, MouseEvent.MOUSE_RELEASED, when, x1, y1, modifiers));
     }
 
+    /**
+     * The method builds one left-button event and does not dispatch it.
+     * The click count is one and the event is not a popup.
+     *
+     * @param picture The picture is the event source.
+     * @param id The id is the mouse event kind.
+     * @param when The when is the event time.
+     * @param x The x is the picture coordinate.
+     * @param y The y is the picture coordinate.
+     * @param modifiers The modifiers are the pointer mask.
+     * @return The event.
+     */
     private static MouseEvent pointer(
             GraphPicture picture, int id, long when, int x, int y, int modifiers) {
         return new MouseEvent(picture, id, when, modifiers, x, y, 1, false, MouseEvent.BUTTON1);
     }
 
+    /**
+     * The method builds one graph pane on the event thread and waits for that build.
+     * The method does not open a window and does not seat the desk.
+     *
+     * @param model The model is the graph the pane shows.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -179,3 +227,6 @@ class GraphCanvasHoldTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphCanvasHoldTest.java 122026
+ ****************************************************************************************/

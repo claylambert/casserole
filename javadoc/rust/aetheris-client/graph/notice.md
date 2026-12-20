@@ -4,7 +4,9 @@
 
 **Source** `rust/aetheris/aetheris-client/src/graph/notice.rs`
 
-One listener. The graph crate does not import the notebook.
+One listener the graph can call when a card is excluded or included.
+`NoticeMark` names the two words. `Hear` stores the listener, replaces it, and forwards one card. A missing listener is not called.
+The graph crate does not import the notebook. This module does not send on a socket.
 
 ## Type Summary
 

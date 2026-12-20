@@ -37,103 +37,103 @@ One conversation. A later update does not replace the instance.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`new`](#method-new) |  |
-| fn | [`edited`](#method-edited) | The picture generation. The field stamp reads this and does not walk the nodes. |
-| fn | [`touch`](#method-touch) |  |
-| fn | [`conversation`](#method-conversation) |  |
-| fn | [`bind_conversation`](#method-bind_conversation) | The first login names an empty conversation. A named conversation stays. |
-| fn | [`intent_ids`](#method-intent_ids) |  |
-| fn | [`intent_count`](#method-intent_count) |  |
-| fn | [`bare_aim`](#method-bare_aim) | A mood aim that is still a bare intent. |
-| fn | [`vacant`](#method-vacant) | LOAD clears the intents. Pins on those intents leave with them. |
-| fn | [`set_quiet`](#method-set_quiet) |  |
-| fn | [`has_intent`](#method-has_intent) |  |
-| fn | [`intent`](#method-intent) |  |
-| fn | [`intent_mut`](#method-intent_mut) |  |
-| fn | [`add_intent`](#method-add_intent) | Adds an intent. A second call with the same name keeps the first node. |
-| fn | [`drop_intent`](#method-drop_intent) | A pinned intent stays. The method returns false and leaves the graph. |
-| fn | [`add_edge`](#method-add_edge) |  |
-| fn | [`targets`](#method-targets) |  |
-| fn | [`add_word`](#method-add_word) |  |
-| fn | [`tether`](#method-tether) | The intent that holds this meat word. |
-| fn | [`link_word`](#method-link_word) | Both intents keep a line to this word. |
-| fn | [`word_edges`](#method-word_edges) |  |
-| fn | [`referent`](#method-referent) | One referent. The surfaces become meat on that intent. |
-| fn | [`referent_of`](#method-referent_of) |  |
-| fn | [`referent_mates`](#method-referent_mates) | Other intents that share a referent of at least two surfaces. |
-| fn | [`referent_surface`](#method-referent_surface) | A surface that shares a referent with a word on the focused intent. |
-| fn | [`shown`](#method-shown) | The closer picture draws this id. An open picture draws every id. |
-| fn | [`door`](#method-door) | An intent joined either way, or named by a meat word of the focus. |
-| fn | [`evidence`](#method-evidence) |  |
-| fn | [`carry`](#method-carry) |  |
-| fn | [`referenced_cards`](#method-referenced_cards) | The canvas cards this intent cites. |
-| fn | [`held_edges`](#method-held_edges) | Every stored edge. A loose edge is one whose source is meat. |
-| fn | [`evidence_rows`](#method-evidence_rows) |  |
-| fn | [`carry_rows`](#method-carry_rows) |  |
-| fn | [`referent_rows`](#method-referent_rows) |  |
-| fn | [`seat_edge`](#method-seat_edge) | An edge whose source may be meat. Either end may be meat. |
-| fn | [`tether_word`](#method-tether_word) |  |
-| fn | [`push_link`](#method-push_link) |  |
-| fn | [`merge_words`](#method-merge_words) | Two surface words stay one referent on the same intent. |
-| fn | [`block`](#method-block) | The sentence that blocks one act. A clear act returns none. |
-| fn | [`refused`](#method-refused) |  |
-| fn | [`intent_act`](#method-intent_act) |  |
-| fn | [`demote_block`](#method-demote_block) |  |
-| fn | [`promote_block`](#method-promote_block) |  |
-| fn | [`split_block`](#method-split_block) |  |
-| fn | [`merge_block`](#method-merge_block) |  |
-| fn | [`is_meat`](#method-is_meat) |  |
-| fn | [`meat_referent`](#method-meat_referent) |  |
-| fn | [`pinned_holder`](#method-pinned_holder) |  |
-| fn | [`joined`](#method-joined) | Other intents this intent joins. A relation either way, a shared referent, or a linked meat word. |
-| fn | [`linked`](#method-linked) |  |
-| fn | [`edge_touches`](#method-edge_touches) |  |
-| fn | [`edges_touching`](#method-edges_touching) |  |
-| fn | [`scrub_links`](#method-scrub_links) |  |
-| fn | [`pull_word`](#method-pull_word) |  |
-| fn | [`bind_referent`](#method-bind_referent) |  |
-| fn | [`seat_meat`](#method-seat_meat) |  |
-| fn | [`split`](#method-split) | A meat word leaves its referent and keeps its own. |
-| fn | [`merge`](#method-merge) | The second meat word takes the first word's referent. |
-| fn | [`promote`](#method-promote) | One meat word becomes an intent. A pinned holder stays meat. |
-| fn | [`demote`](#method-demote) | One joined intent becomes meat on every intent it joins. |
-| fn | [`pin`](#method-pin) |  |
-| fn | [`reject`](#method-reject) |  |
-| fn | [`toggle_flag`](#method-toggle_flag) |  |
-| fn | [`pinned`](#method-pinned) |  |
-| fn | [`rejected`](#method-rejected) |  |
-| fn | [`disabled`](#method-disabled) |  |
-| fn | [`set_disabled`](#method-set_disabled) |  |
-| fn | [`set_rejected`](#method-set_rejected) |  |
-| fn | [`set_pinned`](#method-set_pinned) |  |
-| fn | [`excluded`](#method-excluded) |  |
-| fn | [`quiet`](#method-quiet) |  |
-| fn | [`mark`](#method-mark) | The stored mark. A missing aim is an empty string. A new aim is `stated`. |
-| fn | [`set_mark`](#method-set_mark) | Stores `stated` or `inferred`. Any other word leaves the aim as it stands. |
-| fn | [`color`](#method-color) |  |
-| fn | [`set_color`](#method-set_color) |  |
-| fn | [`set_excluded`](#method-set_excluded) | Stores the flag. The stored color stays. |
-| fn | [`exclude`](#method-exclude) | Sets the flag and speaks `excluded` for each cited card. |
-| fn | [`include`](#method-include) | Clears the flag and speaks `included` for each cited card. |
-| fn | [`take_notices`](#method-take_notices) | The speaks waiting for the canvas. The queue is empty after this call. |
-| fn | [`speak`](#method-speak) |  |
-| fn | [`held_by_another`](#method-held_by_another) |  |
-| fn | [`acts`](#method-acts) |  |
-| fn | [`update_words`](#method-update_words) | Words split on spaces. Glue leaves. A stored color and a stored pin stay. |
-| fn | [`mood_live`](#method-mood_live) |  |
-| fn | [`mood_aim`](#method-mood_aim) |  |
-| fn | [`mood_spent`](#method-mood_spent) |  |
-| fn | [`mood_line`](#method-mood_line) |  |
-| fn | [`mood_aims`](#method-mood_aims) |  |
-| fn | [`mood_only`](#method-mood_only) | A graph that holds only bare mood seeds. An empty graph is not this case. |
-| fn | [`is_node`](#method-is_node) | An intent, or a meat word already tethered. A birth of that name stays meat. |
-| fn | [`drop_meat`](#method-drop_meat) | One meat word leaves the aim. The other words stay. |
-| fn | [`seat_mood`](#method-seat_mood) | Seats the mood words. A live switch keeps each word as an intent. |
-| fn | [`forget_intent`](#method-forget_intent) | Removes one intent, including a pin, and every edge that names it. |
-| fn | [`arm_mood_turn`](#method-arm_mood_turn) | A quiet Load arms the next live seat. The words stay off the graph until that turn. |
-| fn | [`mood_new`](#method-mood_new) | True when the live mood words are still waiting for the next turn to birth them. |
-| fn | [`settle_mood_new`](#method-settle_mood_new) | Clears the new-mood mark once every live aim is an intent. |
-| fn | [`ignore_mood`](#method-ignore_mood) | Drops the mood seat. A graph load calls this before the stored rows pour. |
+| fn | [`new`](#method-new) | The `new` function builds an empty [`GraphModel`] for one conversation. |
+| fn | [`edited`](#method-edited) | The `edited` method returns the picture generation stored on this model. |
+| fn | [`touch`](#method-touch) | The `touch` method stores the next picture number on this model. |
+| fn | [`conversation`](#method-conversation) | The `conversation` method returns the stored conversation name. |
+| fn | [`bind_conversation`](#method-bind_conversation) | The `bind_conversation` method names an empty conversation. |
+| fn | [`intent_ids`](#method-intent_ids) | The `intent_ids` method returns the intent names in stored order. |
+| fn | [`intent_count`](#method-intent_count) | The `intent_count` method returns how many intents are stored. |
+| fn | [`bare_aim`](#method-bare_aim) | The `bare_aim` method reports whether `id` is still a bare intent. |
+| fn | [`vacant`](#method-vacant) | The `vacant` method clears the picture and seats the mood aims again. |
+| fn | [`set_quiet`](#method-set_quiet) | The `set_quiet` method stores the quiet flag on the intent named `name`. |
+| fn | [`has_intent`](#method-has_intent) | The `has_intent` method reports whether an intent is named `name`. |
+| fn | [`intent`](#method-intent) | The `intent` method returns the stored intent named `name`. |
+| fn | [`intent_mut`](#method-intent_mut) | The `intent_mut` method returns the stored intent named `name` for change. |
+| fn | [`add_intent`](#method-add_intent) | The `add_intent` method adds an intent named `name`. |
+| fn | [`drop_intent`](#method-drop_intent) | The `drop_intent` method removes the intent named `name` when it is not pinned. |
+| fn | [`add_edge`](#method-add_edge) | The `add_edge` method stores one directed edge from `from` to `to`. |
+| fn | [`targets`](#method-targets) | The `targets` method returns the targets of one relation on `from`. |
+| fn | [`add_word`](#method-add_word) | The `add_word` method stores `word` as meat on `intent`. |
+| fn | [`tether`](#method-tether) | The `tether` method returns the intent that holds `word`. |
+| fn | [`link_word`](#method-link_word) | The `link_word` method keeps a line from `word` to `first` and to `second`. |
+| fn | [`word_edges`](#method-word_edges) | The `word_edges` method returns the intents linked from `word`. |
+| fn | [`referent`](#method-referent) | The `referent` method stores one referent and seats each surface on `intent_id`. |
+| fn | [`referent_of`](#method-referent_of) | The `referent_of` method returns the referent id stored for `word`. |
+| fn | [`referent_mates`](#method-referent_mates) | The `referent_mates` method returns other intents that share a multi-surface referent with `intent_id`. |
+| fn | [`referent_surface`](#method-referent_surface) | The `referent_surface` method reports a surface that shares a referent with meat on `focus_id`. |
+| fn | [`shown`](#method-shown) | The `shown` method reports whether the picture draws `id`. |
+| fn | [`door`](#method-door) | The `door` method reports whether `id` joins `focus`. |
+| fn | [`evidence`](#method-evidence) | The `evidence` method stores one evidence row for `intent_id`, `card_id`, and `word`. |
+| fn | [`carry`](#method-carry) | The `carry` method stores one carry row for `intent_id` and `card_id`. |
+| fn | [`referenced_cards`](#method-referenced_cards) | The `referenced_cards` method returns the canvas cards `name` cites. |
+| fn | [`held_edges`](#method-held_edges) | The `held_edges` method returns every stored edge. |
+| fn | [`evidence_rows`](#method-evidence_rows) | The `evidence_rows` method returns a clone of the evidence rows. |
+| fn | [`carry_rows`](#method-carry_rows) | The `carry_rows` method returns a clone of the carry rows. |
+| fn | [`referent_rows`](#method-referent_rows) | The `referent_rows` method returns a clone of the referent rows. |
+| fn | [`seat_edge`](#method-seat_edge) | The `seat_edge` method stores an edge from `from` to `to` that may name meat. |
+| fn | [`tether_word`](#method-tether_word) | The `tether_word` method records that `intent` holds `word`. |
+| fn | [`push_link`](#method-push_link) | The `push_link` method records a link from `word` to `end`. |
+| fn | [`merge_words`](#method-merge_words) | The `merge_words` method gives `right` the referent already stored on `left`. |
+| fn | [`block`](#method-block) | The `block` method returns the sentence that blocks one act. |
+| fn | [`refused`](#method-refused) | The `refused` function builds the sentence for a blocked act. |
+| fn | [`intent_act`](#method-intent_act) | The `intent_act` method returns a block sentence unless `id` is an intent. |
+| fn | [`demote_block`](#method-demote_block) | The `demote_block` method returns the sentence that blocks demote of `id`. |
+| fn | [`promote_block`](#method-promote_block) | The `promote_block` method returns the sentence that blocks promote of `word`. |
+| fn | [`split_block`](#method-split_block) | The `split_block` method returns the sentence that blocks split of `word`. |
+| fn | [`merge_block`](#method-merge_block) | The `merge_block` method returns the sentence that blocks merge of `first` and `second`. |
+| fn | [`is_meat`](#method-is_meat) | The `is_meat` method reports whether `word` is meat. |
+| fn | [`meat_referent`](#method-meat_referent) | The `meat_referent` method returns the referent id stored for `word`. |
+| fn | [`pinned_holder`](#method-pinned_holder) | The `pinned_holder` method returns a pinned intent that holds `word`. |
+| fn | [`joined`](#method-joined) | The `joined` method returns the other intents that `id` joins. |
+| fn | [`linked`](#method-linked) | The `linked` method reports whether meat on `id` links to `other`. |
+| fn | [`edge_touches`](#method-edge_touches) | The `edge_touches` method reports whether any stored edge names `id`. |
+| fn | [`edges_touching`](#method-edges_touching) | The `edges_touching` method returns every stored edge that names `id`. |
+| fn | [`scrub_links`](#method-scrub_links) | The `scrub_links` method drops word links that name `id`, then drops words left with one link. |
+| fn | [`pull_word`](#method-pull_word) | The `pull_word` method removes `word` from every intent's meat and from the word maps. |
+| fn | [`bind_referent`](#method-bind_referent) | The `bind_referent` method points `word` at `referent_id` and records the surface. |
+| fn | [`seat_meat`](#method-seat_meat) | The `seat_meat` method adds `word` as meat on `intent_id` when that word can sit there. |
+| fn | [`split`](#method-split) | The `split` method gives `word` its own referent. |
+| fn | [`merge`](#method-merge) | The `merge` method gives `second` the referent of `first`. |
+| fn | [`promote`](#method-promote) | The `promote` method turns the meat word `word` into an intent. |
+| fn | [`demote`](#method-demote) | The `demote` method turns the joined intent `id` into meat on each intent it joins. |
+| fn | [`pin`](#method-pin) | The `pin` method toggles the pin on `name`. |
+| fn | [`reject`](#method-reject) | The `reject` method toggles the reject flag on `name`. |
+| fn | [`toggle_flag`](#method-toggle_flag) | The `toggle_flag` method flips `pin` or `reject` on `name` and records the act. |
+| fn | [`pinned`](#method-pinned) | The `pinned` method reports whether the intent named `name` is pinned. |
+| fn | [`rejected`](#method-rejected) | The `rejected` method reports whether the intent named `name` is rejected. |
+| fn | [`disabled`](#method-disabled) | The `disabled` method reports whether the intent named `name` is disabled. |
+| fn | [`set_disabled`](#method-set_disabled) | The `set_disabled` method stores `on` in the disabled flag of `name`. |
+| fn | [`set_rejected`](#method-set_rejected) | The `set_rejected` method stores `on` in the rejected flag of `name`. |
+| fn | [`set_pinned`](#method-set_pinned) | The `set_pinned` method stores `on` in the pinned flag of `name`. |
+| fn | [`excluded`](#method-excluded) | The `excluded` method reports whether the intent named `name` is excluded. |
+| fn | [`quiet`](#method-quiet) | The `quiet` method reports whether the intent named `name` is quiet. |
+| fn | [`mark`](#method-mark) | The `mark` method returns the stored mark of `name`. |
+| fn | [`set_mark`](#method-set_mark) | The `set_mark` method stores `stated` or `inferred` on `name`. |
+| fn | [`color`](#method-color) | The `color` method returns the stored color of `name`. |
+| fn | [`set_color`](#method-set_color) | The `set_color` method stores `color` on the intent named `name`. |
+| fn | [`set_excluded`](#method-set_excluded) | The `set_excluded` method stores `excluded` on `name` and does not speak. |
+| fn | [`exclude`](#method-exclude) | The `exclude` method sets the excluded flag on `name` and speaks for the cards it cites. |
+| fn | [`include`](#method-include) | The `include` method clears the excluded flag on `name` and speaks for the cards it cited. |
+| fn | [`take_notices`](#method-take_notices) | The `take_notices` method returns the speaks waiting for the canvas and clears that queue. |
+| fn | [`speak`](#method-speak) | The `speak` method appends a notice for each card `name` cites, except a card another excluded intent holds. |
+| fn | [`held_by_another`](#method-held_by_another) | The `held_by_another` method reports whether another excluded intent cites `card`. |
+| fn | [`acts`](#method-acts) | The `acts` method returns the stored act rows. |
+| fn | [`update_words`](#method-update_words) | The `update_words` method replaces the meat on `intent` with the words in `text`. |
+| fn | [`mood_live`](#method-mood_live) | The `mood_live` method reports whether the mood is live. |
+| fn | [`mood_aim`](#method-mood_aim) | The `mood_aim` method reports whether `name` is a current mood aim. |
+| fn | [`mood_spent`](#method-mood_spent) | The `mood_spent` method reports whether `name` is a spent mood aim. |
+| fn | [`mood_line`](#method-mood_line) | The `mood_line` method returns the stored mood line. |
+| fn | [`mood_aims`](#method-mood_aims) | The `mood_aims` method returns the current mood aims. |
+| fn | [`mood_only`](#method-mood_only) | The `mood_only` method reports a graph that holds only bare mood seeds. |
+| fn | [`is_node`](#method-is_node) | The `is_node` method reports whether `name` is an intent or meat already on the graph. |
+| fn | [`drop_meat`](#method-drop_meat) | The `drop_meat` method removes one meat word from `intent`. |
+| fn | [`seat_mood`](#method-seat_mood) | The `seat_mood` method replaces the mood aims and seats them on the graph. |
+| fn | [`forget_intent`](#method-forget_intent) | The `forget_intent` method removes the intent named `name`, including a pin, and the rows that belong to it. |
+| fn | [`arm_mood_turn`](#method-arm_mood_turn) | The `arm_mood_turn` method arms the next live mood seat. |
+| fn | [`mood_new`](#method-mood_new) | The `mood_new` method reports whether the live mood words are still waiting to be born. |
+| fn | [`settle_mood_new`](#method-settle_mood_new) | The `settle_mood_new` method clears the new-mood mark once every live aim is an intent. |
+| fn | [`ignore_mood`](#method-ignore_mood) | The `ignore_mood` method drops the mood seat and leaves the stored graph rows. |
 
 ## Field Detail
 
@@ -311,6 +311,10 @@ One number for this picture. A mutation takes the next number. A clone keeps the
 pub fn new(conversation: impl Into<String>) -> Self
 ```
 
+The `new` function builds an empty [`GraphModel`](struct.GraphModel.md) for one conversation.
+`conversation` is stored with `Into<String>`. The intent, act, mood-aim, mood-spent, word, referent, evidence, carry, loose-edge, and notice lists start empty. `mood_live`, `mood_turn`, and `mood_new` start false. `mood_line` starts empty. `edited` is the number from `next_edit`.
+No other model is read. The new model is returned.
+
 ### edited
 
 <a id="method-edited"></a>
@@ -319,7 +323,8 @@ pub fn new(conversation: impl Into<String>) -> Self
 pub fn edited(&self) -> u64
 ```
 
-The picture generation. The field stamp reads this and does not walk the nodes.
+The `edited` method returns the picture generation stored on this model.
+The field stamp reads this and does not walk the nodes. It reads `edited` and returns that `u64`. `self` is not changed.
 
 ### touch
 
@@ -329,6 +334,9 @@ The picture generation. The field stamp reads this and does not walk the nodes.
 fn touch(&mut self)
 ```
 
+The `touch` method stores the next picture number on this model.
+It sets `edited` to the value from `next_edit`. Every other field stays.
+
 ### conversation
 
 <a id="method-conversation"></a>
@@ -336,6 +344,9 @@ fn touch(&mut self)
 ```rust
 pub fn conversation(&self) -> &str
 ```
+
+The `conversation` method returns the stored conversation name.
+It reads `conversation` and returns that string. `self` is not changed.
 
 ### bind_conversation
 
@@ -345,7 +356,9 @@ pub fn conversation(&self) -> &str
 pub fn bind_conversation(&mut self, name: &str)
 ```
 
+The `bind_conversation` method names an empty conversation.
 The first login names an empty conversation. A named conversation stays.
+When `conversation` is empty and `name` is not empty, `conversation` becomes `name`. Any other case leaves `conversation` as it stands. The intents, the mood, the edges, and `edited` stay.
 
 ### intent_ids
 
@@ -355,6 +368,9 @@ The first login names an empty conversation. A named conversation stays.
 pub fn intent_ids(&self) -> Vec<String>
 ```
 
+The `intent_ids` method returns the intent names in stored order.
+It clones each intent's `name` into a new vector. `self` is not changed. The vector is returned.
+
 ### intent_count
 
 <a id="method-intent_count"></a>
@@ -362,6 +378,9 @@ pub fn intent_ids(&self) -> Vec<String>
 ```rust
 pub fn intent_count(&self) -> usize
 ```
+
+The `intent_count` method returns how many intents are stored.
+It reads the length of `intents`. `self` is not changed. That length is returned.
 
 ### bare_aim
 
@@ -371,8 +390,10 @@ pub fn intent_count(&self) -> usize
 pub fn bare_aim(&self, id: &str) -> bool
 ```
 
+The `bare_aim` method reports whether `id` is still a bare intent.
 A mood aim that is still a bare intent.
 Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
+A missing intent returns false. Words, edges, or evidence on that intent return false. A held edge whose source or target is `id` returns false. An evidence row or a carry row whose aim is `id` returns false. A referent row whose owning intent is `id` returns false. Any other stored intent returns true. `self` is not changed.
 
 ### vacant
 
@@ -382,9 +403,11 @@ Meat, an edge, evidence, a carry, or a referent means the ask has already relate
 pub fn vacant(&mut self)
 ```
 
+The `vacant` method clears the picture and seats the mood aims again.
 LOAD clears the intents. Pins on those intents leave with them.
 The mood line stays. Its aims return as intents. No onset edge is seated.
 A new mood keeps each aim that was still a bare intent. An unborn aim stays off.
+It advances `edited`. It copies `mood_aims` and reads `mood_live`. When `mood_new` is set, each aim that `bare_aim` accepts is kept aside. It then clears intents, acts, word maps, referents, evidence, carries, and loose edges. Notices, the conversation, the mood line, the mood lists, and the mood flags stay. When `mood_new` is set, it adds each kept aim, excludes that aim when the mood is quiet, and returns. Otherwise it adds every copied aim and excludes each one when the mood is quiet.
 
 ### set_quiet
 
@@ -394,6 +417,9 @@ A new mood keeps each aim that was still a bare intent. An unborn aim stays off.
 pub fn set_quiet(&mut self, name: &str, quiet: bool) -> bool
 ```
 
+The `set_quiet` method stores the quiet flag on the intent named `name`.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves every flag. A stored intent stores the `quiet` argument and returns true. The other flags and the other intents stay.
+
 ### has_intent
 
 <a id="method-has_intent"></a>
@@ -401,6 +427,9 @@ pub fn set_quiet(&mut self, name: &str, quiet: bool) -> bool
 ```rust
 pub fn has_intent(&self, name: &str) -> bool
 ```
+
+The `has_intent` method reports whether an intent is named `name`.
+It returns true when some stored intent has that name. It returns false otherwise. `self` is not changed.
 
 ### intent
 
@@ -410,6 +439,9 @@ pub fn has_intent(&self, name: &str) -> bool
 pub fn intent(&self, name: &str) -> Option<&IntentNode>
 ```
 
+The `intent` method returns the stored intent named `name`.
+It returns that node when the name matches. A missing name returns `None`. `self` is not changed.
+
 ### intent_mut
 
 <a id="method-intent_mut"></a>
@@ -417,6 +449,9 @@ pub fn intent(&self, name: &str) -> Option<&IntentNode>
 ```rust
 pub fn intent_mut(&mut self, name: &str) -> Option<&mut IntentNode>
 ```
+
+The `intent_mut` method returns the stored intent named `name` for change.
+It advances `edited` before the lookup, including when `name` is missing. It returns that node when the name matches. A missing name returns `None`. Every field other than `edited` stays until the caller writes the node.
 
 ### add_intent
 
@@ -426,7 +461,9 @@ pub fn intent_mut(&mut self, name: &str) -> Option<&mut IntentNode>
 pub fn add_intent(&mut self, name: &str) -> bool
 ```
 
+The `add_intent` method adds an intent named `name`.
 Adds an intent. A second call with the same name keeps the first node.
+An empty `name`, or a name already stored, returns false and leaves the model. Any other name appends an intent whose mark is `stated`, whose flags are clear, whose color is absent, and whose word, edge, and evidence lists are empty. It then advances `edited` and returns true. The older intents stay.
 
 ### drop_intent
 
@@ -436,7 +473,9 @@ Adds an intent. A second call with the same name keeps the first node.
 pub fn drop_intent(&mut self, name: &str) -> bool
 ```
 
+The `drop_intent` method removes the intent named `name` when it is not pinned.
 A pinned intent stays. The method returns false and leaves the graph.
+A missing name returns false and does not advance `edited`. A pinned intent returns false and does not advance `edited`. Any other name drops that intent, advances `edited`, and returns true. Edges on other intents, word maps, evidence, and carries stay.
 
 ### add_edge
 
@@ -446,6 +485,9 @@ A pinned intent stays. The method returns false and leaves the graph.
 pub fn add_edge(&mut self, from: &str, relation: &str, to: &str) -> bool
 ```
 
+The `add_edge` method stores one directed edge from `from` to `to`.
+`relation` must be one of [`RELATIONS`](../model.md#constant-relations), and both `from` and `to` must be intents. Any other call returns false and leaves the model. A `pulls against` edge whose opposite is already stored does not return at that check. The lookup of `from` advances `edited`. The same relation and target already on `from` returns false and adds nothing. Any other pair appends `(relation, to)` on `from` and returns true. No reverse edge is added.
+
 ### targets
 
 <a id="method-targets"></a>
@@ -453,6 +495,9 @@ pub fn add_edge(&mut self, from: &str, relation: &str, to: &str) -> bool
 ```rust
 pub fn targets(&self, from: &str, relation: &str) -> Vec<String>
 ```
+
+The `targets` method returns the targets of one relation on `from`.
+It clones each target whose stored relation equals `relation`. A missing `from` returns an empty vector. `self` is not changed.
 
 ### add_word
 
@@ -462,6 +507,9 @@ pub fn targets(&self, from: &str, relation: &str) -> Vec<String>
 pub fn add_word(&mut self, intent: &str, word: &str) -> bool
 ```
 
+The `add_word` method stores `word` as meat on `intent`.
+Glue, or a missing intent, returns false and leaves the model. A word already on that intent is tethered to `intent` and the method returns false. Any other word builds a referent with `name_uuid` from `intent`, a newline, and `word`, appends that meat, tethers the word to `intent`, and returns true. Other meat on the intent stays.
+
 ### tether
 
 <a id="method-tether"></a>
@@ -470,7 +518,8 @@ pub fn add_word(&mut self, intent: &str, word: &str) -> bool
 pub fn tether(&self, word: &str) -> Option<&str>
 ```
 
-The intent that holds this meat word.
+The `tether` method returns the intent that holds `word`.
+The intent that holds this meat word. It reads `word_intent` and returns that intent. A word with no row returns `None`. `self` is not changed.
 
 ### link_word
 
@@ -480,7 +529,8 @@ The intent that holds this meat word.
 pub fn link_word(&mut self, word: &str, first: &str, second: &str)
 ```
 
-Both intents keep a line to this word.
+The `link_word` method keeps a line from `word` to `first` and to `second`.
+Both intents keep a line to this word. It calls `push_link` for `first`, then for `second`. A pair that is already stored is not pushed again. The intent list is not changed.
 
 ### word_edges
 
@@ -490,6 +540,9 @@ Both intents keep a line to this word.
 pub fn word_edges(&self, word: &str) -> Vec<String>
 ```
 
+The `word_edges` method returns the intents linked from `word`.
+It clones each end in `word_links` whose word equals `word`, in stored order. A word with no links returns an empty vector. `self` is not changed.
+
 ### referent
 
 <a id="method-referent"></a>
@@ -498,7 +551,9 @@ pub fn word_edges(&self, word: &str) -> Vec<String>
 pub fn referent(&mut self, referent_id: &str, intent_id: &str, surfaces: &[&str])
 ```
 
+The `referent` method stores one referent and seats each surface on `intent_id`.
 One referent. The surfaces become meat on that intent.
+An empty `referent_id`, or a missing intent, returns and leaves the model. Otherwise it advances `edited`. An existing row for `referent_id` takes `intent_id` as its owner. A new row starts with that owner and no surfaces. Each empty entry in `surfaces` is skipped. Each other surface is added to the row when it is not already there, `word_referent` points that surface at `referent_id`, the surface is tethered to `intent_id`, and `add_word` is called. When that intent holds the surface, its meat referent becomes `referent_id`. Other referent rows stay.
 
 ### referent_of
 
@@ -508,6 +563,9 @@ One referent. The surfaces become meat on that intent.
 pub fn referent_of(&self, word: &str) -> Option<&str>
 ```
 
+The `referent_of` method returns the referent id stored for `word`.
+It reads `word_referent` and returns that id. A word with no row returns `None`. `self` is not changed.
+
 ### referent_mates
 
 <a id="method-referent_mates"></a>
@@ -516,7 +574,9 @@ pub fn referent_of(&self, word: &str) -> Option<&str>
 pub fn referent_mates(&self, intent_id: &str) -> Vec<String>
 ```
 
+The `referent_mates` method returns other intents that share a multi-surface referent with `intent_id`.
 Other intents that share a referent of at least two surfaces.
+A missing intent returns an empty vector. Each referent with fewer than two surfaces is skipped. A surface tethered to `intent_id` marks the row as present. Each other tethered surface whose intent exists is kept once. Those other intents are appended when the row is present. `self` is not changed. The vector is returned.
 
 ### referent_surface
 
@@ -526,8 +586,10 @@ Other intents that share a referent of at least two surfaces.
 pub fn referent_surface(&self, focus_id: &str, word: &str) -> bool
 ```
 
+The `referent_surface` method reports a surface that shares a referent with meat on `focus_id`.
 A surface that shares a referent with a word on the focused intent.
 A word already on that intent stays with the meat list.
+A `word` with no referent returns false. A missing referent row returns false. A row with fewer than two surfaces, or a row that does not list `word`, returns false. A word tethered to `focus_id` returns false. Any other row returns true when one of its surfaces is tethered to `focus_id`. `self` is not changed.
 
 ### shown
 
@@ -537,7 +599,9 @@ A word already on that intent stays with the meat list.
 pub fn shown(&self, focus: Option<&str>, id: &str) -> bool
 ```
 
+The `shown` method reports whether the picture draws `id`.
 The closer picture draws this id. An open picture draws every id.
+A missing `focus` returns true. An `id` equal to `focus` returns true. An intent returns true when `door` joins it to `focus` or `referent_mates` of `focus` names it, and false otherwise. Meat of `focus` whose word is `id` returns true. Any other id returns the result of `referent_surface`. `self` is not changed.
 
 ### door
 
@@ -547,7 +611,9 @@ The closer picture draws this id. An open picture draws every id.
 fn door(&self, focus: &str, id: &str) -> bool
 ```
 
+The `door` method reports whether `id` joins `focus`.
 An intent joined either way, or named by a meat word of the focus.
+Each relation in [`RELATIONS`](../model.md#constant-relations) returns true when `focus` targets `id` or `id` targets `focus`. A missing `focus` then returns false. Meat on `focus` returns true when one word link names `id`. Any other pair returns false. `self` is not changed.
 
 ### evidence
 
@@ -557,6 +623,9 @@ An intent joined either way, or named by a meat word of the focus.
 pub fn evidence(&mut self, intent_id: &str, card_id: &str, word: &str)
 ```
 
+The `evidence` method stores one evidence row for `intent_id`, `card_id`, and `word`.
+A missing intent, an empty `card_id`, or an empty `word` returns and leaves the model. A row that already holds that triple returns and leaves the model. Any other triple is appended. `edited` stays. The older rows stay.
+
 ### carry
 
 <a id="method-carry"></a>
@@ -564,6 +633,9 @@ pub fn evidence(&mut self, intent_id: &str, card_id: &str, word: &str)
 ```rust
 pub fn carry(&mut self, intent_id: &str, card_id: &str)
 ```
+
+The `carry` method stores one carry row for `intent_id` and `card_id`.
+A missing intent, or an empty `card_id`, returns and leaves the model. A row that already holds that pair returns and leaves the model. Any other pair is appended. `edited` stays. The older rows stay.
 
 ### referenced_cards
 
@@ -573,11 +645,13 @@ pub fn carry(&mut self, intent_id: &str, card_id: &str)
 pub fn referenced_cards(&self, name: &str) -> Vec<String>
 ```
 
+The `referenced_cards` method returns the canvas cards `name` cites.
 The canvas cards this intent cites.
 A card in the evidence is cited when the row names this intent or one of its meat words.
 A card in the carries is cited when the row names this intent.
 The same card is returned once. Evidence comes first.
 A name that is not an intent returns an empty list.
+`self` is not changed.
 
 ### held_edges
 
@@ -587,7 +661,9 @@ A name that is not an intent returns an empty list.
 pub fn held_edges(&self) -> Vec<(String, String, String)>
 ```
 
+The `held_edges` method returns every stored edge.
 Every stored edge. A loose edge is one whose source is meat.
+It clones `loose_edges` first. It then appends each intent edge as the intent name, the relation, and the target. `self` is not changed. That vector is returned.
 
 ### evidence_rows
 
@@ -597,6 +673,9 @@ Every stored edge. A loose edge is one whose source is meat.
 pub fn evidence_rows(&self) -> Vec<(String, String, String)>
 ```
 
+The `evidence_rows` method returns a clone of the evidence rows.
+Each row is the intent, the card, and the word. `self` is not changed. The clone is returned.
+
 ### carry_rows
 
 <a id="method-carry_rows"></a>
@@ -604,6 +683,9 @@ pub fn evidence_rows(&self) -> Vec<(String, String, String)>
 ```rust
 pub fn carry_rows(&self) -> Vec<(String, String)>
 ```
+
+The `carry_rows` method returns a clone of the carry rows.
+Each row is the intent and the card. `self` is not changed. The clone is returned.
 
 ### referent_rows
 
@@ -613,6 +695,9 @@ pub fn carry_rows(&self) -> Vec<(String, String)>
 pub fn referent_rows(&self) -> Vec<(String, String, Vec<String>)>
 ```
 
+The `referent_rows` method returns a clone of the referent rows.
+Each row is the referent id, the owning intent, and the surfaces. `self` is not changed. The clone is returned.
+
 ### seat_edge
 
 <a id="method-seat_edge"></a>
@@ -621,8 +706,10 @@ pub fn referent_rows(&self) -> Vec<(String, String, Vec<String>)>
 pub fn seat_edge(&mut self, from: &str, relation: &str, to: &str)
 ```
 
+The `seat_edge` method stores an edge from `from` to `to` that may name meat.
 An edge whose source may be meat. Either end may be meat.
 Two intents use [`add_edge`](#method-add_edge). A meat end is kept as a loose edge.
+An empty `from`, `to`, or `relation` returns and leaves the model. When both ends are intents, it calls `add_edge` and returns. When either end is not a node, it returns and leaves the model. An intent source that already targets `to` with `relation` returns. A loose triple that is already stored returns. Any other triple is appended to `loose_edges` and `edited` advances.
 
 ### tether_word
 
@@ -632,6 +719,9 @@ Two intents use [`add_edge`](#method-add_edge). A meat end is kept as a loose ed
 fn tether_word(&mut self, word: &str, intent: &str)
 ```
 
+The `tether_word` method records that `intent` holds `word`.
+It advances `edited`. An existing `word_intent` row for `word` takes `intent`. A new row is appended otherwise. The other rows stay.
+
 ### push_link
 
 <a id="method-push_link"></a>
@@ -639,6 +729,9 @@ fn tether_word(&mut self, word: &str, intent: &str)
 ```rust
 fn push_link(&mut self, word: &str, end: &str)
 ```
+
+The `push_link` method records a link from `word` to `end`.
+A pair that is already stored returns and leaves the model. A new pair is appended and `edited` advances. The other links stay.
 
 ### merge_words
 
@@ -648,7 +741,9 @@ fn push_link(&mut self, word: &str, end: &str)
 pub fn merge_words(&mut self, intent: &str, left: &str, right: &str) -> bool
 ```
 
+The `merge_words` method gives `right` the referent already stored on `left`.
 Two surface words stay one referent on the same intent.
+It asks `intent_mut` for `intent`, which advances `edited` even when the name is missing. A missing intent returns false. A missing `left` word returns false. A missing `right` word returns false. Otherwise `right` stores the referent copied from `left`, and the method returns true. The referent rows and `left` stay.
 
 ### block
 
@@ -658,7 +753,9 @@ Two surface words stay one referent on the same intent.
 pub fn block(&self, act: &str, name: Option<&str>, other: Option<&str>) -> Option<String>
 ```
 
+The `block` method returns the sentence that blocks one act.
 The sentence that blocks one act. A clear act returns none.
+`demote` uses `demote_block` on `name`. `promote` uses `promote_block` on `name`. `pin`, `reject`, `color`, and `exclude` use `intent_act` on `name`. `split` uses `split_block` on `name`. `merge` uses `merge_block` on `name` and `other`. Any other `act` returns `None`. `self` is not changed.
 
 ### refused
 
@@ -668,6 +765,9 @@ The sentence that blocks one act. A clear act returns none.
 fn refused(act: &str, detail: &str) -> String
 ```
 
+The `refused` function builds the sentence for a blocked act.
+It returns `act`, the words ` is not possible. `, and `detail`. No model is read.
+
 ### intent_act
 
 <a id="method-intent_act"></a>
@@ -675,6 +775,9 @@ fn refused(act: &str, detail: &str) -> String
 ```rust
 fn intent_act(&self, id: Option<&str>, act: &str) -> Option<String>
 ```
+
+The `intent_act` method returns a block sentence unless `id` is an intent.
+A `Some` id that `has_intent` accepts returns `None`. Any other `id` returns the sentence from `refused` for `act` saying that `act` acts on an intent. `self` is not changed.
 
 ### demote_block
 
@@ -684,6 +787,9 @@ fn intent_act(&self, id: Option<&str>, act: &str) -> Option<String>
 fn demote_block(&self, id: Option<&str>) -> Option<String>
 ```
 
+The `demote_block` method returns the sentence that blocks demote of `id`.
+A missing intent returns the sentence that demote acts on an intent. A pinned intent returns the sentence that `id` is pinned. A mood aim returns the sentence that `id` is a mood aim. An intent that joins nothing returns the only-intent sentence when fewer than two intents are stored, and otherwise the sentence that `id` does not join another intent. A joined intent returns `None`. `self` is not changed.
+
 ### promote_block
 
 <a id="method-promote_block"></a>
@@ -691,6 +797,9 @@ fn demote_block(&self, id: Option<&str>) -> Option<String>
 ```rust
 fn promote_block(&self, word: Option<&str>) -> Option<String>
 ```
+
+The `promote_block` method returns the sentence that blocks promote of `word`.
+A missing `word` is read as empty. Meat whose pinned holder exists returns the sentence that the holder is pinned. Other meat returns `None`. A pinned `word` returns the sentence that it is pinned. An intent returns the sentence that it is already an intent. Any other word returns the sentence that promote acts on a meat word. `self` is not changed.
 
 ### split_block
 
@@ -700,6 +809,9 @@ fn promote_block(&self, word: Option<&str>) -> Option<String>
 fn split_block(&self, word: Option<&str>) -> Option<String>
 ```
 
+The `split_block` method returns the sentence that blocks split of `word`.
+A missing word, or a word that is not meat, returns the sentence that split acts on a meat word. Meat with no referent returns the sentence that `word` is not a shared referent. Other meat returns `None`. `self` is not changed.
+
 ### merge_block
 
 <a id="method-merge_block"></a>
@@ -707,6 +819,9 @@ fn split_block(&self, word: Option<&str>) -> Option<String>
 ```rust
 fn merge_block(&self, first: Option<&str>, second: Option<&str>) -> Option<String>
 ```
+
+The `merge_block` method returns the sentence that blocks merge of `first` and `second`.
+Both values must be meat. That pair returns `None`. Any other pair returns the sentence that merge acts on two meat words. `self` is not changed.
 
 ### is_meat
 
@@ -716,6 +831,9 @@ fn merge_block(&self, first: Option<&str>, second: Option<&str>) -> Option<Strin
 fn is_meat(&self, word: &str) -> bool
 ```
 
+The `is_meat` method reports whether `word` is meat.
+An empty word returns false. Any other word returns true when `tether` holds it or `word_links` names it. `self` is not changed.
+
 ### meat_referent
 
 <a id="method-meat_referent"></a>
@@ -723,6 +841,9 @@ fn is_meat(&self, word: &str) -> bool
 ```rust
 fn meat_referent(&self, word: &str) -> Option<String>
 ```
+
+The `meat_referent` method returns the referent id stored for `word`.
+A non-empty id from `referent_of` is returned. Otherwise the first intent meat whose word is `word` and whose referent is not empty supplies that referent. No such meat returns `None`. `self` is not changed.
 
 ### pinned_holder
 
@@ -732,6 +853,9 @@ fn meat_referent(&self, word: &str) -> Option<String>
 fn pinned_holder(&self, word: &str) -> Option<String>
 ```
 
+The `pinned_holder` method returns a pinned intent that holds `word`.
+It walks the intent ids. The first pinned intent whose meat includes `word` is returned. Otherwise the first pinned end of `word_edges` for `word` is returned. No such intent returns `None`. `self` is not changed.
+
 ### joined
 
 <a id="method-joined"></a>
@@ -740,7 +864,9 @@ fn pinned_holder(&self, word: &str) -> Option<String>
 fn joined(&self, id: &str) -> Vec<String>
 ```
 
+The `joined` method returns the other intents that `id` joins.
 Other intents this intent joins. A relation either way, a shared referent, or a linked meat word.
+A missing intent returns an empty vector. It reads `referent_mates` for `id`. Each other intent is kept when it is a mate, when either intent targets the other on any relation, or when `linked` is true either way. `self` is not changed. The kept names are returned.
 
 ### linked
 
@@ -750,6 +876,9 @@ Other intents this intent joins. A relation either way, a shared referent, or a 
 fn linked(&self, id: &str, other: &str) -> bool
 ```
 
+The `linked` method reports whether meat on `id` links to `other`.
+A missing `id` returns false. Meat on `id` returns true when one word link names `other`. Any other pair returns false. `self` is not changed.
+
 ### edge_touches
 
 <a id="method-edge_touches"></a>
@@ -757,6 +886,9 @@ fn linked(&self, id: &str, other: &str) -> bool
 ```rust
 fn edge_touches(&self, id: &str) -> bool
 ```
+
+The `edge_touches` method reports whether any stored edge names `id`.
+It returns true when `edges_touching` yields a row. An id with no row returns false. `self` is not changed.
 
 ### edges_touching
 
@@ -766,6 +898,9 @@ fn edge_touches(&self, id: &str) -> bool
 fn edges_touching(&self, id: &str) -> Vec<(String, String, String)>
 ```
 
+The `edges_touching` method returns every stored edge that names `id`.
+Intent edges whose source or target is `id` come first. Loose edges whose source or target is `id` follow. `self` is not changed. The rows are returned.
+
 ### scrub_links
 
 <a id="method-scrub_links"></a>
@@ -773,6 +908,9 @@ fn edges_touching(&self, id: &str) -> Vec<(String, String, String)>
 ```rust
 fn scrub_links(&mut self, id: &str)
 ```
+
+The `scrub_links` method drops word links that name `id`, then drops words left with one link.
+It keeps a link only when the word and the end both differ from `id`. Each remaining word with fewer than two links is removed. Words that still have two or more links stay. `edited` and the intent list stay.
 
 ### pull_word
 
@@ -782,6 +920,9 @@ fn scrub_links(&mut self, id: &str)
 fn pull_word(&mut self, word: &str)
 ```
 
+The `pull_word` method removes `word` from every intent's meat and from the word maps.
+Each intent drops meat whose word is `word`. `word_intent` and `word_links` drop rows for `word`. Referent rows, `word_referent`, and `edited` stay.
+
 ### bind_referent
 
 <a id="method-bind_referent"></a>
@@ -789,6 +930,9 @@ fn pull_word(&mut self, word: &str)
 ```rust
 fn bind_referent(&mut self, word: &str, referent_id: &str)
 ```
+
+The `bind_referent` method points `word` at `referent_id` and records the surface.
+The owner is the tether of `word`, or empty when there is none. `word_referent` updates that word or appends it. Each intent meat whose word is `word` stores `referent_id`. An existing referent row takes that owner when the owner is not empty, and appends `word` when the surfaces omit it. A new row stores the id, the owner, and `word`. `edited` stays.
 
 ### seat_meat
 
@@ -798,6 +942,9 @@ fn bind_referent(&mut self, word: &str, referent_id: &str)
 fn seat_meat(&mut self, intent_id: &str, word: &str)
 ```
 
+The `seat_meat` method adds `word` as meat on `intent_id` when that word can sit there.
+A missing intent, an empty `word`, a `word` equal to `intent_id`, or a `word` that is itself an intent returns and leaves the model. Any other word is passed to `add_word`. The result of `add_word` is ignored.
+
 ### split
 
 <a id="method-split"></a>
@@ -806,7 +953,9 @@ fn seat_meat(&mut self, intent_id: &str, word: &str)
 pub fn split(&mut self, word: &str) -> bool
 ```
 
+The `split` method gives `word` its own referent.
 A meat word leaves its referent and keeps its own.
+A block from `block` for `split` returns false and leaves the model. The new id is `word`, a hyphen, and `referent`. When the old referent differs from that id, `word` is removed from the old row and an emptied row is dropped. `bind_referent` then stores the new id. The method returns true. Other surfaces on the old referent stay.
 
 ### merge
 
@@ -816,7 +965,9 @@ A meat word leaves its referent and keeps its own.
 pub fn merge(&mut self, first: &str, second: &str) -> bool
 ```
 
+The `merge` method gives `second` the referent of `first`.
 The second meat word takes the first word's referent.
+A block from `block` for `merge` returns false and leaves the model. The intent is the tether of `first`, or empty. The referent is the meat referent of `first`, or `first`, a hyphen, and `referent`. `bind_referent` stores that id on `first`. When `second` has a different referent, `second` is removed from that row and an emptied row is dropped. `bind_referent` stores the same id on `second`. The row then takes the tether of `first` when that tether is not empty. The method returns true.
 
 ### promote
 
@@ -826,7 +977,9 @@ The second meat word takes the first word's referent.
 pub fn promote(&mut self, word: &str) -> bool
 ```
 
+The `promote` method turns the meat word `word` into an intent.
 One meat word becomes an intent. A pinned holder stays meat.
+A block from `block` for `promote` returns false and leaves the model. The tether is kept when it differs from `word`. Each linked intent that differs from `word` and is not already kept is kept. A missing intent named `word` is added. `pull_word` then removes `word` from the meat lists. When an edge already names `word`, the method returns true and adds no `contains` edge. Otherwise each kept home that is still an intent gains a `contains` edge to `word`, and the method returns true.
 
 ### demote
 
@@ -836,7 +989,9 @@ One meat word becomes an intent. A pinned holder stays meat.
 pub fn demote(&mut self, id: &str) -> bool
 ```
 
+The `demote` method turns the joined intent `id` into meat on each intent it joins.
 One joined intent becomes meat on every intent it joins.
+A block from `block` for `demote` returns false and leaves the model. It reads the joined intents, the meat words on `id`, and the edges that name `id`. `drop_intent` then removes `id`. A false result from `drop_intent` returns false. `word_intent` drops rows whose word or owner is `id`. `scrub_links` runs for `id`. Each joined intent receives `id` and each carried word through `seat_meat`. Each kept edge whose source is `id`, or whose source is not an intent, is passed to `seat_edge`. Edges from a remaining intent toward `id` stay on that intent. The method returns true.
 
 ### pin
 
@@ -846,6 +1001,9 @@ One joined intent becomes meat on every intent it joins.
 pub fn pin(&mut self, name: &str) -> bool
 ```
 
+The `pin` method toggles the pin on `name`.
+It calls `toggle_flag` with `name` and `pin` and returns that result. It does not write any other field itself.
+
 ### reject
 
 <a id="method-reject"></a>
@@ -853,6 +1011,9 @@ pub fn pin(&mut self, name: &str) -> bool
 ```rust
 pub fn reject(&mut self, name: &str) -> bool
 ```
+
+The `reject` method toggles the reject flag on `name`.
+It calls `toggle_flag` with `name` and `reject` and returns that result. It does not write any other field itself.
 
 ### toggle_flag
 
@@ -862,6 +1023,9 @@ pub fn reject(&mut self, name: &str) -> bool
 fn toggle_flag(&mut self, name: &str, act: &str) -> bool
 ```
 
+The `toggle_flag` method flips `pin` or `reject` on `name` and records the act.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false. `pin` flips `pinned` and keeps the new value. `reject` flips `rejected`, sets `quiet` when the new value is set, and keeps the new value. Any other `act` returns false and leaves the flags. A flag that ends set appends a stored act whose word and other text are empty. A flag that ends clear drops stored acts with that `act` and `name`. The method returns true.
+
 ### pinned
 
 <a id="method-pinned"></a>
@@ -869,6 +1033,9 @@ fn toggle_flag(&mut self, name: &str, act: &str) -> bool
 ```rust
 pub fn pinned(&self, name: &str) -> bool
 ```
+
+The `pinned` method reports whether the intent named `name` is pinned.
+A missing intent returns false. A stored intent returns its `pinned` flag. `self` is not changed.
 
 ### rejected
 
@@ -878,6 +1045,9 @@ pub fn pinned(&self, name: &str) -> bool
 pub fn rejected(&self, name: &str) -> bool
 ```
 
+The `rejected` method reports whether the intent named `name` is rejected.
+A missing intent returns false. A stored intent returns its `rejected` flag. `self` is not changed.
+
 ### disabled
 
 <a id="method-disabled"></a>
@@ -885,6 +1055,9 @@ pub fn rejected(&self, name: &str) -> bool
 ```rust
 pub fn disabled(&self, name: &str) -> bool
 ```
+
+The `disabled` method reports whether the intent named `name` is disabled.
+A missing intent returns false. A stored intent returns its `disabled` flag. `self` is not changed.
 
 ### set_disabled
 
@@ -894,6 +1067,9 @@ pub fn disabled(&self, name: &str) -> bool
 pub fn set_disabled(&mut self, name: &str, on: bool) -> bool
 ```
 
+The `set_disabled` method stores `on` in the disabled flag of `name`.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the flags. A stored intent sets `disabled` to `on` and returns true. The other flags stay. No act row is written.
+
 ### set_rejected
 
 <a id="method-set_rejected"></a>
@@ -901,6 +1077,9 @@ pub fn set_disabled(&mut self, name: &str, on: bool) -> bool
 ```rust
 pub fn set_rejected(&mut self, name: &str, on: bool) -> bool
 ```
+
+The `set_rejected` method stores `on` in the rejected flag of `name`.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the flags. A stored intent sets `rejected` to `on` and returns true. `quiet` stays. No act row is written.
 
 ### set_pinned
 
@@ -910,6 +1089,9 @@ pub fn set_rejected(&mut self, name: &str, on: bool) -> bool
 pub fn set_pinned(&mut self, name: &str, on: bool) -> bool
 ```
 
+The `set_pinned` method stores `on` in the pinned flag of `name`.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the flags. A stored intent sets `pinned` to `on` and returns true. The other flags stay. No act row is written.
+
 ### excluded
 
 <a id="method-excluded"></a>
@@ -917,6 +1099,9 @@ pub fn set_pinned(&mut self, name: &str, on: bool) -> bool
 ```rust
 pub fn excluded(&self, name: &str) -> bool
 ```
+
+The `excluded` method reports whether the intent named `name` is excluded.
+A missing intent returns false. A stored intent returns its `excluded` flag. `self` is not changed.
 
 ### quiet
 
@@ -926,6 +1111,9 @@ pub fn excluded(&self, name: &str) -> bool
 pub fn quiet(&self, name: &str) -> bool
 ```
 
+The `quiet` method reports whether the intent named `name` is quiet.
+A missing intent returns false. A stored intent returns its `quiet` flag. `self` is not changed.
+
 ### mark
 
 <a id="method-mark"></a>
@@ -934,7 +1122,9 @@ pub fn quiet(&self, name: &str) -> bool
 pub fn mark(&self, name: &str) -> &str
 ```
 
+The `mark` method returns the stored mark of `name`.
 The stored mark. A missing aim is an empty string. A new aim is `stated`.
+It reads the `mark` field. A missing intent returns `""`. `self` is not changed.
 
 ### set_mark
 
@@ -944,7 +1134,9 @@ The stored mark. A missing aim is an empty string. A new aim is `stated`.
 pub fn set_mark(&mut self, name: &str, mark: &str)
 ```
 
+The `set_mark` method stores `stated` or `inferred` on `name`.
 Stores `stated` or `inferred`. Any other word leaves the aim as it stands.
+A `mark` other than those two words returns and does not advance `edited`. It then asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A stored intent replaces its mark. A missing intent leaves the intents as they stand.
 
 ### color
 
@@ -954,6 +1146,9 @@ Stores `stated` or `inferred`. Any other word leaves the aim as it stands.
 pub fn color(&self, name: &str) -> Option<&str>
 ```
 
+The `color` method returns the stored color of `name`.
+A missing intent, or an intent with no color, returns `None`. A stored color returns that text. `self` is not changed.
+
 ### set_color
 
 <a id="method-set_color"></a>
@@ -961,6 +1156,9 @@ pub fn color(&self, name: &str) -> Option<&str>
 ```rust
 pub fn set_color(&mut self, name: &str, color: Option<String>) -> bool
 ```
+
+The `set_color` method stores `color` on the intent named `name`.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the colors. A stored intent replaces `color`, including with `None`, and returns true. The other flags stay.
 
 ### set_excluded
 
@@ -970,8 +1168,10 @@ pub fn set_color(&mut self, name: &str, color: Option<String>) -> bool
 pub fn set_excluded(&mut self, name: &str, excluded: bool) -> bool
 ```
 
+The `set_excluded` method stores `excluded` on `name` and does not speak.
 Stores the flag. The stored color stays.
 Load and vacant use this path. `Self::exclude` and `Self::include` speak.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false. The same flag already stored returns false. A different flag is stored and the method returns true. Notices stay.
 
 ### exclude
 
@@ -981,9 +1181,11 @@ Load and vacant use this path. `Self::exclude` and `Self::include` speak.
 pub fn exclude(&mut self, name: &str)
 ```
 
+The `exclude` method sets the excluded flag on `name` and speaks for the cards it cites.
 Sets the flag and speaks `excluded` for each cited card.
 A card another excluded intent already holds stays off this speak.
 A missing intent returns. An intent that already carries the flag returns.
+A missing intent, or an intent that is already excluded, returns and leaves the model. Otherwise `intent_mut` sets the flag and `speak` is called with [`NoticeMark::Excluded`](../notice/enum.NoticeMark.md#member-excluded).
 
 ### include
 
@@ -993,9 +1195,11 @@ A missing intent returns. An intent that already carries the flag returns.
 pub fn include(&mut self, name: &str)
 ```
 
+The `include` method clears the excluded flag on `name` and speaks for the cards it cited.
 Clears the flag and speaks `included` for each cited card.
 A card another excluded intent still holds stays off this speak.
 A missing intent returns. An intent that is already clear returns.
+A missing intent, or an intent that is not excluded, returns and leaves the model. Otherwise `intent_mut` clears the flag and `speak` is called with [`NoticeMark::Included`](../notice/enum.NoticeMark.md#member-included).
 
 ### take_notices
 
@@ -1005,7 +1209,9 @@ A missing intent returns. An intent that is already clear returns.
 pub fn take_notices(&mut self) -> Vec<(String, NoticeMark)>
 ```
 
+The `take_notices` method returns the speaks waiting for the canvas and clears that queue.
 The speaks waiting for the canvas. The queue is empty after this call.
+It takes `notices` and returns those pairs. The other fields stay.
 
 ### speak
 
@@ -1015,6 +1221,9 @@ The speaks waiting for the canvas. The queue is empty after this call.
 fn speak(&mut self, name: &str, mark: NoticeMark)
 ```
 
+The `speak` method appends a notice for each card `name` cites, except a card another excluded intent holds.
+It reads `referenced_cards` for `name`. A card that `held_by_another` accepts is skipped. Each other card is appended with `mark`. The excluded flags and `edited` stay.
+
 ### held_by_another
 
 <a id="method-held_by_another"></a>
@@ -1022,6 +1231,9 @@ fn speak(&mut self, name: &str, mark: NoticeMark)
 ```rust
 fn held_by_another(&self, name: &str, card: &str) -> bool
 ```
+
+The `held_by_another` method reports whether another excluded intent cites `card`.
+It collects intents other than `name` whose excluded flag is set. It returns true when one of those intents cites `card`. No such card returns false. `self` is not changed.
 
 ### acts
 
@@ -1031,6 +1243,9 @@ fn held_by_another(&self, name: &str, card: &str) -> bool
 pub fn acts(&self) -> &[StoredAct]
 ```
 
+The `acts` method returns the stored act rows.
+It returns `acts` as a slice. `self` is not changed.
+
 ### update_words
 
 <a id="method-update_words"></a>
@@ -1039,7 +1254,9 @@ pub fn acts(&self) -> &[StoredAct]
 pub fn update_words(&mut self, intent: &str, text: &str)
 ```
 
+The `update_words` method replaces the meat on `intent` with the words in `text`.
 Words split on spaces. Glue leaves. A stored color and a stored pin stay.
+A missing intent returns and leaves the model. `text` is split on whitespace. Glue words are dropped. The lookup advances `edited`. The pin and the color are held aside, the meat list is cleared, and each kept word is stored with the referent `ref-` plus `intent`. The pin and the color are written back. Word maps, edges, and evidence stay.
 
 ### mood_live
 
@@ -1049,6 +1266,9 @@ Words split on spaces. Glue leaves. A stored color and a stored pin stay.
 pub fn mood_live(&self) -> bool
 ```
 
+The `mood_live` method reports whether the mood is live.
+It returns `mood_live`. `self` is not changed.
+
 ### mood_aim
 
 <a id="method-mood_aim"></a>
@@ -1056,6 +1276,9 @@ pub fn mood_live(&self) -> bool
 ```rust
 pub fn mood_aim(&self, name: &str) -> bool
 ```
+
+The `mood_aim` method reports whether `name` is a current mood aim.
+The compare ignores ASCII case. A match returns true. No match returns false. `self` is not changed.
 
 ### mood_spent
 
@@ -1065,6 +1288,9 @@ pub fn mood_aim(&self, name: &str) -> bool
 pub fn mood_spent(&self, name: &str) -> bool
 ```
 
+The `mood_spent` method reports whether `name` is a spent mood aim.
+The compare ignores ASCII case. A match returns true. No match returns false. `self` is not changed.
+
 ### mood_line
 
 <a id="method-mood_line"></a>
@@ -1072,6 +1298,9 @@ pub fn mood_spent(&self, name: &str) -> bool
 ```rust
 pub fn mood_line(&self) -> &str
 ```
+
+The `mood_line` method returns the stored mood line.
+It returns `mood_line`. `self` is not changed.
 
 ### mood_aims
 
@@ -1081,6 +1310,9 @@ pub fn mood_line(&self) -> &str
 pub fn mood_aims(&self) -> &[String]
 ```
 
+The `mood_aims` method returns the current mood aims.
+It returns `mood_aims` as a slice, in stored order. `self` is not changed.
+
 ### mood_only
 
 <a id="method-mood_only"></a>
@@ -1089,8 +1321,10 @@ pub fn mood_aims(&self) -> &[String]
 pub fn mood_only(&self) -> bool
 ```
 
+The `mood_only` method reports a graph that holds only bare mood seeds.
 A graph that holds only bare mood seeds. An empty graph is not this case.
 Meat, an edge, evidence, a carry, or a referent is a walked graph.
+An empty intent list returns false. Stored evidence, carries, referents, or loose edges return false. An intent with meat or an edge returns false. An intent that is neither a mood aim nor spent returns false. A list that still holds one mood seed returns true. `self` is not changed.
 
 ### is_node
 
@@ -1100,7 +1334,9 @@ Meat, an edge, evidence, a carry, or a referent is a walked graph.
 pub fn is_node(&self, name: &str) -> bool
 ```
 
+The `is_node` method reports whether `name` is an intent or meat already on the graph.
 An intent, or a meat word already tethered. A birth of that name stays meat.
+It returns true when `name` is an intent, when `tether` holds it, or when `word_links` names it. Any other name returns false. It does not add an intent. `self` is not changed.
 
 ### drop_meat
 
@@ -1110,7 +1346,9 @@ An intent, or a meat word already tethered. A birth of that name stays meat.
 pub fn drop_meat(&mut self, intent: &str, word: &str)
 ```
 
+The `drop_meat` method removes one meat word from `intent`.
 One meat word leaves the aim. The other words stay.
+It asks `intent_mut` for `intent`, which advances `edited` even when the name is missing. A missing intent returns. Otherwise meat whose word is `word` is dropped from that intent. `word_intent` drops the row only when the word and the owner are this pair. When `word_referent` holds `word`, that surface is removed from its referent row, and the `word_referent` row is dropped. Other meat, other intents, and `word_links` stay. An emptied referent row stays.
 
 ### seat_mood
 
@@ -1120,9 +1358,14 @@ One meat word leaves the aim. The other words stay.
 pub fn seat_mood(&mut self, aims: &[String], on: bool, line: &str)
 ```
 
+The `seat_mood` method replaces the mood aims and seats them on the graph.
 Seats the mood words. A live switch keeps each word as an intent.
 A quiet switch disables a mood intent that is already painted.
 A mood word that is not painted yet stays excluded.
+`aims` is read in order. An empty aim is skipped. A later aim that matches an earlier one, ignoring ASCII case, is skipped. `edited` advances at the start. Each prior aim absent from that list is appended to `mood_spent` when it is not already spent, and `forget_intent` removes it when it is an intent. Spent names that the new list holds are then dropped. `mood_aims` becomes the new list. `mood_line` becomes `line` trimmed. `mood_live` becomes true only when `on` is set and the new list is not empty.
+When `mood_turn` is set and `on` is clear, the aims are cleared, `mood_live` and `mood_new` are cleared, and the method returns. `mood_turn` stays set. Intents that are still in the new list are not removed, and they are not seated again.
+Otherwise each aim that `mood_turn` holds back because it is not yet an intent is skipped, and a live mood marks the birth as fresh. Each other aim is added. A live mood passes it to `include` and clears `disabled` when that flag is set. A quiet mood sets `disabled` on a painted aim when the previous mood was live, the aim is already disabled, or the aim is not excluded. An aim that is already disabled is left disabled. Any other aim is passed to `exclude`.
+After those aims, a live armed turn with a fresh aim sets `mood_new`. A live armed turn with no fresh aim clears `mood_turn` and `mood_new`. A turn that is not armed clears `mood_new`.
 
 ### forget_intent
 
@@ -1132,7 +1375,9 @@ A mood word that is not painted yet stays excluded.
 fn forget_intent(&mut self, name: &str)
 ```
 
+The `forget_intent` method removes the intent named `name`, including a pin, and the rows that belong to it.
 Removes one intent, including a pin, and every edge that names it.
+It clears `pinned` on that intent when the intent exists. The lookup advances `edited` even when `name` is missing. The intent is then dropped. Edges on other intents whose target is `name` are dropped. Loose edges whose source or target is `name` are dropped. Evidence and carries whose aim is `name` are dropped. `word_intent` drops rows whose owner is `name`. `word_links` drops rows whose end is `name`. Referent rows whose owner is `name` are dropped, and `word_referent` drops ids that no longer have a row. A `word_intent` row whose word is `name` and whose owner is another intent stays. A word link whose word is `name` and whose end is another intent stays. Mood aims, acts, and notices stay.
 
 ### arm_mood_turn
 
@@ -1142,7 +1387,9 @@ Removes one intent, including a pin, and every edge that names it.
 pub fn arm_mood_turn(&mut self)
 ```
 
+The `arm_mood_turn` method arms the next live mood seat.
 A quiet Load arms the next live seat. The words stay off the graph until that turn.
+It advances `edited`, sets `mood_turn`, and clears `mood_new`. The aims, the line, and the intents stay.
 
 ### mood_new
 
@@ -1152,7 +1399,9 @@ A quiet Load arms the next live seat. The words stay off the graph until that tu
 pub fn mood_new(&self) -> bool
 ```
 
+The `mood_new` method reports whether the live mood words are still waiting to be born.
 True when the live mood words are still waiting for the next turn to birth them.
+It returns `mood_new`. `self` is not changed.
 
 ### settle_mood_new
 
@@ -1162,8 +1411,10 @@ True when the live mood words are still waiting for the next turn to birth them.
 pub fn settle_mood_new(&mut self)
 ```
 
+The `settle_mood_new` method clears the new-mood mark once every live aim is an intent.
 Clears the new-mood mark once every live aim is an intent.
 A birth that missed a word leaves the mark for the following turn.
+A clear `mood_new` returns and leaves the flags. When every `mood_aims` entry is an intent, `mood_new` and `mood_turn` are cleared. A missing intent among those aims leaves both flags. No intent is added. `edited` stays.
 
 ### ignore_mood
 
@@ -1173,8 +1424,10 @@ A birth that missed a word leaves the mark for the following turn.
 pub fn ignore_mood(&mut self)
 ```
 
+The `ignore_mood` method drops the mood seat and leaves the stored graph rows.
 Drops the mood seat. A graph load calls this before the stored rows pour.
 The stored rows stay as they were saved. The call does not speak.
+It advances `edited`. It clears `mood_aims`, `mood_spent`, and `mood_line`. It clears `mood_live`, `mood_new`, and `mood_turn`. Intents, edges, evidence, carries, and notices stay.
 
 ---
 

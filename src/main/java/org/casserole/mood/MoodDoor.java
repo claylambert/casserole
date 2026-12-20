@@ -76,3 +76,6 @@ public interface MoodDoor { // @aa-sdd PK-1094 docs/specs/common/formal-plan.spe
      */
     String porchRules(List<Message> messages);
 }
+/*****************************************************************************************
+ * End of Class: MoodDoor.java 122026
+ ****************************************************************************************/

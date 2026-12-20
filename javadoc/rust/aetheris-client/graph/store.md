@@ -4,8 +4,9 @@
 
 **Source** `rust/aetheris/aetheris-client/src/graph/store.rs`
 
-Graph tables on the vault connection the shell already opens.
-This module does not own `schema_version`.
+The graph table statements for the vault connection the shell already opens.
+`ddl` returns those statements in create order. `apply_schema` raises a version below 4 to stamp 4 and leaves a later version as it stands. `name_ok` rejects an empty name and a name longer than 64 bytes.
+This module does not own `schema_version` and it does not execute the statements.
 
 ## Constant Summary
 
@@ -30,9 +31,9 @@ This module does not own `schema_version`.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`name_ok`](#function-name_ok) | A name past 64 characters is a fault before the insert. |
-| fn | [`ddl`](#function-ddl) | The statements that create the graph tables. The caller writes stamp 4. |
-| fn | [`apply_schema`](#function-apply_schema) |  |
+| fn | [`name_ok`](#function-name_ok) | The `name_ok` function reports whether `name` can be stored. |
+| fn | [`ddl`](#function-ddl) | The `ddl` function returns the statements that create the graph tables. |
+| fn | [`apply_schema`](#function-apply_schema) | The `apply_schema` function returns the stamp the file keeps after the tables exist. |
 
 ## Constant Detail
 
@@ -213,7 +214,9 @@ The stamp the file keeps after the tables exist.
 pub fn name_ok(name: &str) -> bool
 ```
 
-A name past 64 characters is a fault before the insert.
+The `name_ok` function reports whether `name` can be stored.
+An empty `name` is rejected. A `name` whose byte length is above `NAME_LIMIT` is rejected. Any other `name` is accepted. A name past 64 bytes is a fault before the insert.
+It does not write a row. It returns that flag.
 
 ### ddl
 
@@ -223,7 +226,9 @@ A name past 64 characters is a fault before the insert.
 pub fn ddl() -> &'static [&'static str]
 ```
 
-The statements that create the graph tables. The caller writes stamp 4.
+The `ddl` function returns the statements that create the graph tables.
+The slice is `DDL_NODE`, `DDL_REFERENT`, `DDL_WORD`, `DDL_RELATION`, `DDL_RELATION_END`, `DDL_EVIDENCE`, `DDL_CELL_FEED`, `DDL_CELL_FEED_INDEX`, `DDL_ACT`, and `DDL_SEAT`, in that order.
+It does not execute the statements. The caller writes stamp 4. It returns that slice.
 
 ### apply_schema
 
@@ -232,6 +237,10 @@ The statements that create the graph tables. The caller writes stamp 4.
 ```rust
 pub fn apply_schema(version: i64) -> i64
 ```
+
+The `apply_schema` function returns the stamp the file keeps after the tables exist.
+A `version` below `SCHEMA_STAMP` returns `SCHEMA_STAMP`. A `version` at or above that stamp returns `version`.
+It does not write the file. It returns that stamp.
 
 ---
 

@@ -22,22 +22,28 @@ import java.util.Map;
  *
  * @author clayl (2026-11-29)
  */
-// @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
 final class GraphThoughtLanes {
 
     private final Map<String, GraphThoughtDrain> drains = new LinkedHashMap<String, GraphThoughtDrain>();
     private final GraphThoughtDrain.Poster poster;
 
     /**
-     * The constructor posts each paint on the event thread.
+     * The constructor stores a null poster.
+     * The other constructor does the store.
+     * A later offer posts each paint on the event thread.
+     * The map of buffers starts empty.
+     * No paint is posted.
      */
     GraphThoughtLanes() {
         this(null);
     }
 
     /**
-     * The constructor posts each paint through {@code poster}.
-     * A null poster uses the event thread.
+     * The constructor stores {@code poster}.
+     * A null poster stays null.
+     * A later offer uses the event thread when the poster is null.
+     * The map of buffers starts empty.
+     * No paint is posted.
      *
      * @param poster the poster, or null for the event thread
      */
@@ -49,7 +55,11 @@ final class GraphThoughtLanes {
      * The method keeps one chunk on that login's buffer.
      * A null or empty login returns without a buffer.
      * The first chunk for a login builds that buffer.
-     * A later chunk for the same login joins that buffer.
+     * A null paint on that first chunk returns without a buffer.
+     * A null poster builds the buffer on the event thread.
+     * A poster builds the buffer through that poster.
+     * A later chunk for the same login joins that buffer and does not replace the paint.
+     * The other logins stay.
      *
      * @param login the login that owns the walk
      * @param chunk the reasoning text
@@ -79,7 +89,10 @@ final class GraphThoughtLanes {
 
     /**
      * The method returns the text waiting for one login and clears that wait.
+     * A null or empty login returns empty and does not look up a buffer.
      * A login with no buffer returns empty.
+     * The buffer stays in the map.
+     * The other logins stay.
      *
      * @param login the login that owns the walk
      * @return the text, or empty
@@ -98,3 +111,6 @@ final class GraphThoughtLanes {
         return drain.take();
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphThoughtLanes.java 122026
+ ****************************************************************************************/

@@ -37,21 +37,31 @@ import javax.swing.border.EmptyBorder;
 /**
  * The class shows the exit modal.
  * The words are Exiting App. The arc turns while the client stores its state.
+ * The class does not store that state and does not stop the process.
  *
  * @author clayl (2026-12-01)
  */
-// @aa-sdd L40 aetheris-plan-f-365.001.md FINESSE:f-365
 final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 
     static final String WORD = "Exiting App";
 
+    /**
+     * The constructor blocks instances.
+     * The dialog is built by {@link #dialog}.
+     * No window is opened.
+     */
     private ExitingApp() {
     }
 
     /**
      * The method builds the modal the exit shows.
+     * The dialog is modal, stays above other windows, and does not resize.
      * The dialog does not close from its frame control.
+     * The arc and the words sit on the ground color.
+     * The dialog is packed and centered on the owner.
      * The arc starts when the dialog opens.
+     * The arc stops when the dialog is closed.
+     * The owner window stays open.
      *
      * @param owner The owner is the application frame.
      * @param ground The ground is the panel fill.
@@ -81,11 +91,25 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
         dialog.pack();
         dialog.setLocationRelativeTo(owner);
         dialog.addWindowListener(new WindowAdapter() {
+            /**
+             * The method starts the arc.
+             * The event is not read.
+             * The words stay.
+             *
+             * @param event The event is the open.
+             */
             @Override
             public void windowOpened(WindowEvent event) {
                 mark.start();
             }
 
+            /**
+             * The method stops the arc.
+             * The event is not read.
+             * The degree stays.
+             *
+             * @param event The event is the close.
+             */
             @Override
             public void windowClosed(WindowEvent event) {
                 mark.stop();
@@ -99,7 +123,6 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
      * Its own thread moves the arc while the dialog is open.
      * A blocked event thread does not stall that turn.
      */
-    // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
     static final class Mark extends JComponent {
 
         private final Color ground;
@@ -109,6 +132,16 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
         private volatile int sweep;
         private volatile boolean onEvent;
 
+        /**
+         * The constructor stores the ground and the ink.
+         * The mark is opaque, ignores repaint, and prefers 36 by 36.
+         * The arc thread is named exiting-app-arc and is a daemon.
+         * The thread is not started.
+         * The live flag stays clear and the degree stays zero.
+         *
+         * @param ground The ground is the panel fill.
+         * @param ink The ink is the arc color.
+         */
         private Mark(Color ground, Color ink) {
             this.ground = ground;
             this.ink = ink;
@@ -116,6 +149,14 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
             setIgnoreRepaint(true);
             setPreferredSize(new Dimension(36, 36));
             clock = new Thread(new Runnable() {
+                /**
+                 * The method turns the arc until stop.
+                 * Each turn records whether this thread is the event thread.
+                 * The degree advances by 24 and wraps at 360.
+                 * The arc is painted, then the thread sleeps 50 milliseconds.
+                 * An interrupt sets the interrupt flag and leaves the loop.
+                 * The words stay.
+                 */
                 @Override
                 public void run() {
                     while (live && !Thread.currentThread().isInterrupted()) {
@@ -136,9 +177,11 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
 
         /**
          * The method starts the arc thread.
-         * A thread that has already started returns.
+         * The live flag is set before the thread is checked.
+         * A thread that is alive returns.
+         * A thread that is not new returns, so a stopped thread is not started again.
+         * The degree stays.
          */
-        // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
         void start() {
             live = true;
             if (clock.isAlive() || clock.getState() != Thread.State.NEW) {
@@ -149,18 +192,21 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
 
         /**
          * The method stops the arc thread.
+         * The live flag is cleared and the thread is interrupted.
+         * The method does not wait for the thread.
+         * The degree stays.
          */
-        // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
         void stop() {
             live = false;
             clock.interrupt();
         }
 
         /**
-         * The method paints the arc on the arc thread.
-         * A hidden mark has no graphics, and the degree still advances.
+         * The method paints the arc on the caller.
+         * A null graphics object returns without painting.
+         * Otherwise the component is painted and that graphics object is disposed.
+         * The degree is left as the caller set it.
          */
-        // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
         private void paintLive() {
             Graphics graphics = getGraphics();
             if (graphics == null) {
@@ -176,37 +222,42 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
         /**
          * The method returns the arc degree.
          * Zero is the right side of the ring.
+         * The degree stays.
          *
          * @return The return value is that degree.
          */
-        // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
         int arc() {
             return sweep;
         }
 
         /**
          * The method returns the thread that turns the arc.
+         * The thread is not started and is not stopped.
          *
          * @return The return value is that thread.
          */
-        // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
         Thread painter() {
             return clock;
         }
 
         /**
          * The method reports whether the arc thread is the event thread.
+         * The method returns the flag the last turn stored.
+         * A turn that has not run returns false.
+         * The flag stays.
          *
          * @return The return value is true when the last turn ran on the event thread.
          */
-        // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
         boolean paintsOnEventThread() {
             return onEvent;
         }
 
         /**
          * The method seats the arc at one degree.
+         * The degree is stored and the mark is repainted.
          * Zero is the right side of the ring.
+         * The thread is not started.
+         * The live flag stays.
          *
          * @param degrees The degrees follow the Java arc origin.
          */
@@ -215,11 +266,31 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
             repaint();
         }
 
+        /**
+         * The method returns the preferred size.
+         * The size is 36 by 36.
+         * The current size is not read.
+         * The mark stays.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(36, 36);
         }
 
+        /**
+         * The method paints the ground and the arc.
+         * The paint holds the mark lock.
+         * A copy of the graphics is filled with the ground.
+         * Antialiasing and pure stroke are turned on.
+         * The ink is a butt stroke 4 pixels wide.
+         * The arc is inset by 4 pixels, starts at the stored degree, and spans 80 degrees.
+         * The copy is disposed. The caller's graphics object stays open.
+         * The degree stays.
+         *
+         * @param graphics The graphics is the surface. The method paints a copy.
+         */
         @Override
         protected void paintComponent(Graphics graphics) {
             synchronized (this) {
@@ -242,3 +313,6 @@ final class ExitingApp { // @aa-sdd PK-1495 PK-1511 docs/specs/java/org/casserol
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: ExitingApp.java 122026
+ ****************************************************************************************/

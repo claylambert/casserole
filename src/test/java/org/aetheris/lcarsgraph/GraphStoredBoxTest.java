@@ -34,6 +34,14 @@ import org.junit.jupiter.api.Test;
  */
 class GraphStoredBoxTest {
 
+    /**
+     * A held shell answers with the empty box.
+     * The model holds house. The shell is held. The picture is 800 by 500.
+     * On the event thread the preferred size is 640 by 480.
+     * Paint does not add a measure walk or a gather walk.
+     * The reach is not posted.
+     * The test does not open a window.
+     */
     @Test
     void theShellAnswersWithTheEmptyBox() throws Exception {
         GraphModel model = new GraphModel("shell-box");
@@ -58,6 +66,14 @@ class GraphStoredBoxTest {
         });
     }
 
+    /**
+     * The plate is painted off the event thread, and the event thread does not paint it again.
+     * The model holds house and bird with supports.
+     * The picture is 800 by 500. The caller is not the event thread.
+     * Measure posts the plate and adds plate paints.
+     * Paint on the event thread leaves the plate-paint count, the measure walks, and the gather walks.
+     * The test does not open a window.
+     */
     @Test
     void thePlatePaintsOffTheEventThread() throws Exception {
         GraphModel model = new GraphModel("plate");
@@ -86,6 +102,14 @@ class GraphStoredBoxTest {
         });
     }
 
+    /**
+     * The event thread returns the stored box and does not fit it again.
+     * The model holds house and bird with supports.
+     * The picture is 800 by 500. Measure posts the reach.
+     * The test waits up to two seconds while a graph-picture thread is alive.
+     * Preferred size and paint on the event thread leave the measure walks and the gather walks.
+     * The test does not hold the shell and does not open a window.
+     */
     @Test
     void theEventThreadReturnsTheStoredBox() throws Exception {
         GraphModel model = new GraphModel("stored-box");
@@ -114,6 +138,12 @@ class GraphStoredBoxTest {
         });
     }
 
+    /**
+     * The method looks for a live thread named graph-picture.
+     * It enumerates the active threads and does not interrupt one.
+     *
+     * @return True when that thread is alive.
+     */
     private static boolean pictureThreadAlive() {
         Thread[] all = new Thread[Thread.activeCount() + 8];
         int count = Thread.enumerate(all);
@@ -126,6 +156,14 @@ class GraphStoredBoxTest {
         return false;
     }
 
+    /**
+     * The method paints the picture into a new image.
+     * The image is at least one pixel on each side.
+     * The graphics are disposed. The image is not returned.
+     * The model is left as it was.
+     *
+     * @param picture The picture to paint.
+     */
     private static void paint(GraphPicture picture) {
         BufferedImage image = new BufferedImage(
                 Math.max(1, picture.getWidth()), Math.max(1, picture.getHeight()), BufferedImage.TYPE_INT_RGB);
@@ -137,3 +175,6 @@ class GraphStoredBoxTest {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphStoredBoxTest.java 122026
+ ****************************************************************************************/

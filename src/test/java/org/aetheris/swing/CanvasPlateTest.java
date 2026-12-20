@@ -113,6 +113,7 @@ class CanvasPlateTest {
      * A width of {@code 0} leaves {@code blocked} true.
      * A negative width leaves {@code blocked} true.
      * A repeated {@code scrollbar_width} key leaves {@code blocked} true.
+     * No settings file is written.
      *
      * @return The method returns nothing.
      */
@@ -185,3 +186,6 @@ class CanvasPlateTest {
         assertEquals(0, port.getViewPosition().x);
     }
 }
+/*****************************************************************************************
+ * End of Class: CanvasPlateTest.java 122026
+ ****************************************************************************************/

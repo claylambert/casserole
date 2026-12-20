@@ -24,6 +24,10 @@ impl Drop for UiGuard
 fn drop(&mut self)
 ```
 
+The `drop` method leaves one egui callback.
+It reads `UI_DEPTH` and stores that depth minus one. A depth of zero stays zero.
+It does not read `self`. It does not change another thread. It returns nothing.
+
 ---
 
 Copyright 2026 Clay Lambert. MIT License.

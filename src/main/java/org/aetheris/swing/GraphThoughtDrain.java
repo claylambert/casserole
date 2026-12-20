@@ -24,11 +24,15 @@ final class GraphThoughtDrain {
 
     /**
      * The poster places one paint on the event thread.
+     * The default post queues the paint and does not run it on the caller.
+     * The pending text on the drain stays.
      */
     static class Poster {
         /**
-         * The method posts one paint.
-         * The event thread is the default.
+         * The method queues one paint on the event thread.
+         * {@link SwingUtilities#invokeLater} receives {@code task}.
+         * The caller does not run the paint.
+         * The pending text on the drain stays.
          *
          * @param task the paint
          */
@@ -43,7 +47,9 @@ final class GraphThoughtDrain {
     private boolean queued;
 
     /**
-     * The constructor posts the paint with {@link SwingUtilities#invokeLater}.
+     * The constructor stores the paint and a new event-thread poster.
+     * The other constructor does the store.
+     * No chunk is kept and no paint is posted.
      *
      * @param publish the paint that drains the text
      */
@@ -52,7 +58,9 @@ final class GraphThoughtDrain {
     }
 
     /**
-     * The constructor posts the paint through {@code poster}.
+     * The constructor stores the paint and the poster.
+     * A null paint or a null poster is stored as null.
+     * No chunk is kept and no paint is posted.
      *
      * @param publish the paint that drains the text
      * @param poster the poster, or the event-thread poster
@@ -65,12 +73,15 @@ final class GraphThoughtDrain {
     /**
      * The method keeps one chunk on the model lane.
      * A null or empty chunk returns without a post.
+     * A null paint or a null poster returns without a post.
+     * The chunk is appended to the text already waiting.
      * A paint that is already waiting is not posted again.
+     * The first waiting chunk posts the paint and marks the lane queued.
+     * The publish runnable and the poster stay.
      *
      * @param chunk the reasoning text
      */
     void offer(String chunk) {
-        // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
         if (chunk == null || chunk.length() == 0 || publish == null || poster == null) {
             return;
         }
@@ -87,7 +98,9 @@ final class GraphThoughtDrain {
 
     /**
      * The method returns the text that arrived and clears the wait.
+     * The buffer length is set to zero and the queued flag is cleared.
      * A later chunk can post one new paint.
+     * The publish runnable and the poster stay.
      *
      * @return the text, or empty
      */
@@ -100,3 +113,6 @@ final class GraphThoughtDrain {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphThoughtDrain.java 122026
+ ****************************************************************************************/

@@ -100,3 +100,6 @@ class ShellMoodFrameTest { // @aa-sdd PK-1092 PK-1094 docs/specs/common/formal-p
                 ChatShell.tableAfterCommand("session_replace:\nmessages[0]{r,ts,tok,x}:\n", "session_replace:"));
     }
 }
+/*****************************************************************************************
+ * End of Class: ShellMoodFrameTest.java 122026
+ ****************************************************************************************/

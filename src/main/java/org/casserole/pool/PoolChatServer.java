@@ -35,9 +35,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-// @aa-sdd PK-1254 docs/specs/java/org/casserole/pool/pool.spec.md FINESSE:f-29
-// @aa-sdd PK-1255 docs/specs/java/org/casserole/pool/pool.spec.md FINESSE:f-30
-// @aa-sdd PK-1059 docs/specs/common/formal-plan.spec.md FINESSE:f-33
+// @aa-sdd PK-1254 docs/specs/java/org/casserole/pool/pool.spec.md
+// @aa-sdd PK-1255 docs/specs/java/org/casserole/pool/pool.spec.md
+// @aa-sdd PK-1059 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1274 docs/specs/java/org/casserole/pool/pool.spec.md
 /**
  * The {@code PoolChatServer} class is the pool of ACP seats.
@@ -46,7 +46,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * A blank {@code casserole.pool.host} keeps the local child. The working directory is {@code ~/.casserole/pool-cwd}. Windows starts {@code cmd.exe /c grok agent stdio}. Any other operating system starts {@code grok agent stdio}. The child environment does not receive {@code XAI_API_KEY}.
  * A set host dials {@code ws://host:port/ws} on {@code grok agent serve}. The JSON-RPC lines stay the same. The serve token is not logged.
  * An idle child is destroyed after 15 minutes. One stdout line is capped at 1 MiB.
- * // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
  *
  * @author clayl (2026-10-22)
  */
@@ -152,19 +151,33 @@ public final class PoolChatServer implements PoolChat {
     }
 
     /**
-     * The {@code prompt} method runs one turn on the user's child and blocks until that turn finishes.
-     * A null sink returns at once. A null user is stored as an empty name. A null text and a null boot are stored as empty strings. A null rules string is stored as an empty string.
-     * If the server is shut down, the sink receives {@code pool down}. If the child cannot be created, the sink receives {@code pool down}. An interrupt restores the thread interrupt flag and is thrown again.
-     * A dead child is started again before the turn. The method then calls {@link #runPrompt}. An interrupt during that call cancels the session, drops the hold, restores the interrupt flag, and is thrown again.
-     * The prompt flags are cleared when the call leaves the gate. The idle timer is armed after the turn.
+     * The {@code prompt} method runs one turn on the child for the user and the seat.
+     * A null sink returns at once.
+     * The child key comes from {@link #seatKey}.
+     * A shut server tells the sink {@code pool down} and returns.
+     * {@link #ensure} opens the child.
+     * A ceiling tells the sink {@code pool ceiling} and returns.
+     * An {@link java.io.IOException} from that open tells the sink {@code pool down} and returns.
+     * An interrupt from that open sets the thread interrupt flag and is thrown again.
+     * Inside the child's prompt gate, a shut server tells the sink {@code pool down} and returns.
+     * A dead child is started again.
+     * An {@link java.io.IOException} from that start tells the sink {@code pool down} and returns.
+     * The turn flags are cleared, {@code think} is stored, and {@link #poolLevel} stores the effort word.
+     * A null rules string is stored as empty.
+     * The sink is stored, the step is set to {@code session/prompt}, and the idle hold is bumped.
+     * {@link #runPrompt} then runs. A null text and a null boot are passed as empty strings.
+     * An interrupt from that call cancels the session, drops the hold, sets the interrupt flag, and is thrown again.
+     * Leaving the gate clears the open flag, the in-prompt flag, and the sink, then arms the idle timer.
+     * Another child's gate is not entered.
      *
-     * @param user The user is the user name.
+     * @param user The user is the user name passed to {@link #seatKey}.
+     * @param seat The seat is the pool seat passed to {@link #seatKey}.
      * @param text The text is the working-set string for this turn.
-     * @param boot The boot is the boot id. An empty boot does not keep a hold.
-     * @param think The flag is true when thought chunks are forwarded.
-     * @param rules The rules are sent on the next {@code session/new}. An empty string leaves {@code _meta} off.
-     * @param effort The effort is the pool level sent as {@code reasoning_effort}.
-     * @param sink The sink receives thought text, reply text, and the done call.
+     * @param boot The boot is the boot id passed to {@link #runPrompt}.
+     * @param think The flag is stored on the child for this turn.
+     * @param rules The rules are stored on the child. A null rules string is stored as empty.
+     * @param effort The effort is passed through {@link #poolLevel} and stored on the child.
+     * @param sink The sink receives the done call on the failure returns, and is stored for the turn.
      * @throws Exception The method throws this exception when the wait is interrupted.
      */
     @Override
@@ -637,7 +650,7 @@ public final class PoolChatServer implements PoolChat {
      * The {@code canExtend} method reports whether this prompt may send only the tail.
      * The hold must be valid. The boot must be non-empty and equal the held boot. {@link #rulesHold} must match. The process must be initialized, alive, and still running. The session id must be set. {@link #cwdHolds} must match the directory that session id was opened in. The held text must be non-empty. The full text must start with that held text and be longer.
      * A different rules string, including a change to empty, returns false, so the whole working set is sent once. The next success with the same rules may send the tail again.
-     * // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md FINESSE:f-190
+     * @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
      *
      * @param child The child is the process that may already hold a session.
      * @param full The full text is the whole working set.
@@ -672,7 +685,7 @@ public final class PoolChatServer implements PoolChat {
     /**
      * The {@code rulesHold} method reports whether the held rules still match this prompt.
      * A null held value returns false, because that hold does not remember rules. A null next value is compared as an empty string. An empty next matches an empty hold. A different string does not extend.
-     * // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md FINESSE:f-190
+     * @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
      *
      * @param held The held text is the rules stored when this session opened, or null.
      * @param next The next text is the rules for this prompt. An empty string is the off value.
@@ -736,7 +749,6 @@ public final class PoolChatServer implements PoolChat {
      * @param child The child supplies the clock.
      * @return The return value is the new epoch.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     private int epochBump(Child child) {
         AtomicInteger clock = seatEpochs.computeIfAbsent(clockKey(child), key -> new AtomicInteger());
         return clock.incrementAndGet();
@@ -744,12 +756,13 @@ public final class PoolChatServer implements PoolChat {
 
     /**
      * The {@code clockKey} method names the epoch clock for this child.
-     * The shell seat and the canvas seat share the login. The DSL seat uses its own child key.
+     * A DSL child returns the child's user, or an empty string when that user is null.
+     * Any other seat returns {@link #userOf} for the child.
+     * The child is not changed.
      *
      * @param child The child carries the map key.
      * @return The return value is the clock name.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     private static String clockKey(Child child) {
         if (seatOf(child) == PoolChat.Seat.DSL) {
             return child.user == null ? "" : child.user;
@@ -1369,12 +1382,15 @@ public final class PoolChatServer implements PoolChat {
 
     /**
      * The {@code poolLevel} method keeps a pool effort word.
-     * The words are {@code low}, {@code medium}, {@code high}, and {@code xhigh}. The match ignores case. Any other word, including a boolean, returns empty.
+     * A null argument returns empty.
+     * Other text is trimmed and compared in lower case.
+     * The words {@code low}, {@code medium}, {@code high}, and {@code xhigh} are returned in that lower case.
+     * Any other word returns empty.
+     * The argument is not changed.
      *
      * @param raw The raw text is the stored level.
      * @return The return value is the level, or empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     public static String poolLevel(String raw) {
         if (raw == null) {
             return "";
@@ -1388,14 +1404,16 @@ public final class PoolChatServer implements PoolChat {
 
     /**
      * The {@code effortParams} method builds {@code session/set_config_option} parameters.
-     * {@code configId} is {@code reasoning_effort}. The value is an object whose {@code value} is the level.
+     * It creates a parameters object and stores {@code sessionId}, using an empty string when the id is null.
+     * It stores {@code configId} as {@code reasoning_effort}.
+     * It stores a {@code value} object whose {@code value} is the level, using an empty string when the level is null.
+     * The mapper's existing nodes are not changed.
      *
      * @param mapper The mapper creates the JSON objects.
      * @param sessionId The session id is the open session. A null id is sent as an empty string.
      * @param level The level is the effort word.
      * @return The return value is the parameters object.
      */
-    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     public static ObjectNode effortParams(ObjectMapper mapper, String sessionId, String level) {
         ObjectNode params = mapper.createObjectNode();
         params.put("sessionId", sessionId == null ? "" : sessionId);
@@ -1408,13 +1426,17 @@ public final class PoolChatServer implements PoolChat {
 
     /**
      * The {@code seatEffort} method sends the child's effort before the prompt.
-     * An empty level returns {@link Outcome#OK} and sends nothing. A refusal of the config call counts as a note and returns {@link Outcome#OK}. The prompt still runs. A stop or a dead child returns that outcome.
+     * It reads the level with {@link #poolLevel}.
+     * An empty level returns {@link Outcome#OK} and sends nothing.
+     * Otherwise the step becomes {@code session/set_config_option} and {@link #call} sends {@link #effortParams}.
+     * A {@link Outcome#FAIL} adds one note, clears the fail reason and the fail message, sets the prompt open, clears the outcome, and returns {@link Outcome#OK}.
+     * Any other outcome is returned as {@link #call} returned it.
+     * This method does not call {@link #runPrompt}.
      *
      * @param child The child supplies the session id and the effort word.
      * @return The return value is the outcome the prompt should honor.
      * @throws Exception The method throws this exception when the child call fails.
      */
-    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     private Outcome seatEffort(Child child) throws Exception {
         String level = poolLevel(child.effort);
         if (level.length() == 0) {
@@ -2213,7 +2235,6 @@ public final class PoolChatServer implements PoolChat {
         return line;
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code Outcome} enum is the result of one JSON-RPC wait.
      * {@code NONE} is the value before a reply. {@code OK} is a result. {@code FAIL} is an error or a bad frame. {@code DEAD} means the process is gone. {@code STOP} means cancel, shutdown, or a skipped done.
@@ -2227,7 +2248,6 @@ public final class PoolChatServer implements PoolChat {
         STOP
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code Line} class is one stdout read.
      * The text is the decoded line. The nul flag means a zero byte was seen. The over flag means the line passed 1 MiB. The eof flag means the stream ended before a line.
@@ -2239,8 +2259,8 @@ public final class PoolChatServer implements PoolChat {
         private boolean eof;
     }
 
-    // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md FINESSE:f-190
-    // @aa-sdd PK-1059 docs/specs/common/formal-plan.spec.md FINESSE:f-33
+    // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1059 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code Child} class is one ACP seat for one user.
      * It holds the link, the session id, the hold text, and the prompt sink.
@@ -2318,7 +2338,6 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code StdoutWork} class reads one generation of child stdout.
      * End of stream, a read error, or a zero byte and an over-long line are reported back to the server.
@@ -2379,7 +2398,6 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code StderrWork} class counts bytes on one generation of child stderr.
      * It does not parse the bytes.
@@ -2425,7 +2443,6 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code IdleReap} class destroys one idle child when its token still matches.
      */
@@ -2465,7 +2482,6 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code ShutdownWork} class runs {@link PoolChatServer#shutdown} from the runtime hook.
      */

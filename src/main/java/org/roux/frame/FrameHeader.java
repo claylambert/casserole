@@ -20,7 +20,7 @@ import java.util.zip.CRC32C;
 import org.roux.id.RouxId;
 import org.roux.layout.RouxLayout;
 
-// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md FINESSE:f-170
+// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
 /**
  * The FrameHeader type reads and writes the 56-byte header in front of a message payload.
  * The payload is the text encoding that follows the header.
@@ -33,7 +33,6 @@ import org.roux.layout.RouxLayout;
  *
  * The type refuses construction.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#FrameHeader roux-v1.md
  *
  * @author clayl (2026-08-25)
  */
@@ -95,7 +94,6 @@ public final class FrameHeader {
      * A null identity writes two zero longs.
      * Bytes after the payload are set to {@code 0} until the padded length.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#FrameHeader roux-v1.md
      *
      * @param segment The segment is the page.
      * @param offset The offset is the first byte of the frame.
@@ -260,7 +258,8 @@ public final class FrameHeader {
 
     /**
      * The method stores the chunk word.
-     * The word is a little-endian int at byte 36 of the frame.
+     * It writes {@code word} as a little-endian int at byte 36 of the frame.
+     * The other frame bytes are not changed.
      * A message frame stores the number of frames.
      * A continuation frame stores that chunk's place.
      *
@@ -275,7 +274,8 @@ public final class FrameHeader {
 
     /**
      * The method returns the chunk word.
-     * The word is the little-endian int at byte 36 of the frame.
+     * It reads the little-endian int at byte 36 of the frame.
+     * The segment is not changed.
      * A new page leaves the word at 0.
      *
      * @param segment The segment is the page.

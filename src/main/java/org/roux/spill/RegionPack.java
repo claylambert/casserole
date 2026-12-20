@@ -40,7 +40,7 @@ import org.roux.page.PageHeader;
 import org.roux.session.RegionManifest;
 import org.springframework.stereotype.Component;
 
-// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md FINESSE:f-170
+// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
 /**
  * The RegionPack is the random-access {@code pages.bin} file for one region.
  * Slot {@code P} starts at {@code P} times the page size from the settings.
@@ -50,7 +50,6 @@ import org.springframework.stereotype.Component;
  * One channel stays open per region.
  * A bound segment names the live pack folder, and the lock file stays on the username directory.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#RegionPack roux-v1.md
  *
  * @author clayl (2026-08-25)
  */
@@ -315,7 +314,6 @@ public class RegionPack {
      * The page stays mapped.
      * A write that returns a negative count throws {@link IOException} with {@code pack write EOF}.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RegionPack roux-v1.md spillover-semantics.md
      *
      * @param regionId The region id is the folder name.
      * @param page The page is the page with a live segment.
@@ -455,11 +453,12 @@ public class RegionPack {
 
     /**
      * The method releases one slot.
-     * A tail slot is truncated back to the slot offset.
-     * Any other slot is written as zeros and then punched.
-     * The logical length of a hole stays.
+     * It opens the region channel and reads the slot offset.
+     * A tail slot truncates the channel to that offset.
+     * Any other slot writes one page of zeros at that offset, then punches that same range.
      * A punch that fails leaves the zeros in place.
      * The channel is forced before the method returns.
+     * A hole does not change the file length. A tail truncate does.
      *
      * @param regionId The region id is the folder name.
      * @param pageId The page id is the slot to release.
@@ -489,8 +488,13 @@ public class RegionPack {
 
     /**
      * The method marks the pack sparse and punches one range.
-     * The first hole in this process marks the file sparse.
-     * A failed call leaves the zeros that were already written.
+     * It looks up CreateFileW, DeviceIoControl, and CloseHandle. A missing symbol returns.
+     * It opens the pack path. A failed open returns.
+     * When this region is not yet recorded, it sends FSCTL_SET_SPARSE and records the region only when that call returns nonzero.
+     * It then sends FSCTL_SET_ZERO_DATA for the bytes from {@code offset} to {@code beyond}.
+     * A failure is ignored. The zeros that were already written stay.
+     * The handle is closed and the arena is closed.
+     * The offset and the beyond value are not changed.
      *
      * @param regionId The region id is the folder name.
      * @param offset The offset is the first byte of the hole.

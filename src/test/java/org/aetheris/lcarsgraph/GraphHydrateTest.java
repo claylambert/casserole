@@ -30,6 +30,13 @@ import org.junit.jupiter.api.Test;
  */
 class GraphHydrateTest {
 
+    /**
+     * An empty model imports one turn whose text is the bird sees the house.
+     * The script answers with a block that births shelter as inferred and attaches the meat word bird.
+     * The import applies one step and asks the door once.
+     * One feed names card-1 and shelter.
+     * The import does not add a second intent.
+     */
     @Test
     void anEmptyGraphTakesTheConversation() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -51,6 +58,12 @@ class GraphHydrateTest {
         assertEquals("shelter", kept.feeds.get(0)[1]);
     }
 
+    /**
+     * A model that already holds house is offered one turn and a shelter block.
+     * The empty import applies nothing and does not ask the door.
+     * House stays, and shelter is not added.
+     * The held graph is not replaced.
+     */
     @Test
     void aVaultGraphIsNotReplaced() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -68,6 +81,13 @@ class GraphHydrateTest {
         assertFalse(model.hasIntent("shelter"));
     }
 
+    /**
+     * The first reply has no act and starts with the preface talk sits above.
+     * The second reply is a shelter block.
+     * The import applies one step and asks the door twice.
+     * Shelter lands.
+     * The stored repair starts with the missing-act fault and does not keep the preface.
+     */
     @Test
     void oneRepairFollowsAMissingAct() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -87,6 +107,11 @@ class GraphHydrateTest {
         assertFalse(door.repairs.get(0).contains("talk sits above"));
     }
 
+    /**
+     * The first reply has no act, and the second reply still has no act.
+     * The import applies nothing, the intent count stays zero, and the door is asked twice.
+     * The step does not land a node.
+     */
     @Test
     void aSecondFaultLeavesTheStepOff() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -103,6 +128,12 @@ class GraphHydrateTest {
         assertEquals(2, door.asked);
     }
 
+    /**
+     * A shelter birth names the glue word the and the meat word bird, and a cell line names missing.
+     * The apply keeps only bird as meat.
+     * Missing is not born, and one feed is kept.
+     * The glue word and the stray cell name do not become intents.
+     */
     @Test
     void aGlueWordIsDroppedAndACellLineDoesNotBirth() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -125,10 +156,11 @@ class GraphHydrateTest {
 
     /**
      * Opening fresh drops a retired line and a dropped line.
+     * The reply retires shelter and drops shelter, and the fault read is null.
      * A block that holds only those lines places nothing.
      * The block is not refused.
+     * The test does not apply the reply.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aFreshDropIsAFault() {
         GraphModel model = new GraphModel("conversation-1");
@@ -143,9 +175,11 @@ class GraphHydrateTest {
 
     /**
      * Opening fresh keeps a birth that sits beside a dropped line.
+     * The reply births shelter and retires kettle, and the fault read is null.
+     * Grow applies one step.
+     * Shelter is present.
      * The dropped aim is not born and is not quieted.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aFreshBirthStaysBesideADroppedLine() throws Exception {
         GraphModel model = new GraphModel("born");
@@ -168,6 +202,12 @@ class GraphHydrateTest {
         assertFalse(model.quiet("kettle"));
     }
 
+    /**
+     * Shelter is pinned, and a pass with an empty act and an empty shift is offered.
+     * The fault is missing echo.
+     * The same text plus a kept pin of shelter has no fault.
+     * The test does not apply the block and does not unpin shelter.
+     */
     @Test
     void aStoredPinMustBeEchoed() {
         GraphModel model = new GraphModel("conversation-1");
@@ -182,6 +222,12 @@ class GraphHydrateTest {
         assertEquals(null, GraphDslDriver.fault(model, turns, turns, "import", echoed));
     }
 
+    /**
+     * The model holds only the map phrase conversation-map, with the meat words github yeehaw.
+     * An empty import of a shelter block applies one step and asks the door once.
+     * Shelter lands, and conversation-map is gone.
+     * The map phrase does not keep the old graph.
+     */
     @Test
     void aMapPhraseIsNotAKeptGraph() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -200,6 +246,13 @@ class GraphHydrateTest {
         assertFalse(model.hasIntent("conversation-map"));
     }
 
+    /**
+     * A block that births conversation-map faults as a name.
+     * An empty model is not a phrase graph.
+     * A model that holds only conversation-map is a phrase graph.
+     * Adding shelter beside that name makes the phrase-graph read false again.
+     * The test does not apply the reply.
+     */
     @Test
     void aMapNameIsAFault() {
         GraphModel model = new GraphModel("conversation-1");
@@ -215,6 +268,12 @@ class GraphHydrateTest {
         assertTrue(GraphDslDriver.phraseGraph(model) == false);
     }
 
+    /**
+     * A bracketed aim porch light is born inferred, with the meat word bulb.
+     * The fault read is null, and the apply stores the aim without the brackets.
+     * The meat is bulb, and the one feed names porch light.
+     * The brackets are not stored on the aim.
+     */
     @Test
     void aPhraseAimIsKept() {
         GraphModel model = new GraphModel("conversation-1");
@@ -237,6 +296,11 @@ class GraphHydrateTest {
         assertEquals("porch light", feeds.get(0)[1]);
     }
 
+    /**
+     * The same aim porch light is written with no brackets, and the meat word is bulb.
+     * The fault read is null, and the apply stores porch light with that meat.
+     * Brackets are not required.
+     */
     @Test
     void anUnbracketedPhraseIsTheSameAim() {
         GraphModel model = new GraphModel("conversation-1");
@@ -256,9 +320,10 @@ class GraphHydrateTest {
 
     /**
      * Four words land. The preferred count stays 3. The cap is 4.
+     * A four-word birth has no fault and becomes an intent.
      * A fifth word on the next line is dropped. The birth beside it lands.
+     * Kettle is born, and the five-word aim is not.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void fourWordsIsALineFault() {
         GraphModel model = new GraphModel("conversation-1");
@@ -284,11 +349,16 @@ class GraphHydrateTest {
 
     /**
      * A bad line drops. The birth beside it lands.
+     * The reply mixes a kettle birth, two phrase births, a five-word birth, an unknown person key, two relations, and one evidence line.
      * An unknown key is skipped. Evidence keeps the proof and the card.
+     * Kettle, harbor light, and bank of england land, and the five-word aim does not.
+     * Kettle supports harbor light and sits bank of england.
+     * Kettle keeps both known cards, and the two new aims keep the window card.
      * A birth with no cell carries the window card.
      * The aim counts come from the yaml keys.
+     * A preferred count of 3 and a cap of 4 are read back, a pair above 8 is clamped to 8, and a text with no keys stays at 3 and 4.
+     * The live counts stay 3 and 4.
      */
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aPassingLineLandsBesideABadLine() {
         List<GraphTurn> known = new ArrayList<GraphTurn>();
@@ -344,6 +414,13 @@ class GraphHydrateTest {
         assertEquals(4, GraphDslDriver.aimWordsMax());
     }
 
+    /**
+     * Shelter and lane are born together, shelter carries four meat words, and lane carries bird and stone.
+     * Shelter supports lane.
+     * The fault read is null, and the apply keeps both meat lists and that supports target.
+     * The word edges of bird name both shelter and lane.
+     * The extra meat words are not dropped.
+     */
     @Test
     void manyMeatWordsAndARelationStay() {
         GraphModel model = new GraphModel("conversation-1");
@@ -368,6 +445,12 @@ class GraphHydrateTest {
         assertTrue(model.wordEdges("bird").contains("lane"));
     }
 
+    /**
+     * Three turns are planned, and the first two texts are 7000 characters each.
+     * The step plan has two groups.
+     * The first group holds one turn, and the second group holds the other two.
+     * The method does not ask a door.
+     */
     @Test
     void aLongConversationStaysInSteps() {
         List<GraphTurn> turns = new ArrayList<GraphTurn>();
@@ -382,6 +465,13 @@ class GraphHydrateTest {
         assertEquals(2, plan.get(1).size());
     }
 
+    /**
+     * An empty model grows two turns, and the door answers shelter for the first brief and porch for the second.
+     * Grow applies both steps.
+     * The first brief opens fresh and carries no role line.
+     * The second brief opens as turn and carries no role line, no already-read line, and no fallen line.
+     * Both aims land.
+     */
     @Test
     void aFreshGraphGrowsTurnByTurn() throws Exception {
         GraphModel model = new GraphModel("born");
@@ -412,6 +502,13 @@ class GraphHydrateTest {
         assertTrue(model.hasIntent("porch"));
     }
 
+    /**
+     * A model that already holds shelter is offered two turns, and the door answers only the newest porch block.
+     * Grow applies one step, and the one brief opens as turn.
+     * Shelter stays, and porch lands.
+     * A later empty import applies nothing.
+     * The held aim is not replaced.
+     */
     @Test
     void aHeldGraphGrowsOnlyTheNewestTurn() throws Exception {
         GraphModel model = new GraphModel("held");
@@ -438,8 +535,12 @@ class GraphHydrateTest {
 
     /**
      * The method checks a thought block lands the turn.
+     * The first message is prose, and its thought is the shelter block.
      * The message is prose. The ask count stays one. The land runs once.
+     * Two turns apply, the door is asked twice, and both lands run.
+     * The first brief opens fresh, and the second brief opens as turn.
      * The next turn still opens as turn.
+     * Shelter and porch both land.
      */
     @Test
     void aThoughtBlockLandsTheTurn() throws Exception {
@@ -469,7 +570,10 @@ class GraphHydrateTest {
 
     /**
      * The method checks a passing message keeps its own block.
+     * The message births shelter, and the thought births porch.
+     * Grow applies one step and asks once.
      * The thought holds a different aim. That aim stays off the model.
+     * Shelter lands, and porch does not.
      */
     @Test
     void aPassingMessageIgnoresTheThought() throws Exception {
@@ -487,7 +591,10 @@ class GraphHydrateTest {
 
     /**
      * The method checks a miss on both texts asks once more.
+     * The first pair is prose on both sides, and the repair message stays prose while its thought births shelter.
+     * Grow applies one step, asks twice, and lands once.
      * A repair thought that passes lands. Two misses leave the model empty.
+     * A second model whose two pairs are both prose applies nothing, asks twice, lands nothing, and stays empty.
      */
     @Test
     void aMissedPairHearsTheRepairThought() throws Exception {
@@ -528,10 +635,13 @@ class GraphHydrateTest {
 
     /**
      * The method checks the light brief names the aim and leaves the meat off the wire.
+     * Shelter already carries the meat word bird, and the fast walk is asked.
+     * The first reply is prose, so the repair resends that short brief, and a light porch block then births the aim.
      * A short reply still births the aim. The repair resends that short brief.
-     * The deep brief still carries the meat.
+     * The light brief names shelter as stated and does not carry bird, a role line, or carried meat.
+     * Porch lands with no meat, and shelter keeps bird.
+     * The deep walk is asked once with the fast flag off, and that brief also leaves bird and carried meat off the wire.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     @Test
     void aFastWalkLeavesMeatOffTheWire() throws Exception {
         GraphModel model = new GraphModel("fast");
@@ -614,9 +724,11 @@ class GraphHydrateTest {
 
     /**
      * A light cell line carries the card. Evidence stays empty.
+     * A fresh light block births kettle, the fault read is null, and the apply keeps one feed from cell-9 to kettle.
+     * The held evidence stays empty, and the one carry names kettle and cell-9.
      * Exclude speaks that card.
+     * The notice reads cell-9 excluded.
      */
-    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aLightCellLineSpeaksTheCard() {
         GraphModel model = new GraphModel("conversation-1");
@@ -648,10 +760,13 @@ class GraphHydrateTest {
 
     /**
      * A deep sees line still passes with no cell line.
+     * The reply births shelter with the meat word bird and a sees line, and it has no cell line.
+     * The fault read is null, and the apply keeps one evidence row for card-1.
      * Exclude speaks the window card. The light carry stays empty.
+     * The walk of shelter still names card-1, and the notice reads card-1 excluded.
      * The role line stays off the ask.
+     * The fresh brief still contains the intent-ask line.
      */
-    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aDeepSeesLineSpeaksWithoutACarry() {
         GraphModel model = new GraphModel("conversation-1");
@@ -686,9 +801,11 @@ class GraphHydrateTest {
 
     /**
      * A later cell line carries a second card for an aim already on the graph.
+     * A fresh light block births kettle from cell-1, and a later turn with an empty act adds the cell-2 line.
+     * Both fault reads are null.
+     * Evidence stays empty, and the two carries name cell-1 and cell-2.
      * Exclude speaks both cards.
      */
-    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aLaterCellLineAddsASecondCard() {
         GraphModel model = new GraphModel("conversation-1");
@@ -726,10 +843,13 @@ class GraphHydrateTest {
 
     /**
      * A birth stands on one born line and one cell line.
+     * The fresh reply births kettle with an empty shift and one cell line, and the fault read is null.
      * The shift group is empty. The mark is inferred.
+     * The apply keeps one feed from cell-9 to kettle.
+     * An added line with no birth is not a fault.
      * A later turn omits already-read and fallen. The aim list leaves the meat words off.
+     * The deep brief and the light brief both name kettle as inferred and omit already-read, fallen, reinforced, echo, cell-line, and carried meat.
      */
-    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
     @Test
     void aBirthStandsOnOneVerb() {
         GraphModel model = new GraphModel("conversation-1");
@@ -778,11 +898,13 @@ class GraphHydrateTest {
 
     /**
      * Opening turn keeps one ask.
+     * Shelter is already on the model, turn-1 is carried, turn-2 is left out, and turn-3 is the sealed turn.
+     * Grow applies one step, and the one brief opens as turn and names turn-3.
      * A carried earlier turn is in the window. A turn the context left out is absent.
+     * The brief names the roof line and the steam line and does not name the old lane.
      * The sealed turn is last. Already-read and fallen stay off.
      * Fast and deep send that same window.
      */
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     @Test
     void aHeldGraphReadsTheContextWindow() throws Exception {
         GraphModel model = new GraphModel("held");
@@ -819,10 +941,15 @@ class GraphHydrateTest {
 
     /**
      * A fresh canvas still births from the first cell alone.
+     * Turn-1 and turn-3 are carried, and turn-2 is not.
+     * Grow applies three steps.
+     * The first brief opens fresh, names the roof line, and names neither the old lane nor the steam line.
      * A later turn reads a carried earlier turn and leaves an uncarried turn out.
+     * The second brief opens as turn and names the roof line and the old lane, and it leaves the steam line out.
      * A turn after the sealed turn stays out of that ask.
+     * The third brief names the roof line and the steam line, leaves the old lane out, and seals turn-3.
+     * Already-read stays off the second brief.
      */
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     @Test
     void aLaterTurnReadsCarriedPriors() throws Exception {
         GraphModel model = new GraphModel("born");
@@ -863,6 +990,15 @@ class GraphHydrateTest {
         assertTrue(briefs.get(2).contains("turn: turn-3\n"));
     }
 
+    /**
+     * The method builds one light intent-pass and does not apply it.
+     * The act births the aim as inferred, the shift adds it, and one cell line names the card and the aim.
+     * The block carries no meat and no evidence.
+     *
+     * @param card The card is the cell label.
+     * @param intent The intent is the aim being born.
+     * @return The block text.
+     */
     private static String lightBlock(String card, String intent) {
         return "intent-pass: 1\n"
                 + "act:\n- " + intent + " born inferred\n"
@@ -870,6 +1006,13 @@ class GraphHydrateTest {
                 + "cell:\n- " + card + " " + intent + "\n";
     }
 
+    /**
+     * The method returns a string of the given count of x characters.
+     * It does not trim the result.
+     *
+     * @param count The count is the number of characters.
+     * @return The text.
+     */
     private static String words(int count) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < count; i++) {
@@ -878,6 +1021,16 @@ class GraphHydrateTest {
         return sb.toString();
     }
 
+    /**
+     * The method builds one intent-pass and does not apply it.
+     * The turn is the card, the act births the aim as inferred, and the shift adds it.
+     * The meat attaches the word, the evidence says the aim sees the word, and the cell names the card and the aim.
+     *
+     * @param card The card is the turn label.
+     * @param intent The intent is the aim being born.
+     * @param word The word is the meat attached to that aim.
+     * @return The block text.
+     */
     private static String block(String card, String intent, String word) {
         return "intent-pass: 1\n"
                 + "turn: " + card + "\n"
@@ -888,6 +1041,12 @@ class GraphHydrateTest {
                 + "cell:\n- " + card + " " + intent + "\n";
     }
 
+    /**
+     * A scripted door answers from a message list and a thought list.
+     * Each ask records the brief and returns the next message.
+     * The thought read returns the thought stored by that ask.
+     * The door does not parse the brief.
+     */
     private static final class Scripted implements GraphDoor {
         private final List<String> briefs;
         private final List<String> messages = new ArrayList<String>();
@@ -895,15 +1054,37 @@ class GraphHydrateTest {
         private String heard = "";
         private int asks;
 
+        /**
+         * The constructor stores the brief list and starts with no messages.
+         * The ask count starts at zero.
+         * It does not copy the list.
+         *
+         * @param briefs The briefs list receives each ask.
+         */
         private Scripted(List<String> briefs) {
             this.briefs = briefs;
         }
 
+        /**
+         * The method appends one message and one thought.
+         * It does not ask.
+         *
+         * @param message The message is the next ask result.
+         * @param thought The thought is the text stored for that ask.
+         */
         private void add(String message, String thought) {
             messages.add(message);
             thoughts.add(thought);
         }
 
+        /**
+         * The method records the brief, stores the thought at the current index, and returns the matching message.
+         * The ask count advances after the message is taken.
+         * It does not change an earlier row.
+         *
+         * @param brief The brief is the text being asked.
+         * @return The message for this ask.
+         */
         @Override
         public String ask(String brief) {
             briefs.add(brief);
@@ -913,21 +1094,48 @@ class GraphHydrateTest {
             return message;
         }
 
+        /**
+         * The method returns the thought stored by the last ask.
+         * Before the first ask, that text is empty.
+         * It does not advance the ask count.
+         *
+         * @return The last thought.
+         */
         @Override
         public String thought() {
             return heard;
         }
     }
 
+    /**
+     * A scripted door returns queued replies in order.
+     * An ask whose brief starts with the repair prefix keeps that brief.
+     * The door does not repair the text itself.
+     */
     private static final class Script implements GraphDoor {
         private final List<String> replies = new ArrayList<String>();
         private final List<String> repairs = new ArrayList<String>();
         private int asked;
 
+        /**
+         * The method appends one reply.
+         * It does not ask.
+         *
+         * @param reply The reply is the next ask result.
+         */
         private void add(String reply) {
             replies.add(reply);
         }
 
+        /**
+         * The method returns the next reply and advances the ask count.
+         * A brief that starts with the repair prefix is kept.
+         * A null brief is not kept.
+         * The method does not change an earlier reply.
+         *
+         * @param brief The brief is the text being asked.
+         * @return The reply for this ask.
+         */
         @Override
         public String ask(String brief) {
             int at = asked;
@@ -939,12 +1147,25 @@ class GraphHydrateTest {
         }
     }
 
+    /**
+     * A land keeps every feed row it is given.
+     * A later land appends to the rows already kept.
+     */
     private static final class Kept implements GraphDslDriver.Land {
         private final List<String[]> feeds = new ArrayList<String[]>();
 
+        /**
+         * The method appends the feed rows.
+         * It does not clear the rows already kept.
+         *
+         * @param rows The rows are the feeds from one land.
+         */
         @Override
         public void land(List<String[]> rows) {
             feeds.addAll(rows);
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphHydrateTest.java 122026
+ ****************************************************************************************/

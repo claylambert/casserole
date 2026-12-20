@@ -38,12 +38,25 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * The layout proof runs in memory.
+ * Layered, force, and radial placement of one fixture yield three position sets.
+ * A pin, a color, a quiet mark, the meat, and the edges stay on the model.
+ * The model has no seat reader.
+ * A drag that grows the canvas still scrolls after reset. That frame sits off the screen and is disposed.
+ * A drag upward keeps the node in the viewport, including while a walk is painting.
+ * The other proofs do not open a window.
  *
  * @author clayl (2026-11-24)
  */
 class GraphLayoutTest {
 
+    /**
+     * One fixture is placed by layered, force, and radial layout.
+     * Layered seats house at the origin, bird at thirty by one hundred ninety-six, lane at two hundred twenty-eight by negative six, and home at negative sixty-four by ninety-eight.
+     * Force starts at ten by twenty and seats bird at two hundred forty-four by twenty, lane at ten by two hundred ten, and home at negative fifty-four by one hundred eighteen.
+     * Radial centers bird and seats house at zero by negative three hundred sixty-two, lane at zero by negative six hundred eighty, and home at zero by negative four hundred sixty.
+     * The three pictures differ.
+     * The pin, the color, the quiet mark, the meat, and the edges stay.
+     */
     @Test
     void l1SameFixtureYieldsThreePositionSets() {
         GraphModel model = fixture();
@@ -66,6 +79,12 @@ class GraphLayoutTest {
         assertMeaning(model);
     }
 
+    /**
+     * The calling thread is not the Swing thread.
+     * Layered, force, and radial placement each return on that same thread.
+     * House is placed on layered and on force. Bird is placed on radial.
+     * The test does not open a window.
+     */
     @Test
     void l2SettleRunsOffTheSwingThread() {
         GraphModel model = fixture();
@@ -84,6 +103,11 @@ class GraphLayoutTest {
         assertTrue(radial.placed("bird"));
     }
 
+    /**
+     * House is pinned and home is tethered to house. House starts unplaced.
+     * Force places house at ten by twenty and home at negative fifty-four by one hundred eighteen.
+     * House stays on the model. The pin and the tether stay.
+     */
     @Test
     void l3PinnedIntentReceivesANewPosition() {
         GraphModel model = fixture();
@@ -103,6 +127,12 @@ class GraphLayoutTest {
         assertEquals(118, force.y("home"));
     }
 
+    /**
+     * Force places the fixture from ten by twenty.
+     * House stays at ten by twenty and bird stays at two hundred forty-four by twenty.
+     * A second read of house is the same seat.
+     * Force layout has no method whose name contains icon or bar.
+     */
     @Test
     void l4ForceKeepsThePlace() {
         GraphModel model = fixture();
@@ -121,6 +151,12 @@ class GraphLayoutTest {
         }
     }
 
+    /**
+     * A radial place with no center leaves bird unplaced.
+     * A missing center leaves bird unplaced.
+     * A place centered on bird seats bird at the origin and house at zero by negative three hundred sixty-two.
+     * A later place with no center keeps those seats. Lane stays placed.
+     */
     @Test
     void l5RadialKeepsShownPositions() {
         GraphModel model = fixture();
@@ -142,6 +178,13 @@ class GraphLayoutTest {
         assertTrue(radial.placed("lane"));
     }
 
+    /**
+     * A stone of zero or a negative count is forty-eight.
+     * Six and sixteen grow the stone, and each stays under forty-eight plus eight times the count.
+     * The stone does not shrink as the count rises through twenty-four.
+     * A hub of four supports is wider than a lone neighbor and narrower than forty-eight plus thirty-two.
+     * The test does not open a window.
+     */
     @Test
     void aLightNeighborhoodStaysNearTheLoneStone() {
         assertEquals(48, GraphSpan.stone(0));
@@ -173,6 +216,13 @@ class GraphLayoutTest {
         assertTrue(picture.diameter("hub") < 48 + 8 * 4);
     }
 
+    /**
+     * A twenty-point face is thirty. An eight-point face is twelve. A zero face is one.
+     * The house box at twenty points pads twenty-four on the left and the bottom.
+     * The right extent is that pad, eight, and thirty times five. The top extent is that pad, eight, and thirty.
+     * The bird box pads fourteen. Its right extent is that pad, eight, and thirty times four. Its bottom pad is fourteen.
+     * The test does not place a layout.
+     */
     @Test
     void theHundredViewLetterFaceIsHalfAgain() {
         assertEquals(30, GraphSpan.letterFace(20));
@@ -189,6 +239,12 @@ class GraphLayoutTest {
         assertEquals(14, meat[3]);
     }
 
+    /**
+     * A crowd is placed by layered, force, and radial layout at twenty points and at thirty-six points.
+     * No painted box overlaps another.
+     * At thirty-six points, force seats notebook farther from house than the twenty-point place does.
+     * The test does not open a window.
+     */
     @Test
     void layoutsDoNotOverlap() {
         GraphModel model = crowd();
@@ -216,6 +272,13 @@ class GraphLayoutTest {
         }
     }
 
+    /**
+     * Page eleven opens the layered layout.
+     * Bird settles at thirty by one hundred ninety-six and home at negative sixty-four by ninety-eight.
+     * House is moved to four thousand by four thousand and reset layout is pressed.
+     * House returns to the origin and bird's vertical seat stays one hundred ninety-six.
+     * The test does not open a window.
+     */
     @Test
     void aLayoutChangePublishesOnePicture() throws Exception {
         final GraphPane pane = new GraphPane(fixture());
@@ -240,6 +303,14 @@ class GraphLayoutTest {
         assertEquals(196, pane.layeredLayout().y("bird"));
     }
 
+    /**
+     * Page twelve opens the force layout inside a frame that sits off the screen.
+     * The drag waits until bird is placed, then records the house seat.
+     * A drag of house grows the picture wider than the viewport and opens a horizontal scroll.
+     * Reset layout returns house to that recorded seat.
+     * The picture stays at least as large as the grown picture and at least as large as the painted reach.
+     * The horizontal scroll stays open. The frame is disposed.
+     */
     @Test
     void resetLayoutKeepsTheCanvasScrollable() throws Exception {
         final GraphPane pane = new GraphPane(fixture());
@@ -340,6 +411,12 @@ class GraphLayoutTest {
                         + " paint " + after[4] + "x" + after[5]);
     }
 
+    /**
+     * Page twelve opens the force layout.
+     * House is dragged upward past the frame with no walk in progress.
+     * The node stays inside the viewport. The preferred height does not shrink.
+     * The test does not open a window.
+     */
     @Test
     void aDragUpOffTheFrameKeepsTheNodeInView() {
         GraphPane pane = new GraphPane(fixture());
@@ -347,6 +424,14 @@ class GraphLayoutTest {
         dragUp(pane, false);
     }
 
+    /**
+     * A desk pane named drag-up-walk holds house, bird, lane, two supports edges, and the meat word home.
+     * Page twelve is showing. The passing mark is on for that login.
+     * House is dragged upward on the event thread while the walk is painting.
+     * The node stays inside the viewport. The preferred height does not shrink.
+     * The passing mark is cleared afterward.
+     * The test does not open a window.
+     */
     @Test
     void aDragUpDuringAWalkKeepsTheNodeInView() throws Exception {
         GraphPane pane = GraphDesk.pane("drag-up-walk", "conversation");
@@ -371,6 +456,13 @@ class GraphLayoutTest {
         }
     }
 
+    /**
+     * Home sits nearer house than lane does on the layered layout.
+     * Home sits nearer house than bird does on the force layout.
+     * Home sits nearer house than lane does on the radial layout centered on bird.
+     * The force distance from home to house stays under the widest step at twenty points.
+     * Each meat seat also stays within one hundred thirty percent of the twenty-point letter face.
+     */
     @Test
     void meatSitsNearItsIntent() {
         GraphModel model = fixture();
@@ -392,6 +484,15 @@ class GraphLayoutTest {
         assertTrue(meat < widest);
     }
 
+    /**
+     * Hub is the radial center. North, east, and south each come from a supports edge on hub.
+     * Core is meat on hub. Cap is meat on north.
+     * Hub sits at the origin. The three intents share one radius, within one pixel.
+     * East is off both axes. North sits above the center.
+     * Core is inside that ring. Cap is outside it.
+     * Cap sits nearer north than east does.
+     * The test does not open a window.
+     */
     @Test
     void radialRingsCircleTheCenter() {
         GraphModel model = new GraphModel("conversation");
@@ -427,6 +528,13 @@ class GraphLayoutTest {
         assertTrue(meat < other);
     }
 
+    /**
+     * Porch is seated at five hundred by five hundred on the layered page.
+     * Two landings of the same model leave porch there.
+     * Shelter is born and supports porch. The next landing places shelter.
+     * Porch leaves the vertical line at five hundred.
+     * The test does not open a window.
+     */
     @Test
     void aWalkPaintsTheNextPlace() {
         GraphModel model = new GraphModel("walk");
@@ -447,6 +555,11 @@ class GraphLayoutTest {
         assertTrue(pane.layoutY("porch") != 500);
     }
 
+    /**
+     * The fixture keeps its intents, pin, color, quiet mark, meat, and edges before any placement.
+     * Layered, force, and radial placement each leave that meaning in place.
+     * Graph model has no x, y, or placed method.
+     */
     @Test
     void l6MeaningStaysOnTheModel() {
         GraphModel model = fixture();
@@ -460,6 +573,11 @@ class GraphLayoutTest {
         assertFalse(hasPositionReader(GraphModel.class));
     }
 
+    /**
+     * Layered, force, and radial placement of the fixture run.
+     * The type names stay GraphModel, LayeredLayout, ForceLayout, and RadialLayout.
+     * Layered layout stays in org.aetheris.lcarsgraph.
+     */
     @Test
     void l7TheUnnamedSeatsStayUnnamed() {
         GraphModel model = fixture();
@@ -473,6 +591,13 @@ class GraphLayoutTest {
         assertEquals("org.aetheris.lcarsgraph", LayeredLayout.class.getPackageName());
     }
 
+    /**
+     * The method builds house, bird, lane, porchlight, licensefile, casserole, movienight, and notebook.
+     * House supports bird and bird supports house. House contains porchlight. Lane refines licensefile.
+     * House, bird, and notebook take meat words.
+     *
+     * @return The crowd model.
+     */
     private static GraphModel crowd() {
         GraphModel model = new GraphModel("conversation");
         String[] names = {
@@ -491,6 +616,13 @@ class GraphLayoutTest {
         return model;
     }
 
+    /**
+     * The method lists each intent and then each of its meat words.
+     * An id that is already listed is not added again.
+     *
+     * @param model The graph whose nodes are painted.
+     * @return The intent ids followed by their meat words.
+     */
     private static List<String> painted(GraphModel model) {
         List<String> ids = new ArrayList<String>();
         List<String> intents = model.intentIds();
@@ -509,6 +641,13 @@ class GraphLayoutTest {
         return ids;
     }
 
+    /**
+     * The method reads the layered seat of every painted id.
+     *
+     * @param layout The layered layout that already placed the model.
+     * @param model The graph whose nodes are painted.
+     * @return Each id with its x and y.
+     */
     private static Map<String, int[]> seats(LayeredLayout layout, GraphModel model) {
         Map<String, int[]> seats = new LinkedHashMap<String, int[]>();
         List<String> ids = painted(model);
@@ -519,6 +658,13 @@ class GraphLayoutTest {
         return seats;
     }
 
+    /**
+     * The method reads the force seat of every painted id.
+     *
+     * @param layout The force layout that already placed the model.
+     * @param model The graph whose nodes are painted.
+     * @return Each id with its x and y.
+     */
     private static Map<String, int[]> seats(ForceLayout layout, GraphModel model) {
         Map<String, int[]> seats = new LinkedHashMap<String, int[]>();
         List<String> ids = painted(model);
@@ -529,6 +675,13 @@ class GraphLayoutTest {
         return seats;
     }
 
+    /**
+     * The method reads the radial seat of every painted id.
+     *
+     * @param layout The radial layout that already placed the model.
+     * @param model The graph whose nodes are painted.
+     * @return Each id with its x and y.
+     */
     private static Map<String, int[]> seats(RadialLayout layout, GraphModel model) {
         Map<String, int[]> seats = new LinkedHashMap<String, int[]>();
         List<String> ids = painted(model);
@@ -539,6 +692,13 @@ class GraphLayoutTest {
         return seats;
     }
 
+    /**
+     * The method checks that no painted box overlaps another at the given point size.
+     *
+     * @param model The graph whose nodes are painted.
+     * @param points The point size used to measure each box.
+     * @param seats Each id with its x and y.
+     */
     private static void assertApart(GraphModel model, int points, Map<String, int[]> seats) {
         List<String> ids = painted(model);
         for (int i = 0; i < ids.size(); i++) {
@@ -551,6 +711,18 @@ class GraphLayoutTest {
         }
     }
 
+    /**
+     * The method reports whether two painted boxes intersect.
+     * Touching on an edge does not count.
+     *
+     * @param model The graph that owns the ids.
+     * @param points The point size used to measure each box.
+     * @param leftId The first id.
+     * @param left The first seat.
+     * @param rightId The second id.
+     * @param right The second seat.
+     * @return True when the boxes overlap on both axes.
+     */
     private static boolean overlaps(
             GraphModel model,
             int points,
@@ -563,6 +735,16 @@ class GraphLayoutTest {
         return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     }
 
+    /**
+     * The method measures one painted box around a seat.
+     * An intent gathers its reach. A meat word gathers nothing.
+     *
+     * @param model The graph that owns the id.
+     * @param points The point size.
+     * @param id The intent or the meat word.
+     * @param seat The x and y of the id.
+     * @return Left, top, right, and bottom of the box.
+     */
     private static int[] span(GraphModel model, int points, String id, int[] seat) {
         boolean intent = model.hasIntent(id);
         int reached = intent ? GraphSpan.gather(model, id) : 0;
@@ -575,13 +757,26 @@ class GraphLayoutTest {
         };
     }
 
+    /**
+     * The method builds a left-button pointer event with no modifiers.
+     *
+     * @param picture The picture that owns the event.
+     * @param id The mouse event id.
+     * @param when The event time.
+     * @param x The pointer x.
+     * @param y The pointer y.
+     * @return The pointer event.
+     */
     private static MouseEvent pointerEvent(GraphPicture picture, int id, long when, int x, int y) {
         return new MouseEvent(picture, id, when, 0, x, y, 1, false, MouseEvent.BUTTON1);
     }
 
     /**
      * The method drags house up past the frame.
-     * Each step is one pointer move. The node stays inside the viewport after every step and after the drop.
+     * The scroll is three hundred twenty by two hundred forty. The view starts with house inside it.
+     * Each of twenty-four steps moves the pointer up twenty-eight pixels.
+     * The node stays inside the viewport after every step and after the drop.
+     * The preferred height does not shrink. The node stays inside the virtual picture.
      *
      * @param pane The pane is the graph under test.
      * @param walking True when a walk is painting and the event thread must still resize the scroll.
@@ -628,6 +823,14 @@ class GraphLayoutTest {
                 "node left the virtual space top " + top + " high " + picture.getPreferredSize().height);
     }
 
+    /**
+     * The method sets or clears the desk passing mark for one login.
+     * The mark map is the private PASSING field.
+     *
+     * @param username The login name.
+     * @param on True stores the mark. False removes it.
+     * @throws Exception The field could not be read.
+     */
     @SuppressWarnings("unchecked")
     private static void markPassing(String username, boolean on) throws Exception {
         Field field = GraphDesk.class.getDeclaredField("PASSING");
@@ -642,6 +845,13 @@ class GraphLayoutTest {
         }
     }
 
+    /**
+     * The method measures the right and bottom of every intent and every meat word.
+     * Each edge starts at one. The result is scaled by the zoom over the zoom basis.
+     *
+     * @param pane The pane is the graph under test.
+     * @return The scaled right and the scaled bottom.
+     */
     private static int[] paintedReach(GraphPane pane) {
         GraphPicture picture = pane.picture();
         picture.getPreferredSize();
@@ -673,6 +883,18 @@ class GraphLayoutTest {
         return new int[] {right * zoom / GraphPicture.ZOOM_BASIS, bottom * zoom / GraphPicture.ZOOM_BASIS};
     }
 
+    /**
+     * The method takes the farther of the glyph edge and the text edge.
+     * An intent's text ends eight pixels right of the spot plus the string width, and eight pixels above the spot.
+     * A meat word's text ends four pixels past the glyph plus the string width, and four pixels below the spot.
+     * Each edge is at least one.
+     *
+     * @param picture The picture that owns the spots.
+     * @param metrics The font metrics used for the text width.
+     * @param id The intent or the meat word.
+     * @param intent True when the id is an intent.
+     * @return The right edge and the bottom edge.
+     */
     private static int[] nodeEdge(GraphPicture picture, FontMetrics metrics, String id, boolean intent) {
         int sx = picture.spotX(id);
         int sy = picture.spotY(id);
@@ -698,6 +920,14 @@ class GraphLayoutTest {
         return new int[] {right, bottom};
     }
 
+    /**
+     * The method builds house, bird, and lane.
+     * House supports bird and bird supports house.
+     * House takes the meat word home, is pinned, and wears #E4DED6.
+     * Lane is quiet.
+     *
+     * @return The fixture model.
+     */
     private static GraphModel fixture() {
         GraphModel model = new GraphModel("conversation");
         model.addIntent("house");
@@ -712,6 +942,16 @@ class GraphLayoutTest {
         return model;
     }
 
+    /**
+     * The method waits until the id sits at the given seat, or two seconds pass.
+     * It then requires that seat.
+     *
+     * @param pane The pane is the graph under test.
+     * @param id The node to watch.
+     * @param x The expected x.
+     * @param y The expected y.
+     * @throws Exception The wait was interrupted.
+     */
     private static void waitFor(GraphPane pane, String id, int x, int y) throws Exception {
         long start = System.currentTimeMillis();
         while (pane.layoutX(id) != x || pane.layoutY(id) != y) {
@@ -724,12 +964,30 @@ class GraphLayoutTest {
         assertEquals(y, pane.layoutY(id));
     }
 
+    /**
+     * The method returns the rounded distance from the origin to the radial seat.
+     *
+     * @param layout The radial layout.
+     * @param id The node.
+     * @return The rounded radius.
+     */
     private static int distance(RadialLayout layout, String id) {
         double wide = layout.x(id);
         double high = layout.y(id);
         return (int) Math.round(Math.sqrt((wide * wide) + (high * high)));
     }
 
+    /**
+     * The method checks that the meat seat is nearer the intent than the other seat.
+     * The meat distance stays within one hundred thirty percent of the twenty-point letter face.
+     *
+     * @param hx The intent x.
+     * @param hy The intent y.
+     * @param mx The meat x.
+     * @param my The meat y.
+     * @param ox The other x.
+     * @param oy The other y.
+     */
     private static void assertNear(int hx, int hy, int mx, int my, int ox, int oy) {
         int meat = Math.abs(mx - hx) + Math.abs(my - hy);
         int other = Math.abs(ox - hx) + Math.abs(oy - hy);
@@ -737,6 +995,15 @@ class GraphLayoutTest {
         assertTrue(meat <= GraphSpan.letterFace(20) * 130 / 20);
     }
 
+    /**
+     * The method checks house, bird, and lane, in that order.
+     * House is pinned and wears #E4DED6. Bird is not pinned and has no color.
+     * Lane is quiet. House is not.
+     * House holds the meat word home.
+     * House supports bird and bird supports house. Home is tethered to house.
+     *
+     * @param model The fixture model.
+     */
     private static void assertMeaning(GraphModel model) {
         assertEquals(List.of("house", "bird", "lane"), model.intentIds());
         assertTrue(model.pinned("house"));
@@ -751,6 +1018,14 @@ class GraphLayoutTest {
         assertEquals("house", model.tether("home"));
     }
 
+    /**
+     * The method writes each layered seat as the id, a space, x, a comma, and y.
+     * A space separates the ids.
+     *
+     * @param layout The layered layout.
+     * @param ids The ids to read, in order.
+     * @return The picture line.
+     */
     private static String picture(LayeredLayout layout, String... ids) {
         StringBuilder built = new StringBuilder();
         for (String id : ids) {
@@ -762,6 +1037,14 @@ class GraphLayoutTest {
         return built.toString();
     }
 
+    /**
+     * The method writes each force seat as the id, a space, x, a comma, and y.
+     * A space separates the ids.
+     *
+     * @param layout The force layout.
+     * @param ids The ids to read, in order.
+     * @return The picture line.
+     */
     private static String picture(ForceLayout layout, String... ids) {
         StringBuilder built = new StringBuilder();
         for (String id : ids) {
@@ -773,6 +1056,14 @@ class GraphLayoutTest {
         return built.toString();
     }
 
+    /**
+     * The method writes each radial seat as the id, a space, x, a comma, and y.
+     * A space separates the ids.
+     *
+     * @param layout The radial layout.
+     * @param ids The ids to read, in order.
+     * @return The picture line.
+     */
     private static String picture(RadialLayout layout, String... ids) {
         StringBuilder built = new StringBuilder();
         for (String id : ids) {
@@ -784,6 +1075,12 @@ class GraphLayoutTest {
         return built.toString();
     }
 
+    /**
+     * The method reports whether the type declares x, y, or placed.
+     *
+     * @param type The class to scan.
+     * @return True when one of those names is declared.
+     */
     private static boolean hasPositionReader(Class<?> type) {
         for (Method method : type.getDeclaredMethods()) {
             String name = method.getName();
@@ -794,3 +1091,6 @@ class GraphLayoutTest {
         return false;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphLayoutTest.java 122026
+ ****************************************************************************************/

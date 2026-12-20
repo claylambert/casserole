@@ -30,9 +30,9 @@ import org.roux.session.RegionOwner;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
-// @aa-sdd PK-1187 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-10
-// @aa-sdd PK-1057 docs/specs/common/formal-plan.spec.md FINESSE:f-35
-// @aa-sdd PK-1198 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-9
+// @aa-sdd PK-1187 docs/specs/java/org/aetheris/swing/swing.spec.md
+// @aa-sdd PK-1057 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1198 docs/specs/java/org/aetheris/swing/swing.spec.md
 // @aa-sdd PK-1224 docs/specs/java/org/aetheris/vault/vault.spec.md
 /**
  * The {@code VaultStore} class is the H2 vault for the shell process.
@@ -44,7 +44,6 @@ import com.zaxxer.hikari.HikariDataSource;
  * Version 2 is the {@code group_id} column and the {@code execution_status} column.
  * Version 3 is the graph tables in the same file.
  * A caller loads canvases, saves cells, and deletes turns through this type.
- * // @aa-sdd G-12 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-09-02)
  */
@@ -527,7 +526,6 @@ public final class VaultStore {
      * @return The return value is the distinct intent names that were disabled.
      * @throws SQLException The exception is a JDBC failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
     public List<String> deleteTurns(String canvasId, List<String> cellIds, List<CellRecord> remaining)
             throws SQLException {
         ArrayList<String> anchored = new ArrayList<String>();
@@ -743,10 +741,9 @@ public final class VaultStore {
     }
 
     /**
-     * The {@code applySchema} method records the vault version on an open connection.
-     * {@link #open} delegates here after the shell tables exist.
-     * A memory connection reaches the same step.
-     * Once version 2 holds, the graph tables are created and the version row becomes 4.
+     * The {@code applySchema} method updates the schema on an open connection.
+     * It calls {@link #ensureSchemaVersion} with that connection and then returns.
+     * It does not open a second connection, and it does not close {@code c}.
      *
      * @param c The connection is an open connection on this vault.
      * @throws SQLException The exception is a JDBC failure, or the version-2 columns are still missing.
@@ -757,6 +754,9 @@ public final class VaultStore {
 
     /**
      * The {@code borrow} method returns a connection from the pool {@link #open} started.
+     * A null pool throws {@link SQLException} with the text {@code vault is closed}.
+     * Otherwise it returns {@code dataSource.getConnection()}.
+     * The pool is not closed, and the schema is not changed here.
      *
      * @return The return value is an open connection.
      * @throws SQLException The exception is a closed vault or a JDBC failure.

@@ -10,7 +10,10 @@ struct ParkedDeck
 
 One user's canvas while another user is on the glass.
 The run stays on that user's SSH session. Switching the glass does not cancel it.
-// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+
+| | |
+| --- | --- |
+| **Specification** | PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ## Field Summary
 

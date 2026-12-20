@@ -28,11 +28,11 @@ A quiet ask leaves a stored mood block off the hold. An ask that carries the blo
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`begin`](#method-begin) | The next ask sends the preamble. The window this session holds is cleared. |
-| fn | [`use_grammar`](#method-use_grammar) | The grammar this session already chose. |
-| fn | [`compose`](#method-compose) | A cold session is the preamble, a newline, and the ask. |
-| fn | [`context`](#method-context) | The DSL window. An ask in flight is the text that ask sent. |
-| fn | [`land`](#method-land) | A finished ask stays. The window labels stay. The words on those lines leave. |
+| fn | [`begin`](#method-begin) | The `begin` method clears the window this session holds. |
+| fn | [`use_grammar`](#method-use_grammar) | The `use_grammar` method stores `fast` as the grammar this session uses. |
+| fn | [`compose`](#method-compose) | The `compose` method builds the text for one ask and marks that ask in flight. |
+| fn | [`context`](#method-context) | The `context` method returns the DSL window. |
+| fn | [`land`](#method-land) | The `land` method keeps a finished ask in the hold. |
 
 ## Field Detail
 
@@ -104,7 +104,10 @@ fast_grammar: bool
 pub fn begin(&mut self)
 ```
 
-The next ask sends the preamble. The window this session holds is cleared.
+The `begin` method clears the window this session holds.
+It clears the hold, the pending ask, and the sent text.
+It marks the session cold and marks no ask in flight.
+The grammar choice stays. The next ask sends the preamble. The method does not send that ask.
 
 ### use_grammar
 
@@ -114,9 +117,11 @@ The next ask sends the preamble. The window this session holds is cleared.
 pub fn use_grammar(&mut self, fast: bool)
 ```
 
-The grammar this session already chose.
+The `use_grammar` method stores `fast` as the grammar this session uses.
+When a grammar is already chosen and `fast` differs from that choice, it calls `begin` first.
 The first Fast after Deep opens a new session. Deep after Fast does the same.
 The same grammar leaves the hold.
+It then stores `fast` and marks the grammar chosen. It does not compose an ask.
 
 ### compose
 
@@ -126,10 +131,13 @@ The same grammar leaves the hold.
 pub fn compose(&mut self, preamble: &str, ask: &str) -> String
 ```
 
-A cold session is the preamble, a newline, and the ask.
-A warm session is the held text and the ask.
-That text is the window while the ask is in flight.
+The `compose` method builds the text for one ask and marks that ask in flight.
+It stores `ask` as the pending ask.
+When the session is warm and `ask` does not carry a mood block, it replaces the hold with that hold after `drop_quiet_mood`.
 A quiet ask leaves a stored mood block off that text.
+A cold session is `preamble`, a newline, and `ask`. A warm session is the held text and `ask`.
+That text is stored as the sent window, and it is the window while the ask is in flight.
+The grammar choice and the warm mark stay. The model stays. The return is the sent text.
 
 ### context
 
@@ -139,8 +147,10 @@ A quiet ask leaves a stored mood block off that text.
 pub fn context(&self) -> String
 ```
 
-The DSL window. An ask in flight is the text that ask sent.
-A quiet session is the hold. A new session is empty.
+The `context` method returns the DSL window.
+An ask in flight returns a copy of the text that ask sent.
+A quiet session returns a copy of the hold. A new session returns an empty string.
+The session fields stay as they are.
 
 ### land
 
@@ -150,9 +160,16 @@ A quiet session is the hold. A new session is empty.
 pub fn land(&mut self, sent: &str, reply: &str)
 ```
 
-A finished ask stays. The window labels stay. The words on those lines leave.
-A thrown ask does not call this method.
+The `land` method keeps a finished ask in the hold.
+An empty `reply` adds no assistant block. Any other `reply` adds `assistant`, that reply, and a blank line.
+The pending ask is copied. `held_ask` keeps the labels of that ask, and the words on those window lines leave.
+When `sent` ends with the ask and the ask is not empty, the prefix is `sent` without that suffix.
+Otherwise the prefix is a copy of `sent`.
+When the ask does not carry a mood block, `drop_quiet_mood` runs on the prefix and on the kept ask.
 A quiet ask leaves a stored mood block off the hold.
+The hold becomes the prefix, the kept ask, and the assistant block.
+The session becomes warm, the in-flight mark clears, and the sent text clears.
+The pending ask and the grammar choice stay. The model stays. A thrown ask does not call this method.
 
 ## impl Default for DslSession
 
@@ -167,6 +184,12 @@ impl Default for DslSession
 ```rust
 fn default() -> Self
 ```
+
+The `default` method returns a cold [`DslSession`](struct.DslSession.md).
+The hold, the pending ask, and the sent text are empty.
+The session is not warm and no ask is in flight.
+The grammar is already chosen, and that choice is the deep grammar.
+Nothing is read and nothing is sent.
 
 ---
 

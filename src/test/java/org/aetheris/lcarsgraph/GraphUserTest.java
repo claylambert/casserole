@@ -47,6 +47,13 @@ import org.junit.jupiter.api.Test;
  */
 class GraphUserTest {
 
+    /**
+     * The desk user list is cleared after the tests.
+     * The call passes an empty list and no selected name.
+     * It does not build a pane and does not open a window.
+     *
+     * @throws Exception The event thread failed.
+     */
     @AfterAll
     static void clearUsers() throws Exception {
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -57,7 +64,19 @@ class GraphUserTest {
         });
     }
 
-    // @aa-sdd L40 aetheris-plan-f-379.001.md FINESSE:f-379
+    /**
+     * The user pull-down sits under the intent mark and shows only while the second bar is open.
+     * The pane is sized to 1800 by 700 with a type size of 20, and the tree is laid out.
+     * The combo is named graph-user. Its parent is the user seat, not the first bar.
+     * The tools button stays on the first bar. That bar's flow is left, with a gap of 4.
+     * RADIAL sits before the tools button. The combo prefers a width of 160 and a maximum of 180.
+     * The mark is north in the east seat. The user seat is south in that same seat.
+     * The user seat and the second bar start hidden.
+     * A tools click shows both. The combo's center lies inside the mark, and the combo sits under the mark.
+     * A parent click hides the user seat. A second parent click shows the user seat and the second bar.
+     * A tools click hides both again.
+     * The test does not pick a user and does not open a window.
+     */
     @Test
     void thePullDownSitsUnderTheIntentLabel() throws Exception {
         final GraphPane[] held = new GraphPane[1];
@@ -140,6 +159,17 @@ class GraphUserTest {
         assertFalse(bb2.isVisible());
     }
 
+    /**
+     * Choosing a name hears that user once, and a later list does not hear again.
+     * The names are alice, a null, an empty string, alice again, and joe. Alice is selected.
+     * The combo holds two names. Alice is selected. The listener has not run. The caution line is null.
+     * The tip starts with the selected-user sentence.
+     * Selecting joe hears joe once, and the caution line stays null.
+     * A list of alice with no selection clears the index and leaves the hear count at one.
+     * The tip is the no-user sentence.
+     * A list of alice with an empty selection stays cleared, and the hear count stays at one.
+     * The test does not open a window.
+     */
     @Test
     void aChoiceNamesThatUserOnce() throws Exception {
         final int[] picks = new int[1];
@@ -202,6 +232,13 @@ class GraphUserTest {
         assertEquals(1, picks[0]);
     }
 
+    /**
+     * A pane built after the desk list keeps those connected users.
+     * The desk list is alice, joe, and alice again, with joe selected.
+     * The later pane holds two names, alice then joe, and joe is selected.
+     * The desk list is then cleared.
+     * The later pane is not given its own list. The test does not open a window.
+     */
     @Test
     void aLaterPaneKeepsTheConnectedUsers() throws Exception {
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -223,6 +260,13 @@ class GraphUserTest {
         });
     }
 
+    /**
+     * The method lays out a container and then each child.
+     * A component that is not a container returns.
+     * Sizes are not set. The test does not open a window.
+     *
+     * @param component The component to lay out.
+     */
     private static void layoutAll(Component component) {
         if (!(component instanceof Container)) {
             return;
@@ -235,6 +279,15 @@ class GraphUserTest {
         }
     }
 
+    /**
+     * The method walks the tree for the first component with the given name.
+     * A container's children are searched. A miss returns nothing.
+     * Names are not changed.
+     *
+     * @param root The component where the walk starts.
+     * @param name The name to match.
+     * @return The component, or nothing when the name is absent.
+     */
     private static Component named(Component root, String name) {
         if (name.equals(root.getName())) {
             return root;
@@ -252,6 +305,14 @@ class GraphUserTest {
         return null;
     }
 
+    /**
+     * The method returns the first direct child button whose text matches.
+     * Nested containers are not walked. The button is not clicked.
+     *
+     * @param row The row whose children are read.
+     * @param text The text to match.
+     * @return The button, or nothing when the text is absent.
+     */
     private static JButton buttonText(Container row, String text) {
         int count = row.getComponentCount();
         for (int i = 0; i < count; i++) {
@@ -263,6 +324,14 @@ class GraphUserTest {
         return null;
     }
 
+    /**
+     * The method returns the index of the first direct child button whose text matches.
+     * Nested containers are not walked. A miss returns minus one.
+     *
+     * @param row The row whose children are read.
+     * @param text The text to match.
+     * @return The index, or minus one.
+     */
     private static int indexOfText(Container row, String text) {
         int count = row.getComponentCount();
         for (int i = 0; i < count; i++) {
@@ -274,6 +343,14 @@ class GraphUserTest {
         return -1;
     }
 
+    /**
+     * The method returns the index of the first direct child with the given name.
+     * Nested containers are not walked. A miss returns minus one.
+     *
+     * @param row The row whose children are read.
+     * @param name The name to match.
+     * @return The index, or minus one.
+     */
     private static int indexOfName(Container row, String name) {
         int count = row.getComponentCount();
         for (int i = 0; i < count; i++) {
@@ -284,3 +361,6 @@ class GraphUserTest {
         return -1;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphUserTest.java 122026
+ ****************************************************************************************/

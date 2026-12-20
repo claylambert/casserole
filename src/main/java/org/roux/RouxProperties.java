@@ -16,7 +16,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md FINESSE:f-170
+// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
 /**
  * The RouxProperties type holds the settings whose prefix is {@code roux}.
  * The page size starts at {@code 1048576} bytes.
@@ -36,7 +36,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * A missing session block keeps persist, restore, and exclusive on.
  * The setters store the value they receive.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#RouxProperties roux-design.md
  *
  * @author clayl (2026-08-25)
  */
@@ -270,6 +269,9 @@ public class RouxProperties {
 
     /**
      * The method returns the ack settings.
+     * The stored {@link Ack} object is returned as it is.
+     * The method does not copy that object.
+     * The ack object, the resolved copy count, and the other settings stay as they are.
      * A caller replaces the object with {@link #setAck}.
      *
      * @return The settings are the {@link Ack} object.
@@ -280,6 +282,9 @@ public class RouxProperties {
 
     /**
      * The method stores the ack settings.
+     * The stored {@link Ack} reference is replaced by the object received, including null.
+     * The fields inside the received object are not changed.
+     * The resolved copy count, the runtime copy count, and the other settings stay as they are.
      *
      * @param ack The settings are the {@link Ack} object to store.
      */
@@ -289,6 +294,9 @@ public class RouxProperties {
 
     /**
      * The method returns the prune settings.
+     * The stored {@link Prune} object is returned as it is.
+     * The method does not copy that object.
+     * The prune object and the other settings stay as they are.
      * A caller replaces the object with {@link #setPrune}.
      *
      * @return The settings are the {@link Prune} object.
@@ -299,6 +307,9 @@ public class RouxProperties {
 
     /**
      * The method stores the prune settings.
+     * The stored {@link Prune} reference is replaced by the object received, including null.
+     * The fields inside the received object are not changed.
+     * The other settings stay as they are.
      *
      * @param prune The settings are the {@link Prune} object to store.
      */
@@ -308,14 +319,19 @@ public class RouxProperties {
 
     /**
      * The method resolves {@code roux.ack.copies} once.
-     * A missing ack and a stored count of 1 store the runtime count 1 and return 1.
+     * A resolved call returns the stored runtime count and does not read the ack object again.
+     * An unresolved call starts from 1.
+     * A present ack object replaces that start with {@link Ack#getCopies}.
+     * A missing ack keeps the start of 1.
      * A stored count below 1 throws {@link IllegalArgumentException} with {@code ack copies below 1}.
      * That exception is not caught.
+     * A count below 1 does not set the resolved flag and does not change the runtime count.
      * A stored count above 1 throws {@link UnsupportedOperationException} with {@code only 1 copy is presently supported}.
-     * The catch logs that exception, stores the runtime count 1, and returns 1.
+     * The catch logs that exception, stores the runtime count 1, marks the count resolved, and returns 1.
+     * A missing ack and a stored count of 1 store the runtime count 1, mark the count resolved, and return 1.
      * A later call returns the stored runtime count.
+     * The ack object and the other settings stay as they are.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxProperties roux-design.md
      *
      * @return The count is the runtime copy count.
      */
@@ -353,7 +369,6 @@ public class RouxProperties {
      * The alignment starts at {@code 4096} bytes.
      * A caller reads a value or replaces it.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxProperties.Spill roux-design.md
      */
     // @aa-sdd PK-500 docs/specs/java/org/roux/roux.spec.md
     // @aa-sdd PK-502 docs/specs/java/org/roux/roux.spec.md
@@ -445,7 +460,6 @@ public class RouxProperties {
      * The flag starts as false.
      * An enabled flag is refused by {@link org.roux.crypto.CryptoSink}.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxProperties.Crypto roux-design.md
      */
     // @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
     public static class Crypto {
@@ -477,7 +491,6 @@ public class RouxProperties {
      * Each flag starts as true.
      * A caller reads a flag or replaces it.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxProperties.Session roux-design.md
      */
     // @aa-sdd PK-515 docs/specs/java/org/roux/roux.spec.md
     public static class Session {
@@ -549,7 +562,6 @@ public class RouxProperties {
      * The count starts at 1.
      * A caller reads the count or replaces it.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxProperties.Ack roux-design.md
      */
     // @aa-sdd PK-1467 docs/specs/java/org/roux/roux.spec.md
     public static class Ack {
@@ -558,7 +570,9 @@ public class RouxProperties {
 
         /**
          * The method returns the stored copy count.
+         * The stored int is returned as it is.
          * The starting value is 1.
+         * The count is not changed.
          *
          * @return The count is the stored copy count.
          */
@@ -568,6 +582,9 @@ public class RouxProperties {
 
         /**
          * The method stores the copy count.
+         * The stored int is replaced by the value received.
+         * The value is not checked.
+         * No other field is changed.
          *
          * @param copies The count is the copy count to store.
          */
@@ -583,7 +600,6 @@ public class RouxProperties {
      * {@link #minutes} accepts a positive integer and the suffix {@code m}.
      * Any other form returns a negative number.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxProperties.Prune roux-dead-page-prune.md
      */
     // @aa-sdd PK-1469 docs/specs/java/org/roux/roux.spec.md
     public static class Prune {
@@ -593,7 +609,9 @@ public class RouxProperties {
 
         /**
          * The method returns the enabled flag.
+         * The stored flag is returned as it is.
          * The starting value is true.
+         * The flag and the interval text are not changed.
          *
          * @return The flag is true when the sweep thread may start.
          */
@@ -603,6 +621,8 @@ public class RouxProperties {
 
         /**
          * The method stores the enabled flag.
+         * The stored flag is replaced by the value received.
+         * The interval text stays as it is.
          *
          * @param enabled The flag is true when the sweep thread may start.
          */
@@ -612,7 +632,9 @@ public class RouxProperties {
 
         /**
          * The method returns the interval text.
+         * The stored text is returned as it is.
          * The starting value is {@code 20m}.
+         * The text and the enabled flag are not changed.
          *
          * @return The text is the stored interval.
          */
@@ -622,7 +644,9 @@ public class RouxProperties {
 
         /**
          * The method stores the interval text.
-         * The text is stored as it arrives.
+         * The text is stored as it arrives, including null.
+         * The text is not parsed.
+         * The enabled flag stays as it is.
          *
          * @param interval The text is the interval to store.
          */
@@ -632,9 +656,15 @@ public class RouxProperties {
 
         /**
          * The method reads a positive number of minutes from the interval text.
-         * The text is a positive integer and the suffix {@code m}.
-         * A value below one minute returns a negative number.
-         * Any other form returns a negative number.
+         * A null text, or a text shorter than two characters, returns {@code -1}.
+         * A text whose last character is not {@code m} returns {@code -1}.
+         * Each earlier character is read from left to right.
+         * A character that is not a digit returns {@code -1}.
+         * A digit that would pass {@link Integer#MAX_VALUE} returns {@code -1}.
+         * Any other digit is added into the count.
+         * No digit, or a value below one, returns {@code -1}.
+         * Any other text returns that positive count.
+         * The interval text and the enabled flag are not changed.
          *
          * @return The count is the number of minutes, or a negative number when the text is refused.
          */

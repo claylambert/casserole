@@ -35,11 +35,11 @@ import java.util.concurrent.Executors;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
-// @aa-sdd PK-1143 docs/specs/common/formal-plan.spec.md FINESSE:f-114
-// @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md FINESSE:f-37
-// @aa-sdd PK-1162 docs/specs/common/stages.spec.md FINESSE:f-62
-// @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md FINESSE:f-7
-// @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md FINESSE:f-91
+// @aa-sdd PK-1143 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1055 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1162 docs/specs/common/stages.spec.md
+// @aa-sdd PK-1231 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
+// @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1241 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 /**
  * The {@code SshClientProperties} store is the per-user SSH client file.
@@ -48,7 +48,6 @@ import org.yaml.snakeyaml.Yaml;
  * That import runs only when the YAML file is not already there.
  * The theme reads its colors from this store.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#SshClientProperties
  *
  * @author clayl (2026-08-24)
  */
@@ -101,7 +100,6 @@ public class SshClientProperties {
     public static final String UI_CONNECTION_USERNAME = "ui.connection.username";
     public static final String UI_CONNECTION_PASSWORD = "ui.connection.password";
     public static final String UI_CONNECTION_REMEMBER_PASSWORD = "ui.connection.rememberPassword";
-    /** // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338 */
     public static final String UI_GRAPH_ENABLED = "ui.graph.enabled";
     public static final String UI_CONNECTION_MODE = "ui.connection.mode";
     public static final String UI_CONNECTION_IDLE_TIMEOUT_MS = "ui.connection.idle-timeout-ms";
@@ -177,7 +175,16 @@ public class SshClientProperties {
      * This lane writes the file.
      */
     private static final ExecutorService PRODUCT_SAVE_LANE = Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
-        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
+        /**
+         * The {@code newThread} method builds the properties-save worker.
+         * It creates a thread named {@code properties-save} that runs {@code job}.
+         * It marks that thread as a daemon.
+         * It returns the thread without starting it.
+         * The job is not changed, and the property table is not written.
+         *
+         * @param job The job is the save task the thread will run.
+         * @return The return value is that daemon thread.
+         */
         @Override
         public Thread newThread(Runnable job) {
             Thread thread = new Thread(job, "properties-save");
@@ -551,23 +558,22 @@ public class SshClientProperties {
 
     /**
      * The method reports whether the graph tab is open.
-     * A missing key returns false.
-     * Off keeps the graph tab grey and does not load the graph.
+     * It returns {@link #getBoolean} for the Enable Graph key, with false when the key is missing.
+     * It does not write the file and it does not load the graph.
      *
      * @return The return value is the stored Enable Graph flag.
      */
-    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
     public boolean isGraphEnabled() {
         return getBoolean(UI_GRAPH_ENABLED, false);
     }
 
     /**
      * The method stores the Enable Graph flag.
-     * The flag is not a model option.
+     * It writes {@code true} or {@code false} through {@link #setString}.
+     * It does not write the properties file, and it does not change a model option.
      *
      * @param enabled The flag is true when the graph tab is open.
      */
-    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
     public void setGraphEnabled(boolean enabled) {
         setString(UI_GRAPH_ENABLED, Boolean.toString(enabled));
     }
@@ -1025,16 +1031,17 @@ public class SshClientProperties {
 
     /**
      * The method stores the product-tab word and returns.
-     * The properties file is written on the properties-save lane.
+     * Only the exact word {@code aetheris} is kept as {@code aetheris}.
+     * Only the exact word {@code graph} is kept as {@code graph}.
+     * Every other value, including null, is kept as {@code ssh}.
+     * That word is stored under the product-tab key while this store is locked.
+     * {@link #productSaveLane} then runs {@link #save}.
      * The caller does not write the file.
-     * Only the exact word {@code aetheris} is stored as {@code aetheris}.
-     * Only the exact word {@code graph} is stored as {@code graph}.
-     * Every other value is stored as {@code ssh}.
+     * The other property keys are not changed on this call.
      *
      * @param tab The tab is the product-tab word.
      */
     public void queueProductTab(String tab) {
-        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
         String word = PRODUCT_TAB_SSH;
         if (PRODUCT_TAB_AETHERIS.equals(tab)) {
             word = PRODUCT_TAB_AETHERIS;
@@ -1045,6 +1052,11 @@ public class SshClientProperties {
             setString(UI_PRODUCT_TAB, word);
         }
         productSaveLane().execute(new Runnable() {
+            /**
+             * The {@code run} method writes the properties file.
+             * It calls {@link #save}.
+             * It does not change the product-tab word, and it does not queue another save.
+             */
             @Override
             public void run() {
                 save();
@@ -1054,21 +1066,23 @@ public class SshClientProperties {
 
     /**
      * The method returns the lane that writes the properties file.
+     * It returns {@code PRODUCT_SAVE_LANE}.
      * A tab click uses this lane.
-     * The caller does not write the file.
+     * This method does not write the file.
      *
      * @return The return value is that lane.
      */
     static Executor productSaveLane() {
-        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
         return PRODUCT_SAVE_LANE;
     }
 
     /**
      * The method returns the stored picture viewport x.
-     * A missing key returns {@code 0}.
-     * A value that is not an integer returns {@code 0}.
-     * A negative value returns {@code 0}.
+     * It reads the x key with a missing-key result of {@code 0}.
+     * A value that is not an integer is read as {@code 0}.
+     * A value below {@code 0} returns {@code 0}.
+     * Any other stored value is returned.
+     * The file is not written, and the y key is not read.
      *
      * @return The return value is that offset in pixels.
      */
@@ -1082,9 +1096,11 @@ public class SshClientProperties {
 
     /**
      * The method returns the stored picture viewport y.
-     * A missing key returns {@code 0}.
-     * A value that is not an integer returns {@code 0}.
-     * A negative value returns {@code 0}.
+     * It reads the y key with a missing-key result of {@code 0}.
+     * A value that is not an integer is read as {@code 0}.
+     * A value below {@code 0} returns {@code 0}.
+     * Any other stored value is returned.
+     * The file is not written, and the x key is not read.
      *
      * @return The return value is that offset in pixels.
      */
@@ -1100,7 +1116,9 @@ public class SshClientProperties {
      * The method stores the picture viewport and writes the file.
      * A negative coordinate is stored as {@code 0}.
      * The same pair does not rewrite the file.
+     * A different pair stores both keys and then calls {@link #save}.
      * Zoom is left where it was.
+     * The other property keys in memory are not changed.
      *
      * @param x The x value is the horizontal viewport offset.
      * @param y The y value is the vertical viewport offset.
@@ -1376,7 +1394,6 @@ public class SshClientProperties {
         }
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#SshClientProperties
     /**
      * The {@code SavedAccount} is one remembered SSH account.
      * The account holds a username and a password.

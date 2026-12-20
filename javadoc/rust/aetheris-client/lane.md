@@ -4,7 +4,9 @@
 
 **Source** `rust/aetheris/aetheris-client/src/lane.rs`
 
-The paint thread. Vault work and measure work leave this thread.
+The paint-thread mark. A thread-local depth counts nested egui callbacks.
+`enter_ui` adds one and returns a guard. The guard subtracts one when the callback returns. `on_ui` is true while the depth is above zero. `set_ui` stores one or zero for a check.
+Vault work and measure work leave this thread. This module does not open a vault and it does not measure a layout.
 
 ## Type Summary
 
@@ -22,9 +24,9 @@ The paint thread. Vault work and measure work leave this thread.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`on_ui`](#function-on_ui) | The egui callbacks hold this. A test thread leaves it at zero. |
-| fn | [`set_ui`](#function-set_ui) | A test seats the lane for one check. `false` clears it. |
-| fn | [`enter_ui`](#function-enter_ui) | The event-loop thread enters. The guard leaves when the callback returns. |
+| fn | [`on_ui`](#function-on_ui) | The `on_ui` function reports whether this thread is inside an egui callback. |
+| fn | [`set_ui`](#function-set_ui) | The `set_ui` function seats the paint-thread mark for one check. |
+| fn | [`enter_ui`](#function-enter_ui) | The `enter_ui` function marks the event-loop thread as inside one egui callback. |
 
 ## Constant Detail
 
@@ -46,7 +48,9 @@ static UI_DEPTH: Cell<u32> = const
 pub(crate) fn on_ui() -> bool
 ```
 
-The egui callbacks hold this. A test thread leaves it at zero.
+The `on_ui` function reports whether this thread is inside an egui callback.
+It reads `UI_DEPTH`. A depth above zero is inside a callback. A depth of zero is not.
+It does not change the depth. It takes no parameter. It returns that flag.
 
 ### set_ui
 
@@ -56,7 +60,9 @@ The egui callbacks hold this. A test thread leaves it at zero.
 pub(crate) fn set_ui(on: bool)
 ```
 
-A test seats the lane for one check. `false` clears it.
+The `set_ui` function seats the paint-thread mark for one check.
+`on` true stores 1 in `UI_DEPTH`. `on` false stores 0. The new value replaces the depth. It is not added to it.
+It does not change another thread. It returns nothing.
 
 ### enter_ui
 
@@ -66,7 +72,9 @@ A test seats the lane for one check. `false` clears it.
 pub(crate) fn enter_ui() -> UiGuard
 ```
 
-The event-loop thread enters. The guard leaves when the callback returns.
+The `enter_ui` function marks the event-loop thread as inside one egui callback.
+It reads `UI_DEPTH` and stores that depth plus one. A depth already at the top of `u32` stays there.
+It does not start vault work. It returns a new `UiGuard`. The guard leaves when the callback returns.
 
 ---
 

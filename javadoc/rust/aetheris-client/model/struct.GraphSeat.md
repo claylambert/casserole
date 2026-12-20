@@ -37,25 +37,25 @@ An empty engine reads as `pool`. A kept seat also holds the family options.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`engine`](#method-engine) | The stored engine word. Empty means the operator has not chosen one. |
-| fn | [`engine_word`](#method-engine_word) | The engine the dialog shows. An empty word is `pool`. |
-| fn | [`kept`](#method-kept) |  |
-| fn | [`effort`](#method-effort) |  |
-| fn | [`stream`](#method-stream) |  |
-| fn | [`grok_on`](#method-grok_on) |  |
-| fn | [`ollama_on`](#method-ollama_on) |  |
-| fn | [`pool_on`](#method-pool_on) |  |
-| fn | [`llama_temperature`](#method-llama_temperature) |  |
-| fn | [`llama_max_tokens`](#method-llama_max_tokens) |  |
-| fn | [`arm`](#method-arm) | Stores `word` only when the engine is still empty. |
-| fn | [`keep_model`](#method-keep_model) | Stores `word`. An empty word is not a definition. |
-| fn | [`keep_grok`](#method-keep_grok) |  |
-| fn | [`keep_ollama`](#method-keep_ollama) |  |
-| fn | [`keep_pool`](#method-keep_pool) |  |
-| fn | [`keep_llama`](#method-keep_llama) |  |
-| fn | [`grok_entry`](#method-grok_entry) | The Grok row the graph modal shows. A seat that has not kept options returns none. |
-| fn | [`wire`](#method-wire) | One door string. The reader is [`GraphSeat::parse`]. |
-| fn | [`parse`](#method-parse) | Reads one door string. An empty string returns none. |
+| fn | [`engine`](#method-engine) | The `engine` method returns the stored engine word. |
+| fn | [`engine_word`](#method-engine_word) | The `engine_word` method returns the engine the dialog shows. |
+| fn | [`kept`](#method-kept) | The `kept` method reports whether this seat has stored options. |
+| fn | [`effort`](#method-effort) | The `effort` method returns the stored effort word. |
+| fn | [`stream`](#method-stream) | The `stream` method reports the stored stream flag. |
+| fn | [`grok_on`](#method-grok_on) | The `grok_on` method reports the stored Grok think flag. |
+| fn | [`ollama_on`](#method-ollama_on) | The `ollama_on` method reports the stored Ollama think flag. |
+| fn | [`pool_on`](#method-pool_on) | The `pool_on` method reports the stored pool think flag. |
+| fn | [`llama_temperature`](#method-llama_temperature) | The `llama_temperature` method returns the stored llama temperature. |
+| fn | [`llama_max_tokens`](#method-llama_max_tokens) | The `llama_max_tokens` method returns the stored llama cap. |
+| fn | [`arm`](#method-arm) | The `arm` method stores `word` only when the engine is still empty. |
+| fn | [`keep_model`](#method-keep_model) | The `keep_model` method stores `word` as the engine. |
+| fn | [`keep_grok`](#method-keep_grok) | The `keep_grok` method stores the Grok controls on this seat. |
+| fn | [`keep_ollama`](#method-keep_ollama) | The `keep_ollama` method stores the Ollama think controls. |
+| fn | [`keep_pool`](#method-keep_pool) | The `keep_pool` method stores the pool think controls. |
+| fn | [`keep_llama`](#method-keep_llama) | The `keep_llama` method stores the llama temperature and cap. |
+| fn | [`grok_entry`](#method-grok_entry) | The `grok_entry` method builds the Grok row the graph modal shows. |
+| fn | [`wire`](#method-wire) | The `wire` method writes one door string. |
+| fn | [`parse`](#method-parse) | The `parse` method reads one door string into a seat. |
 
 ## Field Detail
 
@@ -197,7 +197,9 @@ llama_max_tokens: i32
 pub fn engine(&self) -> &str
 ```
 
-The stored engine word. Empty means the operator has not chosen one.
+The `engine` method returns the stored engine word.
+It trims `self.engine` and returns that borrow. Empty means the operator has not chosen one.
+The seat is not changed.
 
 ### engine_word
 
@@ -207,7 +209,9 @@ The stored engine word. Empty means the operator has not chosen one.
 pub fn engine_word(&self) -> String
 ```
 
-The engine the dialog shows. An empty word is `pool`.
+The `engine_word` method returns the engine the dialog shows.
+It trims `self.engine`. An empty word is `pool`.
+Any other word is copied as that trimmed text. The seat is not changed. The return is that string.
 
 ### kept
 
@@ -217,6 +221,9 @@ The engine the dialog shows. An empty word is `pool`.
 pub fn kept(&self) -> bool
 ```
 
+The `kept` method reports whether this seat has stored options.
+It reads `self.kept`. The seat is not changed. The return is that flag.
+
 ### effort
 
 <a id="method-effort"></a>
@@ -224,6 +231,9 @@ pub fn kept(&self) -> bool
 ```rust
 pub fn effort(&self) -> &str
 ```
+
+The `effort` method returns the stored effort word.
+It borrows `self.effort`. The seat is not changed. The return is that word.
 
 ### stream
 
@@ -233,6 +243,9 @@ pub fn effort(&self) -> &str
 pub fn stream(&self) -> bool
 ```
 
+The `stream` method reports the stored stream flag.
+It reads `self.stream`. The seat is not changed. The return is that flag.
+
 ### grok_on
 
 <a id="method-grok_on"></a>
@@ -240,6 +253,9 @@ pub fn stream(&self) -> bool
 ```rust
 pub fn grok_on(&self) -> bool
 ```
+
+The `grok_on` method reports the stored Grok think flag.
+It reads `self.grok_on`. The seat is not changed. The return is that flag.
 
 ### ollama_on
 
@@ -249,6 +265,9 @@ pub fn grok_on(&self) -> bool
 pub fn ollama_on(&self) -> bool
 ```
 
+The `ollama_on` method reports the stored Ollama think flag.
+It reads `self.ollama_on`. The seat is not changed. The return is that flag.
+
 ### pool_on
 
 <a id="method-pool_on"></a>
@@ -256,6 +275,9 @@ pub fn ollama_on(&self) -> bool
 ```rust
 pub fn pool_on(&self) -> bool
 ```
+
+The `pool_on` method reports the stored pool think flag.
+It reads `self.pool_on`. The seat is not changed. The return is that flag.
 
 ### llama_temperature
 
@@ -265,6 +287,10 @@ pub fn pool_on(&self) -> bool
 pub fn llama_temperature(&self) -> Option<f64>
 ```
 
+The `llama_temperature` method returns the stored llama temperature.
+When `llama_temp_present` is set, the return is `Some` of `llama_temperature`.
+When that flag is clear, the return is `None`. The seat is not changed.
+
 ### llama_max_tokens
 
 <a id="method-llama_max_tokens"></a>
@@ -272,6 +298,10 @@ pub fn llama_temperature(&self) -> Option<f64>
 ```rust
 pub fn llama_max_tokens(&self) -> Option<i32>
 ```
+
+The `llama_max_tokens` method returns the stored llama cap.
+When `llama_max_present` is set, the return is `Some` of `llama_max_tokens`.
+When that flag is clear, the return is `None`. The seat is not changed.
 
 ### arm
 
@@ -281,7 +311,10 @@ pub fn llama_max_tokens(&self) -> Option<i32>
 fn arm(&mut self, word: &str)
 ```
 
-Stores `word` only when the engine is still empty.
+The `arm` method stores `word` only when the engine is still empty.
+A trimmed engine that is not empty returns and leaves the seat.
+`word` is then trimmed. An empty word returns and leaves the seat.
+Otherwise the engine becomes that trimmed text. The other fields stay. It returns nothing.
 
 ### keep_model
 
@@ -291,7 +324,10 @@ Stores `word` only when the engine is still empty.
 fn keep_model(&mut self, word: &str) -> bool
 ```
 
-Stores `word`. An empty word is not a definition.
+The `keep_model` method stores `word` as the engine.
+`word` is trimmed. An empty word is not a definition.
+An empty word returns false and leaves the engine. Any other word replaces the engine and returns true.
+The other fields stay.
 
 ### keep_grok
 
@@ -311,6 +347,13 @@ fn keep_grok(
 )
 ```
 
+The `keep_grok` method stores the Grok controls on this seat.
+`effort` becomes `normalize_effort` of `model_id` and `effort_word`.
+`send` is stored as send effort. `stream_on` is stored as stream. `burner_on` is stored as burner.
+`temp` is stored as temperature. `max` replaces the cap only when it is at least 1. A smaller `max` leaves the cap.
+`thinking` is stored as `grok_on`. `kept` becomes true.
+The engine, the Ollama fields, the pool flag, and the llama fields stay. It returns nothing.
+
 ### keep_ollama
 
 <a id="method-keep_ollama"></a>
@@ -318,6 +361,10 @@ fn keep_grok(
 ```rust
 fn keep_ollama(&mut self, on: bool, level: &str)
 ```
+
+The `keep_ollama` method stores the Ollama think controls.
+`on` is stored as `ollama_on`. `level` is trimmed and stored as the Ollama level.
+`kept` becomes true. The engine and the other family fields stay. It returns nothing.
 
 ### keep_pool
 
@@ -327,6 +374,10 @@ fn keep_ollama(&mut self, on: bool, level: &str)
 fn keep_pool(&mut self, on: bool, level: &str)
 ```
 
+The `keep_pool` method stores the pool think controls.
+`on` is stored as `pool_on`. `level` is stored through `pool_level` as the effort word.
+`kept` becomes true. The engine and the other family fields stay. It returns nothing.
+
 ### keep_llama
 
 <a id="method-keep_llama"></a>
@@ -334,6 +385,10 @@ fn keep_pool(&mut self, on: bool, level: &str)
 ```rust
 fn keep_llama(&mut self, temp_present: bool, temp: f64, max_present: bool, max: i32)
 ```
+
+The `keep_llama` method stores the llama temperature and cap.
+`temp_present` and `temp` are stored. `max_present` and `max` are stored.
+`kept` becomes true. The engine and the other family fields stay. It returns nothing.
 
 ### grok_entry
 
@@ -343,7 +398,11 @@ fn keep_llama(&mut self, temp_present: bool, temp: f64, max_present: bool, max: 
 fn grok_entry(&self) -> Option<GrokEntry>
 ```
 
-The Grok row the graph modal shows. A seat that has not kept options returns none.
+The `grok_entry` method builds the Grok row the graph modal shows.
+A seat that has not kept options returns none.
+The model id is the slash tail when the engine family is grok. Any other family uses an empty id.
+A blank entry for that id copies effort, send effort, stream, burner, temperature, and the cap from the seat.
+The seat is not changed. The return is `Some` of that entry.
 
 ### wire
 
@@ -353,7 +412,13 @@ The Grok row the graph modal shows. A seat that has not kept options returns non
 pub fn wire(&self) -> String
 ```
 
-One door string. The reader is [`GraphSeat::parse`](#method-parse).
+The `wire` method writes one door string.
+The reader is [`GraphSeat::parse`](#method-parse).
+It appends `e`, `k`, `ef`, `send`, `st`, `b`, `t`, `m`, `g`, `o`, `ol`, and `p` through `push_seat`.
+Engine, effort, and the Ollama level are escaped. Flags are `1` or `0`. Temperature and the cap are printed as numbers.
+A present llama temperature appends `lt` as that number. An absent one appends `lt` as `-`.
+A present llama cap appends `lm` as that number. An absent one appends `lm` as `-`.
+The seat is not changed. The return is that string.
 
 ### parse
 
@@ -363,7 +428,18 @@ One door string. The reader is [`GraphSeat::parse`](#method-parse).
 pub fn parse(text: &str) -> Option<Self>
 ```
 
-Reads one door string. An empty string returns none.
+The `parse` method reads one door string into a seat.
+`text` is trimmed. An empty string returns none.
+It starts from `default`. Each non-empty line is split on the first `=`. A line with no `=` is skipped.
+A line that splits is counted, and the value is passed through `unesc_seat`.
+`e` stores the engine. `k` is kept for `1` or `true`, and any other value clears it.
+`ef` stores effort only when the value is not empty. An empty `ef` leaves the effort from `default`.
+`send` is off only for `0` or `false`. `st`, `b`, `g`, `o`, and `p` are on for `1` or `true`.
+`t` stores a finite float. `m` stores an integer of at least 1. A bad number leaves that field.
+`ol` stores the Ollama level. `lt` of `-` or empty clears the temperature flag. A finite `lt` stores it.
+`lm` of `-` or empty clears the cap flag. Any other integer stores the cap, including a value below 1.
+An unknown key is skipped. A bad `lt` or `lm` leaves that flag as it stands.
+No counted line returns `None`. Otherwise the return is `Some` of that seat. `text` is not rewritten.
 
 ## impl Default for GraphSeat
 
@@ -378,6 +454,13 @@ impl Default for GraphSeat
 ```rust
 fn default() -> Self
 ```
+
+The `default` method builds an empty graph seat.
+The engine is empty. `kept` is false. Effort is `high`. Send effort is on.
+Stream, burner, Grok think, Ollama think, and pool think are off. The Ollama level is empty.
+Temperature is 1. The cap is 128000.
+The llama temperature and cap are absent, and both stored numbers are 0.
+It takes no argument. It does not read a file. The return is that seat.
 
 ---
 

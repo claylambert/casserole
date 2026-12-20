@@ -45,8 +45,9 @@ class RouxAckTest {
     private static final String FLOOR = "ack copies below 1";
 
     /**
-     * The catcher stores one throwable message from the ack logger.
+     * The class stores one throwable message from the ack logger.
      * The count is the number of throwable events.
+     * A log record with no throwable is left uncounted.
      */
     private static final class LogCatch extends AbstractAppender {
 
@@ -54,7 +55,8 @@ class RouxAckTest {
         private String message;
 
         /**
-         * The constructor names the appender.
+         * The constructor names the appender {@code roux-ack} and starts it able to receive events.
+         * The constructor does not attach the appender to a logger.
          */
         private LogCatch() {
             super("roux-ack", null, null, true);
@@ -62,8 +64,12 @@ class RouxAckTest {
 
         /**
          * The method stores the throwable message.
+         * When the event carries a throwable, the method adds one to the count and keeps that throwable's message.
+         * A record with no throwable is left uncounted.
+         * The method does not change the log level.
          *
          * @param event The event is one log record.
+         * @return The method returns nothing.
          */
         @Override
         public void append(LogEvent event) {
@@ -77,7 +83,14 @@ class RouxAckTest {
 
     /**
      * The method checks a missing count and a count of 1.
+     * The method attaches a catcher, builds a properties object with no count, and a second object whose count is {@code 1}.
+     * Both {@link RouxProperties#ackCopies} calls return {@code 1}.
      * Neither call logs the ceiling message.
+     * The catcher count stays {@code 0}.
+     * The method detaches the catcher.
+     * The method does not publish a page.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aMissingCountAndACountOfOneReturnOne() {
@@ -96,7 +109,15 @@ class RouxAckTest {
 
     /**
      * The method checks a count below 1.
+     * A count of {@code 0} and a count of {@code -1} each throw {@link IllegalArgumentException} whose message is {@code ack copies below 1}.
+     * The method then publishes a page whose count is {@code 0}.
      * The publish throws before pages.bin exists.
+     * The thrown message is the same floor sentence, and {@code pages.bin} is not a regular file.
+     * The method unmaps the page, closes the channel, and deletes the temporary directory.
+     * The method does not write the page.
+     *
+     * @return The method returns nothing.
+     * @throws IOException The method declares {@link IOException} because the temporary directory and the publish can throw that failure.
      */
     @Test
     void aCountBelowOneIsRefused() throws IOException {
@@ -127,8 +148,17 @@ class RouxAckTest {
 
     /**
      * The method checks a count above 1.
+     * The method sets the count to {@code 2}. The first {@link RouxProperties#ackCopies} returns {@code 1} and logs the ceiling once.
+     * A second call returns {@code 1} and does not log again.
      * The catch logs the filed message once.
+     * The message is {@code only 1 copy is presently supported}.
      * The publish still writes the used bytes.
+     * The pack file starts with the bytes {@code R}, {@code O}, {@code U}, and {@code X}, and the file is at least as long as the used count.
+     * The method detaches the catcher and deletes the temporary directory.
+     * The method does not keep the runtime count at {@code 2}.
+     *
+     * @return The method returns nothing.
+     * @throws IOException The method declares {@link IOException} because the publish and the file read can throw that failure.
      */
     @Test
     void aCountAboveOneIsLoggedAndTheRuntimeCountIsOne() throws IOException {
@@ -160,7 +190,14 @@ class RouxAckTest {
 
     /**
      * The method checks a count of 1.
+     * The method publishes one page into a temporary spill directory.
      * publishPage returns with the used bytes in pages.bin.
+     * The file exists, its size is at least the used count, and the first four bytes are {@code R}, {@code O}, {@code U}, and {@code X}.
+     * The method unmaps the page, closes the channel, and deletes the directory.
+     * The method does not log a ceiling message.
+     *
+     * @return The method returns nothing.
+     * @throws IOException The method declares {@link IOException} because the publish and the file read can throw that failure.
      */
     @Test
     void aCountOfOnePublishesTheUsedBytes() throws IOException {
@@ -182,7 +219,11 @@ class RouxAckTest {
 
     /**
      * The method calls the resolver and returns the floor exception.
+     * The method calls {@link RouxProperties#ackCopies}.
+     * An {@link IllegalArgumentException} is returned.
      * A missing exception fails the row.
+     * The failure is an {@link AssertionError} whose message is the floor sentence.
+     * The method does not publish a page.
      *
      * @param properties The properties hold the stored count.
      * @return The exception is the refused count.
@@ -198,7 +239,11 @@ class RouxAckTest {
 
     /**
      * The method publishes one page and returns the floor exception.
+     * The method calls {@link RegionPack#publishPage} for user {@code clay}.
+     * An {@link IOException} is returned.
      * A missing exception fails the row.
+     * The failure is an {@link AssertionError} whose message is the floor sentence.
+     * The method does not close the pack.
      *
      * @param pack The pack is the region file.
      * @param page The page is the hot page.
@@ -215,6 +260,8 @@ class RouxAckTest {
 
     /**
      * The method attaches a catcher to the ack logger.
+     * The method sets the {@link RouxProperties} logger to all levels, starts the catcher, and adds it.
+     * The method does not publish a page.
      *
      * @return The catcher is the attached appender.
      */
@@ -230,8 +277,11 @@ class RouxAckTest {
 
     /**
      * The method removes the catcher.
+     * The method removes the appender from the {@link RouxProperties} logger and stops the catcher.
+     * The method does not change the log level.
      *
      * @param catcher The catcher is the appender to remove.
+     * @return The method returns nothing.
      */
     private void detach(LogCatch catcher) {
         org.apache.logging.log4j.core.Logger logger =
@@ -241,11 +291,15 @@ class RouxAckTest {
     }
 
     /**
-     * The method checks the magic and the used bytes in pages.bin.
+     * The method checks that {@code file} is a regular file and that its size is at least {@code used}.
+     * The method reads the first four bytes and checks that they are {@code R}, {@code O}, {@code U}, and {@code X}.
+     * The method closes the channel.
+     * The method does not read a used-byte field past those four bytes.
      *
      * @param file The file is pages.bin.
-     * @param used The used count is the header used-byte count.
-     * @throws IOException The read failed.
+     * @param used The used count is the minimum file size.
+     * @return The method returns nothing.
+     * @throws IOException The method declares {@link IOException} because opening and reading the file can throw that failure.
      */
     private void assertRoux(Path file, int used) throws IOException {
         assertTrue(Files.isRegularFile(file));
@@ -267,9 +321,13 @@ class RouxAckTest {
 
     /**
      * The method deletes a temporary tree.
+     * A path that is not a directory is left in place.
+     * The method deletes each child file, deletes each child directory through the same method, and then deletes {@code dir}.
+     * The method closes the directory stream.
      *
      * @param dir The directory is the tree to delete.
-     * @throws IOException The delete failed.
+     * @return The method returns nothing.
+     * @throws IOException The method declares {@link IOException} because a delete can throw that failure.
      */
     private void deleteTree(Path dir) throws IOException {
         if (!Files.isDirectory(dir)) {
@@ -290,3 +348,6 @@ class RouxAckTest {
         Files.deleteIfExists(dir);
     }
 }
+/*****************************************************************************************
+ * End of Class: RouxAckTest.java 122026
+ ****************************************************************************************/

@@ -31,6 +31,13 @@ import org.junit.jupiter.api.Test;
  */
 class GraphDragPlateTest {
 
+    /**
+     * A crowded graph drags house a short way inside the canvas.
+     * The model holds house, bird, a supports edge, and thirty more intents.
+     * The picture is measured at zoom 100, then house is dragged 24 across and 10 down with no modifier.
+     * The house seat moves by 48 and the measure count stays the same.
+     * The drag does not run another full fit.
+     */
     @Test
     void anInteriorDragSkipsTheFullFit() throws Exception {
         GraphModel model = new GraphModel("drag-fit");
@@ -58,6 +65,12 @@ class GraphDragPlateTest {
         });
     }
 
+    /**
+     * A long drag of house still fits the canvas.
+     * House and bird are measured at zoom 100, then house is dragged 5000 pixels to the right.
+     * The house seat moves by 10000, the measure count grows, and the preferred width grows.
+     * The drag does not leave the old canvas width in place.
+     */
     @Test
     void aDragPastTheCanvasStillFits() throws Exception {
         GraphModel model = new GraphModel("drag-grow");
@@ -83,6 +96,13 @@ class GraphDragPlateTest {
         });
     }
 
+    /**
+     * A plate that covers house keeps that pixel when lamp is sent far away.
+     * Bird is nudged onto house and lamp starts just beside house, at zoom 100.
+     * The first plate read covers house and skips nothing.
+     * After lamp moves by 8000 on each axis, the house pixel matches the covered read and the skip count is above zero.
+     * House is not nudged.
+     */
     @Test
     void aPortalPlateKeepsTheNearNode() throws Exception {
         GraphModel model = new GraphModel("drag-plate");
@@ -111,6 +131,18 @@ class GraphDragPlateTest {
         });
     }
 
+    /**
+     * The method posts a press, a drag, and a release on the picture.
+     * The three events share one time and the same modifier mask.
+     * The method does not set the zoom or the seats itself.
+     *
+     * @param picture The picture receives the three events.
+     * @param x0 The x0 is the press coordinate.
+     * @param y0 The y0 is the press coordinate.
+     * @param x1 The x1 is the drag and release coordinate.
+     * @param y1 The y1 is the drag and release coordinate.
+     * @param modifiers The modifiers are the pointer mask, and zero is a plain drag.
+     */
     private static void drag(GraphPicture picture, int x0, int y0, int x1, int y1, int modifiers) {
         long when = System.currentTimeMillis();
         picture.dispatchEvent(pointer(picture, MouseEvent.MOUSE_PRESSED, when, x0, y0, modifiers));
@@ -118,9 +150,24 @@ class GraphDragPlateTest {
         picture.dispatchEvent(pointer(picture, MouseEvent.MOUSE_RELEASED, when, x1, y1, modifiers));
     }
 
+    /**
+     * The method builds one left-button event and does not dispatch it.
+     * The click count is one and the event is not a popup.
+     *
+     * @param picture The picture is the event source.
+     * @param id The id is the mouse event kind.
+     * @param when The when is the event time.
+     * @param x The x is the picture coordinate.
+     * @param y The y is the picture coordinate.
+     * @param modifiers The modifiers are the pointer mask.
+     * @return The event.
+     */
     private static MouseEvent pointer(
             GraphPicture picture, int id, long when, int x, int y, int modifiers) {
         return new MouseEvent(
                 picture, id, when, modifiers, x, y, 1, false, MouseEvent.BUTTON1);
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDragPlateTest.java 122026
+ ****************************************************************************************/

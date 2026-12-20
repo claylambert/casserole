@@ -4,7 +4,9 @@
 
 **Source** `rust/aetheris/aetheris-client/src/graph/mark.rs`
 
-The badge. The words are INTENT SHAPE GRAPH.
+The badge painted on the graph. The letters are INTENT SHAPE GRAPH.
+`ui` allocates a 176 by 28 rectangle, fills a vertical blend from `TOP` to `BOTTOM`, strokes `EDGE`, and draws the letters in `INK`.
+It does not change the model and it does not take a click.
 
 ## Constant Summary
 
@@ -20,12 +22,12 @@ The badge. The words are INTENT SHAPE GRAPH.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`ui`](#function-ui) |  |
-| fn | [`paint_gradient`](#function-paint_gradient) | A vertical blend. Java `GradientPaint` walks RGB from the top color to the bottom color. |
-| fn | [`row_inset`](#function-row_inset) |  |
-| fn | [`mix`](#function-mix) |  |
-| fn | [`channel`](#function-channel) |  |
-| fn | [`rgb`](#function-rgb) |  |
+| fn | [`ui`](#function-ui) | The `ui` function paints the INTENT SHAPE GRAPH badge. |
+| fn | [`paint_gradient`](#function-paint_gradient) | The `paint_gradient` function fills `rect` with a vertical blend. |
+| fn | [`row_inset`](#function-row_inset) | The `row_inset` function returns how far a gradient row pulls in at `y`. |
+| fn | [`mix`](#function-mix) | The `mix` function blends `top` toward `bottom`. |
+| fn | [`channel`](#function-channel) | The `channel` function blends one byte from `top` toward `bottom`. |
+| fn | [`rgb`](#function-rgb) | The `rgb` function builds a color from `c`. |
 
 ## Constant Detail
 
@@ -89,6 +91,10 @@ Swing arc 8 is the diameter. egui stores the radius.
 pub fn ui(ui: &mut egui::Ui) -> egui::Rect
 ```
 
+The `ui` function paints the INTENT SHAPE GRAPH badge.
+It allocates a 176 by 28 rectangle on `ui` with hover sense. When that rectangle is visible it paints a gradient from `TOP` to `BOTTOM` at `RADIUS`, strokes `EDGE` inside the rectangle, and draws `INTENT SHAPE GRAPH` at the left center plus 8 pixels in a 14-point proportional font and `INK`.
+It discards the allocate response. It does not change the model. It returns the rectangle.
+
 ### paint_gradient
 
 <a id="function-paint_gradient"></a>
@@ -103,7 +109,9 @@ pub(crate) fn paint_gradient(
 )
 ```
 
-A vertical blend. Java `GradientPaint` walks RGB from the top color to the bottom color.
+The `paint_gradient` function fills `rect` with a vertical blend.
+A `rect` shorter than 1 or narrower than 1 returns without painting. Otherwise it walks `y` from the top by one pixel at a time. Each row uses the midpoint to mix `top` toward `bottom`, insets the row with `row_inset` for `radius`, and fills that row when its width is above zero. The walk stops at the bottom.
+It does not stroke `rect` and it does not change `rect`. `painter` receives the fills. It returns nothing.
 
 ### row_inset
 
@@ -113,6 +121,10 @@ A vertical blend. Java `GradientPaint` walks RGB from the top color to the botto
 fn row_inset(rect: egui::Rect, radius: f32, y: f32) -> f32
 ```
 
+The `row_inset` function returns how far a gradient row pulls in at `y`.
+`radius` is capped at half of `rect`'s width and half of its height. A capped radius of zero or less returns 0. Above the top curve, or below the bottom curve, the inset is `radius` minus the circle's horizontal inside edge. A `y` on the straight side returns 0.
+It does not paint. It returns that inset.
+
 ### mix
 
 <a id="function-mix"></a>
@@ -120,6 +132,10 @@ fn row_inset(rect: egui::Rect, radius: f32, y: f32) -> f32
 ```rust
 fn mix(top: [u8; 3], bottom: [u8; 3], t: f32) -> egui::Color32
 ```
+
+The `mix` function blends `top` toward `bottom`.
+It mixes channel 0, channel 1, and channel 2 with `channel` at `t`, then builds a color with `rgb`.
+It does not change `top` or `bottom`. It returns that color.
 
 ### channel
 
@@ -129,6 +145,10 @@ fn mix(top: [u8; 3], bottom: [u8; 3], t: f32) -> egui::Color32
 fn channel(top: u8, bottom: u8, t: f32) -> u8
 ```
 
+The `channel` function blends one byte from `top` toward `bottom`.
+It adds `t` times the distance from `top` to `bottom`, rounds, and clamps the result to 0 through 255.
+It does not change `top` or `bottom`. It returns that byte.
+
 ### rgb
 
 <a id="function-rgb"></a>
@@ -136,6 +156,10 @@ fn channel(top: u8, bottom: u8, t: f32) -> u8
 ```rust
 fn rgb(c: [u8; 3]) -> egui::Color32
 ```
+
+The `rgb` function builds a color from `c`.
+Index 0 is red, index 1 is green, and index 2 is blue.
+It does not change `c`. It returns that color.
 
 ---
 

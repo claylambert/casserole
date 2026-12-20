@@ -76,8 +76,8 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PreDestroy;
 
-// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md FINESSE:f-170
-// @aa-sdd PK-1263 docs/specs/java/org/roux/roux.spec.md FINESSE:f-222
+// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
+// @aa-sdd PK-1263 docs/specs/java/org/roux/roux.spec.md
 /**
  * Roux is the paged memory beside the terminal.
  * The RouxEngine type is that memory.
@@ -94,7 +94,6 @@ import jakarta.annotation.PreDestroy;
  * The type refuses an empty conversation id.
  * The type refuses a snapshot, a heap dump, and defragment in this version.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-design.md
  *
  * @author clayl (2026-08-25)
  */
@@ -158,7 +157,6 @@ public class RouxEngine
      * The result kind is new for both a fresh id and an id that was already open.
      * The method does not take a pack lock and does not create a spill directory.
      *
-     * // @aa-sdd G-08 G-09 Q-S1-1 aetheris-stages-1-3.finalize.md
      *
      * @param regionId The region id is the conversation id to open.
      * @return The result is a new-kind open, or a refusal.
@@ -335,7 +333,6 @@ public class RouxEngine
      * The page pin is released before the method returns.
      * Success uses an empty message.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param regionId The region id is the conversation id.
      * @param role The role is the role byte stored in the frame.
@@ -365,13 +362,36 @@ public class RouxEngine
 
     /**
      * The method cuts one encoded payload into frames.
-     * The first frame is a message frame and stores the chunk count.
-     * Each later frame is a continuation and stores its place.
-     * A count above 32 is refused before any byte of this message is written.
+     * The chunk lengths come from {@link #chunkLengths} with the payload and the maximum frame size.
+     * A null length list returns {@link OperationStatus#CORRUPTED_SEGMENT} and {@code hot page too small}.
+     * A length list longer than 32 returns {@link OperationStatus#CORRUPTED_SEGMENT} and {@code more than 32 chunks}.
+     * Those two refusals write no frame of this message and do not mint an identity.
+     * A fresh message then takes the next {@link RouxId} from the generator.
+     * An edit keeps the identity that was passed.
+     * Each length is copied into its own slice.
+     * A frame that does not fit the hot page rotates that page.
+     * A failed rotation returns that result, and any earlier frame of this message stays written.
+     * A hot page that still cannot hold the frame returns {@link OperationStatus#CORRUPTED_SEGMENT} and {@code hot page too small}, and any earlier frame stays written.
+     * The page is pinned and the write begins.
+     * The first frame is a message frame and its chunk word is the chunk count.
+     * Each later frame is a continuation and its chunk word is that frame's step, starting at 1.
      * One frame stores chunk word 1.
+     * The used-byte count advances by the frame, and the frame count grows by one.
+     * The first frame on a page stores this message id as the first id.
+     * A fresh message stores this message id as the last id on each page it writes.
+     * An edit stores this message id as the last id only when the id is at least the last id already stored.
+     * The write ends and the pin is dropped.
      * The index row is written when the message frame is written.
-     * A fresh message advances the next id once and stores the identity.
-     * An edit retargets the row and does not advance the next id.
+     * A fresh message appends the row, stores the identity, advances the next id once, and increments the index-entry counter.
+     * An edit retargets the row and does not advance the next id and does not change the identity map.
+     * Each written frame increments the frames-appended counter.
+     * The stored last page is {@code 0} when the last frame stays on the message frame's page, and otherwise it is that last frame's page.
+     * The used bytes are recounted.
+     * Append durability with the pack enabled checkpoints the hot page.
+     * Any other durability does not checkpoint in this method.
+     * The region lock is not taken here.
+     * Index rows of other messages are not retargeted, and the region is not cleared.
+     * The method returns success.
      *
      * @param region The region receives the frames.
      * @param messageId The message id is the sequence shared by every chunk.
@@ -471,9 +491,16 @@ public class RouxEngine
 
     /**
      * The method lists the payload length of each chunk.
-     * Each chunk takes the most bytes that fit in one frame.
-     * A chunk that cannot be formed returns null.
+     * The room starts at the maximum frame size minus the frame header size.
+     * The room shrinks while it is not negative and a payload of that size still makes a frame larger than the maximum.
+     * A negative room, or a header that already exceeds the maximum, returns null.
+     * An empty payload returns a one-element array whose value is {@code 0}.
+     * A room of {@code 0} with a payload that is not empty returns null.
+     * The chunk count is the payload length divided by the room, rounded up.
      * A count above 32 returns an array of length 33 and does not list the bytes.
+     * Each remaining chunk takes the most bytes that fit in one frame, from the front of the payload.
+     * A chunk that cannot be formed returns null.
+     * The payload bytes are not changed, and no frame is written.
      *
      * @param payload The payload is the one encoding.
      * @param maxFrame The max frame is the cap of one chunk.
@@ -856,8 +883,7 @@ public class RouxEngine
      * A matching pack and manifest is restored with that manifest.
      * A refused restore unlocks the pack.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
-     * // @aa-sdd PK-1401 docs/specs/java/org/roux/roux.spec.md
+     * @aa-sdd PK-1401 docs/specs/java/org/roux/roux.spec.md
      *
      * @param regionId The region id is the conversation id.
      * @return The result is new, restored, or refused.
@@ -956,7 +982,6 @@ public class RouxEngine
      * A named sibling stays.
      * Both disk paths mark the region closed, remove the id, and return success with {@code closed}.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param regionId The region id is the conversation id.
      * @return The result is success with {@code already closed} or {@code closed}.
@@ -1170,7 +1195,7 @@ public class RouxEngine
      * Magic whose version is not {@link PageHeader#VERSION}, or whose page id is not this slot, returns {@code -1}.
      * A slot offset that overflows returns {@code -1}.
      *
-     * // @aa-sdd PK-1401 docs/specs/java/org/roux/roux.spec.md
+     * @aa-sdd PK-1401 docs/specs/java/org/roux/roux.spec.md
      *
      * @param regionId The region id is the conversation id.
      * @return The count is the number of accepted slots, or {@code -1} when a header is refused.
@@ -1280,9 +1305,16 @@ public class RouxEngine
 
     /**
      * The method decides whether a continuation stops the page.
-     * A next sequence whose type is a continuation stops the page.
+     * The type byte is read from the frame.
+     * A sequence equal to the index size plus one stops the page only when the type is a continuation.
+     * That next sequence does not stop the page when the type is not a continuation.
+     * A frame that is not that next sequence and is not a continuation does not stop the page.
+     * Otherwise the identity is read from the frame.
      * An absent identity is two zero longs and does not stop the page.
+     * A missing index row, or a row with no identity, stops the page.
      * A present identity that differs from the row stops the page.
+     * A present identity that matches the row does not stop the page.
+     * The index and the page bytes are not changed.
      *
      * @param region The region holds the index row.
      * @param seg The segment is the page bytes.
@@ -1358,8 +1390,10 @@ public class RouxEngine
 
     /**
      * The method returns the last page id stored for one message.
-     * A stored 0 means the message occupies the page the row already names.
      * A missing region returns 0.
+     * Any other call returns the last page stored on the index for that message id.
+     * A stored 0 means the message occupies the page the row already names.
+     * The index is not changed.
      *
      * @param regionId The region id is the conversation id.
      * @param messageId The message id is the index key.
@@ -1440,10 +1474,28 @@ public class RouxEngine
 
     /**
      * The method walks the continuation frames of one message.
-     * Each stepped frame is a continuation of the same sequence and the same identity.
-     * The chunk word of each step is that step's number.
-     * The payloads are joined and decoded once.
-     * A short walk, a bad checksum, a wrong type, a wrong identity, or a wrong place returns null.
+     * The first payload is written into the join before any continuation is read.
+     * The walk starts at the row's page, offset, and length.
+     * Each step from 1 while the step is below the count looks for the next frame.
+     * The next offset is the current offset plus the current length.
+     * A missing used count, or a next offset that does not leave room for a header, follows the page's next page id.
+     * A next page id of 0 returns null.
+     * A followed page starts at the page header size.
+     * A next offset that fits stays on the same page.
+     * A missing header, or a header shorter than the frame header, returns null.
+     * A stored length below the frame header size returns null.
+     * A missing frame, or a frame shorter than that length, returns null.
+     * The frame is copied into a confined segment, and that arena is closed before the next step.
+     * A bad checksum increments the dirty-frame counter and returns null.
+     * A type that is not a continuation returns null.
+     * A message id that differs from the row returns null.
+     * A chunk word that differs from the step number returns null.
+     * An identity of two zero longs returns null.
+     * A row with no identity, or an identity that differs from the row, returns null.
+     * A matching payload is appended, and the step length becomes that frame's length.
+     * The joined bytes are decoded once with the row's message id, role, timestamp, and token count.
+     * A short walk, a bad checksum, a wrong type, a wrong identity, or a wrong place returns null and does not decode a partial join.
+     * The index rows and the page bytes are not changed.
      *
      * @param region The region holds the pages.
      * @param entry The entry is the message row.
@@ -1526,8 +1578,11 @@ public class RouxEngine
 
     /**
      * The method returns the used-byte count of one page.
-     * A mapped page reads the header in memory.
-     * Any other page reads the header through the frame reader.
+     * A mapped page with a segment reads the used bytes from that segment.
+     * Any other page reads a header through {@link #frameAt}.
+     * A missing header, or a header shorter than the page header, returns -1.
+     * A present header returns the little-endian used-byte count.
+     * The page and the index are not changed.
      *
      * @param region The region holds the page.
      * @param pageId The page id is the page to read.
@@ -1547,8 +1602,11 @@ public class RouxEngine
 
     /**
      * The method returns the next page id stored on one page.
-     * A mapped page reads the header in memory.
-     * Any other page reads the header through the frame reader.
+     * A mapped page with a segment reads the next page id from that segment.
+     * Any other page reads a header through {@link #frameAt}.
+     * A missing header, or a header shorter than the page header, returns 0.
+     * A present header returns the little-endian next page id.
+     * The page and the index are not changed.
      *
      * @param region The region holds the page.
      * @param pageId The page id is the page to read.
@@ -1568,7 +1626,11 @@ public class RouxEngine
 
     /**
      * The method copies one range out of a page.
+     * A local index seat is built with message id {@code 0}, the page, the offset, and the length.
+     * The token count, the timestamp, the role, and the flags are {@code 0}, the type is {@link FrameType#MSG}, and the identity is null.
+     * The seat is not stored in the index.
      * The copy uses the same reader as a frame read.
+     * The page bytes are not changed.
      *
      * @param region The region holds the page.
      * @param pageId The page id is the page to read.
@@ -1600,7 +1662,6 @@ public class RouxEngine
      * A later atom that would pass the message cap is left out, and the scan stops.
      * A later atom that would pass the token cap is kept, and the scan then stops.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param regionId The region id is the conversation id.
      * @param maxNonSystem The cap is the non-system message limit, and zero or less means no message cap.
@@ -1685,11 +1746,27 @@ public class RouxEngine
 
     /**
      * The method returns the window ids at or after one floor.
-     * A floor of {@code 0} or less uses {@link #windowIds(String, int, boolean, int)}.
+     * A floor of {@code 0} or less uses {@link #windowIds(String, int, boolean, int)} and does not apply a floor.
+     * A missing region returns a zero-length array.
+     * An empty index returns a zero-length array.
+     * A true pin flag takes {@link #pinnedSystemIds}, and a false pin flag pins nothing.
+     * A pinned row that is present adds its stored token count before the tail is walked.
      * A pinned system id stays even when it is behind the floor.
+     * The walk starts at the index size and moves downward.
+     * A pinned id is left out of the tail.
+     * A row that is missing or is not {@link FrameType#MSG} is skipped.
+     * An assistant row takes the previous row when that id is at least 1, is not pinned, and its role is {@link Role#USER}, {@link Role#TOOL}, or {@link Role#TOOL_CALL}.
+     * Any other row is an atom of one id.
      * A tail atom is kept only when every id in the atom is at or after the floor.
      * An atom that straddles the floor is left out.
-     * The walk does not split that atom.
+     * The walk does not split that atom, and it stops there.
+     * A {@code maxNonSystem} of zero or less means no message cap.
+     * A {@code maxTokens} of zero or less means no token cap.
+     * The first tail atom at or after the floor is kept even when it passes a cap.
+     * A later atom that would pass the message cap is left out, and the scan stops.
+     * A later atom that would pass the token cap is kept, and the scan then stops.
+     * The result is the pinned ids in pin order, then the tail in ascending id order.
+     * The index and the clip are not changed.
      *
      * @param regionId The region id is the conversation id.
      * @param maxNonSystem The cap is the non-system message limit, and zero or less means no message cap.
@@ -1884,7 +1961,6 @@ public class RouxEngine
      * A failed rotation does not replace the hot page.
      * Success stores a new hot page, advances the next page id, increments the allocated-page counter, and returns an empty message.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md spillover-semantics.md
      *
      * @param region The region supplies the hot page.
      * @return The result is success, or the cipher, pin, I/O, or cap failure.
@@ -2016,7 +2092,6 @@ public class RouxEngine
      * Any other region publishes through {@link #checkpointHot} while the region lock is held.
      * The page stays mapped.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param regionId The region id is the conversation id.
      */
@@ -2045,7 +2120,6 @@ public class RouxEngine
      * A null id returns {@code -1}.
      * An id that is not in the map returns {@code -1}.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param regionId The region id is the conversation id.
      * @param id The id is the two-long identity.
@@ -2069,7 +2143,6 @@ public class RouxEngine
      * The text is filled only when the checksum matches and {@link ToonCodec#decode} returns a frame.
      * A short frame leaves the text empty and the checksum flag false.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param regionId The region id is the conversation id.
      * @param seq The seq is the message id.
@@ -2113,7 +2186,6 @@ public class RouxEngine
      * A spilled page is spilled and has no segment.
      * A resident page has a segment.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param regionId The region id is the conversation id.
      * @return The line is the status text.
@@ -2148,7 +2220,6 @@ public class RouxEngine
      * An {@link IOException} is swallowed.
      * The page stays mapped.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param region The region supplies the hot page.
      */
@@ -2171,7 +2242,6 @@ public class RouxEngine
      * A used count of zero or less reads {@link RouxProperties#getPageBytes} bytes.
      * The bytes are mapped onto the page.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param region The region holds the page.
      * @param page The page is the slot to map.
@@ -2204,7 +2274,6 @@ public class RouxEngine
      * The hot page is skipped.
      * The first remaining spilled page with a segment is unmapped, and the method returns.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#RouxEngine roux-v1.md
      *
      * @param region The region holds the pages.
      * @param keepId The kept id is the page that must stay mapped.
@@ -2363,7 +2432,7 @@ public class RouxEngine
         counters.usedBytesSpilled().set(spilled);
     }
 
-    // @aa-sdd PK-1264 docs/specs/java/org/roux/roux.spec.md FINESSE:f-222
+    // @aa-sdd PK-1264 docs/specs/java/org/roux/roux.spec.md
     /**
      * The SinkCut type holds one selection from {@link ReichenbachSink}.
      * The ordinals follow the selection order.
@@ -2433,7 +2502,6 @@ public class RouxEngine
         return new SinkCut(ordinals, transcript.headOver, transcript.tokenSum);
     }
 
-    // @aa-sdd aetheris-plan-f-282.001.md
     /**
      * The method selects pieces for a slot and returns their ordinals.
      * The piece arrays are built the same way as {@link #selectCut}.
@@ -3425,7 +3493,10 @@ public class RouxEngine
 
     /**
      * The method stores the prune bean.
+     * The stored bean is replaced by the object received, including null.
+     * The method does not start a sweep.
      * A null bean leaves opens without a sweep.
+     * The regions and the other fields stay as they are.
      *
      * @param bean The bean is the sweep owner.
      */
@@ -3435,6 +3506,10 @@ public class RouxEngine
 
     /**
      * The method copies the open region ids.
+     * A new list is created.
+     * The map lock is taken, each key is copied in the map's iteration order, and the lock is released.
+     * The region map is not changed.
+     * The returned list is not the live key set.
      *
      * @return The ids are the regions in the map.
      */
@@ -3454,6 +3529,9 @@ public class RouxEngine
     /**
      * The method pins one page.
      * A missing region returns without a change.
+     * Any other call passes the page id to that region's pin table.
+     * The region lock is not taken.
+     * The index, the pages, and the clip are not changed.
      *
      * @param regionId The region id is the conversation id.
      * @param pageId The page id is the page to pin.
@@ -3469,6 +3547,9 @@ public class RouxEngine
     /**
      * The method drops one pin.
      * A missing region returns without a change.
+     * Any other call passes the page id to that region's pin table.
+     * The region lock is not taken.
+     * The index, the pages, and the clip are not changed.
      *
      * @param regionId The region id is the conversation id.
      * @param pageId The page id is the page to unpin.
@@ -3483,13 +3564,27 @@ public class RouxEngine
 
     /**
      * The method releases dead slots in one region.
-     * A region with no pack returns {@code 0}.
+     * A null id or an empty id returns {@code 0}.
+     * A pack that is off, memory-only settings, or a memory-only region returns {@code 0}.
+     * A region with no {@code pages.bin} returns {@code 0}.
+     * A missing region returns {@code 0}.
      * A restored region returns {@code 0}.
+     * Those refusals release no slot.
+     * The dead ids are copied from the highest id downward while the region lock is held, and the lock is then released.
+     * Each copied id is visited in that order.
+     * A stop request from a present prune bean ends the pass and leaves the later ids unreleased.
+     * The region lock is taken again for the id.
+     * An id that is no longer dead is skipped, and the later ids are still visited.
      * The hot page stays.
      * A pinned page stays.
      * A slot without the page magic stays.
      * A page inside a stored span stays.
-     * A hot page that is ahead of the last force releases nothing.
+     * When the hot page does not match its slot, the method returns the count already released and releases no later slot.
+     * A tail test or a slot release that throws {@link java.io.IOException} returns the count already released, and this page stays in the map.
+     * A tail slot sets the next page id from the pack size divided by the page size, or to this page id when the size cannot be read.
+     * That tail path then closes mapped pages at or above the new next page id, leaving the hot page, and writes the manifest.
+     * A slot that is not the tail closes only that page and does not write the manifest.
+     * Each release increments the returned count and the pages-released counter.
      * A pass that releases nothing stays quiet.
      *
      * @param regionId The region id is the conversation id.
@@ -3561,7 +3656,10 @@ public class RouxEngine
 
     /**
      * The method asks the bean to sweep one region.
+     * The stored bean is read once.
      * A missing bean returns without a sweep.
+     * Any other call asks that bean to sweep the region id.
+     * The bean field, the index, and the pages are not changed here.
      *
      * @param regionId The region id is the conversation id.
      */
@@ -3575,6 +3673,10 @@ public class RouxEngine
 
     /**
      * The method copies the dead page ids from the highest id downward.
+     * The first pass counts the ids from the next page id minus one down through {@code 0} for which {@link #isDead} is true.
+     * The second pass writes those same ids into a new array, highest id first.
+     * No slot is released.
+     * The index and the page map are not changed.
      *
      * @param region The region holds the index and the pages.
      * @return The ids are the dead slots.
@@ -3599,10 +3701,13 @@ public class RouxEngine
 
     /**
      * The method reports whether one issued page is dead.
+     * A page id below {@code 0}, or a page id at or above the next page id, is not dead.
      * The hot page is not dead.
      * A pin count above zero is not dead.
      * A page inside a stored span is not dead.
+     * Any other page is dead only when its slot has the page magic.
      * A slot without the page magic is not dead.
+     * The method does not release the slot, and it does not change the pins, the index, or the pages.
      *
      * @param region The region holds the index and the pages.
      * @param pageId The page id is the slot to test.
@@ -3626,7 +3731,15 @@ public class RouxEngine
 
     /**
      * The method reports whether a stored span covers one page.
+     * The rows are read from sequence {@code 1} through the index size.
+     * A missing row is skipped.
+     * The span starts at the row's page id.
      * A stored last page of {@code 0} means the page the row already names.
+     * Any other stored last page is the other end of the span.
+     * When that end is below the start, the two ends are swapped.
+     * A page id inside the inclusive span returns true.
+     * A page id outside every span returns false.
+     * The index is not changed.
      *
      * @param region The region holds the index.
      * @param pageId The page id is the slot to test.
@@ -3656,8 +3769,13 @@ public class RouxEngine
 
     /**
      * The method checks the page magic.
-     * A mapped page uses its segment.
-     * Any other page uses the slot header.
+     * A mapped page with a segment uses that segment.
+     * Any other page reads the slot header from the pack.
+     * An {@link java.io.IOException} from that read returns false.
+     * The header bytes are copied into a confined segment, and that arena is closed before the method returns.
+     * The copy is limited to the page header size.
+     * The flag is true when the first four bytes are the page magic.
+     * The slot is not written.
      *
      * @param region The region holds the pages.
      * @param pageId The page id is the slot to read.
@@ -3689,7 +3807,15 @@ public class RouxEngine
 
     /**
      * The method compares the hot page with its slot.
-     * A missing segment, a missing file, a short slot, or any different byte returns false.
+     * A missing hot page, or a missing segment, returns false.
+     * A used count shorter than the page header returns false.
+     * A missing pack file returns false.
+     * A file shorter than the slot offset plus the used count returns false.
+     * The used bytes are read from the slot and compared in order with the segment.
+     * Any different byte returns false.
+     * Every used byte matching returns true.
+     * An {@link java.io.IOException} returns false.
+     * The hot page and the pack file are not written.
      *
      * @param region The region holds the hot page.
      * @return The flag is true when the used bytes match the slot.
@@ -3726,7 +3852,10 @@ public class RouxEngine
 
     /**
      * The method reports whether a slot is the current tail.
-     * The slot is a tail when no later page header fits in the file.
+     * The pack file is sized.
+     * The slot end is the slot offset plus the page size.
+     * The slot is a tail when the file size is at or below that end, so no later page header fits.
+     * The file is not written.
      *
      * @param region The region names the pack.
      * @param pageId The page id is the slot to test.
@@ -3741,7 +3870,11 @@ public class RouxEngine
 
     /**
      * The method closes pages whose ids are at or above a bound.
+     * The page ids are collected before any page is closed.
+     * An id below the bound stays in the map.
      * The hot page stays.
+     * Each collected id is closed through {@link #dropOne}.
+     * The index is not changed.
      *
      * @param region The region holds the pages.
      * @param first The first id is the lowest id to drop.
@@ -3760,7 +3893,11 @@ public class RouxEngine
 
     /**
      * The method closes one page and removes it from the map.
-     * The hot page stays.
+     * The hot page stays, and a hot page id returns without a removal.
+     * Any other id is removed from the page map.
+     * A removed page is closed.
+     * An id that is not in the map closes nothing.
+     * The index is not changed.
      *
      * @param region The region holds the pages.
      * @param pageId The page id is the page to drop.
@@ -3775,7 +3912,7 @@ public class RouxEngine
         }
     }
 
-    // @aa-sdd PK-1265 docs/specs/java/org/roux/roux.spec.md FINESSE:f-222
+    // @aa-sdd PK-1265 docs/specs/java/org/roux/roux.spec.md
     /**
      * The Region type holds one conversation.
      * The id is the conversation id.
@@ -3795,7 +3932,9 @@ public class RouxEngine
      */
     /**
      * The method returns the live head origin.
-     * An absent clip returns {@code 0}.
+     * A missing region, an absent clip, or a clip that is not live returns {@code 0}.
+     * Any other call returns the origin stored on that clip.
+     * The clip is not changed.
      *
      * @param regionId The region id is the conversation id.
      * @return The origin is the floor, or {@code 0}.
@@ -3810,7 +3949,11 @@ public class RouxEngine
 
     /**
      * The method returns one status line for the clip.
-     * An absent clip returns {@code head: 0 auto 0 0 0}.
+     * A missing region, an absent clip, or a clip that is not live returns {@code head: 0 auto 0 0 0}.
+     * A live rewind uses the mode {@code rewind}.
+     * Any other live clip uses the mode {@code auto}.
+     * The line is {@code head:}, the origin, the mode, the capacity, the estimate, and the remaining count, separated by spaces.
+     * The clip is not changed.
      *
      * @param regionId The region id is the conversation id.
      * @return The line is the head origin, the mode, the capacity, the estimate, and the remaining count.
@@ -3827,9 +3970,16 @@ public class RouxEngine
 
     /**
      * The method sums the token count of the current head.
+     * An extra count above zero is kept, and zero or less is treated as zero.
+     * A missing region returns that extra count.
+     * The floor is {@link #clipOrigin}.
+     * A floor above zero takes the five-argument window with the system pin on.
+     * A floor of zero takes the four-argument window with the system pin on.
+     * The estimate starts at the extra count.
+     * Each window id then adds {@link #storedTokens}.
      * A stored count above zero is used as it is.
      * A missing count uses {@link HeuristicTokenCounter#count}.
-     * The extra count is added after the stored messages.
+     * The clip and the index rows are not changed.
      *
      * @param regionId The region id is the conversation id.
      * @param maxNonSystem The cap is the non-system message limit.
@@ -3859,12 +4009,40 @@ public class RouxEngine
 
     /**
      * The method rolls the head until the remaining count is above one percent.
+     * A missing region returns without a clip.
+     * An extra count above zero is kept, and zero or less is treated as zero.
+     * A capacity above zero is kept, and zero or less is treated as zero.
+     * The region lock is taken and is released before the method returns.
+     * A live clip supplies the previous origin, and whether that clip is auto or a rewind.
+     * An absent clip starts from origin {@code 0} and is not a rewind.
+     * A previous origin above zero takes the five-argument window, and any other origin takes the four-argument window.
+     * The system ids are pinned, and the remaining ids are grouped into atoms.
+     * The pinned system ids stay in the estimate and are not dropped.
+     * The loop estimate is the pinned tokens, plus the atom tokens, plus the extra count.
+     * The remaining count is the capacity minus that estimate when the capacity is positive and the estimate is below it, and otherwise it is {@code 0}.
+     * The loop stops when the capacity is positive and the remaining count times 100 is greater than the capacity.
+     * Exactly one percent does not stop the loop.
+     * A capacity of zero never stops the loop on that test.
+     * An empty atom list stops the loop.
+     * A front atom that carries the mood mark stops the loop and is not dropped.
+     * One remaining atom with an extra count of zero stops the loop and is not dropped.
+     * Any other front atom is removed whole, and the pass is marked as a roll.
      * The pre-roll ids are not the origin this method stores.
-     * A roll sets bit 0 and clears bit 1.
-     * A roll origin does not move backward.
      * The live line is the extra token count and is not dropped.
      * An atom is dropped whole.
+     * When nothing was dropped and the live clip was a rewind, the method returns and leaves that clip, and it does not publish or write.
+     * A rewind that drops an atom continues and stores an auto record.
+     * When nothing was dropped and the live clip was auto, the origin stays at the previous origin.
+     * When nothing was dropped and there was no live auto clip, the origin is {@code 0}.
+     * When atoms were dropped and none remain, the origin is the next message id.
+     * When atoms remain, the origin is the first id of the oldest remaining atom.
+     * A roll origin does not move backward from a previous auto origin.
+     * The window is taken again from the chosen origin, and the stored estimate is the extra count plus {@link #storedTokens} for each id.
+     * The remaining count is computed from that estimate the same way.
+     * A roll sets bit 0 and clears bit 1.
+     * The clip is stored as that auto record, then a hot page behind the origin may be published, then the clip file is written.
      * A hot page whose last message id is behind the origin is published when it holds no leading system frame and no mood frame.
+     * The index rows are not changed.
      *
      * @param regionId The region id is the conversation id.
      * @param maxNonSystem The cap is the non-system message limit.
@@ -3963,10 +4141,23 @@ public class RouxEngine
 
     /**
      * The method sets or clears a rewind.
-     * A bare rewind stores origin {@code 0} and clears bit 1.
-     * A sequence rewind sets bit 1.
-     * A missing sequence returns {@code No message seq } plus the number.
+     * A missing region and a bare rewind return null and do not create a region.
+     * A missing region and a sequence rewind return {@code No message seq } plus the number.
+     * The region lock is taken and is released before the method returns.
+     * A sequence rewind reads that index row.
+     * A missing row, or a row that is not {@link FrameType#MSG}, returns {@code No message seq } plus the number.
      * A sequence in the leading system run returns {@code seq is in the leading system run}.
+     * Those refusals leave the clip unchanged.
+     * A sequence that passes the checks uses that sequence as the origin and stores a rewind.
+     * A bare rewind stores origin {@code 0} and clears bit 1.
+     * The capacity is the live clip's capacity, or {@code 0} when the clip is absent.
+     * The window is the five-argument window when the origin is above zero, and otherwise the four-argument window, with the system pin on and no message cap and no token cap.
+     * The estimate is the sum of {@link #storedTokens} for those ids, with no extra count.
+     * The remaining count is the capacity minus the estimate when the capacity is positive and the estimate is below it, and otherwise it is {@code 0}.
+     * A sequence rewind sets bit 0 and bit 1.
+     * The clip file is written after the record is stored.
+     * A stored rewind returns null.
+     * The index rows are not changed.
      *
      * @param regionId The region id is the conversation id.
      * @param bare The flag is true when the command named no sequence.
@@ -4030,8 +4221,17 @@ public class RouxEngine
 
     /**
      * The method clears a rewind after a successful complete.
+     * A missing region, an absent clip, or a clip that is not a rewind returns before the lock.
      * Bit 1 clear leaves a roll origin where it is.
+     * The region lock is taken and is released before the method returns.
+     * The clip is checked again, and a clip that is no longer a rewind returns without a write.
+     * The capacity is copied from the clip.
+     * The window is the four-argument window with the system pin on and no message cap and no token cap.
+     * The estimate is the sum of {@link #storedTokens} for those ids.
+     * The remaining count is the capacity minus the estimate when the capacity is positive and the estimate is below it, and otherwise it is {@code 0}.
      * Bit 1 set stores origin {@code 0} and clears bit 1.
+     * The stored record is an auto clip, and the clip file is written.
+     * The index rows are not changed.
      *
      * @param regionId The region id is the conversation id.
      */
@@ -4066,8 +4266,12 @@ public class RouxEngine
 
     /**
      * The method loads {@code clip.bin} into the open region.
+     * A null region returns.
+     * A region that is not disk-backed is left unchanged.
      * A RAM-only region is left unchanged.
+     * Any other region replaces its clip with the record read from the pack directory.
      * An absent file or a checksum miss leaves the clip unset.
+     * The pages, the index, and the file are not written.
      *
      * @param region The region receives the record.
      */
@@ -4083,8 +4287,13 @@ public class RouxEngine
 
     /**
      * The method writes the live clip beside the manifest.
+     * A null region or an absent clip returns without a file.
      * Spill off writes no file.
+     * A region that is not disk-backed writes no file.
      * A RAM-only region writes no file.
+     * Any other region writes the clip into the pack directory.
+     * An {@link java.io.IOException} is ignored, and the in-memory clip stays as it is.
+     * The index and the pages are not changed.
      *
      * @param region The region holds the record.
      */
@@ -4104,10 +4313,23 @@ public class RouxEngine
 
     /**
      * The method publishes a hot page that sits entirely behind the origin.
+     * An origin of zero or less, or a null region, returns without a publish.
+     * A region that is not disk-backed, a pack that is off, or a RAM-only region returns without a publish.
+     * The pages are copied before they are visited.
+     * A page that is already unmapped stays.
+     * A page whose residency is not {@code HOT} stays.
+     * Each index row is examined from sequence {@code 1} through the index size.
+     * A missing row, a row on another page, or a row that is not {@link FrameType#MSG} is skipped.
+     * The last message id on the page is the highest message id seen.
      * A page that holds a leading system frame stays.
      * A page that holds a mood frame stays.
-     * A page that is already unmapped stays.
+     * A null mark, or an empty mark, does not read the page for mood.
+     * A present mark reads each message row, and a null frame or a null text does not block the page.
+     * A page with no message row stays.
+     * A page whose last message id is at or after the origin stays.
      * {@link RegionPack#publishPage} is called and is not changed.
+     * An {@link java.io.IOException} from that call is ignored, and the page stays hot.
+     * The index rows are not changed.
      *
      * @param region The region holds the pages.
      * @param origin The origin is the head sequence.
@@ -4167,7 +4389,13 @@ public class RouxEngine
 
     /**
      * The method returns the opening system run.
-     * The run stops at the first row that is not a system message.
+     * The rows are read from sequence {@code 1} through the index size.
+     * The run stops at the first row that is missing, is not a message, or is not a system message.
+     * Each earlier system message id is kept.
+     * The ids are copied into a new array.
+     * An empty run returns a zero-length array.
+     * A later system row is not added.
+     * The index is not changed.
      *
      * @param region The region supplies the index.
      * @return The ids are the leading system run.
@@ -4191,12 +4419,20 @@ public class RouxEngine
 
     /**
      * The method groups the tail of a window into atoms.
-     * A user, tool, or tool-call row keeps the following assistant row when the ids are consecutive.
+     * The ids are read from front to back.
+     * A pinned id is skipped.
+     * A user, tool, or tool-call row keeps the following assistant row when the ids are consecutive and that assistant id is not pinned.
+     * A missing row on either side does not make a pair.
+     * A pair is stored as the earlier id and then the assistant id.
+     * A row that does not pair becomes an atom of that one id.
+     * The atoms follow the unpinned ids in the order they arrive.
+     * The method does not sort the ids.
+     * The window and the index are not changed.
      *
      * @param region The region supplies the roles.
      * @param ids The ids are the current window.
      * @param pinned The pinned ids stay out of the tail.
-     * @return The atoms are oldest first.
+     * @return The atoms are the unpinned groups in arrival order.
      */
     private static ArrayList<long[]> tailAtoms(Region region, long[] ids, long[] pinned) {
         ArrayList<long[]> atoms = new ArrayList<long[]>();
@@ -4233,6 +4469,9 @@ public class RouxEngine
 
     /**
      * The method sums stored tokens for pinned ids.
+     * A null id array returns {@code 0}.
+     * Each id adds {@link #storedTokens}, from front to back.
+     * The id array and the index rows are not changed.
      *
      * @param region The region supplies the index.
      * @param ids The ids are the pinned rows.
@@ -4251,6 +4490,9 @@ public class RouxEngine
 
     /**
      * The method sums stored tokens for tail atoms.
+     * The atoms are read from front to back.
+     * Each id in an atom adds {@link #storedTokens}.
+     * The atom arrays and the index rows are not changed.
      *
      * @param region The region supplies the index.
      * @param atoms The atoms are the tail.
@@ -4269,8 +4511,12 @@ public class RouxEngine
 
     /**
      * The method returns the token count of one stored message.
+     * A missing index row returns {@code 0}.
      * A count above zero is used as it is.
+     * A count that is not above zero reads the message.
+     * A missing frame uses the empty text.
      * A missing count uses {@link HeuristicTokenCounter#count}.
+     * The index row is not changed.
      *
      * @param region The region supplies the index.
      * @param id The id is the message sequence.
@@ -4291,6 +4537,12 @@ public class RouxEngine
 
     /**
      * The method reports whether an atom carries the mood mark.
+     * A null mark, or an empty mark, returns false and reads no message.
+     * Each id in the atom is read from front to back.
+     * A null frame or a null text is skipped.
+     * The first text that contains the mark returns true.
+     * No match returns false.
+     * The index rows are not changed.
      *
      * @param region The region supplies the text.
      * @param atom The atom is one tail group.

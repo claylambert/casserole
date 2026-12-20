@@ -33,6 +33,18 @@ import org.junit.jupiter.api.Test;
  */
 class GraphReferentMarkTest {
 
+    /**
+     * A merged pair wears the referent shape, and a split returns both to circles.
+     * Shelter holds house, home, and bird. House and home are merged.
+     * Page one seats the four nodes and the zoom is 100.
+     * House and home are referent shapes. Bird is a chip.
+     * Shelter has no referent mates. The house fill is not 0xFFC14D.
+     * On page 12, house stays a referent, bird is a circle, and the house diameter is 32.
+     * Focusing shelter keeps the zoom at 100, shows house and bird, and draws no referent link from shelter to itself.
+     * EVERYTHING clears the focus.
+     * Splitting home makes house and home circles.
+     * The test does not open a window.
+     */
     @Test
     void aSharedReferentWearsADiamond() throws Exception {
         GraphModel model = new GraphModel("mark-same");
@@ -76,6 +88,20 @@ class GraphReferentMarkTest {
         });
     }
 
+    /**
+     * A focused intent draws its referent mates on a dotted edge and hides the unrelated word.
+     * Shelter, lane, and path share the dwelling referent. House is linked from shelter to path.
+     * Page 12 seats the nodes at zoom 100.
+     * House, home, and place are referent shapes. Bird and stone are circles.
+     * Shelter's mates are lane and path. The shelter-to-lane link is none, and the paint has no lilac.
+     * Focusing shelter keeps the zoom and the page.
+     * Shelter, house, bird, lane, path, home, and place are shown. Stone is not.
+     * Home stays a referent. Bird becomes a chip.
+     * The shelter-to-lane link and the path-to-shelter link are dotted. Lane to path stays none.
+     * The house fill is 0xFFC14D. The lilac count and the gap count each beat 8 times the zoom over the zoom basis.
+     * Releasing focus clears it, keeps the zoom, shows stone, drops the dotted link, and clears the lilac.
+     * The test does not open a window.
+     */
     @Test
     void aFocusedIntentDrawsItsReferentMates() throws Exception {
         GraphModel model = new GraphModel("mark-mates");
@@ -144,10 +170,29 @@ class GraphReferentMarkTest {
         });
     }
 
+    /**
+     * The method asks whether the shelter-to-lane sample found any lilac.
+     * It does not change the model.
+     *
+     * @param picture The picture to sample.
+     * @return True when the lilac count is above zero.
+     */
     private static boolean wearsLilac(GraphPicture picture) {
         return sample(picture)[0] > 0;
     }
 
+    /**
+     * The method paints the picture and walks the middle of the shelter-to-lane line.
+     * The picture is sized to 980 by 640.
+     * A line shorter than eight pixels returns three zeros.
+     * A lilac pixel has blue above 90, red above 70, and green above 60.
+     * Its blue plus 15 is at least its red, and its blue is greater than its green minus 10.
+     * A gap pixel has every channel below 40.
+     * The kept pixel is the one with the highest blue. The model is left as it was.
+     *
+     * @param picture The picture to paint.
+     * @return The lilac count, the gap count, and the pixel with the highest blue.
+     */
     private static int[] sample(GraphPicture picture) {
         picture.setSize(980, 640);
         BufferedImage image = new BufferedImage(980, 640, BufferedImage.TYPE_INT_RGB);
@@ -190,6 +235,14 @@ class GraphReferentMarkTest {
         return new int[] {lilac, gap, brightest};
     }
 
+    /**
+     * The method builds the pane on the event thread.
+     * The model is left as it was passed.
+     *
+     * @param model The model is the graph.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -201,3 +254,6 @@ class GraphReferentMarkTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphReferentMarkTest.java 122026
+ ****************************************************************************************/

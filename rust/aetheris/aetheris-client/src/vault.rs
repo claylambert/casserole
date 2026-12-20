@@ -12,7 +12,6 @@
 //!
 //! Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The file is `aetheris.db` beside the Java `vault` directory. This module does not open `vault.mv.db`. Cloud sync stays off. `push` stays off. `pull` stays off.
 //!
-//! @aa-sdd G-12 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-27)
 
 use std::path::{Path, PathBuf};
@@ -100,7 +99,7 @@ const SELECT_CELLS_V2: &str = "SELECT id, canvas_id, turn_index, parent_cell_id,
 const SEARCH_CELLS: &str = "SELECT id FROM cell WHERE canvas_id=?1 AND (user_clob LIKE ?2 \
      ESCAPE '\\' OR assistant_clob LIKE ?3 ESCAPE '\\')";
 
-/// @aa-sdd PK-1181 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222
+/// @aa-sdd PK-1181 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md
 /// The [`CellRow`] struct is one canvas cell.
 /// An ephemeral cell stores the row and writes both text payloads as null. `state` is the context word. `readable` is true when that word is a known token. `user_text` and `assistant_text` are empty when the row is ephemeral.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,7 +123,6 @@ pub(crate) struct CellRow {
     pub created_ms: i64,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`CanvasRow`] struct is one canvas and the cells that belong to it.
 /// `cell_order` is the comma-separated id list, split and trimmed. `cells` is filled after the canvas row is read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,7 +135,7 @@ pub(crate) struct CanvasRow {
     pub cells: Vec<CellRow>,
 }
 
-/// @aa-sdd PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222
+/// @aa-sdd PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md
 /// The [`Vault`] struct is the open file for one sanitized SSH user.
 /// The connection stays until this value drops. `_db` is held so the file stays open until that drop.
 pub(crate) struct Vault {
@@ -623,11 +621,17 @@ impl Vault {
         Ok(())
     }
 
-    /// Write the graph for one canvas. Children are deleted before the nodes.
-    /// A picture that still matches the stored nodes writes seats only.
+    /// The `save_graph` method writes the graph for one canvas.
+    /// `canvas_id` names the canvas. `model` is the picture. `layout` names the seat rows. `seats` are name, x, and y.
+    /// It calls `same_stored_picture` first. A picture that still matches the stored nodes writes seats only.
     /// A painted color still matches. Word order and edge order still match.
+    /// That path calls `keep_seats` and discards its result, then returns `Ok`.
     /// That seat write is what a later open reads.
-    /// That fault leaves the picture. A structural save rolls the transaction back.
+    /// That fault leaves the picture. Cell rows stay on this path.
+    /// A picture that does not match runs `BEGIN IMMEDIATE` and then `insert_graph`.
+    /// Children are deleted before the nodes.
+    /// A successful insert commits and returns `Ok`. A commit error rolls the transaction back and returns that error.
+    /// A structural save rolls the transaction back. An insert error does that and returns the insert error.
     pub(crate) async fn save_graph(
         &self,
         canvas_id: &str,
@@ -655,8 +659,14 @@ impl Vault {
         }
     }
 
+    /// The `keep_seats` method replaces the seats of one layout.
+    /// `canvas_id` is the canvas. `layout` is the layout name. `seats` are name, x, and y.
     /// Replace the seats of one layout. A length fault returns before the delete.
-    /// A failure rolls the transaction back. The caller leaves the picture.
+    /// An empty `canvas_id`, a `canvas_id` longer than 36, an empty `layout`, or a `layout` longer than 16 returns `length`.
+    /// A name in `seats` longer than 64 returns `length`. Those returns do not start a transaction and do not delete.
+    /// Otherwise it runs `BEGIN IMMEDIATE` and calls `write_kept_seats`.
+    /// A success commits and returns `Ok`. A failure rolls the transaction back. The caller leaves the picture.
+    /// This method does not write nodes. A commit error returns that error after the rollback.
     pub(crate) async fn keep_seats(
         &self,
         canvas_id: &str,
@@ -687,7 +697,13 @@ impl Vault {
         }
     }
 
+    /// The `write_kept_seats` method writes one layout's seats.
     /// One layout's seats. The same layout under another case is the same layout.
+    /// `canvas_id` and `layout` select the rows. `seats` are the replacements. The caller owns the transaction.
+    /// It deletes `graph_seat` rows for that canvas whose layout matches `layout` without ASCII case.
+    /// An empty name is skipped. A repeated name replaces x and y on the row already folded. A new name is appended.
+    /// Each folded row is inserted with the canvas, `layout` as given, the name, x, and y.
+    /// Other layouts stay. Node rows stay. `Ok` is every insert. A driver error returns that string.
     async fn write_kept_seats(
         &self,
         canvas_id: &str,
@@ -721,8 +737,20 @@ impl Vault {
         Ok(())
     }
 
+    /// The `insert_graph` method inserts one canvas graph.
     /// Insert one canvas graph. The caller owns the transaction.
+    /// `canvas_id` names the canvas. `model` is the picture. `layout` is the layout being written. `seats` are name, x, and y.
     /// Seats for the layout being written come from `seats`. The other layouts stay.
+    /// It reads `layout_seats` first, then calls `clear_graph`.
+    /// Each intent id is inserted into `graph_node` with its mark, quiet flag, excluded flag, and color. An empty color is stored as null.
+    /// A pin, a reject, or a disabled intent also calls `insert_act` with that act name.
+    /// Each referent row is inserted, then each of its surface words.
+    /// Each held edge whose ends are both intents is written. The first pair of from-name and relation inserts `graph_relation` with a null ink.
+    /// A repeated from-name and relation does not insert that row again. Every end inserts `graph_relation_end`. An edge with a missing end is skipped.
+    /// Evidence rows and carry rows are inserted. Cell rows are not deleted by this method.
+    /// Each seat with a non-empty name is inserted for `layout`. An empty name is skipped.
+    /// A prior seat is inserted again when its layout name differs from `layout` without ASCII case and `seat_still_shown` is true.
+    /// A prior seat of this layout, or a name no longer shown, is not put back. `Ok` means those inserts finished.
     async fn insert_graph(
         &self,
         canvas_id: &str,
@@ -826,7 +854,10 @@ impl Vault {
         Ok(())
     }
 
-    /// The stored nodes still match. A drag has not changed the picture.
+    /// The `same_stored_picture` method reports whether the stored nodes still match `model`.
+    /// `canvas_id` selects the stored graph. The stored nodes still match. A drag has not changed the picture.
+    /// It calls `load_graph`. A load error returns false and does not compare.
+    /// A loaded model is passed to `same_picture` with `model`. The file is not written. The return is that flag.
     async fn same_stored_picture(
         &self,
         canvas_id: &str,
@@ -838,7 +869,16 @@ impl Vault {
         same_picture(&stored, model)
     }
 
-    /// Read the graph for one canvas. An empty canvas returns an empty model.
+    /// The `load_graph` method reads the graph for one canvas.
+    /// `canvas_id` selects every query. Read the graph for one canvas. An empty canvas returns an empty model.
+    /// The model starts as `GraphModel::new` with the word `vault`.
+    /// Node rows are read by name. Each name is added. A mark of `inferred` or `stated` is stored. Any other mark text does not call `set_mark`.
+    /// `set_quiet` is called with true for `1` or `true`, and false for every other text. Excluded is set only from `1` or `true`. A non-empty color is stored.
+    /// Words and referents are read. Each referent is seated with the words that share its id, in the order that word query returns.
+    /// Relation ends are read by `to_name` and seated. Evidence rows and carry rows are seated.
+    /// An act of `pin`, `reject`, or `disabled` sets that flag. Any other act word is skipped.
+    /// `layout_seats` supplies the seat vector. The tables are not written.
+    /// The return is the model and those seats. A driver error returns that string.
     pub(crate) async fn load_graph(
         &self,
         canvas_id: &str,
@@ -923,7 +963,10 @@ impl Vault {
         Ok((model, seat_rows))
     }
 
-    /// Delete one canvas graph. The cell rows stay.
+    /// The `clear_graph` method deletes one canvas graph.
+    /// `canvas_id` is the only bound parameter. Delete one canvas graph. The cell rows stay.
+    /// It deletes words, referents, relation ends, relations, evidence, acts, cell feeds, seats, and then nodes.
+    /// A driver error returns that string and does not run the later deletes. `Ok` means every delete ran.
     pub(crate) async fn clear_graph(&self, canvas_id: &str) -> Result<(), String> {
         for sql in [
             "DELETE FROM graph_word WHERE canvas_id=?1",
@@ -941,6 +984,9 @@ impl Vault {
         Ok(())
     }
 
+    /// The `insert_act` method stores one graph act.
+    /// It inserts `canvas_id`, `act`, and `name` into `graph_act`. The word and the other word are empty strings.
+    /// Other tables stay. `Ok` is the insert. A driver error returns that string.
     async fn insert_act(&self, canvas_id: &str, act: &str, name: &str) -> Result<(), String> {
         self.exec(
             "INSERT INTO graph_act (canvas_id, act, node_name, word, other_word) VALUES (?1, ?2, ?3, '', '')",
@@ -950,6 +996,10 @@ impl Vault {
         Ok(())
     }
 
+    /// The `graph_rows` method runs `sql` for one canvas and reads `width` columns.
+    /// `canvas_id` is the only bound parameter. Each row becomes a vector of that width.
+    /// A column that does not read as text becomes an empty string. The tables are not written.
+    /// A query error or a row-step error returns that string. The return is the rows.
     async fn graph_rows(&self, sql: &str, canvas_id: &str, width: usize) -> Result<Vec<Vec<String>>, String> {
         let mut rows = self
             .conn
@@ -967,6 +1017,9 @@ impl Vault {
         Ok(out)
     }
 
+    /// The `layout_seats` method reads every seat for `canvas_id`.
+    /// Each row is layout, node name, x, and y. A missing text is empty. A missing number is 0, then cast to `i32`.
+    /// The tables are not written. A query error or a row-step error returns that string. The return is those seats.
     async fn layout_seats(&self, canvas_id: &str) -> Result<Vec<(String, String, i32, i32)>, String> {
         let mut rows = self
             .conn
@@ -998,10 +1051,14 @@ impl Vault {
     }
 }
 
+/// The `same_picture` function reports whether `stored` and `live` are the same picture.
 /// The nodes, words, edges, pins, and referents still match.
 /// A painted color is the same picture. Word order and edge order are the same picture.
 /// Mood fields stay out of this compare.
-// @aa-sdd L40 aetheris-plan-f-417.001.md FINESSE:f-417
+/// Intent ids are sorted and compared. A mismatch returns false. A missing intent on either side returns false.
+/// Each shared id must pass `intent_holds`. Carry rows are sorted and compared. A mismatch returns false.
+/// Referent surface lists are sorted, then the referent rows are sorted and compared.
+/// The models are not changed. The return is that last compare, or false from an earlier miss.
 fn same_picture(stored: &crate::graph::model::GraphModel, live: &crate::graph::model::GraphModel) -> bool {
     let mut left = stored.intent_ids();
     let mut right = live.intent_ids();
@@ -1035,7 +1092,11 @@ fn same_picture(stored: &crate::graph::model::GraphModel, live: &crate::graph::m
     ref_left == ref_right
 }
 
+/// The `intent_holds` function reports whether `stored` and `live` still hold the same picture.
 /// One intent still holds the same picture. Color is paint. Row order is storage.
+/// Mark, quiet, excluded, disabled, rejected, and pinned must be equal.
+/// Words must pass `same_words`. Edges and evidence must pass `same_pairs`.
+/// The nodes are not changed. The return is that combined flag.
 fn intent_holds(stored: &crate::graph::model::IntentNode, live: &crate::graph::model::IntentNode) -> bool {
     stored.mark == live.mark
         && stored.quiet == live.quiet
@@ -1048,7 +1109,10 @@ fn intent_holds(stored: &crate::graph::model::IntentNode, live: &crate::graph::m
         && same_pairs(&stored.evidence, &live.evidence)
 }
 
+/// The `same_words` function reports whether `left` and `right` are the same words.
+/// Each meat word is copied as its word and its referent. Both lists are sorted, then compared.
 /// Speech order and the SQL order are the same words.
+/// The slices are not changed. The return is that compare.
 fn same_words(left: &[crate::graph::model::MeatWord], right: &[crate::graph::model::MeatWord]) -> bool {
     let mut stored: Vec<(&str, &str)> = left
         .iter()
@@ -1063,7 +1127,10 @@ fn same_words(left: &[crate::graph::model::MeatWord], right: &[crate::graph::mod
     stored == live
 }
 
+/// The `same_pairs` function reports whether `left` and `right` are the same pairs.
+/// Both slices are copied, sorted, and compared.
 /// Speech order and the SQL order are the same pairs.
+/// The caller's slices stay. The return is that compare.
 fn same_pairs(left: &[(String, String)], right: &[(String, String)]) -> bool {
     let mut stored = left.to_vec();
     let mut live = right.to_vec();
@@ -1072,7 +1139,11 @@ fn same_pairs(left: &[(String, String)], right: &[(String, String)]) -> bool {
     stored == live
 }
 
+/// The `seat_still_shown` function reports whether `name` is still painted on `model`.
+/// An empty `name` returns false. An intent of that name returns true.
+/// Otherwise any meat word equal to `name` returns true. No such word returns false.
 /// A stored seat stays when the node is still painted. An intent and a meat word both count.
+/// The model is not changed.
 fn seat_still_shown(model: &crate::graph::model::GraphModel, name: &str) -> bool {
     if name.is_empty() {
         return false;
@@ -1266,7 +1337,6 @@ fn mint_id() -> String {
 mod tests {
     use super::*;
 
-    /// @aa-sdd L37 rust-aetheris-client.draft.001.md
     /// The `DirGuard` struct deletes a temporary directory when it drops.
     /// The path is the directory, not the database file.
     struct DirGuard(PathBuf);
@@ -1356,8 +1426,16 @@ mod tests {
         assert_eq!(again.schema_version().await.unwrap(), 4);
     }
 
+    /// The `a_failed_graph_save_keeps_the_last_rows` test keeps the first graph when a later save fails.
+    /// It opens a scratch vault, creates the canvases, and takes the first canvas id.
+    /// The picture has `house` quiet, `bird` excluded, a supports edge from house to bird, and the word `lane` on house.
+    /// The first save uses layout `FORCE` and seats house at 10,20, bird at 30,40, and lane at 50,60.
     /// A graph written for one canvas comes back with its quiet mark.
+    /// The second picture has only `lane`, with two seats of that name. That save returns an error.
     /// A second save that cannot commit leaves that graph in the file.
+    /// The vault is dropped and opened again. House and bird are present, house is quiet, and bird is excluded.
+    /// The supports edge still reaches bird. The tether of `lane` is house. The three `FORCE` seats are the first coordinates.
+    /// The test takes no argument and returns nothing.
     #[tokio::test]
     async fn a_failed_graph_save_keeps_the_last_rows() {
         let (_guard, path) = scratch("rollback");
@@ -1417,7 +1495,15 @@ mod tests {
         }));
     }
 
+    /// The `a_second_layout_keeps_its_seats` test keeps seats for two layouts.
+    /// It opens a scratch vault and takes the first canvas. The picture has `house` and `bird`.
+    /// The first save is `FORCE`, with house at 10,20 and bird at 30,40.
+    /// The second save is `LAYERED`, with house at 70,80 and bird at 90,100.
+    /// Both the `FORCE` house seat and the `LAYERED` house seat are present.
+    /// A later save of `FORCE` moves house to 11,21 and leaves bird at 30,40 in that call.
     /// A later save of one layout leaves the other layout's seats.
+    /// After that save, `FORCE` house is 11,21 and `LAYERED` bird is 90,100.
+    /// The test takes no argument and returns nothing.
     #[tokio::test]
     async fn a_second_layout_keeps_its_seats() {
         let (_guard, path) = scratch("layouts");
@@ -1460,8 +1546,16 @@ mod tests {
         }));
     }
 
+    /// The `a_sealed_drop_keeps_the_seat_across_a_restart` test reads seats after a second save.
+    /// It opens a scratch vault and takes the first canvas. The picture has house, bird, and lane.
+    /// House is quiet and colored `#112233`. The words `zeta` and `alpha` sit on house. House supports lane and bird.
+    /// The first `FORCE` save seats house at 10,20, bird at 30,40, and lane at 50,60.
+    /// The palette is sealed, then house is colored `#AABBCC`, and the second save moves house to 400,500.
     /// A poured drop writes the seats. A painted color stays off the node row.
-    /// The next open of the file reads the new coordinates.
+    /// The vault is dropped and opened again. The next open of the file reads the new coordinates.
+    /// House color is still `#112233`. Bird and lane have no color. House is quiet and not pinned.
+    /// Both supports ends are present. `zeta` and `alpha` tether to house.
+    /// House is at 400,500. Bird and lane keep 30,40 and 50,60. The test takes no argument and returns nothing.
     #[tokio::test]
     async fn a_sealed_drop_keeps_the_seat_across_a_restart() {
         let (_guard, path) = scratch("restart-seat");
@@ -1529,7 +1623,13 @@ mod tests {
         }));
     }
 
+    /// The `a_pin_still_writes_the_picture_across_a_restart` test reads a pin after a restart.
+    /// It opens a scratch vault and takes the first canvas. The picture has house and bird. House is colored `#112233`.
+    /// The first `FORCE` save seats house at 10,20 and bird at 30,40.
+    /// The palette is sealed. House is recolored `#AABBCC` and pinned. The second save moves house to 70,80.
     /// A pin is a picture change. The next open reads the pin, the color, and the seat.
+    /// The vault is dropped and opened again. House is pinned, its color is `#AABBCC`, and its `FORCE` seat is 70,80.
+    /// The test takes no argument and returns nothing.
     #[tokio::test]
     async fn a_pin_still_writes_the_picture_across_a_restart() {
         let (_guard, path) = scratch("restart-pin");
@@ -1829,3 +1929,6 @@ mod tests {
         assert!(!path.with_file_name("vault.mv.db").exists());
     }
 }
+/*****************************************************************************************
+ * End of Class: vault.rs 122026
+ ****************************************************************************************/

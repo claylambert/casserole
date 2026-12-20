@@ -46,7 +46,9 @@ pub(crate) struct ConnectLane {
     pub done: Receiver<()>,
 }
 
-/// The worker thread is named `aetheris-connect`.
+/// The `spawn` function starts the connect worker and returns its lane.
+/// It opens a job channel, a note channel, and a done channel. It spawns a thread named `aetheris-connect` that runs `worker` on those receivers and senders. A spawn failure is ignored.
+/// The caller does not open a session. It returns a `ConnectLane` holding the job sender, the note receiver, and the done receiver.
 pub(crate) fn spawn() -> ConnectLane {
     let (jobs_tx, jobs_rx) = mpsc::channel();
     let (notes_tx, notes_rx) = mpsc::channel();
@@ -61,16 +63,23 @@ pub(crate) fn spawn() -> ConnectLane {
     }
 }
 
-/// The paint thread posts when this is true. A test thread keeps the synchronous path.
+/// The `connect_leaves_the_ui` function reports whether the paint thread should post the connect job.
+/// It returns `on_ui` unchanged. True posts. False keeps the synchronous path.
+/// It does not start a session. It returns that flag.
 pub(crate) fn connect_leaves_the_ui(on_ui: bool) -> bool {
     on_ui
 }
 
-/// A note lands only when its epoch is the click that is still current.
+/// The `note_is_current` function reports whether a note still belongs to the current click.
+/// It compares `note_epoch` with `live_epoch`. Equal epochs are current.
+/// It does not drop the note. It returns that flag.
 pub(crate) fn note_is_current(note_epoch: u64, live_epoch: u64) -> bool {
     note_epoch == live_epoch
 }
 
+/// The `worker` function reads `rx` until the channel closes or a shutdown arrives.
+/// A receive error breaks the loop. `Shutdown` sends one value on `done` and breaks. `Start` writes the door when `path` is present: the legacy file is that path with the name `.ssh-client.properties`, and an open door stores `host`, `user`, `password`, `remember`, and `port`, then saves. A missing path or a failed open skips the save and still starts the session. `Session::start` takes `host`, `port`, `user`, `password`, and `term`. Success sends `Up` with `epoch` and the session. Failure sends `Down` with `epoch` and the error text. A test `Probe` sends `Down` with `epoch` and this thread's name.
+/// It does not return a session to the caller. It returns nothing.
 fn worker(rx: Receiver<ConnectJob>, notes: Sender<ConnectNote>, done: Sender<()>) {
     loop {
         let job = match rx.recv() {
@@ -129,6 +138,9 @@ mod tests {
     use super::{connect_leaves_the_ui, note_is_current, spawn, ConnectJob, ConnectNote};
     use std::time::{Duration, Instant};
 
+    /// The `the_ui_lane_posts_connect` test checks the post flag and the epoch check.
+    /// `connect_leaves_the_ui` of true is true, and of false is false. `note_is_current` of 3 and 3 is true. `note_is_current` of 2 and 3 is false.
+    /// It does not spawn a thread. It returns nothing.
     #[test]
     fn the_ui_lane_posts_connect() {
         assert!(connect_leaves_the_ui(true));
@@ -137,6 +149,9 @@ mod tests {
         assert!(!note_is_current(2, 3));
     }
 
+    /// The `a_posted_connect_leaves_the_caller` test posts a probe and then shuts the lane down.
+    /// It spawns a lane, sends `Probe` at epoch 7, and checks that the send returned in under 250 milliseconds. The note is `Down` with epoch 7 and the text `aetheris-connect`. An `Up` note fails the test. It then sends `Shutdown`, waits on `done`, and checks that no further note is waiting.
+    /// It does not start a session. It returns nothing.
     #[test]
     fn a_posted_connect_leaves_the_caller() {
         let lane = spawn();
@@ -159,3 +174,6 @@ mod tests {
         assert!(lane.notes.try_recv().is_err());
     }
 }
+/*****************************************************************************************
+ * End of Class: connect_lane.rs 122026
+ ****************************************************************************************/

@@ -34,6 +34,11 @@ import org.junit.jupiter.api.Test;
  */
 class GraphMoodTest {
 
+    /**
+     * The line a Warm, hearth warm, and a following the, keeps Warm and hearth.
+     * A word of sixty-five letters beside warm is dropped. Warm stays.
+     * The test does not seat a mood.
+     */
     @Test
     void moodWordsKeepTheLineAndDropTheGlue() {
         List<String> words = GraphModel.moodWords("a Warm, hearth warm\nthe");
@@ -45,6 +50,15 @@ class GraphMoodTest {
         assertTrue(GraphModel.moodWords("warm " + longWord).equals(List.of("warm")));
     }
 
+    /**
+     * A model with no mood, and a fast brief of that model, omit the mood block.
+     * A quiet switch on warm and hearth omits the mood block and the opener, and writes an exclude for each word.
+     * Those words are excluded and the mood is not live.
+     * A live switch writes the same deep brief and fast brief.
+     * The brief lists warm and hearth under mood, the opener, the original line, and the closer.
+     * It says the aims are already intents and states each word. It does not exclude them.
+     * Warm and hearth are mood aims. The glue word a is not.
+     */
     @Test
     void aLiveMoodEntersTheAskAndAQuietSwitchExcludesIt() {
         List<GraphTurn> turns = turns();
@@ -82,6 +96,15 @@ class GraphMoodTest {
         assertFalse(live.moodAim("a"));
     }
 
+    /**
+     * A live mood of warm and hearth accepts an empty pass.
+     * Warm is pinned. A retired line for warm faults as mood held, and the repair says a mood intent stays.
+     * The same words with the switch off keep the pin, disable warm, and do not exclude it.
+     * That retired line is no longer the mood-held fault.
+     * A later live line of quiet and rain drops warm and hearth, marks them spent, and seats quiet as a mood aim that is not excluded.
+     * Quiet paints 0xFFC14D, paints dark grey while disabled, and paints 0xFFC14D again when enabled.
+     * Bird does not wear 0xFFC14D.
+     */
     @Test
     void aLiveMoodIntentCannotBeRetiredAndAPinSurvivesTheSwitch() {
         GraphModel model = new GraphModel("conversation-1");
@@ -120,6 +143,13 @@ class GraphMoodTest {
         assertFalse(new Color(0xFFC14D).equals(new GraphPane(model).picture().fill("bird")));
     }
 
+    /**
+     * Warm and hearth are live. Vacant drops bird and leaves the graph mood-only.
+     * A fast grow of two turns asks twice. The first brief opens fresh and carries the mood. The second opens turn and carries the mood.
+     * A model that already holds the meat word fire is not mood-only. A deep grow asks once and opens turn.
+     * A phrase graph named conversation-map imports once, drops that name, keeps warm, and opens import with the mood.
+     * The door is a script.
+     */
     @Test
     void aMoodOnlyGraphStillWalksFresh() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -165,6 +195,16 @@ class GraphMoodTest {
         assertTrue(imported.get(0).contains("opening: import\n"));
     }
 
+    /**
+     * A map ask is false when the mood is off, when the words match ignoring case, or when the window flag is off.
+     * A map ask is true when the live words change and the window flag is on.
+     * The map window of one carried turn is that turn alone.
+     * A supports line from warm to hearth passes on that window.
+     * Map check asks once, does not call begin, and opens map with the mood and turn-1.
+     * The brief is not a fresh opening, has no already-read block, and has no turn-0.
+     * Lane and warm stay. Warm supports hearth.
+     * A parked window that does not carry a changed token asks nothing.
+     */
     @Test
     void aMoodTokenChangeMapsTheWindowOnce() throws Exception {
         assertFalse(GraphDslDriver.moodMapAsk(false, List.of(), List.of("warm"), true));
@@ -224,6 +264,14 @@ class GraphMoodTest {
         assertTrue(none.isEmpty());
     }
 
+    /**
+     * Warm, hearth, and rain are live and the graph is mood-only. The edge list is empty.
+     * Seating the same words again leaves the edge list empty. Vacant leaves the mood and the empty edge list.
+     * Bird supporting warm ends the mood-only mark and stores that one edge. Warm does not support bird.
+     * A later line that drops hearth marks hearth spent and leaves the bird edge.
+     * One live word stays mood-only with no edges.
+     * A quiet switch excludes warm, stores no edges, and stays mood-only.
+     */
     @Test
     void aMoodAimStandsUntilTheTalkRelatesIt() {
         GraphModel model = new GraphModel("conversation-1");
@@ -266,7 +314,6 @@ class GraphMoodTest {
      * A later live switch clears that disabled mark.
      * A graph load drops the mood seat before the rows pour.
      */
-    // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
     @Test
     void aQuietSwitchDisablesAPaintedMoodIntent() {
         GraphModel model = new GraphModel("conversation-1");
@@ -312,7 +359,6 @@ class GraphMoodTest {
      * The next turn inserts each new aim through the DSL.
      * That ask resolves each new aim against the turns up to that point.
      */
-    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
     @Test
     void theNextTurnBirthsANewMoodIntent() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -375,7 +421,6 @@ class GraphMoodTest {
      * An aim that is not an intent yet stays off the graph.
      * The house intent still leaves with the clear.
      */
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     @Test
     void vacantKeepsAnUnprocessedMoodIntent() {
         GraphModel model = new GraphModel("conversation-1");
@@ -397,7 +442,6 @@ class GraphMoodTest {
      * The next ask hears the earlier turn, including a turn that is not carried.
      * A birth that cites that turn lands. The mood intent stays.
      */
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     @Test
     void aReactivatedMoodIntentHearsTheConversation() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -438,7 +482,6 @@ class GraphMoodTest {
     /**
      * Reset Layout lays the graph again. The bare mood intent stays seated.
      */
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     @Test
     void resetLayoutKeepsAnUnprocessedMoodIntent() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -467,12 +510,24 @@ class GraphMoodTest {
         assertTrue(model.hasIntent("house"));
     }
 
+    /**
+     * The method builds one turn named turn-1 on card-1 whose text is bird.
+     *
+     * @return The turn list.
+     */
     private static List<GraphTurn> turns() {
         List<GraphTurn> turns = new ArrayList<GraphTurn>();
         turns.add(new GraphTurn("card-1", "turn-1", "bird"));
         return turns;
     }
 
+    /**
+     * The method builds a door that records each brief and answers with an empty pass.
+     * The door does not call a model.
+     *
+     * @param briefs The list that receives each brief.
+     * @return The script door.
+     */
     private static GraphDoor script(List<String> briefs) {
         return new GraphDoor() {
             @Override
@@ -483,3 +538,6 @@ class GraphMoodTest {
         };
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphMoodTest.java 122026
+ ****************************************************************************************/

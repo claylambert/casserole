@@ -10,8 +10,7 @@ This module does not paint. The egui window stays in the chrome module. Canvas, 
 
 | | |
 | --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md#RustMoodDesk |
-| **Specification** | PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-200 |
+| **Specification** | PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 | **Author** | clayl (2026-11-03) |
 
 ## Type Summary

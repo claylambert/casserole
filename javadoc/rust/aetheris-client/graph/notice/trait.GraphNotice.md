@@ -12,7 +12,7 @@ pub trait GraphNotice
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`notice`](#method-notice) |  |
+| fn | [`notice`](#method-notice) | The `notice` method is the call a listener receives. |
 
 ## Method Detail
 
@@ -23,6 +23,10 @@ pub trait GraphNotice
 ```rust
 fn notice(&mut self, card: &str, mark: NoticeMark);
 ```
+
+The `notice` method is the call a listener receives.
+The listener takes `card` and `mark`. This trait supplies no body.
+The graph does not import the notebook. The method returns nothing.
 
 ---
 

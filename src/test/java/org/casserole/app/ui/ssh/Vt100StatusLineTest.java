@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
  * The class checks the status text from {@link Vt100StatusLine}.
  * The test does not open a window.
  * The test does not open a pseudo-terminal.
- * // @aa-sdd L40 aa-sdd-source-prose.md#Vt100StatusLineTest
  *
  * @author clayl (2026-10-31)
  */
@@ -249,10 +248,10 @@ class Vt100StatusLineTest {
      * A blank graph word returns {@code pool}.
      * Tab {@code 0} keeps the SSH model.
      * That line ends with {@code engine: ollama/deepseek-r1:7b}.
+     * No strip is painted and no file is written.
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
     @Test
     void theGraphTabNamesTheGraphModel() {
         String ssh = "ollama/deepseek-r1:7b";
@@ -274,9 +273,11 @@ class Vt100StatusLineTest {
 
     /**
      * The method arranges a connected link, a live mood gate, and graph facts.
-     * The method calls {@link Vt100StatusLine#graphStrip}.
-     * The strip names the graph engine.
+     * It builds the facts for {@code grok/grok-4.3-latest} and the west word for host {@code 10.0.0.2} port {@code 22}.
+     * It calls {@link Vt100StatusLine#graphStrip} with that west word, a true gate, and those facts.
+     * The strip equals the connected host, {@code mood active}, and the graph engine.
      * The strip does not contain {@code est. tokens}.
+     * The facts string and the west string are not rewritten.
      *
      * @return The method returns nothing.
      */
@@ -291,3 +292,6 @@ class Vt100StatusLineTest {
         assertFalse(line.contains("est. tokens"));
     }
 }
+/*****************************************************************************************
+ * End of Class: Vt100StatusLineTest.java 122026
+ ****************************************************************************************/

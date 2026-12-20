@@ -26,7 +26,6 @@ import org.casserole.pool.PoolChatServer;
  *
  * @author clayl (2026-11-26)
  */
-// @aa-sdd L40 aetheris-plan-f-324.001.md FINESSE:f-324
 final class GraphModelSeat {
 
     private String engine = "";
@@ -53,10 +52,23 @@ final class GraphModelSeat {
     private int divider = -1;
 
     /**
-     * The method reads one yaml value.
-     * A string is the engine word and the options are not kept.
-     * A map with an option key keeps the options.
+     * The method reads one yaml value into a new seat.
      * A null value returns null.
+     * A string stores the trimmed engine word and does not keep the options.
+     * A value that is not a string and not a map is trimmed as text.
+     * An empty text or the word null on that path returns null.
+     * Any other such text stores the engine word and does not keep the options.
+     * A map stores the engine from the engine field.
+     * A map that holds an option key marks the options kept and copies those fields.
+     * A missing effort stores high.
+     * A missing send key stores true.
+     * A temperature or a completion cap is copied only when the field is a number.
+     * A llama temperature or a llama cap is copied only when that field is a number.
+     * A graph_fast field that is present and not null stores the Fast flag.
+     * A graph_palette number from 0 through 99 stores the palette index.
+     * A graph_divider number from 0 through 1000 stores the divider share.
+     * An index or a share outside that range is not stored.
+     * The yaml value stays as it was read.
      *
      * @param value The value is the stored yaml node.
      * @return The return value is the seat, or null.
@@ -133,9 +145,15 @@ final class GraphModelSeat {
 
     /**
      * The method writes the seat for the think file.
-     * A seat that has not kept options writes the engine word.
+     * A null or blank engine returns null.
+     * A seat that has not kept options and has not stored Fast, the palette, or the divider writes the trimmed engine word.
+     * A seat that has not kept options and has stored one of those writes a map with the engine and only the stored values.
      * A kept seat writes the engine and the options.
-     * An empty engine returns null.
+     * A null effort is written as high.
+     * A null Ollama level is written as empty.
+     * A llama temperature or a llama cap is written only when that value was stored.
+     * Fast, the palette, and the divider are written only when they were stored.
+     * The seat stays.
      *
      * @return The return value is the yaml node, or null.
      */
@@ -192,6 +210,8 @@ final class GraphModelSeat {
 
     /**
      * The method reports whether the options were stored.
+     * The method returns the kept flag.
+     * The seat stays.
      *
      * @return The return value is true when the options are kept.
      */
@@ -201,6 +221,9 @@ final class GraphModelSeat {
 
     /**
      * The method returns the engine word.
+     * A null word returns empty.
+     * Any other word is trimmed.
+     * The seat stays.
      *
      * @return The return value is the trimmed word, or empty.
      */
@@ -226,7 +249,6 @@ final class GraphModelSeat {
      *
      * @param word The word is the engine. A null word leaves the engine empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
     void arm(String word) {
         if (engine != null && engine.trim().length() > 0) {
             return;
@@ -247,7 +269,6 @@ final class GraphModelSeat {
      * @param level The level is the Ollama effort text.
      * @param grok The flag is the Grok thinking checkbox.
      */
-    // @aa-sdd L40 aetheris-plan-f-332.001.md FINESSE:f-332
     void absorbThink(boolean pool, boolean ollama, String level, boolean grok) {
         poolOn = pool;
         ollamaOn = ollama;
@@ -258,6 +279,13 @@ final class GraphModelSeat {
 
     /**
      * The method stores the Grok options and marks them kept.
+     * The effort is the normalized word for that model id and the effort text.
+     * The send flag, the stream flag, the burner flag, and the temperature are stored as given.
+     * A completion cap below 1 leaves the stored cap.
+     * The Grok thinking flag is stored.
+     * The engine word stays.
+     * The pool, Ollama, and llama fields stay.
+     * Fast, the palette, and the divider stay.
      *
      * @param modelId The model id normalizes the effort.
      * @param effortWord The effort is the level text.
@@ -284,6 +312,11 @@ final class GraphModelSeat {
 
     /**
      * The method stores the Ollama thinking options and marks them kept.
+     * A null level stores empty.
+     * Any other level is trimmed.
+     * The engine word stays.
+     * The Grok, pool, and llama fields stay.
+     * Fast, the palette, and the divider stay.
      *
      * @param on The flag is the Ollama thinking checkbox.
      * @param level The level is the effort text.
@@ -296,6 +329,9 @@ final class GraphModelSeat {
 
     /**
      * The method stores the pool thinking flag and marks the options kept.
+     * The level passed on is the effort this seat already holds.
+     * {@link #keepPool(boolean, String)} stores the flag and that level.
+     * The engine word stays.
      *
      * @param on The flag is the pool thinking checkbox.
      */
@@ -305,12 +341,17 @@ final class GraphModelSeat {
 
     /**
      * The method stores the pool thinking flag and the pool effort.
+     * The legal word is the pool level of the text, in lower case.
+     * An empty legal word is stored as {@code high}.
      * A word outside the four levels is stored as {@code high}.
+     * The options are marked kept.
+     * The engine word stays.
+     * The Grok, Ollama, and llama fields stay.
+     * Fast, the palette, and the divider stay.
      *
      * @param on The flag is the pool thinking checkbox.
      * @param level The level is the effort word.
      */
-    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     void keepPool(boolean on, String level) {
         poolOn = on;
         String legal = PoolChatServer.poolLevel(level);
@@ -325,7 +366,6 @@ final class GraphModelSeat {
      *
      * @param on The flag is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     void keepFast(boolean on) {
         fast = on;
         fastHeld = true;
@@ -348,7 +388,9 @@ final class GraphModelSeat {
 
     /**
      * The method reports the last palette index.
+     * A seat that has stored the index returns it.
      * A seat that has not stored the index returns -1.
+     * The seat stays.
      *
      * @return The return value is the index, or -1.
      */
@@ -358,6 +400,8 @@ final class GraphModelSeat {
 
     /**
      * The method reports whether the palette index was stored.
+     * The method returns the held flag.
+     * The index stays.
      *
      * @return The return value is true when the index is kept.
      */
@@ -366,21 +410,21 @@ final class GraphModelSeat {
     }
 
     /**
-     * The method reports the Fast flag.
-     * A seat that has not stored the flag is on.
-     * A null value is not stored.
-     * A stored flag wins.
+     * The method returns the Fast flag.
+     * The field starts on, so a seat that has not stored the flag is on.
+     * The method does not store a value.
+     * The seat stays.
      *
      * @return The return value is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-344.001.md FINESSE:f-344
     boolean fast() {
         return fast;
     }
 
     /**
      * The method reports whether the Fast flag was stored.
+     * The method returns the held flag.
+     * The Fast flag stays.
      *
      * @return The return value is true when the operator stored the flag.
      */
@@ -397,7 +441,6 @@ final class GraphModelSeat {
      *
      * @param perMille The share is per mille of the span beside the divider.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     void keepDivider(int perMille) {
         int stored = perMille;
         if (stored < 0) {
@@ -412,27 +455,34 @@ final class GraphModelSeat {
 
     /**
      * The method returns the stored divider share.
+     * A seat that has stored a share returns it.
      * A seat that has not stored a share returns -1.
+     * The seat stays.
      *
      * @return The return value is from 0 through 1000, or -1.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     int divider() {
         return dividerHeld ? divider : -1;
     }
 
     /**
      * The method reports whether the divider share was stored.
+     * The method returns the held flag.
+     * The share stays.
      *
      * @return The return value is true when the operator stored the share.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     boolean dividerHeld() {
         return dividerHeld;
     }
 
     /**
      * The method stores the llama temperature and cap and marks the options kept.
+     * Both present flags and both numbers are stored as given.
+     * A false present flag still stores its number.
+     * The engine word stays.
+     * The Grok, Ollama, and pool fields stay.
+     * Fast, the palette, and the divider stay.
      *
      * @param tempPresent The flag is true when a temperature was stored.
      * @param temp The value is the temperature.
@@ -455,11 +505,11 @@ final class GraphModelSeat {
      * A seat that has not kept options returns null.
      * Thinking on forces the stream on for a Grok engine.
      * A stored stream also turns the stream on for a Grok engine.
+     * The seat stays.
      *
      * @param thinking The flag is true when the thinking ear is open.
      * @return The return value is the call options, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     GrokCallOptions callOptions(boolean thinking) {
         if (!kept) {
             return null;
@@ -486,11 +536,12 @@ final class GraphModelSeat {
     /**
      * The method builds the llama call options for a stored temperature or cap.
      * A seat with neither flag returns null.
+     * A present temperature is copied. A present cap is copied.
      * A Grok cap is not copied.
+     * The seat stays.
      *
      * @return The return value is the llama options, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     LlamaCppCallOptions llamaOptions() {
         if (!llamaTemperaturePresent && !llamaMaxPresent) {
             return null;
@@ -505,62 +556,159 @@ final class GraphModelSeat {
         return options;
     }
 
+    /**
+     * The method returns the stored effort word.
+     * A null word returns empty.
+     * The seat stays.
+     *
+     * @return The return value is that word, or empty.
+     */
     String effort() {
         return effort == null ? "" : effort;
     }
 
+    /**
+     * The method returns the stored send flag.
+     * The seat stays.
+     *
+     * @return The return value is true when the effort is sent.
+     */
     boolean sendEffort() {
         return sendEffort;
     }
 
+    /**
+     * The method returns the stored stream flag.
+     * The seat stays.
+     *
+     * @return The return value is true when the call streams.
+     */
     boolean stream() {
         return stream;
     }
 
+    /**
+     * The method returns the stored burner flag.
+     * The seat stays.
+     *
+     * @return The return value is true when a burner hop is allowed.
+     */
     boolean burner() {
         return burner;
     }
 
+    /**
+     * The method returns the stored temperature.
+     * The seat stays.
+     *
+     * @return The return value is that temperature.
+     */
     double temperature() {
         return temperature;
     }
 
+    /**
+     * The method returns the stored completion cap.
+     * The seat stays.
+     *
+     * @return The return value is that cap.
+     */
     int maxTokens() {
         return maxTokens;
     }
 
+    /**
+     * The method returns the stored Grok thinking flag.
+     * The seat stays.
+     *
+     * @return The return value is true when Grok thinking is on.
+     */
     boolean grokOn() {
         return grokOn;
     }
 
+    /**
+     * The method returns the stored Ollama thinking flag.
+     * The seat stays.
+     *
+     * @return The return value is true when Ollama thinking is on.
+     */
     boolean ollamaOn() {
         return ollamaOn;
     }
 
+    /**
+     * The method returns the stored Ollama effort text.
+     * A null level returns empty.
+     * The seat stays.
+     *
+     * @return The return value is that text, or empty.
+     */
     String ollamaLevel() {
         return ollamaLevel == null ? "" : ollamaLevel;
     }
 
+    /**
+     * The method returns the stored pool thinking flag.
+     * The seat stays.
+     *
+     * @return The return value is true when pool thinking is on.
+     */
     boolean poolOn() {
         return poolOn;
     }
 
+    /**
+     * The method reports whether a llama temperature was stored.
+     * The temperature value stays.
+     *
+     * @return The return value is true when the temperature was stored.
+     */
     boolean llamaTemperaturePresent() {
         return llamaTemperaturePresent;
     }
 
+    /**
+     * The method returns the stored llama temperature.
+     * A seat that did not store a temperature still returns the field.
+     * The present flag stays.
+     *
+     * @return The return value is that temperature.
+     */
     double llamaTemperature() {
         return llamaTemperature;
     }
 
+    /**
+     * The method reports whether a llama cap was stored.
+     * The cap value stays.
+     *
+     * @return The return value is true when the cap was stored.
+     */
     boolean llamaMaxPresent() {
         return llamaMaxPresent;
     }
 
+    /**
+     * The method returns the stored llama cap.
+     * A seat that did not store a cap still returns the field.
+     * The present flag stays.
+     *
+     * @return The return value is that cap.
+     */
     int llamaMaxTokens() {
         return llamaMaxTokens;
     }
 
+    /**
+     * The method reports whether the map holds a model option.
+     * The keys are reasoning effort, send reasoning effort, stream, burner cloud, temperature, max completion tokens, Grok on, Ollama on, Ollama level, pool on, llama temperature, and llama max tokens.
+     * A graph flag is not one of those keys.
+     * The map stays.
+     *
+     * @param row The row is the yaml map.
+     * @return The return value is true when one of those keys is present.
+     */
     private static boolean hasOption(Map<?, ?> row) {
         return row.containsKey("reasoning_effort")
                 || row.containsKey("send_reasoning_effort")
@@ -576,6 +724,15 @@ final class GraphModelSeat {
                 || row.containsKey("llama_max_tokens");
     }
 
+    /**
+     * The method reads one yaml field as text.
+     * A null value returns empty.
+     * Any other value is trimmed.
+     * The value stays.
+     *
+     * @param value The value is the yaml field.
+     * @return The return value is the trimmed text, or empty.
+     */
     private static String text(Object value) {
         if (value == null) {
             return "";
@@ -583,6 +740,18 @@ final class GraphModelSeat {
         return String.valueOf(value).trim();
     }
 
+    /**
+     * The method reads one yaml field as a flag.
+     * A boolean returns that boolean.
+     * A null value returns false.
+     * The words true and yes match ignoring case.
+     * The text 1 matches exactly.
+     * Any other text returns false.
+     * The value stays.
+     *
+     * @param value The value is the yaml field.
+     * @return The return value is true when the field is on.
+     */
     private static boolean flag(Object value) {
         if (value instanceof Boolean) {
             return ((Boolean) value).booleanValue();
@@ -594,3 +763,6 @@ final class GraphModelSeat {
         return "true".equalsIgnoreCase(word) || "yes".equalsIgnoreCase(word) || "1".equals(word);
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphModelSeat.java 122026
+ ****************************************************************************************/

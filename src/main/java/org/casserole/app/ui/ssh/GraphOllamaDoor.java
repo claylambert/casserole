@@ -44,7 +44,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  *
  * @author clayl (2026-12-03)
  */
-// @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
 final class GraphOllamaDoor implements GraphDoor {
 
     /** The mapper reads and writes the chat JSON. */
@@ -146,14 +145,24 @@ final class GraphOllamaDoor implements GraphDoor {
     /**
      * The method sends the brief and returns the assistant text.
      * An empty model throws {@link GrokLlmService.NoModelException} before HTTP.
+     * An interrupted thread clears the interrupt status and throws {@link IllegalStateException} with the message stop.
+     * A null brief is sent as empty.
+     * The session composes the preamble for the Fast flag and the brief.
+     * The heat of that text is published.
+     * The wire receives the seated messages, the stored think text, the HTTP slot, and the thought ear.
+     * The request is written before the wire runs.
+     * A null wire result is stored as empty.
+     * The session keeps the sent text and the assistant text.
+     * The heat of the held window is published.
      * A thrown call does not keep the ask.
+     * A call that was logged writes the assistant text, or the failure text, when the ask returns.
      * {@code end} runs when the ask returns, including when the call throws.
+     * The model id, the think text, and the wire stay.
      *
      * @param brief The brief is the intent ask.
      * @return The return value is the assistant text.
      * @throws Exception The exception is a door that does not send.
      */
-    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     @Override
     public String ask(String brief) throws Exception { // @aa-sdd PK-1514 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (model.length() == 0) {
@@ -169,16 +178,13 @@ final class GraphOllamaDoor implements GraphDoor {
             String ask = brief == null ? "" : brief;
             String grammar = GraphGrokDoor.grammarFor(fast);
             String text = session.compose(grammar, ask);
-            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(text);
             List<Message> messages = GraphGrokDoor.seatedMessages(grammar, session.rounds(), ask);
-            // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
             DslTrafficLog.request(user, text);
             sent = true;
             String got = wire.complete(model, new Prompt(messages), think, slot, sink);
             message = got == null ? "" : got;
             session.land(text, message);
-            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(session.face());
             return message;
         } catch (Exception ex) {
@@ -199,7 +205,6 @@ final class GraphOllamaDoor implements GraphDoor {
      * A call that has not published its future returns.
      * The desk does not wait for the cancel.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Override
     public void halt() {
         CompletableFuture<?> future = slot.future;
@@ -212,7 +217,6 @@ final class GraphOllamaDoor implements GraphDoor {
      * The method opens a new DSL session.
      * The next ask sends the preamble.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Override
     public void begin() {
         session.begin();
@@ -236,7 +240,6 @@ final class GraphOllamaDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heat() {
         return session.heat();
@@ -248,7 +251,6 @@ final class GraphOllamaDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatChars() {
         return session.heatChars();
@@ -260,7 +262,6 @@ final class GraphOllamaDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatBlocks() {
         return session.heatBlocks();
@@ -272,7 +273,6 @@ final class GraphOllamaDoor implements GraphDoor {
      *
      * @param on The flag is true when the walk sends the fast preamble.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     @Override
     public void fast(boolean on) {
         session.useGrammar(on);
@@ -281,20 +281,26 @@ final class GraphOllamaDoor implements GraphDoor {
 
     /**
      * The method builds the chat JSON.
-     * {@code model} is always written.
+     * A null message list throws with the message {@code ollama empty prompt}.
+     * {@code model} is always written. A null model is written as empty.
      * {@code stream} is false.
      * An empty think string omits the think field.
+     * The word false also omits the think field.
      * The word true writes a boolean.
      * Any other think text writes that level.
      * A context above zero writes {@code options.num_ctx}.
      * A zero context omits options.
+     * A null message, a null message type, or a role other than system, user, or assistant throws with the message {@code ollama unknown role}.
+     * A null message text is written as empty.
+     * A JSON write that fails throws with the message {@code ollama content shape}.
+     * The message list stays.
      *
      * @param model The model is the model id.
      * @param messages The messages are the prompt instructions.
      * @param think The think text is the level, the word true, or empty.
      * @param numCtx The context is the yaml window. Zero omits the field.
      * @return The return value is the JSON body.
-     * @throws Exception The method throws this exception for an empty prompt or an unknown role.
+     * @throws Exception The method throws this exception for an empty prompt, an unknown role, or a content shape.
      */
     static String requestBody(String model, List<Message> messages, String think, int numCtx) throws Exception {
         if (messages == null) {
@@ -346,6 +352,28 @@ final class GraphOllamaDoor implements GraphDoor {
      */
     private static final class ServiceWire extends Wire {
 
+        /**
+         * The method posts one chat and returns the assistant text.
+         * A null or blank model throws {@link GrokLlmService.NoModelException}.
+         * A null prompt or a null instruction list throws with the message {@code ollama empty prompt}.
+         * The seat supplies the base URL and the context window.
+         * The body is the chat JSON for the trimmed model, the instructions, the think text, and that window.
+         * The request is a POST of that JSON to the chat path.
+         * The call timeout is 120 seconds and the connect timeout is 10 seconds.
+         * No Authorization header is set.
+         * A slot that is not null receives the HTTP future before the wait.
+         * A status outside 200 through 299 throws {@link GrokLlmService.StatusException}.
+         * The assistant text is read from the response body.
+         * The prompt stays.
+         *
+         * @param model The model is the id after the slash.
+         * @param prompt The prompt is the preamble and the ask.
+         * @param think The think text is the level, the word true, or empty.
+         * @param slot The slot receives the HTTP future. The value may be null.
+         * @param sink The sink hears a thought. The value may be null.
+         * @return The return value is the assistant text.
+         * @throws Exception The method throws this exception when the call fails.
+         */
         @Override
         String complete(String model, Prompt prompt, String think,
                 GrokLlmService.HttpSlot slot, GrokLlmService.DeltaSink sink) throws Exception {
@@ -548,3 +576,6 @@ final class GraphOllamaDoor implements GraphDoor {
         return read;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphOllamaDoor.java 122026
+ ****************************************************************************************/

@@ -20,8 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.roux.RouxEngine;
 import org.roux.model.Role;
 
-// @aa-sdd aetheris-plan-f-283.001.md
-// @aa-sdd aetheris-plan-f-284.001.md
 /**
  * The class checks the llama slot weight correction.
  * The test does not open a window.
@@ -166,3 +164,6 @@ class LlamaSlotFitTest {
         assertTrue(AmwpFacade.cutHolds(first.ordinals.length, second.ordinals.length));
     }
 }
+/*****************************************************************************************
+ * End of Class: LlamaSlotFitTest.java 122026
+ ****************************************************************************************/

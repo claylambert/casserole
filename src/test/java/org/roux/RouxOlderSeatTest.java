@@ -43,6 +43,7 @@ import org.roux.tel.RouxCounters;
  * A reeled row stays in the toon table.
  * A pinned region stays when force is false.
  * The unbuilt seats return the v1 refusal sentences.
+ * The test does not open a socket.
  *
  * @author clayl (2026-11-23)
  */
@@ -57,6 +58,10 @@ class RouxOlderSeatTest {
 
     /**
      * The method closes every engine and deletes every temporary directory.
+     * The method shuts each engine down with force and then clears the engine list.
+     * The method deletes each recorded directory and then clears that list.
+     * An empty list deletes nothing.
+     * The method does not open a socket.
      *
      * @return The method returns nothing.
      * @throws IOException The directory delete can fail.
@@ -77,6 +82,10 @@ class RouxOlderSeatTest {
      * The method stores two rows and rolls them behind the origin.
      * The toon table still contains the reeled user line.
      * A missing region returns an empty string.
+     * An empty region returns {@code messages[0]{r,ts,tok,x}:} and a newline.
+     * Before the roll the table is two lines, {@code user,1710000000000,100,old} and {@code assistant,1710000000000,10,new}.
+     * After the roll the origin is above {@code 1} and the toon still contains the user line.
+     * The method does not drop the reeled row.
      *
      * @return The method returns nothing.
      */
@@ -100,6 +109,9 @@ class RouxOlderSeatTest {
      * A null id returns -1.
      * An unknown id returns -1.
      * A missing region returns -1.
+     * The stored id of sequence {@code 1} resolves to {@code 1}.
+     * A null id, identity {@code 1, 2}, and a missing region with identity {@code 3, 4} each return {@code -1}.
+     * The method does not append another row.
      *
      * @return The method returns nothing.
      */
@@ -119,6 +131,10 @@ class RouxOlderSeatTest {
      * The method pins a region and refuses a close without force.
      * The stored row stays readable.
      * A missing region is already closed.
+     * {@link RouxEngine#safeFreeRegion} on {@code missing} succeeds with {@code already closed}.
+     * The pin blocks the close with {@link org.roux.model.OperationStatus#BLOCKED_BY_PIN} and {@code region pinned}.
+     * Sequence {@code 1} still reads {@code stay}.
+     * The method does not free the pinned region.
      *
      * @return The method returns nothing.
      */
@@ -141,6 +157,9 @@ class RouxOlderSeatTest {
      * The method reports a missing region as not found.
      * A new hot page is healthy.
      * A published reel page stays healthy.
+     * A missing region is not healthy, detail {@code not found}, region {@code missing}.
+     * The open region is healthy with an empty detail. After the three-row roll, page {@code 0} has the magic and the report is still healthy with an empty detail.
+     * The method does not mark the hot page bad.
      *
      * @return The method returns nothing.
      * @throws IOException The page read can fail.
@@ -166,6 +185,9 @@ class RouxOlderSeatTest {
      * The method returns null for a missing region.
      * A free region returns a token and the release succeeds.
      * A lock held on another thread returns null when the timeout is 0.
+     * A missing region returns null. A free region returns a token and {@link RouxEngine#releaseLock} succeeds.
+     * The holder thread takes the lock. The same region with timeout {@code 0} returns null. The test then releases the holder and joins the thread.
+     * The method does not keep the lock after the join.
      *
      * @return The method returns nothing.
      * @throws InterruptedException The holder wait can be interrupted.
@@ -195,6 +217,11 @@ class RouxOlderSeatTest {
      * The method refuses a snapshot, a defragment, a restore, and a heap dump.
      * The region id is not read.
      * The path is not read.
+     * Durability is {@code hot-only} and spill is off. A null snapshot returns null.
+     * Defragment of {@code missing} and of the user both return {@link org.roux.model.OperationStatus#UNSUPPORTED} and {@code defragment not implemented in v1}.
+     * Restore returns that status and {@code snapshot restore not implemented in v1}.
+     * The heap dump returns that status and {@code heap dump not implemented in v1}.
+     * The method does not open a socket.
      *
      * @return The method returns nothing.
      */
@@ -227,6 +254,10 @@ class RouxOlderSeatTest {
 
     /**
      * The method stores three user rows and rolls them behind the origin.
+     * The texts are {@code a}, {@code b}, and {@code c}, each with {@code 100} tokens.
+     * The roll uses allowance {@code 20} and floor {@code 5}.
+     * The head line is {@code head: 4 auto 20 5 15} and the origin is {@code 4}.
+     * The method does not rewind.
      *
      * @param seat The seat is the open engine.
      * @return The method returns nothing.
@@ -242,6 +273,11 @@ class RouxOlderSeatTest {
 
     /**
      * The method opens a disk region.
+     * Resident pages are {@code 8}. Durability is {@code commit}. The page size is {@code 4096}.
+     * Spill is on and aligned to the page. Persist and restore are on.
+     * The directory prefix is {@code roux-older-} plus the suffix. An {@link IOException} becomes {@link IllegalStateException}.
+     * The region opens as {@link OpenResult#NEW}.
+     * The method does not append a message.
      *
      * @param name The name is the directory suffix.
      * @return The seat is the open engine.
@@ -274,6 +310,10 @@ class RouxOlderSeatTest {
 
     /**
      * The method reports whether a slot has the page magic.
+     * The method reads the pack and looks at four bytes at {@code pageId} times {@code 4096}.
+     * A slot past the file returns false.
+     * The magic bytes are {@code R}, {@code O}, {@code U}, and {@code X}.
+     * The method does not write the pack.
      *
      * @param seat The seat holds the pack.
      * @param pageId The page id is the slot.
@@ -292,8 +332,12 @@ class RouxOlderSeatTest {
 
     /**
      * The method deletes a temporary directory and the files inside it.
+     * A null directory returns. A missing directory returns.
+     * Children are deleted before the directory.
+     * The method does not open a socket.
      *
      * @param dir The directory is the spill root.
+     * @return The method returns nothing.
      * @throws IOException A file delete can fail.
      */
     private static void deleteTree(Path dir) throws IOException {
@@ -315,7 +359,8 @@ class RouxOlderSeatTest {
     }
 
     /**
-     * The Seat type holds one engine and its pack.
+     * The class holds one engine, its pack, and the open result.
+     * The class does not open a region.
      */
     private static final class Seat {
         private final RouxEngine engine;
@@ -324,6 +369,8 @@ class RouxOlderSeatTest {
 
         /**
          * The constructor stores the collaborators.
+         * The three fields are assigned.
+         * The constructor does not open a region.
          *
          * @param engine The engine is the open engine.
          * @param pack The pack is the region file.
@@ -338,6 +385,7 @@ class RouxOlderSeatTest {
 
     /**
      * The holder takes the region lock on another thread.
+     * The class does not release the lock until {@link #run} finishes the wait.
      */
     private static final class Holder implements Runnable {
         private final RouxEngine engine;
@@ -346,6 +394,8 @@ class RouxOlderSeatTest {
 
         /**
          * The constructor stores the engine and the two latches.
+         * The three fields are assigned.
+         * The constructor does not take the lock.
          *
          * @param engine The engine holds the region.
          * @param held The latch opens after the lock is taken.
@@ -359,6 +409,10 @@ class RouxOlderSeatTest {
 
         /**
          * The method takes the lock, waits, and then releases it.
+         * {@link RouxEngine#tryAcquireLock} uses kind {@code 1} and timeout {@code 1000}.
+         * The held latch opens, then the method waits on the release latch.
+         * An interrupt restores the interrupt flag. The lock is released after the wait.
+         * The method does not keep the lock.
          *
          * @return The method returns nothing.
          */
@@ -375,3 +429,6 @@ class RouxOlderSeatTest {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: RouxOlderSeatTest.java 122026
+ ****************************************************************************************/

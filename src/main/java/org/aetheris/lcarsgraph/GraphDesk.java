@@ -32,9 +32,6 @@ import javax.swing.SwingUtilities;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-// @aa-sdd L40 aetheris-plan-f-308.001.md FINESSE:f-308
-// @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
-// @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
 public final class GraphDesk {
 
     private static final Map<String, GraphPane> PANES = new LinkedHashMap<>();
@@ -45,12 +42,20 @@ public final class GraphDesk {
     private static final Map<String, Lanes> LANES = new LinkedHashMap<>();
     private static final ThreadLocal<String> LANE = new ThreadLocal<String>();
 
+    /**
+     * The constructor keeps callers from building a desk.
+     * The shelves are static.
+     * No pane, seat, or lane is created.
+     */
     private GraphDesk() {
     }
 
     /**
      * The method marks a vault seat as on the way.
+     * A null username returns. An empty username returns. The lanes stay as they are.
+     * Any other login takes its lanes and sets the pending-seat flag.
      * The event thread calls this before the vault thread borrows.
+     * This call does not borrow a connection and does not start a walk.
      * A walk that arrives early waits for that seat.
      *
      * @param username The login that owns the graph.
@@ -67,6 +72,8 @@ public final class GraphDesk {
 
     /**
      * The method runs one job on the model thread.
+     * A null job returns. A null or empty username returns. No lane is taken and the job is not run.
+     * Any other call submits the job on that login's model lane.
      * The event thread returns.
      * A call already on the model thread runs the job in line.
      *
@@ -82,6 +89,8 @@ public final class GraphDesk {
 
     /**
      * The method runs one job on the vault thread.
+     * A null job returns. A null or empty username returns. No lane is taken and the job is not run.
+     * Any other call submits the job on that login's vault lane.
      * The event thread returns.
      * A call already on the vault thread runs the job in line.
      *
@@ -97,7 +106,8 @@ public final class GraphDesk {
 
     /**
      * The method runs one job after the next posted picture.
-     * A picture that has already posted posts the job as the next event.
+     * A null job returns. A null or empty username returns. The posted job stays as it is.
+     * A picture that has already posted clears the stored job and posts this job as the next event.
      * The caller returns first.
      * A picture that has not posted keeps one job.
      * A later call replaces that job.
@@ -106,7 +116,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @param job The job runs on the event thread. It may be null.
      */
-    // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
     public static void afterNextPost(String username, final Runnable job) {
         if (job == null || username == null || username.isEmpty()) {
             return;
@@ -124,13 +133,15 @@ public final class GraphDesk {
         if (!runNow) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-388.001.md FINESSE:f-388
         SwingUtilities.invokeLater(job);
     }
 
     /**
      * The method runs one settle on the picture thread.
-     * A pane that is not seated still leaves the event thread.
+     * A null job returns and starts no thread.
+     * A pane the desk does not keep starts one daemon thread named graph-picture and returns.
+     * That call still leaves the event thread.
+     * A kept pane submits the job on that login's picture lane.
      * A call already on the picture thread runs the job in line.
      *
      * @param pane The pane that owns the picture.
@@ -152,14 +163,28 @@ public final class GraphDesk {
 
     /**
      * The method seats the open connection and the focused canvas for one login.
-     * A load runs when that login already has a pane and the canvas changed.
-     * The event thread enqueues the load and returns.
-     * A null connection releases the hold and does not borrow.
+     * A null connection and a null or empty username returns. Nothing is closed.
+     * A null connection for a real login clears the pending seat and the opened-load flag, then posts a walk flush on the model lane.
+     * That path releases the hold and does not borrow.
+     * A null or empty username, or a null or empty canvas, closes the connection this call brought and returns. The shelf is not written.
      * The shelf stays keyed by username.
+     * A login with no prior seat stores the connection this call brought and does not close it.
      * A different canvas takes the connection this call brought.
-     * The same canvas keeps an open connection it already holds.
+     * The prior connection is closed when it is a different object and another login does not still hold it.
+     * The same canvas keeps an open connection it already holds. A different connection brought for that canvas is closed.
+     * A same canvas whose prior connection is already closed takes the connection this call brought and does not load.
      * A connection another login still holds is not closed.
-     * An empty model on that canvas is born for the first sealed turn.
+     * The pending seat and the opened-load flag are cleared, and the new seat is stored.
+     * When the canvas did not change, or the login has no pane, or that pane has no model, a walk flush runs on the model lane and this call returns.
+     * A changed canvas that already has a model, called off the event thread and off the vault lane, loads on the caller.
+     * That path marks the lanes as loading, takes the next load token, and sets the opened-load flag before the read.
+     * A load that lands while the canvas is still fresh vacates the model and seats the mood line.
+     * A load that lands notes the born canvas, recalls the canvas, and repaints.
+     * The model lane then clears the loading flag, notes the quiet read, and flushes the walk.
+     * A failed load leaves the pane's shelf until a later load. The recall and the repaint still run.
+     * Every other changed canvas with a model marks the lanes as loading, bumps the epoch, sets the opened-load flag, and posts the read on the vault lane.
+     * The event thread enqueues that load and returns.
+     * A call already on the vault lane runs that read in line.
      *
      * @param username The login that owns the graph.
      * @param connection The connection the vault already opened.
@@ -176,6 +201,11 @@ public final class GraphDesk {
                 lanes.openedLoad = false;
             }
             submit(lanes.model, "model", new Runnable() {
+                /**
+                 * The method flushes an armed walk after a null connection releases the hold.
+                 * It calls the flush for this login.
+                 * It does not load a canvas and it does not close a connection.
+                 */
                 @Override
                 public void run() {
                     flushWalk(username);
@@ -192,7 +222,6 @@ public final class GraphDesk {
         boolean changed = true;
         if (prior != null) {
             changed = !canvasId.equals(prior.canvasId) || prior.connection == null;
-            // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
             if (!changed && prior.connection != null && prior.connection != connection && open(prior.connection)) {
                 closeQuiet(connection);
                 held = prior.connection;
@@ -210,7 +239,6 @@ public final class GraphDesk {
             lanes.seatPending = false;
             lanes.openedLoad = false;
             if (inline) {
-                // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                 lanes.loading = true;
                 lanes.loadToken = lanes.loadToken + 1;
                 lanes.openedLoad = true;
@@ -220,6 +248,11 @@ public final class GraphDesk {
         }
         if (!changed || pane == null || pane.model() == null) {
             submit(lanes.model, "model", new Runnable() {
+                /**
+                 * The method flushes an armed walk after the seat is stored and no load is required.
+                 * It calls the flush for this login.
+                 * It does not read the vault.
+                 */
                 @Override
                 public void run() {
                     flushWalk(username);
@@ -236,24 +269,25 @@ public final class GraphDesk {
                 // the pane keeps the shelf until a later load
             }
             if (loaded) {
-                // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                 if (stillFresh(username, canvasId)) {
                     pane.model().vacant();
-                    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
                     seatLaneMood(username, pane.model());
                 }
-                // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                 noteEmpty(username, canvasId, pane);
             }
             pane.recallCanvas();
             pane.repaint();
             submit(lanes.model, "model", new Runnable() {
+                /**
+                 * The method clears the loading flag after an inline load.
+                 * It notes the quiet read for this load token and then flushes an armed walk.
+                 * A watch for a different token is left in place.
+                 */
                 @Override
                 public void run() {
                     synchronized (lanes) {
                         lanes.loading = false;
                     }
-                    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
                     noteLoadQuiet(lanes, inlineToken);
                     flushWalk(username);
                 }
@@ -272,6 +306,11 @@ public final class GraphDesk {
             asyncToken = lanes.loadToken;
         }
         submit(lanes.vault, "vault", new Runnable() {
+            /**
+             * The method reads the seated canvas on the vault lane.
+             * It calls the canvas read with this epoch and this load token.
+             * It does not paint. The model lane pours after the read.
+             */
             @Override
             public void run() {
                 readCanvas(username, reading, canvasId, epoch, asyncToken);
@@ -281,6 +320,7 @@ public final class GraphDesk {
 
     /**
      * The method runs one job when this login's vault read is quiet.
+     * A null or empty username returns. The watch stays as it is.
      * A read that is already quiet runs the job on the event thread.
      * A read this seat started keeps the job until that read goes quiet.
      * A read another caller started keeps the job until the next quiet.
@@ -291,7 +331,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @param job The job runs on the event thread. It may be null.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     public static void whenThisSeatQuiets(String username, final Runnable job) {
         if (username == null || username.isEmpty()) {
             return;
@@ -323,15 +362,16 @@ public final class GraphDesk {
 
     /**
      * The method runs a watched job when the matching read goes quiet.
+     * A lane with no watch returns. Nothing is posted.
      * A token of {@code -1} is a read this seat did not start.
-     * A watch for a seat token ignores that read.
+     * A watch for a seat token ignores that read. The watch stays.
      * A watch whose token is {@code 0} accepts the next quiet.
-     * The job runs on the event thread.
+     * A match takes the job, clears the watch, and runs the job on the event thread.
+     * A call already on the event thread runs the job in line.
      *
      * @param lanes The login lanes.
      * @param token The read that went quiet.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     private static void noteLoadQuiet(final Lanes lanes, int token) {
         final Runnable job;
         synchronized (lanes) {
@@ -351,6 +391,20 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method saves one model for the login that keeps it.
+     * A null model returns. Nothing is saved.
+     * A model the desk does not keep returns. Nothing is saved.
+     * The event thread posts the save again on the model lane and returns.
+     * The picture lane does the same. Neither thread writes the vault.
+     * The model lane takes a snapshot and posts that snapshot to the vault. It does not write on the model thread.
+     * Any other caller writes through the seated connection when that seat has a connection and a canvas.
+     * A missing seat returns. The model stays in memory.
+     * A driver failure is caught. The save reloads the last committed rows into the model.
+     * A length fault is caught and leaves the prior rows.
+     *
+     * @param model The model that holds the graph.
+     */
     static void written(final GraphModel model) {
         if (model == null) {
             return;
@@ -361,6 +415,11 @@ public final class GraphDesk {
         }
         if (EventQueue.isDispatchThread() || "picture".equals(LANE.get())) {
             submit(lanes(username).model, "model", new Runnable() {
+                /**
+                 * The method moves a save off the event thread or the picture lane.
+                 * It calls the save again on the model lane.
+                 * It does not write the vault on this thread.
+                 */
                 @Override
                 public void run() {
                     written(model);
@@ -387,6 +446,13 @@ public final class GraphDesk {
 
     /**
      * The method writes every painted id on the active layout.
+     * A pane with no seated connection returns. The vault is not written.
+     * Each painted id is stored with that id's layout x and layout y.
+     * Those rows are held on the pane for the open layout.
+     * The event thread posts the write on the vault lane and returns.
+     * The picture lane posts the write on the vault lane and returns.
+     * Any other caller writes the rows on this thread.
+     * The model is not saved.
      *
      * @param pane The pane that holds the seats.
      */
@@ -410,6 +476,11 @@ public final class GraphDesk {
         if (EventQueue.isDispatchThread() || "picture".equals(LANE.get())) {
             final String username = usernameOf(pane);
             submit(lanes(username).vault, "vault", new Runnable() {
+                /**
+                 * The method writes the held seat rows on the vault lane.
+                 * It calls the seat write for this layout and these rows.
+                 * It does not change the pane. The pane already holds the rows.
+                 */
                 @Override
                 public void run() {
                     writeSeats(seat, layout, rows);
@@ -420,18 +491,14 @@ public final class GraphDesk {
         writeSeats(seat, layout, rows);
     }
 
-    /**
-     * The method reads the stored seats of the active layout.
-     *
-     * @param pane The pane that owns the canvas.
-     * @return Each row is the painted id, the x, and the y.
-     */
     /** Counts a seat read. The event thread does not move this. */
     private static volatile int seatReads;
 
     /**
-     * The method counts seat reads that entered the vault.
+     * The method returns the count of seat reads that entered the vault.
+     * The call reads the counter and does not add to it.
      * The event thread does not move this.
+     * The vault is not read.
      *
      * @return The return value is that count.
      */
@@ -441,6 +508,9 @@ public final class GraphDesk {
 
     /**
      * The method reports that this pane already holds a connection.
+     * The seat is looked up for the pane.
+     * A null pane returns false. A pane with no connection returns false.
+     * The connection is not borrowed and not closed.
      *
      * @param pane The pane that owns the canvas.
      * @return The return value is true when a connection is seated.
@@ -450,12 +520,24 @@ public final class GraphDesk {
         return seat != null && seat.connection != null;
     }
 
+    /**
+     * The method reads the stored seats of the active layout.
+     * A null pane returns an empty list.
+     * The picture lane returns the rows the pane already holds. It does not read the vault.
+     * The event thread returns the held rows.
+     * When that thread's pane does not know the layout, a seat exists, and no read has been asked, one vault read is posted and the held rows are still what returns.
+     * Any other caller reads the layout on this thread.
+     * A failed read returns an empty list and does not replace the held rows.
+     * A read that lands is held on the pane and returned.
+     *
+     * @param pane The pane that owns the canvas.
+     * @return Each row is the painted id, the x, and the y. A missing pane returns an empty list.
+     */
     static List<String[]> seats(GraphPane pane) {
         List<String[]> empty = new ArrayList<String[]>();
         if (pane == null) {
             return empty;
         }
-        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
         if ("picture".equals(LANE.get())) {
             return pane.heldSeats(pane.openLayout());
         }
@@ -476,6 +558,8 @@ public final class GraphDesk {
 
     /**
      * The method reads one layout on the caller.
+     * A pane with no seat, or a null layout, returns an empty list and does not count.
+     * The count moves before the read, including a read that fails.
      * A failure returns null. An empty layout returns an empty list.
      * The count moves only in this branch.
      *
@@ -498,8 +582,15 @@ public final class GraphDesk {
 
     /**
      * The method posts one seat read.
-     * The vault lane reads. The picture lane holds the rows and places.
-     * A stale epoch drops the rows.
+     * The asked flag is set before the post.
+     * A pane the desk does not keep clears that flag and returns. No read is posted.
+     * The epoch and the open layout are captured.
+     * The vault lane reads. A stale epoch posts the event thread to clear the asked flag and drops the read.
+     * A null read becomes an empty list.
+     * The picture lane holds the rows and places them when the epoch still matches.
+     * A stale epoch on the picture lane clears the asked flag and does not land the rows.
+     * The event thread clears the asked flag, revalidates, and repaints after a land.
+     * This call returns before the read.
      *
      * @param pane The pane that owns the canvas.
      */
@@ -517,11 +608,23 @@ public final class GraphDesk {
         }
         final String layout = pane.openLayout();
         submit(lanes.vault, "vault", new Runnable() {
+            /**
+             * The method reads one layout on the vault lane and posts the land.
+             * A stale epoch posts the event thread to clear the asked flag and returns. The rows are not read.
+             * Otherwise the layout is read on this lane. A null read becomes an empty list.
+             * The picture lane is posted to land those rows.
+             * This lane does not land the rows and it does not repaint.
+             */
             @Override
             public void run() {
                 synchronized (lanes) {
                     if (epoch != lanes.epoch) {
                         SwingUtilities.invokeLater(new Runnable() {
+                            /**
+                             * The method clears the asked flag after a stale vault epoch.
+                             * It clears that flag on the event thread and returns.
+                             * It does not read the vault and it does not land rows.
+                             */
                             @Override
                             public void run() {
                                 pane.markSeatsAsked(false);
@@ -536,11 +639,23 @@ public final class GraphDesk {
                 }
                 final List<String[]> landed = rows;
                 submit(lanes.picture, "picture", new Runnable() {
+                    /**
+                     * The method lands seat rows on the picture lane.
+                     * A stale epoch posts the event thread to clear the asked flag and returns. The held rows stay as they were.
+                     * A current epoch lands the rows for this layout.
+                     * The event thread is then posted to clear the asked flag, revalidate, and repaint.
+                     * This lane does not repaint.
+                     */
                     @Override
                     public void run() {
                         synchronized (lanes) {
                             if (epoch != lanes.epoch) {
                                 SwingUtilities.invokeLater(new Runnable() {
+                                    /**
+                                     * The method clears the asked flag after a stale picture epoch.
+                                     * It clears that flag on the event thread and returns.
+                                     * It does not land rows and it does not repaint.
+                                     */
                                     @Override
                                     public void run() {
                                         pane.markSeatsAsked(false);
@@ -551,6 +666,11 @@ public final class GraphDesk {
                         }
                         pane.landSeats(layout, landed);
                         SwingUtilities.invokeLater(new Runnable() {
+                            /**
+                             * The method finishes a seat land on the event thread.
+                             * It clears the asked flag, revalidates the picture, and repaints the pane.
+                             * It does not read the vault.
+                             */
                             @Override
                             public void run() {
                                 pane.markSeatsAsked(false);
@@ -566,6 +686,12 @@ public final class GraphDesk {
 
     /**
      * The method deletes the stored seats of one layout.
+     * A pane with no seated connection returns. A null layout returns. The vault is not written.
+     * The pane holds an empty list for that layout.
+     * The event thread posts the delete on the vault lane and returns.
+     * The picture lane posts the delete on the vault lane and returns.
+     * Any other caller deletes on this thread.
+     * Other layouts stay as they are.
      *
      * @param pane The pane that owns the canvas.
      * @param layout The layout name is layered, force, or radial.
@@ -579,6 +705,11 @@ public final class GraphDesk {
         if (EventQueue.isDispatchThread() || "picture".equals(LANE.get())) {
             final String username = usernameOf(pane);
             submit(lanes(username).vault, "vault", new Runnable() {
+                /**
+                 * The method deletes one layout on the vault lane.
+                 * It calls the layout delete for this seat.
+                 * It does not clear the pane. The pane already holds an empty list.
+                 */
                 @Override
                 public void run() {
                     dropSeats(seat, layout);
@@ -589,6 +720,17 @@ public final class GraphDesk {
         dropSeats(seat, layout);
     }
 
+    /**
+     * The method finds the seated connection for one pane.
+     * A null pane returns null.
+     * The pane map is scanned for the same pane.
+     * A pane that is not in the map returns null.
+     * A login with no seat, no connection, or no canvas returns null.
+     * The seat is not opened and not closed.
+     *
+     * @param pane The pane that owns the canvas.
+     * @return The seat, or null when that pane has none.
+     */
     private static Seat seatOf(GraphPane pane) {
         if (pane == null) {
             return null;
@@ -620,7 +762,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @return The pane, or null when that login has none.
      */
-    // @aa-sdd L40 aetheris-plan-f-346.001.md FINESSE:f-346
     public static GraphPane held(String username) {
         if (username == null || username.isEmpty()) {
             return null;
@@ -642,7 +783,6 @@ public final class GraphDesk {
      * @param names The names are the connected users.
      * @param selected The selected name is the focused user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     public static void showUsers(List<String> names, String selected) {
         final List<String> copy = new ArrayList<String>();
         if (names != null) {
@@ -656,6 +796,12 @@ public final class GraphDesk {
         }
         final String chosen = selected == null ? "" : selected;
         Runnable job = new Runnable() {
+            /**
+             * The method stores the connected users and fills every pane already held.
+             * It replaces the known list with the copied names and stores the selection.
+             * Each pane in the map at this moment receives that list and that selection.
+             * It does not create a pane and it does not change a seat.
+             */
             @Override
             public void run() {
                 USERS_KNOWN.clear();
@@ -676,8 +822,16 @@ public final class GraphDesk {
 
     /**
      * The method returns the pane for one username.
-     * The same username returns the same pane.
      * A null or empty username returns nothing and stores nothing.
+     * The same username returns the same pane. That pane is not built again.
+     * A new login builds a model from the conversation and a pane around that model, then stores the pane.
+     * The connected-user list is applied to that new pane.
+     * A login with no seated connection returns the new pane and does not load.
+     * On the event thread a seated connection marks the lanes loading, moves the epoch, and posts the vault read.
+     * Off the event thread a seated connection marks the lanes loading and loads on the caller.
+     * A load that lands while the canvas is still fresh vacates the model and seats the mood line.
+     * That path notes the born canvas, recalls the canvas, and posts the model lane to clear loading, note the quiet read, and flush the walk.
+     * A failed load still returns this pane. The shelf stays the login's pane.
      *
      * @param username The login that owns the graph.
      * @param conversation The vault name for that login.
@@ -694,7 +848,6 @@ public final class GraphDesk {
         GraphModel model = new GraphModel(conversation);
         GraphPane created = new GraphPane(model);
         PANES.put(username, created);
-        // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
         created.applyUsers(new ArrayList<String>(USERS_KNOWN), usersSelected);
         Seat seat = SEATS.get(username);
         if (seat != null && seat.connection != null && seat.canvasId != null) {
@@ -709,6 +862,11 @@ public final class GraphDesk {
                 final String canvasId = seat.canvasId;
                 final Connection reading = seat.connection;
                 submit(lanes.vault, "vault", new Runnable() {
+                    /**
+                     * The method reads the seated canvas for a pane just created on the event thread.
+                     * It calls the canvas read with a token of -1.
+                     * It does not pour on this lane.
+                     */
                     @Override
                     public void run() {
                         readCanvas(username, reading, canvasId, epoch, -1);
@@ -717,7 +875,6 @@ public final class GraphDesk {
             } else {
                 final Lanes lanes = lanes(username);
                 synchronized (lanes) {
-                    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                     lanes.loading = true;
                 }
                 boolean loaded = false;
@@ -728,23 +885,24 @@ public final class GraphDesk {
                     // the pane is still the login's pane
                 }
                 if (loaded) {
-                    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                     if (stillFresh(username, seat.canvasId)) {
                         model.vacant();
-                        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
                         seatLaneMood(username, model);
                     }
-                    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                     noteEmpty(username, seat.canvasId, created);
                 }
                 created.recallCanvas();
                 submit(lanes.model, "model", new Runnable() {
+                    /**
+                     * The method clears the loading flag after the inline load of a new pane.
+                     * It notes the quiet read with a token of -1 and then flushes an armed walk.
+                     * A watch for a seat token ignores this read.
+                     */
                     @Override
                     public void run() {
                         synchronized (lanes) {
                             lanes.loading = false;
                         }
-                        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
                         noteLoadQuiet(lanes, -1);
                         flushWalk(username);
                     }
@@ -756,6 +914,10 @@ public final class GraphDesk {
 
     /**
      * The method fills an empty graph from the conversation.
+     * A null or empty username returns. A null or empty turn list returns. No walk is armed.
+     * A call off the model lane posts this method again on that lane and returns.
+     * A halt that lands before the post drops the walk.
+     * On the model lane the pass runs with no force, no born walk, and no fold.
      * A model that already holds an aim returns.
      * A model whose every intent is the map phrase is cleared and asked.
      * A pass already in flight returns.
@@ -778,6 +940,11 @@ public final class GraphDesk {
                 token = lanes.haltToken;
             }
             submit(lanes.model, "model", new Runnable() {
+                /**
+                 * The method enters the fill again on the model lane.
+                 * A halt token that changed returns. The walk is not started.
+                 * The same token calls the fill again.
+                 */
                 @Override
                 public void run() {
                     int now;
@@ -802,6 +969,10 @@ public final class GraphDesk {
 
     /**
      * The method clears this login's graph and infers the conversation again.
+     * A null or empty username returns. No walk is armed.
+     * A call off the model lane posts this method again on that lane and returns.
+     * A halt that lands before the post drops the walk.
+     * On the model lane the pass runs forced, with no born walk and no fold.
      * A held aim does not stop the walk.
      * Pins, rejects, and feed rows for that canvas go with the clear.
      * A pass already in flight returns.
@@ -826,6 +997,11 @@ public final class GraphDesk {
                 token = lanes.haltToken;
             }
             submit(lanes.model, "model", new Runnable() {
+                /**
+                 * The method enters the reload again on the model lane.
+                 * A halt token that changed returns. The walk is not started.
+                 * The same token calls the reload again.
+                 */
                 @Override
                 public void run() {
                     int now;
@@ -853,11 +1029,18 @@ public final class GraphDesk {
 
     /**
      * The method zeros one canvas graph and arms the per-turn cycle.
-     * The model for that canvas is vacated. The vault rows for that canvas go.
+     * A null or empty username, or a null or empty canvas, closes the fallback and returns. No lane is changed.
+     * The halt token moves forward. An armed walk is dropped. The waiting cards and the load countdown are cleared.
+     * This canvas is marked born and fresh, and the epoch moves forward.
      * A walk already in flight finishes its current ask and does not paint over the zero.
+     * The waiting count is posted as zero.
+     * The model lane then vacates a showing model, deletes the vault rows, and paints an empty picture.
+     * The model for that canvas is vacated. The vault rows for that canvas go.
      * The next sealed turn on that canvas is opening fresh. Each later sealed turn is opening turn.
      * A read while that zero is still fresh does not pour the deleted aims.
-     * A null fallback is closed only when the seat has no connection of its own.
+     * The seated connection deletes the rows and stays open.
+     * A fallback is used only when the seat has no connection, and that fallback is closed after the delete.
+     * A different fallback is closed without being the connection that deletes, when the seat already has a connection.
      *
      * @param username The login that owns the graph.
      * @param canvasId The canvas whose graph goes.
@@ -878,22 +1061,30 @@ public final class GraphDesk {
             lanes.armedForce = false;
             lanes.armedGrow = false;
             lanes.armedFold = false;
-            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
             lanes.armedCards = new ArrayList<String>();
             lanes.walkingCards = new ArrayList<String>();
-            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
             lanes.loadLeft = 0;
             lanes.born = true;
             lanes.bornCanvas = canvasId;
-            // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
             lanes.fresh = true;
             lanes.epoch = lanes.epoch + 1;
             token = lanes.haltToken;
             epoch = lanes.epoch;
         }
-        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
         showPending(username, 0);
         submit(lanes.model, "model", new Runnable() {
+            /**
+             * The method vacates one canvas on the model lane after a zero.
+             * A halt token that changed closes the fallback and returns. The model is not vacated.
+             * When the pane is showing this canvas, or the login has no seat, and the pane has a model, the model is vacated and rendering is turned off.
+             * A model that is not mood-new then receives the stored mood line. A mood-new model is left without that seat.
+             * A pane for a different canvas is not vacated.
+             * The connection used is the seated connection when there is one, otherwise the fallback.
+             * A fallback that is not that connection is closed now and is not the connection that deletes.
+             * When a connection is used, the vault lane deletes the canvas. The seated connection stays open. A fallback that was used is closed after the delete.
+             * When the pane is showing this canvas, the picture lane paints an empty model.
+             * A login with no pane does not paint.
+             */
             @Override
             public void run() {
                 int now;
@@ -910,7 +1101,6 @@ public final class GraphDesk {
                 if ((showing || seat == null) && pane != null && pane.model() != null) {
                     pane.model().vacant();
                     pane.rendering(false);
-                    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
                     // Clear Turns replaces a seated mood line. An unborn aim stays off. An empty line leaves none.
                     if (!pane.model().moodNew()) {
                         seatLaneMood(username, pane.model());
@@ -924,6 +1114,13 @@ public final class GraphDesk {
                 }
                 if (used != null) {
                     submit(lanes.vault, "vault", new Runnable() {
+                        /**
+                         * The method deletes one canvas on the vault lane.
+                         * It deletes that canvas through the connection this task was given.
+                         * A driver failure is ignored. The memory graph is already empty.
+                         * A fallback this task owns is closed afterward.
+                         * A seated connection is left open.
+                         */
                         @Override
                         public void run() {
                             try {
@@ -940,6 +1137,12 @@ public final class GraphDesk {
                 }
                 if (showing && pane != null) {
                     submit(lanes.picture, "picture", new Runnable() {
+                        /**
+                         * The method paints an empty picture after a zero.
+                         * It posts that paint for this username, canvas, and epoch, with the walk shift on.
+                         * A stale epoch is left unpainted by the picture method.
+                         * The vault is not written here.
+                         */
                         @Override
                         public void run() {
                             paintPicture(username, canvasId, epoch, new GraphModel("picture"), true);
@@ -952,6 +1155,8 @@ public final class GraphDesk {
 
     /**
      * The method zeros one canvas graph and arms the per-turn cycle.
+     * It calls the three-argument zero with a null fallback.
+     * This call does not open a connection.
      * The seated connection deletes the rows. A login with no seat only vacates a showing model.
      *
      * @param username The login that owns the graph.
@@ -963,7 +1168,16 @@ public final class GraphDesk {
 
     /**
      * The method folds the newest sealed turns into a graph that Clear Turns armed.
-     * A login that was not zeroed returns. A different canvas returns.
+     * A null or empty username, a null or empty turn list, or a null door returns.
+     * A login that has no lanes yet returns. Nothing is armed.
+     * Null turns are dropped. A copy with nothing left returns.
+     * A call off the model lane returns when this login was not zeroed.
+     * Any other off-lane call notes the waiting turns and posts this method again on the model lane.
+     * A halt that lands before the post drops the walk.
+     * On the model lane a login that was not zeroed returns. A different canvas returns.
+     * A pass already in flight keeps this list for the end of that walk when the halt token still matches.
+     * A halt that changed the token does not keep the list.
+     * Otherwise the pass runs as a born walk.
      * An empty model walks opening fresh, then opening turn for each later turn.
      * A model that already holds an aim walks opening turn for the newest turn only.
      * The ask runs on the model thread. The import walk is not this method.
@@ -1002,9 +1216,13 @@ public final class GraphDesk {
                 }
                 token = lanes.haltToken;
             }
-            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
             noteWait(username, copy);
             submit(lanes.model, "model", new Runnable() {
+                /**
+                 * The method enters the born walk again on the model lane.
+                 * A halt token that changed returns. The walk is not started.
+                 * The same token calls the born walk again.
+                 */
                 @Override
                 public void run() {
                     int now;
@@ -1046,7 +1264,6 @@ public final class GraphDesk {
                     lanes.armedFold = false;
                     lanes.armedToken = token;
                 }
-                // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
                 noteWait(username, copy);
                 return;
             }
@@ -1056,16 +1273,19 @@ public final class GraphDesk {
 
     /**
      * The method seats the mood line on this login's graph.
-     * The footer switch gates the directives.
-     * A login that has no pane yet keeps the line until the pane is seated.
-     * The aims are seated on the model thread.
+     * A null or empty username returns. The lanes stay as they are.
+     * The footer switch gates the directives. The switch is live only when it is on and the line has text after trimming.
+     * The stored line is the given line, or empty when the line is null.
+     * Those two values are written on the lanes before any pane is touched.
+     * A login that has no pane yet keeps the line until the pane is seated. A pane with no model does the same.
+     * The aims are seated on the model thread. That thread then saves the model.
      * The picture places a new aim and paints after that seat.
+     * A pane that is gone by the time the picture or the event thread runs is left unpainted.
      *
      * @param username The login that owns the graph.
      * @param on The flag is true when the footer switch is on.
      * @param line The saved mood line.
      */
-    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
     public static void hearMood(String username, boolean on, String line) {
         if (username == null || username.isEmpty()) {
             return;
@@ -1082,11 +1302,24 @@ public final class GraphDesk {
             return;
         }
         submit(lanes.model, "model", new Runnable() {
+            /**
+             * The method seats the stored mood on the model lane and saves it.
+             * It seats the line on the pane's model and then saves that model.
+             * The picture lane is posted to land and measure the model.
+             * This lane does not paint.
+             */
             @Override
             public void run() {
                 seatLaneMood(username, pane.model());
                 written(pane.model());
                 submit(lanes.picture, "picture", new Runnable() {
+                    /**
+                     * The method lands the mood picture.
+                     * A missing pane, or a pane with no model, returns. Nothing is painted.
+                     * Otherwise the picture is landed from the model and measured.
+                     * The event thread is posted to revalidate and repaint.
+                     * This lane does not repaint and it does not save.
+                     */
                     @Override
                     public void run() {
                         GraphPane showing = PANES.get(username);
@@ -1096,6 +1329,12 @@ public final class GraphDesk {
                         showing.landPicture(showing.model());
                         showing.picture().measure(showing.model());
                         SwingUtilities.invokeLater(new Runnable() {
+                            /**
+                             * The method repaints the pane after the mood picture is measured.
+                             * A pane that is gone returns. Nothing is painted.
+                             * Otherwise the picture is revalidated and both the picture and the pane are repainted.
+                             * The vault is not read.
+                             */
                             @Override
                             public void run() {
                                 GraphPane painted = PANES.get(username);
@@ -1115,6 +1354,9 @@ public final class GraphDesk {
 
     /**
      * The method keeps the conversation for a later mapping check.
+     * A null or empty username returns. The lanes stay as they are.
+     * The turns and the door are stored, including a null list or a null door.
+     * The model lane then considers the map. This call returns before that check.
      * The model seat stays on {@link #hearMood}.
      * A token change while the mood is live asks once.
      * The ask reads the carried window. It does not reload the graph.
@@ -1133,6 +1375,11 @@ public final class GraphDesk {
             lanes.mapDoor = door;
         }
         submit(lanes.model, "model", new Runnable() {
+            /**
+             * The method runs the mapping check consideration on the model lane.
+             * It calls that check for this login.
+             * It does not send a brief on this line. The check does that when it is due.
+             */
             @Override
             public void run() {
                 considerMap(username);
@@ -1157,6 +1404,8 @@ public final class GraphDesk {
 
         /**
          * The method returns the door for this seal.
+         * The model lane calls it after the card copy.
+         * This method does not send a brief and it does not copy the cards.
          *
          * @return The door sends one brief.
          */
@@ -1169,7 +1418,6 @@ public final class GraphDesk {
          *
          * @return The ids are oldest first, or null.
          */
-        // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
         default List<String> waitingIds() {
             return null;
         }
@@ -1177,6 +1425,9 @@ public final class GraphDesk {
 
     /**
      * The method posts one sealed turn and returns.
+     * A null or empty username returns. A null seal returns. The lanes stay as they are.
+     * When the seal already holds card ids, those ids are noted before this call returns.
+     * A null id list leaves the foot alone.
      * The card copy runs on the model lane.
      * The caller does not wait.
      * The ask runs after that copy.
@@ -1185,8 +1436,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @param sealed The sealed turn supplies the cards and the door. A null value returns.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
-    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
     public static void sealPosted(final String username, final Sealed sealed) { // @aa-sdd PK-1519 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (username == null || username.isEmpty() || sealed == null) {
             return;
@@ -1196,6 +1445,11 @@ public final class GraphDesk {
             notePosted(username, ids);
         }
         submit(lanes(username).model, "model", new Runnable() {
+            /**
+             * The method copies one sealed turn on the model lane and chooses its walk.
+             * It reads the turns and the door from the seal, then calls the choice.
+             * The caller of the post does not wait. This lane does the copy.
+             */
             @Override
             public void run() {
                 seal(username, sealed.turns(), sealed.door());
@@ -1205,7 +1459,10 @@ public final class GraphDesk {
 
     /**
      * The method chooses the walk for one sealed turn.
-     * A cleared canvas keeps the fresh walk.
+     * A null or empty username, a null or empty turn list, or a null door returns. No walk starts.
+     * The born flag and the born canvas are read when this login has lanes.
+     * A cleared canvas whose seat is that born canvas keeps the fresh walk. That path calls grow and returns.
+     * Every other call folds.
      * A settled graph asks for the newest turn.
      * An empty graph walks opening fresh from the first turn.
      * The ask runs on the model thread.
@@ -1214,7 +1471,6 @@ public final class GraphDesk {
      * @param turns The turns are the conversation, oldest first.
      * @param door The door sends one brief.
      */
-    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
     public static void seal(final String username, final List<GraphTurn> turns, final GraphDoor door) {
         if (username == null || username.isEmpty() || turns == null || turns.isEmpty() || door == null) {
             return;
@@ -1241,9 +1497,14 @@ public final class GraphDesk {
 
     /**
      * The method disables the named intents on the seated graph.
+     * A null or empty username, canvas, or name list returns. Nothing is marked.
      * A login that is not seated returns.
      * A canvas that is not the seated canvas returns.
+     * The model lane checks the seat and the pane again. A seat that moved returns. Nothing is marked.
+     * Each name the model holds is marked disabled. A null name is skipped.
      * An intent the model does not hold stays as the vault stored it.
+     * When none were marked, the call returns. Nothing is saved and nothing is repainted.
+     * Otherwise the model is saved and the event thread repaints the picture and the inspector.
      * The ask does not run.
      * The event thread does not save.
      *
@@ -1251,7 +1512,6 @@ public final class GraphDesk {
      * @param canvasId The canvas whose cards were removed.
      * @param names The intent names those cards anchored.
      */
-    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
     public static void disable(final String username, final String canvasId, final List<String> names) {
         if (username == null || username.isEmpty() || canvasId == null || canvasId.isEmpty()
                 || names == null || names.isEmpty()) {
@@ -1263,6 +1523,14 @@ public final class GraphDesk {
             return;
         }
         model(username, new Runnable() {
+            /**
+             * The method marks disabled intents on the model lane.
+             * It reads the seat and the pane again. A missing seat, a missing model, or a different canvas returns. Nothing is marked.
+             * Each name the model holds is marked disabled. A null name is skipped. A missing name is skipped.
+             * When none were marked, it returns. Nothing is saved and nothing is repainted.
+             * Otherwise the model is saved and the event thread is posted to repaint the picture and the inspector.
+             * The ask does not run.
+             */
             @Override
             public void run() {
                 Seat current = SEATS.get(username);
@@ -1286,6 +1554,12 @@ public final class GraphDesk {
                 }
                 written(model);
                 SwingUtilities.invokeLater(new Runnable() {
+                    /**
+                     * The method repaints after intents were disabled.
+                     * A pane that is gone returns. Nothing is painted.
+                     * Otherwise the picture and the inspector are repainted.
+                     * The vault is not written here.
+                     */
                     @Override
                     public void run() {
                         GraphPane showing = PANES.get(username);
@@ -1302,17 +1576,22 @@ public final class GraphDesk {
 
     /**
      * The method folds the newest turn into a graph that already holds an aim.
-     * A login that has no pane yet keeps the turns until that pane exists.
+     * A null or empty username, a null or empty turn list, or a null door returns.
+     * Null turns are dropped. A copy with nothing left returns.
+     * A login that has no pane yet keeps the turns until that pane exists. The ask does not run.
+     * A call off the model lane notes the waiting turns and posts this method again on that lane.
+     * A halt that lands before the post drops the walk.
+     * A pass already in flight keeps this list for the end of that walk when the halt token still matches.
+     * A halt that changed the token does not keep the list.
+     * Otherwise the pass runs as a fold.
      * An empty model walks opening fresh from these turns.
      * A map-phrase model returns and does not ask.
-     * A pass already in flight keeps this list for the end of that walk.
      * The ask runs on the model thread. A cleared canvas is not this method.
      *
      * @param username The login that owns the graph.
      * @param turns The turns are the conversation, oldest first.
      * @param door The door sends one brief.
      */
-    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
     public static void fold(final String username, final List<GraphTurn> turns, final GraphDoor door) {
         if (username == null || username.isEmpty() || turns == null || turns.isEmpty() || door == null) {
             return;
@@ -1328,7 +1607,6 @@ public final class GraphDesk {
             return;
         }
         final Lanes lanes = lanes(username);
-        // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
         if (PANES.get(username) == null) {
             synchronized (lanes) {
                 lanes.armedTurns = copy;
@@ -1345,9 +1623,13 @@ public final class GraphDesk {
             synchronized (lanes) {
                 token = lanes.haltToken;
             }
-            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
             noteWait(username, copy);
             submit(lanes.model, "model", new Runnable() {
+                /**
+                 * The method enters the fold again on the model lane.
+                 * A halt token that changed returns. The walk is not started.
+                 * The same token calls the fold again.
+                 */
                 @Override
                 public void run() {
                     int now;
@@ -1379,7 +1661,6 @@ public final class GraphDesk {
                     lanes.armedFold = true;
                     lanes.armedToken = token;
                 }
-                // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
                 noteWait(username, copy);
                 return;
             }
@@ -1397,7 +1678,6 @@ public final class GraphDesk {
      *
      * @param username The login that owns the graph.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     public static void halt(String username) {
         if (username == null || username.isEmpty()) {
             return;
@@ -1412,10 +1692,8 @@ public final class GraphDesk {
             lanes.armedForce = false;
             lanes.armedGrow = false;
             lanes.armedFold = false;
-            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
             lanes.armedCards = new ArrayList<String>();
             lanes.walkingCards = new ArrayList<String>();
-            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
             lanes.loadLeft = 0;
             if (lanes.walking) {
                 lanes.epoch = lanes.epoch + 1;
@@ -1423,13 +1701,17 @@ public final class GraphDesk {
             walker = lanes.walker;
             live = lanes.liveDoor;
         }
-        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
         showPending(username, 0);
         if (walker != null && walker != Thread.currentThread()) {
             walker.interrupt();
         }
         if (live != null) {
             submit(lanes.picture, "picture", new Runnable() {
+                /**
+                 * The method stops the door that is serving the live ask.
+                 * It calls halt on that door.
+                 * It does not move the halt token. The caller already did.
+                 */
                 @Override
                 public void run() {
                     live.halt();
@@ -1440,7 +1722,8 @@ public final class GraphDesk {
 
     /**
      * The method stops the live graph load for the login that owns the pane.
-     * A pane that is not seated returns.
+     * The login is looked up from the pane, and that login is halted.
+     * A null pane returns. A pane the desk does not keep returns. No walk is interrupted.
      *
      * @param pane The pane is that login's graph.
      */
@@ -1450,6 +1733,9 @@ public final class GraphDesk {
 
     /**
      * The method reports whether a walk for this login is in flight.
+     * A null username returns false.
+     * The call reads the passing set under that set's lock.
+     * The set is not changed. The lanes are not read.
      *
      * @param username The login that owns the graph.
      * @return True while that walk has the seat.
@@ -1462,7 +1748,9 @@ public final class GraphDesk {
 
     /**
      * The method reports whether a walk for this pane is in flight.
-     * The event thread paints the size the picture thread already measured.
+     * The login is the one whose pane is this object.
+     * A null pane returns false. A pane the desk does not keep returns false.
+     * The call reads the passing set and does not start or stop a walk.
      *
      * @param pane The pane is that login's graph.
      * @return True while that walk has the seat.
@@ -1520,7 +1808,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     public static int dslHeat(String username) {
         return dslPulse(username)[0];
     }
@@ -1535,7 +1822,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @return The return value is tokens, then characters, then rows.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     public static int[] dslPulse(String username) {
         int[] quiet = new int[] {0, 0, 0};
         if (username == null || username.isEmpty()) {
@@ -1564,6 +1850,46 @@ public final class GraphDesk {
         return quiet;
     }
 
+    /**
+     * The method runs one graph walk for one login on the caller.
+     * A null or empty username returns. A null turn list returns. A null door returns. Nothing is armed.
+     * A halt token that no longer matches returns. Nothing is armed.
+     * A pending seat or a load in progress stores the turns, the door, and the walk flags, and returns. The ask waits.
+     * A missing pane or a missing model stores that same arm when the token still matches, and returns.
+     * A fold of a map-phrase model returns. The model is not asked and the arm is not stored.
+     * A walk that is not born, not a fold, and not forced returns when the model already holds an aim that is not a map phrase and not mood only.
+     * A missing connection or a missing canvas stores the arm when the token still matches, and returns.
+     * A born walk whose seated canvas is not the born canvas returns. The arm is not stored.
+     * A walk already in the passing set returns. That flag stays set.
+     * The passing flag is then set for this login.
+     * When the token still matches, the lane is marked walking, the walking cards are taken from the turns, those cards leave the armed list, and a clear moves the epoch.
+     * A token that changed removes the passing flag and returns. Rendering is not turned on.
+     * The waiting count is posted and the pane is marked rendering.
+     * The current thread and the door are stored as the live walk.
+     * When the clear is forced and the mood is not live, the mood is ignored and a mood turn is armed.
+     * A clear vacates the model, posts the vault delete, and posts an empty picture.
+     * An empty turn list posts one paint step and returns. The cleanup still runs.
+     * Any other list asks through a gate. A changed halt token makes the ask throw, and the door is not called.
+     * Each landed step is painted.
+     * Each remaining count updates the load countdown. A remaining count of zero shows the pending cards instead. A changed token zeros that countdown.
+     * The driver then grows the model from the turns.
+     * A born walk that holds a real aim clears the fresh flag when the token still matches.
+     * A door that does not send leaves the graph as it stands.
+     * The live door's window and the three heat counts are stored when this door is still the live door.
+     * The walker and the live door are cleared. Walking stops. The load countdown is cleared.
+     * A token that changed posts one more paint step for the new epoch.
+     * Rendering is turned off.
+     * The vault lane removes the passing flag, and the model lane flushes the next armed walk.
+     * The interrupt flag on this thread is cleared.
+     *
+     * @param username The login that owns the graph.
+     * @param turns The turns are the conversation, oldest first.
+     * @param door The door sends one brief.
+     * @param force The flag asks even when the model already holds an aim.
+     * @param token The halt token this walk must still hold.
+     * @param bornWalk The flag is the fresh walk after a zero.
+     * @param foldWalk The flag folds the newest turn. A map-phrase model returns.
+     */
     private static void pass(final String username, final List<GraphTurn> turns, final GraphDoor door,
             final boolean force, final int token, final boolean bornWalk, final boolean foldWalk) {
         if (username == null || username.isEmpty() || turns == null || door == null) {
@@ -1590,7 +1916,6 @@ public final class GraphDesk {
         }
         final GraphPane pane = PANES.get(username);
         if (pane == null || pane.model() == null) {
-            // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
             synchronized (lanes) {
                 if (lanes.haltToken == token) {
                     lanes.armedTurns = turns;
@@ -1604,11 +1929,9 @@ public final class GraphDesk {
             return;
         }
         final boolean phrase = GraphDslDriver.phraseGraph(pane.model());
-        // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
         if (foldWalk && phrase) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if (!bornWalk && !foldWalk && !force && pane.model().intentCount() > 0 && !phrase
                 && !pane.model().moodOnly()) {
             return;
@@ -1648,7 +1971,6 @@ public final class GraphDesk {
             if (lanes.haltToken == token) {
                 lanes.walking = true;
                 committed = true;
-                // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
                 lanes.walkingCards = turnIds(turns);
                 lanes.armedCards.removeAll(lanes.walkingCards);
                 waiting = pendingCount(lanes);
@@ -1664,7 +1986,6 @@ public final class GraphDesk {
             }
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
         showPending(username, waiting);
         pane.rendering(true);
         try {
@@ -1673,14 +1994,18 @@ public final class GraphDesk {
                 lanes.liveDoor = door;
             }
             if (clear) {
-                // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
                 if (force && !pane.model().moodLive()) {
                     pane.model().ignoreMood();
-                    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
                     pane.model().armMoodTurn();
                 }
                 pane.model().vacant();
                 submit(lanes.vault, "vault", new Runnable() {
+                    /**
+                     * The method deletes the canvas rows before a clearing walk fills the model.
+                     * It deletes that canvas on the seated connection.
+                     * A driver failure is ignored. The walk still fills the model.
+                     * The connection is not closed.
+                     */
                     @Override
                     public void run() {
                         try {
@@ -1691,6 +2016,12 @@ public final class GraphDesk {
                     }
                 });
                 submit(lanes.picture, "picture", new Runnable() {
+                    /**
+                     * The method paints an empty picture for a clearing walk.
+                     * It posts that paint for this username, canvas, and epoch, with the walk shift on.
+                     * A stale epoch is left unpainted by the picture method.
+                     * The delete stays on the vault lane.
+                     */
                     @Override
                     public void run() {
                         paintPicture(username, canvas, epoch, new GraphModel("picture"), true);
@@ -1702,6 +2033,15 @@ public final class GraphDesk {
                 return;
             }
             GraphDoor gate = new GraphDoor() {
+                /**
+                 * The method asks the seated door when this walk has not been halted.
+                 * A halt token that changed throws and does not ask.
+                 * Any other brief is sent to the door this walk already holds.
+                 * The graph is not changed here.
+                 *
+                 * @param brief The brief is one ask.
+                 * @return The return value is the door's reply.
+                 */
                 @Override
                 public String ask(String brief) throws Exception {
                     synchronized (lanes) {
@@ -1718,7 +2058,6 @@ public final class GraphDesk {
                  *
                  * @return The return value is that thought. It may be empty.
                  */
-                // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
                 @Override
                 public String thought() {
                     return door.thought();
@@ -1730,8 +2069,6 @@ public final class GraphDesk {
                  *
                  * @param on The flag is true when this walk sends the fast preamble.
                  */
-                // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-                // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
                 @Override
                 public void fast(boolean on) {
                     door.fast(on);
@@ -1741,23 +2078,35 @@ public final class GraphDesk {
                  * The method opens the session on the door this walk already holds.
                  * The next ask sends that door's preamble.
                  */
-                // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
                 @Override
                 public void begin() {
                     door.begin();
                 }
             };
             GraphDslDriver.Land step = new GraphDslDriver.Land() {
+                /**
+                 * The method paints one step that just passed.
+                 * It posts that step for this username, canvas, pane, and epoch.
+                 * A stale epoch is left unpainted by the step method.
+                 *
+                 * @param feeds The feeds are the card and node pairs that step wrote.
+                 */
                 @Override
                 public void land(final List<String[]> feeds) {
                     paintStep(username, canvas, pane, feeds, epoch);
                 }
             };
-            // @aa-sdd L40 aetheris-plan-f-325.001.md FINESSE:f-325
-            // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
             final boolean fastWalk = pane.fast();
-            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
             GraphDslDriver.Remain remain = new GraphDslDriver.Remain() {
+                /**
+                 * The method posts how many turns still sit after the ask that is about to start.
+                 * A halt token that changed zeros the load countdown and the shown count.
+                 * A live token stores the count. A count above zero is the number shown. A count of zero shows the pending cards instead.
+                 * The inspector foot is updated with that number.
+                 * The model is not asked here.
+                 *
+                 * @param count The count is those later turns.
+                 */
                 @Override
                 void left(int count) {
                     int shown;
@@ -1774,7 +2123,6 @@ public final class GraphDesk {
                 }
             };
             GraphDslDriver.grow(pane.model(), turns, gate, step, fastWalk, remain);
-            // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
             if (bornWalk && pane.model().intentCount() > 0 && !pane.model().moodOnly()) {
                 synchronized (lanes) {
                     if (lanes.haltToken == token) {
@@ -1800,7 +2148,6 @@ public final class GraphDesk {
             int chars = 0;
             int blocks = 0;
             if (ended != null) {
-                // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
                 String read = ended.context();
                 window = read == null ? "" : read;
                 tokens = ended.heat();
@@ -1816,26 +2163,35 @@ public final class GraphDesk {
                     lanes.liveDoor = null;
                 }
                 lanes.walking = false;
-                // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
                 lanes.loadLeft = 0;
                 waiting = pendingCount(lanes);
                 if (lanes.haltToken != token) {
                     settle = lanes.epoch;
                 }
             }
-            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
             showPending(username, waiting);
             if (settle >= 0) {
                 paintStep(username, canvas, pane, null, settle);
             }
             pane.rendering(false);
             submit(lanes.vault, "vault", new Runnable() {
+                /**
+                 * The method drops the passing flag after a walk and posts the next flush.
+                 * It removes this login from the passing set.
+                 * It then posts the flush on the model lane.
+                 * It does not flush on the vault lane and it does not start the next ask here.
+                 */
                 @Override
                 public void run() {
                     synchronized (PASSING) {
                         PASSING.remove(username);
                     }
                     submit(lanes.model, "model", new Runnable() {
+                        /**
+                         * The method flushes the next armed walk after the passing flag is cleared.
+                         * It calls the flush for this login.
+                         * It does not remove the passing flag. The vault lane already did.
+                         */
                         @Override
                         public void run() {
                             flushWalk(username);
@@ -1847,6 +2203,23 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method saves one painted step and posts the picture.
+     * A login with no lanes returns. Nothing is saved and nothing is painted.
+     * A stale epoch returns. A missing seat or a different canvas returns. The model stays as it is.
+     * The pane's model is snapped and poured into a picture model.
+     * Feed rows with two cells are copied. A null feed list copies nothing. A short row is left out.
+     * The vault lane writes the shot and the feeds when the canvas and the epoch still match.
+     * A driver failure leaves the step in memory. A length fault leaves the prior rows.
+     * The picture lane paints the frozen model as a walk shift.
+     * This call returns before those lanes finish.
+     *
+     * @param username The login that owns the graph.
+     * @param canvas The canvas this step belongs to.
+     * @param pane The pane that holds the model.
+     * @param feeds The feeds are card and node pairs. They may be null.
+     * @param epoch The epoch this step must still match.
+     */
     private static void paintStep(final String username, final String canvas, final GraphPane pane,
             final List<String[]> feeds, final int epoch) {
         Lanes lanes = LANES.get(username);
@@ -1877,6 +2250,13 @@ public final class GraphDesk {
         }
         final Connection connection = now.connection;
         submit(lanes.vault, "vault", new Runnable() {
+            /**
+             * The method writes one painted step on the vault lane.
+             * A missing seat, a different canvas, or a stale epoch returns. Nothing is written.
+             * Otherwise the shot is saved and the copied feeds are written.
+             * A driver failure leaves the step in memory. A length fault leaves the prior rows.
+             * This lane does not paint.
+             */
             @Override
             public void run() {
                 Seat current = SEATS.get(username);
@@ -1899,6 +2279,12 @@ public final class GraphDesk {
             }
         });
         submit(lanes.picture, "picture", new Runnable() {
+            /**
+             * The method paints one frozen step on the picture lane.
+             * It posts that paint for this username, canvas, and epoch, with the walk shift on.
+             * A stale epoch is left unpainted by the picture method.
+             * The vault write stays on the vault lane.
+             */
             @Override
             public void run() {
                 paintPicture(username, canvas, epoch, frozen, true);
@@ -1906,6 +2292,24 @@ public final class GraphDesk {
         });
     }
 
+    /**
+     * The method lands a frozen model on the picture and posts the paint.
+     * A missing lane, pane, or seat returns. A different canvas returns. A stale epoch returns.
+     * Those paths do not measure and do not clear a job waiting for the next picture.
+     * A shift lands the walk. Any other call lands the picture and forgets the walk.
+     * The picture measures the frozen model.
+     * The event thread then checks the canvas and the epoch again.
+     * A miss on that thread returns without repainting and without clearing the waiting job.
+     * A match marks the picture landed, takes one waiting job, and clears that slot.
+     * A shift revalidates the picture. The pane repaints.
+     * A waiting job is posted as the next event. The picture thread does not run it.
+     *
+     * @param username The login that owns the graph.
+     * @param canvas The canvas this picture belongs to.
+     * @param epoch The epoch this picture must still match.
+     * @param frozen The model the picture measures.
+     * @param shift The flag lands the walk instead of the settled picture.
+     */
     private static void paintPicture(final String username, final String canvas, final int epoch,
             final GraphModel frozen, final boolean shift) {
         Lanes lanes = LANES.get(username);
@@ -1920,15 +2324,21 @@ public final class GraphDesk {
             }
         }
         if (shift) {
-            // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
             pane.landWalk(frozen);
         } else {
             pane.landPicture(frozen);
             pane.forgetWalk();
         }
-        // @aa-sdd L40 aetheris-plan-f-326.001.md FINESSE:f-326
         pane.picture().measure(frozen);
         SwingUtilities.invokeLater(new Runnable() {
+            /**
+             * The method repaints after a picture lands and runs one job that was waiting for that post.
+             * A missing lane or seat, a different canvas, or a stale epoch returns.
+             * Those misses do not repaint and do not clear the waiting job.
+             * A match marks the picture landed, takes the waiting job, and clears that slot.
+             * A shift revalidates the picture. The pane repaints.
+             * A waiting job is posted as the next event. This thread does not run it.
+             */
             @Override
             public void run() {
                 Lanes current = LANES.get(username);
@@ -1941,7 +2351,6 @@ public final class GraphDesk {
                     if (epoch != current.epoch) {
                         return;
                     }
-                    // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
                     current.landed = true;
                     posted = current.posted;
                     current.posted = null;
@@ -1951,13 +2360,24 @@ public final class GraphDesk {
                 }
                 pane.repaint();
                 if (posted != null) {
-                    // @aa-sdd L40 aetheris-plan-f-388.001.md FINESSE:f-388
                     SwingUtilities.invokeLater(posted);
                 }
             }
         });
     }
 
+    /**
+     * The method inserts feed rows the store does not already hold.
+     * A null seat returns. A null list returns. Nothing is inserted.
+     * Each row with two cells is checked. A short row is skipped.
+     * A cell the store already holds is left as it is.
+     * A new cell is inserted for this canvas.
+     * A driver failure on one row is ignored. Later rows are still tried.
+     * The node rows are not rewritten.
+     *
+     * @param seat The seat that holds the connection and the canvas.
+     * @param feeds The feeds are card and node pairs.
+     */
     private static void writeFeeds(Seat seat, List<String[]> feeds) {
         if (seat == null || feeds == null) {
             return;
@@ -1978,6 +2398,19 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method reads one canvas on the caller and posts the pour on the model lane.
+     * A store is built on the connection. The shot and the layered, force, and radial seats are read.
+     * A driver failure leaves the shot unset and the three seat lists empty. The connection is not closed.
+     * The model lane receives the shot, the three lists, the failure flag, the epoch, and the load token.
+     * This call does not pour the model and it does not paint.
+     *
+     * @param username The login that owns the graph.
+     * @param connection The connection the seat is holding.
+     * @param canvasId The canvas that owns the rows.
+     * @param epoch The epoch this read must still match.
+     * @param loadToken The quiet-watch token for this read.
+     */
     private static void readCanvas(final String username, Connection connection, final String canvasId,
             final int epoch, final int loadToken) {
         final Lanes lanes = lanes(username);
@@ -2001,12 +2434,22 @@ public final class GraphDesk {
         final List<String[]> rad = radial;
         final boolean miss = failed;
         submit(lanes.model, "model", new Runnable() {
+            /**
+             * The method pours a canvas read on the model lane.
+             * It clears the loading flag and notes the quiet read before it looks at the shot.
+             * A failed read, a null shot, a stale epoch, a missing pane, a missing model, or a different canvas does not pour.
+             * A fresh canvas vacates the model and seats the mood line. Any other current canvas ignores the mood and pours the shot.
+             * The born-canvas note runs after a pour.
+             * A fresh canvas holds three empty layouts and the picture model is poured from the pane.
+             * Any other pour holds the three layouts that were read and the picture model is poured from the shot.
+             * The picture lane is posted to paint that result. The shift is on only for the fresh canvas.
+             * The armed walk is flushed either way, including a read that did not pour.
+             */
             @Override
             public void run() {
                 synchronized (lanes) {
                     lanes.loading = false;
                 }
-                // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
                 noteLoadQuiet(lanes, loadToken);
                 boolean current;
                 synchronized (lanes) {
@@ -2016,17 +2459,13 @@ public final class GraphDesk {
                 GraphPane pane = PANES.get(username);
                 if (!miss && taken != null && current && pane != null && pane.model() != null
                         && now != null && canvasId.equals(now.canvasId)) {
-                    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                     if (stillFresh(username, canvasId)) {
                         pane.model().vacant();
-                        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
                         seatLaneMood(username, pane.model());
                     } else {
-                        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
                         pane.model().ignoreMood();
                         GraphStore.pour(pane.model(), taken);
                     }
-                    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
                     noteEmpty(username, canvasId, pane);
                     final boolean opened = stillFresh(username, canvasId);
                     if (opened) {
@@ -2046,6 +2485,12 @@ public final class GraphDesk {
                         GraphStore.pour(frozen, taken);
                     }
                     submit(lanes.picture, "picture", new Runnable() {
+                        /**
+                         * The method paints the picture for a canvas that was just read.
+                         * It posts that paint for this username, canvas, and epoch.
+                         * The shift is on when the canvas was still fresh and off when the shot was poured.
+                         * A stale epoch is left unpainted by the picture method.
+                         */
                         @Override
                         public void run() {
                             paintPicture(username, canvasId, epoch, frozen, opened);
@@ -2057,6 +2502,18 @@ public final class GraphDesk {
         });
     }
 
+    /**
+     * The method starts the walk that was armed for this login.
+     * A login with no lanes returns.
+     * A held map check is considered, and the map check is tried, before the armed walk is read.
+     * A pending seat, a load in progress, or a missing armed door returns. The armed list stays.
+     * An armed token that does not match the halt token clears the armed fields and returns. No walk starts.
+     * Otherwise the armed turns, the door, and the flags are taken and the armed fields are cleared.
+     * A grow flag calls grow. A fold flag calls fold. Any other arm calls pass with the stored force and token.
+     * Another login is not flushed.
+     *
+     * @param username The login that owns the graph.
+     */
     private static void flushWalk(String username) {
         Lanes lanes = LANES.get(username);
         if (lanes == null) {
@@ -2109,6 +2566,18 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method posts one snapshot to the vault lane.
+     * A null shot returns. Nothing is written.
+     * A login with no connection or no canvas returns. Nothing is written.
+     * The epoch is captured, and the vault lane writes the shot when the canvas and the epoch still match.
+     * A changed canvas or a changed epoch returns without writing.
+     * A driver failure leaves the step in memory. A length fault leaves the prior rows.
+     * This call does not paint.
+     *
+     * @param username The login that owns the graph.
+     * @param shot The snapshot the model thread handed over.
+     */
     private static void handSave(final String username, final GraphStore.Shot shot) {
         if (shot == null) {
             return;
@@ -2125,6 +2594,13 @@ public final class GraphDesk {
             epoch = lanes.epoch;
         }
         submit(lanes.vault, "vault", new Runnable() {
+            /**
+             * The method writes one snapshot on the vault lane.
+             * A missing seat, a different canvas, or a stale epoch returns. Nothing is written.
+             * Otherwise the shot is saved for this canvas.
+             * A driver failure leaves the step in memory. A length fault leaves the prior rows.
+             * This lane does not paint.
+             */
             @Override
             public void run() {
                 Seat now = SEATS.get(username);
@@ -2147,6 +2623,17 @@ public final class GraphDesk {
         });
     }
 
+    /**
+     * The method replaces one layout's seats on the caller.
+     * The store keeps the canvas, the layout, and the rows.
+     * A driver failure leaves the picture's held seats in memory.
+     * A length fault leaves the prior rows.
+     * The pane is not changed.
+     *
+     * @param seat The seat that holds the connection and the canvas.
+     * @param layout The layout name is layered, force, or radial.
+     * @param rows Each row is the painted id, the x, and the y.
+     */
     private static void writeSeats(Seat seat, String layout, List<String[]> rows) {
         try {
             new GraphStore(seat.connection).keep(seat.canvasId, layout, rows);
@@ -2157,6 +2644,15 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method deletes one layout's seats on the caller.
+     * The store drops that layout on the seat's canvas.
+     * A driver failure is ignored. The next place still runs.
+     * The pane is not changed.
+     *
+     * @param seat The seat that holds the connection and the canvas.
+     * @param layout The layout name is layered, force, or radial.
+     */
     private static void dropSeats(Seat seat, String layout) {
         try {
             new GraphStore(seat.connection).dropLayout(seat.canvasId, layout);
@@ -2165,6 +2661,17 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method runs one job on one lane.
+     * A null job returns. A null lane returns. The job is not run.
+     * A caller already on that lane runs the job in line and returns. The lane mark stays as it was.
+     * Any other caller queues the job and returns before the job runs.
+     * The queued job sets the lane mark, runs the job, and clears the mark even when the job throws.
+     *
+     * @param exec The lane that will run the job.
+     * @param lane The lane name is model, vault, or picture.
+     * @param job The job to run. It may be null.
+     */
     private static void submit(ExecutorService exec, final String lane, final Runnable job) {
         if (job == null || exec == null) {
             return;
@@ -2174,6 +2681,12 @@ public final class GraphDesk {
             return;
         }
         exec.execute(new Runnable() {
+            /**
+             * The method runs one queued job under the lane mark.
+             * It sets the lane name, runs the job, and clears the name afterward.
+             * The name is cleared even when the job throws.
+             * The job's exception is not caught here.
+             */
             @Override
             public void run() {
                 LANE.set(lane);
@@ -2186,6 +2699,16 @@ public final class GraphDesk {
         });
     }
 
+    /**
+     * The method returns the lanes for one login.
+     * The lane map is locked. An existing record is returned.
+     * A login that has no record receives a new one, stored under that login.
+     * The new record builds three lanes and does not submit a job.
+     * A different login's lanes stay as they are.
+     *
+     * @param username The login that owns the graph.
+     * @return The lanes for that login.
+     */
     private static Lanes lanes(String username) {
         synchronized (LANES) {
             Lanes lanes = LANES.get(username);
@@ -2197,6 +2720,17 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method finds the login that keeps this pane.
+     * A null pane returns null.
+     * The pane map is scanned for the same pane object.
+     * The first match is returned.
+     * A pane the desk does not keep returns null.
+     * No pane is created.
+     *
+     * @param pane The pane that owns the canvas.
+     * @return The login, or null when the pane is not kept.
+     */
     private static String usernameOf(GraphPane pane) {
         if (pane == null) {
             return null;
@@ -2209,6 +2743,17 @@ public final class GraphDesk {
         return null;
     }
 
+    /**
+     * The method finds the login whose pane holds this model.
+     * A null model returns null.
+     * The pane map is scanned. A null pane is skipped.
+     * The first pane whose model is this object supplies the login.
+     * A model the desk does not keep returns null.
+     * No model is created.
+     *
+     * @param model The model that holds the graph.
+     * @return The login, or null when the model is not kept.
+     */
     private static String usernameOf(GraphModel model) {
         if (model == null) {
             return null;
@@ -2224,13 +2769,17 @@ public final class GraphDesk {
 
     /**
      * The method seats the line this login already heard.
-     * A blank line leaves the aims as they stand only when none were seated.
+     * A null username returns. A null model returns. The lanes stay as they are.
+     * The mood switch and the stored line are read under the lane lock.
+     * A null line is seated as an empty line.
+     * The model receives the mood words, the switch, and the line.
      * The call runs on the thread that already holds the model.
+     * A blank line leaves the aims as they stand only when none were seated.
+     * This call does not save and it does not ask.
      *
      * @param username The login that owns the graph.
      * @param model The model receives the mood words.
      */
-    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
     private static void seatLaneMood(String username, GraphModel model) {
         if (username == null || model == null) {
             return;
@@ -2250,8 +2799,13 @@ public final class GraphDesk {
 
     /**
      * The method asks once when the mood words changed and the switch is live.
-     * The first seat records the words.
+     * A login with no pane, or a pane with no model, marks the map held and returns. Nothing is asked.
+     * A model that is still mood-new records the aim ids, marks the mood seen, and clears the due flag. Nothing is asked.
+     * The first seat records the words. The due flag stays clear and nothing is asked.
+     * A later seat asks from the prior ids, the current ids, and whether the switch is live.
      * A quiet switch records the words and does not ask.
+     * An empty graph or a mood-only graph records the ids and does not ask.
+     * The due flag is stored, the hold is cleared, and a due check is tried.
      * A walk already in flight keeps the check until that walk ends.
      *
      * @param username The login that owns the graph.
@@ -2267,7 +2821,6 @@ public final class GraphDesk {
         }
         List<String> aims = pane.model().moodAimIds();
         boolean live = pane.model().moodLive();
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if (pane.model().moodNew()) {
             synchronized (lanes) {
                 lanes.moodSeen = true;
@@ -2293,7 +2846,6 @@ public final class GraphDesk {
             return;
         }
         boolean ask = GraphDslDriver.moodMapAsk(true, prior, aims, live);
-        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
         // An empty graph or a mood-only graph replaces the nodes and does not ask.
         if (pane.model().intentCount() == 0 || pane.model().moodOnly()) {
             ask = false;
@@ -2310,8 +2862,15 @@ public final class GraphDesk {
 
     /**
      * The method sends the mapping check when the walk is quiet.
-     * A walk already in flight leaves the check armed.
+     * A login with no lanes returns.
+     * A walk already in the passing set returns. The due flag stays armed.
+     * A lane that is not due, or a lane that is still walking, returns. The due flag stays armed when the walk is the reason.
+     * Otherwise the due flag is cleared and the stored turns and door are taken.
+     * A missing pane, model, turn list, or door returns. The model is not asked.
      * An empty carried window leaves the model as the seat left it.
+     * The pane is marked rendering, the map check runs, and rendering is cleared even when the door throws.
+     * A door that does not send leaves the graph as it stands.
+     * The picture is painted after the check.
      *
      * @param username The login that owns the graph.
      */
@@ -2342,7 +2901,6 @@ public final class GraphDesk {
         if (GraphDslDriver.mapWindow(turns).isEmpty()) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-419.001.md FINESSE:f-419
         pane.rendering(true);
         try {
             GraphDslDriver.mapCheck(pane.model(), turns, door, null, pane.fast());
@@ -2356,13 +2914,24 @@ public final class GraphDesk {
 
     /**
      * The method paints the picture after a mapping check.
-     * The call runs off the event thread.
+     * The picture lane lands the current model and measures it.
+     * A pane that is gone, or a pane with no model, returns. Nothing is painted.
+     * The event thread revalidates and repaints that picture and the pane.
+     * A pane that is gone by then returns.
+     * The call returns before the picture lane finishes. The vault is not read.
      *
      * @param username The login that owns the graph.
      */
     private static void paintMood(final String username) {
         final Lanes lanes = lanes(username);
         submit(lanes.picture, "picture", new Runnable() {
+            /**
+             * The method lands the picture after a mapping check.
+             * A missing pane, or a pane with no model, returns. Nothing is painted.
+             * Otherwise the picture is landed from the model and measured.
+             * The event thread is posted to revalidate and repaint.
+             * This lane does not repaint and it does not ask.
+             */
             @Override
             public void run() {
                 GraphPane showing = PANES.get(username);
@@ -2372,6 +2941,12 @@ public final class GraphDesk {
                 showing.landPicture(showing.model());
                 showing.picture().measure(showing.model());
                 SwingUtilities.invokeLater(new Runnable() {
+                    /**
+                     * The method repaints the pane after a mapping check is measured.
+                     * A pane that is gone returns. Nothing is painted.
+                     * Otherwise the picture is revalidated and both the picture and the pane are repainted.
+                     * The vault is not read.
+                     */
                     @Override
                     public void run() {
                         GraphPane painted = PANES.get(username);
@@ -2389,7 +2964,12 @@ public final class GraphDesk {
 
     /**
      * The method marks an empty seated canvas as born.
-     * A model that already holds an aim is not born.
+     * A null username, canvas, pane, or model returns. The lanes stay as they are.
+     * An empty model is a model with no intent, or a mood-only model.
+     * A fresh lane whose born canvas is this canvas sets born and keeps that canvas, even when the model already holds an aim.
+     * A fresh lane for a different canvas returns. The born flag stays as it is.
+     * Any other lane sets born from the empty check.
+     * An empty model records this canvas. A model that already holds an aim clears the born canvas.
      * The first sealed turn on a born canvas walks opening fresh.
      * Another login's lanes stay as they are.
      *
@@ -2397,16 +2977,13 @@ public final class GraphDesk {
      * @param canvasId The canvas that was just poured.
      * @param pane The pane is that login's graph.
      */
-    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
     private static void noteEmpty(String username, String canvasId, GraphPane pane) { // @aa-sdd PK-1488 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (username == null || canvasId == null || pane == null || pane.model() == null) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         boolean empty = pane.model().intentCount() == 0 || pane.model().moodOnly();
         Lanes lanes = lanes(username);
         synchronized (lanes) {
-            // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
             if (lanes.fresh && canvasId.equals(lanes.bornCanvas)) {
                 lanes.born = true;
                 lanes.bornCanvas = canvasId;
@@ -2421,18 +2998,8 @@ public final class GraphDesk {
     }
 
     /**
-     * The method reports a canvas whose zero is still the start.
-     * A later read does not pour the aims that zero deleted.
-     * Mood seeds stay when that line is seated.
-     * A walk that accepts a real aim ends this hold.
-     *
-     * @param username The login that owns the graph.
-     * @param canvasId The canvas the read is pouring.
-     * @return True when that canvas is still the cleared start.
-     */
-    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
-    /**
      * The method keeps the turns that are waiting behind a live walk.
+     * The turns are reduced to ids and those ids are noted.
      * A quiet lane leaves the count alone.
      * The inspector foot shows that count.
      * A count of zero hides the row.
@@ -2440,8 +3007,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @param turns The turns are the sealed conversation, oldest first.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
-    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
     private static void noteWait(String username, List<GraphTurn> turns) {
         notePosted(username, turnIds(turns));
     }
@@ -2455,7 +3020,6 @@ public final class GraphDesk {
      * @param username The login that owns the graph.
      * @param ids The ids are the sealed cards, oldest first. A null list returns.
      */
-    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
     private static void notePosted(String username, List<String> ids) { // @aa-sdd PK-1510 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (username == null || username.isEmpty() || ids == null) {
             return;
@@ -2471,7 +3035,6 @@ public final class GraphDesk {
                 return;
             }
             lanes.armedCards = distinctIds(ids);
-            // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
             count = lanes.loadLeft > 0 ? lanes.loadLeft : pendingCount(lanes);
         }
         showPending(username, count);
@@ -2479,12 +3042,14 @@ public final class GraphDesk {
 
     /**
      * The method keeps one copy of each id.
-     * A blank id is left out.
+     * A null list returns an empty list.
+     * The ids are walked from oldest to newest.
+     * A null id is left out. A blank id is left out. A repeated id is left out.
+     * The caller's list stays as it is.
      *
      * @param ids The ids are oldest first.
      * @return The return value is those ids.
      */
-    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
     private static List<String> distinctIds(List<String> ids) {
         List<String> kept = new ArrayList<String>();
         if (ids == null) {
@@ -2502,12 +3067,13 @@ public final class GraphDesk {
 
     /**
      * The method reports how many armed turns are not in the live walk.
-     * The caller holds the lane lock.
+     * The caller holds the lane lock. This call does not lock.
+     * Each armed id missing from the walking cards adds one.
+     * The two lists stay as they are.
      *
      * @param lanes The lanes belong to one login.
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     private static int pendingCount(Lanes lanes) {
         int count = 0;
         for (int i = 0; i < lanes.armedCards.size(); i++) {
@@ -2520,13 +3086,14 @@ public final class GraphDesk {
 
     /**
      * The method collects one id for each turn.
+     * A null list returns an empty list. The caller is left as it is.
+     * A null turn is skipped.
      * A card id wins. An empty card uses the protocol label.
      * A blank id is left out. A repeated id is left out.
      *
      * @param turns The turns are oldest first.
      * @return The return value is those ids.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     private static List<String> turnIds(List<GraphTurn> turns) {
         List<String> ids = new ArrayList<String>();
         if (turns == null) {
@@ -2551,13 +3118,14 @@ public final class GraphDesk {
 
     /**
      * The method posts the waiting count onto the login's inspector.
-     * A missing pane returns.
-     * The event thread seats the row.
+     * A missing pane returns. Nothing is posted.
+     * The event thread seats the row on the pane it read and returns.
+     * Any other thread posts that seat for later.
+     * A pane that is gone by the time the event thread runs returns. The row is not seated.
      *
      * @param username The login that owns the graph.
      * @param count The count is the number of turns waiting for a walk.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     private static void showPending(final String username, final int count) { // @aa-sdd PK-1501 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         final GraphPane pane = PANES.get(username);
         if (pane == null) {
@@ -2568,6 +3136,12 @@ public final class GraphDesk {
             return;
         }
         SwingUtilities.invokeLater(new Runnable() {
+            /**
+             * The method seats the waiting count on the event thread.
+             * It reads the pane again. A pane that is gone returns. The row is not seated.
+             * Otherwise that pane receives the count.
+             * The vault is not read.
+             */
             @Override
             public void run() {
                 GraphPane showing = PANES.get(username);
@@ -2579,6 +3153,20 @@ public final class GraphDesk {
         });
     }
 
+    /**
+     * The method reports a canvas whose zero is still the start.
+     * A null username returns false. A null canvas returns false. No lane is created for a null username.
+     * Any other call takes that login's lanes and reads the fresh flag and the born canvas.
+     * A login that has no lanes yet receives a lane record. The flags on an existing lane are not written.
+     * The result is true only when the lane is fresh and the born canvas is this canvas.
+     * A later read does not pour the aims that zero deleted.
+     * Mood seeds stay when that line is seated.
+     * A walk that accepts a real aim ends this hold.
+     *
+     * @param username The login that owns the graph.
+     * @param canvasId The canvas the read is pouring.
+     * @return True when that canvas is still the cleared start.
+     */
     private static boolean stillFresh(String username, String canvasId) {
         if (username == null || canvasId == null) {
             return false;
@@ -2598,7 +3186,6 @@ public final class GraphDesk {
      * @param connection The connection this seat used to hold.
      * @return The return value is true when another login's seat is that connection.
      */
-    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
     private static boolean heldByOther(String username, Connection connection) {
         if (connection == null) {
             return false;
@@ -2615,6 +3202,16 @@ public final class GraphDesk {
         return false;
     }
 
+    /**
+     * The method reports whether the connection is open.
+     * A null connection returns false.
+     * A connection the driver reports closed returns false.
+     * A driver failure returns false.
+     * The connection is not closed by this call.
+     *
+     * @param connection The connection this seat is holding.
+     * @return The return value is true when the driver reports the connection open.
+     */
     private static boolean open(Connection connection) {
         try {
             return connection != null && !connection.isClosed();
@@ -2623,6 +3220,15 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * The method closes one connection and swallows a driver failure.
+     * A null connection returns.
+     * Any other connection is closed.
+     * A driver failure is ignored. The pool takes the connection back on a later borrow.
+     * The seat map is not changed.
+     *
+     * @param connection The connection to close. It may be null.
+     */
     private static void closeQuiet(Connection connection) {
         if (connection == null) {
             return;
@@ -2634,10 +3240,22 @@ public final class GraphDesk {
         }
     }
 
+    /**
+     * One login keeps the connection and the canvas the vault seated.
+     * The desk reads those two fields when it loads or saves.
+     * The holder does not open the connection and it does not close it.
+     */
     private static final class Seat {
         private final Connection connection;
         private final String canvasId;
 
+        /**
+         * The constructor stores the connection and the canvas.
+         * The two fields are assigned and nothing is opened or closed.
+         *
+         * @param connection The connection the vault already opened.
+         * @param canvasId The canvas that owns the rows.
+         */
         private Seat(Connection connection, String canvasId) {
             this.connection = connection;
             this.canvasId = canvasId;
@@ -2659,7 +3277,6 @@ public final class GraphDesk {
         private Thread walker;
         private GraphDoor liveDoor;
         private String dslWindow = "";
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         private int dslTokens;
         private int dslChars;
         private int dslBlocks;
@@ -2673,12 +3290,9 @@ public final class GraphDesk {
         private int armedToken;
         private boolean born;
         private String bornCanvas;
-        // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
         private boolean fresh;
-        // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
         private List<String> walkingCards = new ArrayList<String>();
         private List<String> armedCards = new ArrayList<String>();
-        // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
         private int loadLeft;
         private boolean moodOn;
         private String moodLine = "";
@@ -2688,23 +3302,44 @@ public final class GraphDesk {
         private boolean mapHold;
         private List<GraphTurn> mapTurns;
         private GraphDoor mapDoor;
-        // @aa-sdd L40 aetheris-plan-f-387.001.md FINESSE:f-387
         private Runnable posted;
         private boolean landed;
-        // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
         private int loadToken;
         private int quietToken;
         private boolean openedLoad;
         private Runnable quietWatch;
 
+        /**
+         * The constructor builds the model lane, the vault lane, and the picture lane.
+         * Each lane is one single-thread executor named for this login.
+         * No job is submitted.
+         *
+         * @param username The login that owns the graph.
+         */
         private Lanes(String username) {
             this.model = lane("graph-model-" + username);
             this.vault = lane("graph-vault-" + username);
             this.picture = lane("graph-picture-" + username);
         }
 
+        /**
+         * The method builds one single-thread lane.
+         * A task the lane accepts runs on a daemon thread of the given name.
+         * This call does not submit a job.
+         *
+         * @param name The thread name is the lane and the login.
+         * @return The return value is that lane.
+         */
         private static ExecutorService lane(final String name) {
             return Executors.newSingleThreadExecutor(new ThreadFactory() {
+                /**
+                 * The method builds the daemon thread for one lane task.
+                 * The thread takes the lane's name and is marked a daemon.
+                 * This call does not start the thread.
+                 *
+                 * @param runnable The task the lane will run.
+                 * @return The return value is that daemon thread.
+                 */
                 @Override
                 public Thread newThread(Runnable runnable) {
                     Thread thread = new Thread(runnable, name);
@@ -2715,3 +3350,6 @@ public final class GraphDesk {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDesk.java 122026
+ ****************************************************************************************/

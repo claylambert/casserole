@@ -23,7 +23,6 @@ import org.springframework.stereotype.Component;
  * {@link #snapshot} copies them into a {@link MemoryTelemetry}.
  * Later increments stay on these counters.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#RouxCounters roux-design.md
  *
  * @author clayl (2026-08-25)
  */
@@ -192,6 +191,8 @@ public class RouxCounters {
 
     /**
      * The method returns the live released-page counter.
+     * It returns the {@code pagesReleased} field.
+     * It does not add to the count.
      *
      * @return The counter is the number of slots the sweep released.
      */

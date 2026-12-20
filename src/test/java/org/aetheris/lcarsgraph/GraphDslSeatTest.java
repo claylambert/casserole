@@ -36,10 +36,19 @@ import org.junit.jupiter.api.Test;
  * The event thread posts a sealed turn and returns.
  * The model lane copies the cards, asks, and publishes the heat.
  * A passing turn posts a plate. The event thread does not wait on that plate.
+ * The door is a script in an in-memory store.
+ * The proof does not call a model and does not open a window.
  */
-// @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
 class GraphDslSeatTest {
 
+    /**
+     * A seated user holds the model lane inside a wait, then posts one sealed turn.
+     * The copy and the ask are both still zero when the post returns.
+     * After the lane is released, each runs once on a thread whose name starts with graph-model-.
+     * The ask births shelter from the word bird.
+     * The walk is quiet once shelter is present and the user is no longer passing.
+     * The caller does not run the copy or the ask.
+     */
     @Test
     void theEventThreadPostsTheSealAndReturns() throws Exception {
         Connection connection = open("f433-seal");
@@ -106,11 +115,14 @@ class GraphDslSeatTest {
 
     /**
      * Two turns posted while an ask is held show pending updates and that count.
+     * The first held ask is already inside the door when the later posts arrive.
      * One waiting turn still shows its count.
+     * That row reads pending updates: 1, and the next post reads pending updates: 2.
      * The card copy stays on the model lane until that ask returns.
+     * The copy count stays 1 until the held ask is released.
      * The row hides when the walk ends.
+     * Passing is false and the pending line is empty once the walk is quiet.
      */
-    // @aa-sdd L40 aetheris-plan-f-459.001.md FINESSE:f-459
     @Test
     void aQueuedPairShowsWhileTheAskIsHeld() throws Exception {
         Connection connection = open("f459-queue");
@@ -189,6 +201,16 @@ class GraphDslSeatTest {
         }
     }
 
+    /**
+     * The method returns a sealed source whose waiting ids are the given list.
+     * A turn copy increments the counter and builds one turn per id, labeled from turn-1, with the text nest.
+     * The ask returns a pass that births porch from lane on turn-2.
+     * The method does not call the door.
+     *
+     * @param ids The ids are the waiting card ids.
+     * @param copies The copies counter increments when the turns are copied.
+     * @return The sealed source.
+     */
     private static GraphDesk.Sealed posted(final List<String> ids, final AtomicInteger copies) {
         return new GraphDesk.Sealed() {
             @Override
@@ -219,6 +241,14 @@ class GraphDslSeatTest {
         };
     }
 
+    /**
+     * The method reads the pending line on the event thread and returns it.
+     * It does not change the count.
+     *
+     * @param pane The pane owns the pending row.
+     * @return The line, or null when the row is hidden.
+     * @throws Exception The event thread failed.
+     */
     private static String pendingLine(final GraphPane pane) throws Exception {
         final String[] held = new String[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -230,6 +260,14 @@ class GraphDslSeatTest {
         return held[0];
     }
 
+    /**
+     * A seated pane seals two turns, bird then lane.
+     * The first ask returns a shelter pass.
+     * When the brief names turn-2, the measure count has already grown and the user is still passing.
+     * The second ask then returns a porch pass.
+     * After the walk is quiet, shelter is present and the measure count has grown by at least two from the start.
+     * The second ask does not return before that first plate.
+     */
     @Test
     void aTwoTurnWalkPostsTwoPlates() throws Exception {
         Connection connection = open("f433-plates");
@@ -268,6 +306,14 @@ class GraphDslSeatTest {
         }
     }
 
+    /**
+     * A sealed ask waits, and its context call waits on a session lock.
+     * Heat is 12, the character count is 4, and the block count is 1.
+     * A reader takes the heat and the pulse while that context call has not been entered.
+     * The read finishes within one second and matches those three numbers.
+     * After the lock and the ask are released, the same heat and pulse remain and the user is no longer passing.
+     * The heat read does not enter the context call and does not take the session lock.
+     */
     @Test
     void aHeatReadStaysOutsideTheSessionLock() throws Exception {
         Connection connection = open("f433-heat");
@@ -359,6 +405,14 @@ class GraphDslSeatTest {
         }
     }
 
+    /**
+     * The method posts an empty task on the model lane and waits up to eight seconds for it to run.
+     * It fails when the task does not run.
+     * It does not seal a turn.
+     *
+     * @param username The username selects the model lane.
+     * @throws Exception The wait was interrupted.
+     */
     private static void awaitModel(String username) throws Exception {
         final CountDownLatch ran = new CountDownLatch(1);
         GraphDesk.model(username, new Runnable() {
@@ -370,6 +424,16 @@ class GraphDslSeatTest {
         assertTrue(ran.await(8, TimeUnit.SECONDS));
     }
 
+    /**
+     * The method polls for up to eight seconds until the user is no longer passing and the model holds the intent.
+     * It then checks both of those facts.
+     * It reads the pane for that user on the talk canvas.
+     * It does not clear the intent.
+     *
+     * @param username The username selects the pane and the passing flag.
+     * @param intent The intent is the aim that must be present.
+     * @throws Exception The wait was interrupted.
+     */
     private static void awaitQuiet(String username, String intent) throws Exception {
         GraphPane pane = GraphDesk.pane(username, "talk");
         long end = System.currentTimeMillis() + 8000L;
@@ -383,6 +447,16 @@ class GraphDslSeatTest {
         assertTrue(pane.model().hasIntent(intent));
     }
 
+    /**
+     * The method builds one intent-pass block and does not apply it.
+     * The act births the aim as inferred, the shift adds it, and the meat attaches the word.
+     * The evidence says the aim sees the word, and the cell names the label and the aim.
+     *
+     * @param label The label is the turn name.
+     * @param aim The aim is the intent being born.
+     * @param word The word is the meat attached to that aim.
+     * @return The block text.
+     */
     private static String passLine(String label, String aim, String word) {
         return "intent-pass: 1\n"
                 + "turn: " + label + "\n"
@@ -393,6 +467,16 @@ class GraphDslSeatTest {
                 + "cell:\n- " + label + " " + aim + "\n";
     }
 
+    /**
+     * The method opens an in-memory database under the given name, with user sa and an empty password.
+     * It creates the cell table and a schema version row of id 1 and version 2.
+     * It applies the vault schema through a store with no file.
+     * It does not insert a cell.
+     *
+     * @param name The name is the memory database name.
+     * @return The open connection.
+     * @throws Exception The database could not be opened or prepared.
+     */
     private static Connection open(String name) throws Exception {
         Connection connection = DriverManager.getConnection(
                 "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1", "sa", "");
@@ -410,3 +494,6 @@ class GraphDslSeatTest {
         return connection;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDslSeatTest.java 122026
+ ****************************************************************************************/

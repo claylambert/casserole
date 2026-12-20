@@ -4,8 +4,9 @@
 
 **Source** `rust/aetheris/aetheris-client/src/graph/mod.rs`
 
-The graph desk. One component draws one Java surface.
-The model takes no painter. The layouts take no egui context.
+The graph module is the desk's child list. One component draws one Java surface.
+It declares `desk`, `divider`, `inspector`, `layout`, `mark`, `model`, `notice`, `palette`, `picture`, `sink`, `store`, `strip`, and `walk`. It re-exports `GraphDesk`, `GraphShelf`, `GraphModel`, `GraphNotice`, `NoticeMark`, and `apply_schema`.
+It holds no painter and it opens no file. The model takes no painter. The layouts take no egui context.
 
 ## Type Summary
 

@@ -35,6 +35,17 @@ import org.junit.jupiter.api.Test;
  */
 class GraphPostedPaintTest {
 
+    /**
+     * A posted picture is painted on the event thread without a gather walk.
+     * The model holds house and bird with supports.
+     * The picture is 800 by 500.
+     * Preferred size and paint on the event thread leave the gather count where it was.
+     * The test waits up to four seconds until the reach is posted.
+     * House then has a posted count, and the gather count has moved.
+     * Preferred size and paint on the event thread leave that count.
+     * A short wait after that paint leaves the count as well.
+     * The test does not read seats and does not open a window.
+     */
     @Test
     void theEventThreadDoesNotGather() throws Exception {
         int before = GraphPicture.gatherWalks();
@@ -74,6 +85,14 @@ class GraphPostedPaintTest {
         assertEquals(after, GraphPicture.gatherWalks());
     }
 
+    /**
+     * The event thread reads the seats already held and does not query them again.
+     * The memory database is named posted-seats.
+     * Seating the user moves the seat-read count.
+     * On the event thread, asking the pane for seats leaves that count.
+     * A short wait after the call leaves the count as well.
+     * The connection is closed. The test does not paint and does not open a window.
+     */
     @Test
     void theEventThreadDoesNotReadSeats() throws Exception {
         Connection connection = open("posted-seats");
@@ -98,6 +117,13 @@ class GraphPostedPaintTest {
         }
     }
 
+    /**
+     * The method paints the picture into a new image of the picture's size.
+     * The graphics are disposed. The image is not returned.
+     * The picture size is left as it was.
+     *
+     * @param picture The picture to paint.
+     */
     private static void paint(GraphPicture picture) {
         BufferedImage image = new BufferedImage(
                 picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_RGB);
@@ -109,6 +135,15 @@ class GraphPostedPaintTest {
         }
     }
 
+    /**
+     * The method opens a memory database and applies the vault schema.
+     * The cell table and schema_version are created, and version 2 is inserted.
+     * The connection stays open.
+     *
+     * @param name The name is the memory database.
+     * @return The open connection.
+     * @throws Exception The driver or a statement failed.
+     */
     private static Connection open(String name) throws Exception {
         Connection connection = DriverManager.getConnection(
                 "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1", "sa", "");
@@ -126,3 +161,6 @@ class GraphPostedPaintTest {
         return connection;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPostedPaintTest.java 122026
+ ****************************************************************************************/

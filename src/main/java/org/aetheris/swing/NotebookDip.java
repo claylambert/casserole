@@ -64,8 +64,9 @@ final class NotebookDip { // @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.
         /**
          * The method receives {@code prompt_eval_count} from the finished reply.
          *
-         * @param count The count is that token total. // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+         * @param count The count is that token total.
          */
+// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
         void settled(int count);
     }
 
@@ -99,11 +100,12 @@ final class NotebookDip { // @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.
      * A null text is stored as empty.
      * The same text as the pending text does not re-arm the timer.
      * An empty text stops the timer.
-     * Text longer than {@link #MAX_CHARS} stops the timer. // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+     * Text longer than {@link #MAX_CHARS} stops the timer.
      * Any other change bumps the generation and restarts the 700 millisecond timer.
      *
      * @param text The text is the line or the counted body, and it may be null.
      */
+// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
     void watch(String text) { // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
         String next = text == null ? "" : text;
         if (next.equals(pending)) {
@@ -302,3 +304,6 @@ final class NotebookDip { // @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.
         return digit ? value : 0;
     }
 }
+/*****************************************************************************************
+ * End of Class: NotebookDip.java 122026
+ ****************************************************************************************/

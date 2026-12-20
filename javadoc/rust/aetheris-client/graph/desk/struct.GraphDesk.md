@@ -82,116 +82,116 @@ pub struct GraphDesk
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`show_palette`](#method-show_palette) | A stored palette index. An index outside 0 through 99 is left as it stands. |
-| fn | [`palette_at`](#method-palette_at) | The last palette index. -1 means none yet. |
-| fn | [`bind_palette_user`](#method-bind_palette_user) | The showing login wears that user's palette overrides. |
-| fn | [`recall_divider`](#method-recall_divider) | A stored per-mille. The saver is not armed. |
-| fn | [`layout_word`](#method-layout_word) |  |
-| fn | [`adopt_kind`](#method-adopt_kind) | The open layout, before any nodes are placed. An unknown word stays on the layout already open. |
-| fn | [`absorb_seats`](#method-absorb_seats) | Seats read from the vault. Each row is the layout word, the painted id, the x, and the y. |
-| fn | [`seat_rows`](#method-seat_rows) |  |
-| fn | [`begin_load`](#method-begin_load) | LOAD clears the picture and remembers an empty generation. |
-| fn | [`finish_load`](#method-finish_load) | The load walk ended. The seats already landed stay. The window stores them. |
-| fn | [`take_divider_save`](#method-take_divider_save) | The share the operator just set, once. |
-| fn | [`seat_type`](#method-seat_type) | The control bar seats this size. The pending strip uses it. A size below 8 seats as 8. |
-| fn | [`show_users`](#method-show_users) | Fill the user pull-down. |
-| fn | [`choose_user`](#method-choose_user) | The combo listener. A fill does not call this. |
-| fn | [`take_user_pick`](#method-take_user_pick) | The name chosen this frame, once. The shell focuses that connected user. |
-| fn | [`take_model_ask`](#method-take_model_ask) | MODEL was pressed, once. The dialog opens from this ask. |
-| fn | [`take_load_ask`](#method-take_load_ask) | LOAD was pressed, once. The walk starts from this ask. |
-| fn | [`take_stop_ask`](#method-take_stop_ask) | STOP was pressed, once. The walk stops from this ask. |
-| fn | [`take_save_ask`](#method-take_save_ask) | A completed act wrote the graph, once. The window saves that snap. |
-| fn | [`take_keep_ask`](#method-take_keep_ask) | A node drag ended, once. The window writes that layout's seats. |
-| fn | [`filter`](#method-filter) | The inspector filter. WHOLE is the opening filter. |
-| fn | [`seat_sink`](#method-seat_sink) | The selected cell window and the canvas cards the slot walk reads. |
-| fn | [`allow`](#method-allow) | The host allow-list. REICHENBACH lists these ids and no others. |
-| fn | [`allowed`](#method-allowed) |  |
-| fn | [`fill_reichenbach`](#method-fill_reichenbach) | The lens lists the intents the selected cell window keeps. |
-| fn | [`store`](#method-store) | Stores one palette ink. Color reads the intent group. PALETTE does not call this. |
-| fn | [`stored`](#method-stored) |  |
-| fn | [`caution_line`](#method-caution_line) | The yellow reason under the actions. An empty line is hidden. |
-| fn | [`listed_intents`](#method-listed_intents) |  |
+| fn | [`show_palette`](#method-show_palette) | The stored palette index. |
+| fn | [`palette_at`](#method-palette_at) | The last palette index stored on this desk. |
+| fn | [`bind_palette_user`](#method-bind_palette_user) | The call that binds the palette slots to one login. |
+| fn | [`recall_divider`](#method-recall_divider) | The stored divider share. |
+| fn | [`layout_word`](#method-layout_word) | The word of the open layout. |
+| fn | [`adopt_kind`](#method-adopt_kind) | The open layout, set from a word before any nodes are placed. |
+| fn | [`absorb_seats`](#method-absorb_seats) | The seats read from stored rows. |
+| fn | [`seat_rows`](#method-seat_rows) | The open seats as id, x, and y. |
+| fn | [`begin_load`](#method-begin_load) | The start of a load. |
+| fn | [`finish_load`](#method-finish_load) | The end of a load. |
+| fn | [`take_divider_save`](#method-take_divider_save) | The divider share the operator just set, taken once. |
+| fn | [`seat_type`](#method-seat_type) | The type size the control bar seats. |
+| fn | [`show_users`](#method-show_users) | The fill of this desk's user pull-down. |
+| fn | [`choose_user`](#method-choose_user) | The combo listener. |
+| fn | [`take_user_pick`](#method-take_user_pick) | The name chosen this frame, taken once. |
+| fn | [`take_model_ask`](#method-take_model_ask) | The model ask, taken once. |
+| fn | [`take_load_ask`](#method-take_load_ask) | The load ask, taken once. |
+| fn | [`take_stop_ask`](#method-take_stop_ask) | The stop ask, taken once. |
+| fn | [`take_save_ask`](#method-take_save_ask) | The save ask, taken once. |
+| fn | [`take_keep_ask`](#method-take_keep_ask) | The keep ask, taken once. |
+| fn | [`filter`](#method-filter) | The inspector filter word. |
+| fn | [`seat_sink`](#method-seat_sink) | The selected cell window and the canvas cards. |
+| fn | [`allow`](#method-allow) | The host allow list. |
+| fn | [`allowed`](#method-allowed) | Whether one id is on the allow list. |
+| fn | [`fill_reichenbach`](#method-fill_reichenbach) | The allow list for the REICHENBACH lens. |
+| fn | [`store`](#method-store) | One palette ink for a group. |
+| fn | [`stored`](#method-stored) | The ink stored for one group. |
+| fn | [`caution_line`](#method-caution_line) | The yellow reason under the actions. |
+| fn | [`listed_intents`](#method-listed_intents) | The intent ids the inspector lists. |
 | fn | [`paint_user_combo`](#method-paint_user_combo) | The user pull-down under the intent label. |
 | fn | [`generation`](#method-generation) | The graph generation a pour, a save, a clear, and a recall must match. |
-| fn | [`advance_generation`](#method-advance_generation) | Load, a canvas read, Clear Turns, and a halt each take the next generation. |
-| fn | [`land_poured`](#method-land_poured) | A stored pour lands only for this generation. |
-| fn | [`recall_is_current`](#method-recall_is_current) | A failed save of this generation leaves the memory model. |
-| fn | [`hold_mood`](#method-hold_mood) | A poured graph keeps the stored rows. The footer mood stays off that graph. |
-| fn | [`release_mood`](#method-release_mood) | The footer switch changed. Later frames seat the mood again. |
-| fn | [`seat_footer_mood`](#method-seat_footer_mood) | The footer mood seats when this graph was not poured. |
-| fn | [`begin_quiet_load`](#method-begin_quiet_load) | A quiet Load drops the mood aims before the clear. |
-| fn | [`ui`](#method-ui) | An empty model still draws the page. LOAD has not been pressed. |
-| fn | [`focus_palette`](#method-focus_palette) | A color bar selects every intent that wears that color. |
-| fn | [`take_stroke`](#method-take_stroke) |  |
-| fn | [`view_offset`](#method-view_offset) | The picture viewport. The pair is the scroll offset. Zoom is not this pair. |
-| fn | [`scroll_pending`](#method-scroll_pending) | True when this frame already owns the scroll. A restore does not overwrite that owner. |
-| fn | [`view_room`](#method-view_room) | The farthest scroll the canvas can hold right now. |
-| fn | [`place_view`](#method-place_view) | The next frame seats this offset. A negative part becomes zero. Zoom stays on the picture. |
-| fn | [`pan_picture`](#method-pan_picture) | An unpainted press scrolls the picture. The delta is in screen pixels. |
-| fn | [`seat_screen`](#method-seat_screen) |  |
-| fn | [`drawn_xy`](#method-drawn_xy) | The seat the picture draws. The close ring wins while that picture is open. |
-| fn | [`keep_zoom_place`](#method-keep_zoom_place) | The percent changed. The point at the center of the pane stays on that same point of the picture. |
-| fn | [`relative_offset`](#method-relative_offset) | Component pixels. The layout point under the viewport center stays under that center. |
-| fn | [`cover_view`](#method-cover_view) | The canvas covers this offset plus the viewport. A negative part becomes zero. |
-| fn | [`place_scroll`](#method-place_scroll) |  |
-| fn | [`nodes_in_view`](#method-nodes_in_view) |  |
-| fn | [`left_the_pane`](#method-left_the_pane) |  |
-| fn | [`in_view`](#method-in_view) | Two pixels of slack keep a rounding step from counting as a leave. |
-| fn | [`scroll_node_to_center`](#method-scroll_node_to_center) |  |
-| fn | [`center_graph`](#method-center_graph) |  |
-| fn | [`open_off_view`](#method-open_off_view) | A node outside the viewport grows the canvas until a drag can put that node inside. |
-| fn | [`off_view_spots`](#method-off_view_spots) | Screen spots of the seats the picture draws. |
-| fn | [`cluster_spot`](#method-cluster_spot) |  |
-| fn | [`choose`](#method-choose) |  |
-| fn | [`last_intent`](#method-last_intent) |  |
-| fn | [`sync_words`](#method-sync_words) |  |
-| fn | [`center`](#method-center) | An inspector click seats this intent at the center of the view. |
-| fn | [`focus`](#method-focus) | The closer picture. The intent, its meat words, and each door intent. |
-| fn | [`zero_showing`](#method-zero_showing) | Clear Turns vacates this desk. Mood aims stay. Old seats go. |
-| fn | [`release_focus`](#method-release_focus) | The layout that was open before the first double-click. The zoom stays. |
-| fn | [`sync_layout_mark`](#method-sync_layout_mark) |  |
-| fn | [`show_focus_layout`](#method-show_focus_layout) |  |
-| fn | [`shown_copy`](#method-shown_copy) |  |
-| fn | [`paint_menu`](#method-paint_menu) |  |
-| fn | [`exclude_selected`](#method-exclude_selected) |  |
-| fn | [`color_selected`](#method-color_selected) |  |
-| fn | [`split_picked`](#method-split_picked) |  |
-| fn | [`merge_picked`](#method-merge_picked) |  |
-| fn | [`promote_picked`](#method-promote_picked) |  |
-| fn | [`demote_picked`](#method-demote_picked) |  |
-| fn | [`mark_intents`](#method-mark_intents) |  |
-| fn | [`seat_apart`](#method-seat_apart) | The new intent sits outside the intent that held the word. The other seats stay. |
-| fn | [`paint_caution`](#method-paint_caution) |  |
-| fn | [`poll_place`](#method-poll_place) |  |
-| fn | [`finish_place`](#method-finish_place) |  |
-| fn | [`click_canvas`](#method-click_canvas) | Page 10 only. Force anchors at this canvas place, then the closer view shows page 1. |
-| fn | [`layout_focus`](#method-layout_focus) |  |
-| fn | [`show_page`](#method-show_page) | Pages 1 through 13, except 9. Layout pages 11, 12, and 13 place the graph. |
-| fn | [`seat_layout`](#method-seat_layout) |  |
-| fn | [`reset_layout`](#method-reset_layout) |  |
-| fn | [`keep_open_mood`](#method-keep_open_mood) | A bare mood intent stays in the model and keeps a seat after Reset Layout. |
-| fn | [`land_walk`](#method-land_walk) | Places one landed turn. |
-| fn | [`separate_overlaps`](#method-separate_overlaps) | A family that still sits on its prior coordinate and now overlaps takes the fresh place. |
-| fn | [`seat_family`](#method-seat_family) |  |
-| fn | [`seat_on`](#method-seat_on) |  |
-| fn | [`overlaps_another`](#method-overlaps_another) |  |
-| fn | [`span_of`](#method-span_of) |  |
-| fn | [`reseat`](#method-reseat) | A known seat stays. A new id takes the fresh place. |
-| fn | [`seated_matches`](#method-seated_matches) |  |
-| fn | [`note_seated`](#method-note_seated) |  |
-| fn | [`drop_seat_post`](#method-drop_seat_post) |  |
-| fn | [`place_uncovered`](#method-place_uncovered) |  |
-| fn | [`post_seat`](#method-post_seat) |  |
-| fn | [`post_sink`](#method-post_sink) |  |
-| fn | [`sink_stamp`](#method-sink_stamp) |  |
-| fn | [`post_job`](#method-post_job) |  |
-| fn | [`poll_lane`](#method-poll_lane) |  |
-| fn | [`apply_note`](#method-apply_note) |  |
-| fn | [`settle_drag`](#method-settle_drag) |  |
-| fn | [`remember_active`](#method-remember_active) |  |
-| fn | [`forget_word`](#method-forget_word) |  |
-| fn | [`copy_held`](#method-copy_held) |  |
-| fn | [`press`](#method-press) |  |
+| fn | [`advance_generation`](#method-advance_generation) | The next graph generation. |
+| fn | [`land_poured`](#method-land_poured) | A stored pour for this generation. |
+| fn | [`recall_is_current`](#method-recall_is_current) | Whether a generation is the one this desk is on. |
+| fn | [`hold_mood`](#method-hold_mood) | The hold that keeps a poured graph off the footer mood. |
+| fn | [`release_mood`](#method-release_mood) | The release after the footer switch changes. |
+| fn | [`seat_footer_mood`](#method-seat_footer_mood) | The footer mood, seated only when this graph was not poured. |
+| fn | [`begin_quiet_load`](#method-begin_quiet_load) | A quiet load. |
+| fn | [`ui`](#method-ui) | The graph page. |
+| fn | [`focus_palette`](#method-focus_palette) | A color bar's selection. |
+| fn | [`take_stroke`](#method-take_stroke) | One picture stroke applied to the desk. |
+| fn | [`view_offset`](#method-view_offset) | The picture's scroll offset. |
+| fn | [`scroll_pending`](#method-scroll_pending) | Whether this frame already owns the scroll. |
+| fn | [`view_room`](#method-view_room) | The farthest scroll the canvas can hold. |
+| fn | [`place_view`](#method-place_view) | The offset the next frame seats. |
+| fn | [`pan_picture`](#method-pan_picture) | A scroll from an unpainted press. |
+| fn | [`seat_screen`](#method-seat_screen) | The screen point of one seat. |
+| fn | [`drawn_xy`](#method-drawn_xy) | The place the picture draws for one id. |
+| fn | [`keep_zoom_place`](#method-keep_zoom_place) | The scroll after a zoom change. |
+| fn | [`relative_offset`](#method-relative_offset) | The scroll that keeps the same picture point under the viewport center. |
+| fn | [`cover_view`](#method-cover_view) | The offset after the canvas grows to cover the view. |
+| fn | [`place_scroll`](#method-place_scroll) | The scroll stored for the next frame and for the current offset. |
+| fn | [`nodes_in_view`](#method-nodes_in_view) | The seat ids inside the viewport. |
+| fn | [`left_the_pane`](#method-left_the_pane) | Whether a node that was inside has left. |
+| fn | [`in_view`](#method-in_view) | Whether a drawn seat sits in the viewport, with two pixels of slack. |
+| fn | [`scroll_node_to_center`](#method-scroll_node_to_center) | The scroll that puts one node at the center of the view. |
+| fn | [`center_graph`](#method-center_graph) | The scroll that puts the cluster midpoint at the center of the view. |
+| fn | [`open_off_view`](#method-open_off_view) | The canvas growth for a node outside the viewport. |
+| fn | [`off_view_spots`](#method-off_view_spots) | The screen spots of the seats the picture draws. |
+| fn | [`cluster_spot`](#method-cluster_spot) | The midpoint of the drawn seats. |
+| fn | [`choose`](#method-choose) | The selection change for one id. |
+| fn | [`last_intent`](#method-last_intent) | The last picked id that is an intent. |
+| fn | [`sync_words`](#method-sync_words) | The meat words in the selection. |
+| fn | [`center`](#method-center) | An inspector click brought to the middle of the view. |
+| fn | [`focus`](#method-focus) | The closer picture for one intent. |
+| fn | [`zero_showing`](#method-zero_showing) | Clear Turns on this desk. |
+| fn | [`release_focus`](#method-release_focus) | The return from the closer picture. |
+| fn | [`sync_layout_mark`](#method-sync_layout_mark) | The strip page that matches the closer picture. |
+| fn | [`show_focus_layout`](#method-show_focus_layout) | The neighborhood laid out for the closer picture. |
+| fn | [`shown_copy`](#method-shown_copy) | A model of the open neighborhood. |
+| fn | [`paint_menu`](#method-paint_menu) | The act menu at the stored point. |
+| fn | [`exclude_selected`](#method-exclude_selected) | Include or exclude for the selected intent. |
+| fn | [`color_selected`](#method-color_selected) | The stored intent color applied to the selection. |
+| fn | [`split_picked`](#method-split_picked) | Split on the picked meat words. |
+| fn | [`merge_picked`](#method-merge_picked) | Merge on the picked meat words. |
+| fn | [`promote_picked`](#method-promote_picked) | Promote on the picked meat words. |
+| fn | [`demote_picked`](#method-demote_picked) | Demote on the picked intents. |
+| fn | [`mark_intents`](#method-mark_intents) | Pin or reject on the picked intents. |
+| fn | [`seat_apart`](#method-seat_apart) | The new intent placed beside the intent that held the word. |
+| fn | [`paint_caution`](#method-paint_caution) | The yellow caution under the strip. |
+| fn | [`poll_place`](#method-poll_place) | The waiting page-10 click. |
+| fn | [`finish_place`](#method-finish_place) | The page-10 click after the wait. |
+| fn | [`click_canvas`](#method-click_canvas) | A page-10 click turned into a force layout. |
+| fn | [`layout_focus`](#method-layout_focus) | The focus id for a layout place. |
+| fn | [`show_page`](#method-show_page) | A numbered page. |
+| fn | [`seat_layout`](#method-seat_layout) | One layout applied to the wide picture. |
+| fn | [`reset_layout`](#method-reset_layout) | The open layout placed again. |
+| fn | [`keep_open_mood`](#method-keep_open_mood) | A bare mood intent kept after the layout is reset. |
+| fn | [`land_walk`](#method-land_walk) | One landed turn placed on the seats. |
+| fn | [`separate_overlaps`](#method-separate_overlaps) | A family that stayed on its prior point and now overlaps, moved to the fresh place. |
+| fn | [`seat_family`](#method-seat_family) | One id and its meat words moved to the fresh places. |
+| fn | [`seat_on`](#method-seat_on) | One existing seat moved to a point. |
+| fn | [`overlaps_another`](#method-overlaps_another) | Whether one node's box hits a node outside its family. |
+| fn | [`span_of`](#method-span_of) | The box of one seat. |
+| fn | [`reseat`](#method-reseat) | The seats brought up to the painted ids. |
+| fn | [`seated_matches`](#method-seated_matches) | Whether the noted edition is the model's current edition. |
+| fn | [`note_seated`](#method-note_seated) | The edition whose seats already cover the painted ids. |
+| fn | [`drop_seat_post`](#method-drop_seat_post) | A load or a pour throwing away an in-flight place. |
+| fn | [`place_uncovered`](#method-place_uncovered) | The seats placed when the picture does not cover the painted ids. |
+| fn | [`post_seat`](#method-post_seat) | A seat job posted once for this edition. |
+| fn | [`post_sink`](#method-post_sink) | A sink job posted once for this stamp. |
+| fn | [`sink_stamp`](#method-sink_stamp) | The stamp of the model edition, the sink window, and the sink cards. |
+| fn | [`post_job`](#method-post_job) | One job sent on the seat lane. |
+| fn | [`poll_lane`](#method-poll_lane) | The notes waiting on the seat lane. |
+| fn | [`apply_note`](#method-apply_note) | One note from the seat lane. |
+| fn | [`settle_drag`](#method-settle_drag) | A finished node drag recorded once. |
+| fn | [`remember_active`](#method-remember_active) | The open layout's seats stored under that layout word. |
+| fn | [`forget_word`](#method-forget_word) | The held seats for one layout word, dropped. |
+| fn | [`copy_held`](#method-copy_held) | A copy of the seats held for one layout word. |
+| fn | [`press`](#method-press) | One control-strip name. |
 
 ## Field Detail
 
@@ -782,7 +782,12 @@ lane: Option<SeatLane>
 pub fn show_palette(&mut self, at: i32)
 ```
 
-A stored palette index. An index outside 0 through 99 is left as it stands.
+The stored palette index.
+When at is from 0 through 99 it stores at on the desk.
+Any other index leaves the stored index as it stands.
+It does not change the model, the slots, or the picture.
+at is the index to store.
+It returns nothing.
 
 ### palette_at
 
@@ -792,7 +797,10 @@ A stored palette index. An index outside 0 through 99 is left as it stands.
 pub fn palette_at(&self) -> i32
 ```
 
-The last palette index. -1 means none yet.
+The last palette index stored on this desk.
+It reads that index and does not change the desk, the model, or the slots.
+palette_at is not a parameter.
+It returns that index, and -1 means none yet.
 
 ### bind_palette_user
 
@@ -802,9 +810,11 @@ The last palette index. -1 means none yet.
 pub fn bind_palette_user(&mut self, user: &str)
 ```
 
-The showing login wears that user's palette overrides.
-An empty login leaves the slots. A missing file leaves the generated colors.
-Loading sets slot ink. It does not walk the model.
+The call that binds the palette slots to one login.
+It passes user to the slots' bind_user.
+It does not change the model, the seats, or the picture in this function.
+user is the login passed to the slots.
+It returns nothing.
 
 ### recall_divider
 
@@ -814,7 +824,11 @@ Loading sets slot ink. It does not walk the model.
 pub fn recall_divider(&mut self, per_mille: u16)
 ```
 
-A stored per-mille. The saver is not armed.
+The stored divider share.
+It passes per_mille to the divider's recall.
+It does not arm a save and does not change the picture or the seats.
+per_mille is the stored share passed to the divider.
+It returns nothing.
 
 ### layout_word
 
@@ -824,6 +838,11 @@ A stored per-mille. The saver is not armed.
 pub fn layout_word(&self) -> &'static str
 ```
 
+The word of the open layout.
+It reads the layout kind's word and does not change the desk, the layout, or the seats.
+layout_word is not a parameter.
+It returns that word.
+
 ### adopt_kind
 
 <a id="method-adopt_kind"></a>
@@ -832,7 +851,12 @@ pub fn layout_word(&self) -> &'static str
 pub fn adopt_kind(&mut self, word: &str)
 ```
 
-The open layout, before any nodes are placed. An unknown word stays on the layout already open.
+The open layout, set from a word before any nodes are placed.
+An unknown word returns and leaves the open layout, the page, and the seats.
+A known word stores that kind, sets the strip page to 11 for layered, 13 for radial, or 12 for force, and stores the same kind and page as the held layout.
+It does not place seats and does not change the model.
+word is the layout name.
+It returns nothing.
 
 ### absorb_seats
 
@@ -842,8 +866,15 @@ The open layout, before any nodes are placed. An unknown word stays on the layou
 pub fn absorb_seats(&mut self, rows: &[(String, String, i32, i32)])
 ```
 
-Seats read from the vault. Each row is the layout word, the painted id, the x, and the y.
-The open layout's rows become the picture. The other layouts wait.
+The seats read from stored rows.
+It clears the held seats.
+It skips an unknown layout word and skips an empty name.
+It groups the remaining seats by the layout word, and a repeated id in the same layout replaces that seat's x and y.
+It copies the open layout's held rows onto the showing seats and sets the seat hold when that copy exists.
+It clears the walk seats and drops the seat post.
+It does not change rows.
+rows is the list of layout word, painted id, x, and y.
+It returns nothing.
 
 ### seat_rows
 
@@ -853,6 +884,11 @@ The open layout's rows become the picture. The other layouts wait.
 pub fn seat_rows(&self) -> Vec<(String, i32, i32)>
 ```
 
+The open seats as id, x, and y.
+It maps each showing seat to that triple and does not change the desk or the seats.
+seat_rows is not a parameter.
+It returns the triples.
+
 ### begin_load
 
 <a id="method-begin_load"></a>
@@ -861,8 +897,11 @@ pub fn seat_rows(&self) -> Vec<(String, i32, i32)>
 pub(crate) fn begin_load(&mut self)
 ```
 
-LOAD clears the picture and remembers an empty generation.
-Each landed turn then places what changed.
+The start of a load.
+It sets the relay flag, clears the dirty flag, clears the showing seats and the held seats, stores an empty walk list, and drops the seat post.
+It does not change the model or the zoom.
+It has no parameters.
+It returns nothing.
 
 ### finish_load
 
@@ -872,7 +911,12 @@ Each landed turn then places what changed.
 pub(crate) fn finish_load(&mut self)
 ```
 
-The load walk ended. The seats already landed stay. The window stores them.
+The end of a load.
+When the relay flag is clear it returns and leaves the desk.
+Otherwise it clears that flag and asks for a save.
+It does not move the seats.
+It has no parameters.
+It returns nothing.
 
 ### take_divider_save
 
@@ -882,7 +926,11 @@ The load walk ended. The seats already landed stay. The window stores them.
 pub fn take_divider_save(&mut self) -> Option<u16>
 ```
 
-The share the operator just set, once.
+The divider share the operator just set, taken once.
+It returns whatever the divider's take_save returns.
+It does not change the seats or the picture.
+It has no parameters.
+It returns that share, or nothing when no save is waiting.
 
 ### seat_type
 
@@ -892,8 +940,11 @@ The share the operator just set, once.
 pub fn seat_type(&mut self, points: i32)
 ```
 
-The control bar seats this size. The pending strip uses it. A size below 8 seats as 8.
-The user pull-down takes that same size.
+The type size the control bar seats.
+It stores points on the inspector, and a value below 8 is stored as 8.
+It does not change the picture, the seats, or the pull-down names.
+points is the size the bar asked for.
+It returns nothing.
 
 ### show_users
 
@@ -903,9 +954,14 @@ The user pull-down takes that same size.
 pub fn show_users(&mut self, names: &[String], selected: &str)
 ```
 
-Fill the user pull-down.
-An empty name is skipped. A repeated name is kept once.
-An empty selection clears the index. The fill does not choose a user.
+The fill of this desk's user pull-down.
+It marks the fill in progress, stores the distinct names, and keeps selected only when that name is listed and is not empty.
+Otherwise it clears the shown name.
+It writes the hover tip from selected even when that name is not listed, then clears the fill mark.
+It does not increment the pick count and does not set a pick.
+names is the connected names.
+selected is the name to show, or empty to clear the index.
+It returns nothing.
 
 ### choose_user
 
@@ -915,8 +971,14 @@ An empty selection clears the index. The fill does not choose a user.
 pub fn choose_user(&mut self, name: &str)
 ```
 
-The combo listener. A fill does not call this.
-The same name does not pick again. A quiet desk changes the shown name and returns.
+The combo listener.
+A fill in progress, or an empty name, returns and leaves the pick.
+Otherwise it stores name as the shown name and writes the hover tip.
+When the shown name was already name, or the desk has not heard a shell focus, it returns without a pick.
+Otherwise it increments the pick count, stores name as the chosen name, and sets the pick.
+It does not change the model or the seats.
+name is the name the combo reported.
+It returns nothing.
 
 ### take_user_pick
 
@@ -926,7 +988,10 @@ The same name does not pick again. A quiet desk changes the shown name and retur
 pub fn take_user_pick(&mut self) -> Option<String>
 ```
 
-The name chosen this frame, once. The shell focuses that connected user.
+The name chosen this frame, taken once.
+It takes the waiting pick and leaves the shown name, the tip, and the pick count.
+It has no parameters.
+It returns that name, or nothing when this frame did not choose.
 
 ### take_model_ask
 
@@ -936,7 +1001,10 @@ The name chosen this frame, once. The shell focuses that connected user.
 pub fn take_model_ask(&mut self) -> bool
 ```
 
-MODEL was pressed, once. The dialog opens from this ask.
+The model ask, taken once.
+It reads the model ask, clears it, and does not change the model or the note.
+It has no parameters.
+It returns whether MODEL was waiting.
 
 ### take_load_ask
 
@@ -946,7 +1014,10 @@ MODEL was pressed, once. The dialog opens from this ask.
 pub fn take_load_ask(&mut self) -> bool
 ```
 
-LOAD was pressed, once. The walk starts from this ask.
+The load ask, taken once.
+It reads the load ask, clears it, and does not change the model or the seats.
+It has no parameters.
+It returns whether LOAD was waiting.
 
 ### take_stop_ask
 
@@ -956,7 +1027,10 @@ LOAD was pressed, once. The walk starts from this ask.
 pub fn take_stop_ask(&mut self) -> bool
 ```
 
-STOP was pressed, once. The walk stops from this ask.
+The stop ask, taken once.
+It reads the stop ask, clears it, and does not change the model or the seats.
+It has no parameters.
+It returns whether STOP was waiting.
 
 ### take_save_ask
 
@@ -966,7 +1040,10 @@ STOP was pressed, once. The walk stops from this ask.
 pub fn take_save_ask(&mut self) -> bool
 ```
 
-A completed act wrote the graph, once. The window saves that snap.
+The save ask, taken once.
+It reads the save ask, clears it, and does not change the model or the seats.
+It has no parameters.
+It returns whether a completed act asked for a save.
 
 ### take_keep_ask
 
@@ -976,7 +1053,10 @@ A completed act wrote the graph, once. The window saves that snap.
 pub fn take_keep_ask(&mut self) -> bool
 ```
 
-A node drag ended, once. The window writes that layout's seats.
+The keep ask, taken once.
+It reads the keep ask, clears it, and does not change the seats.
+It has no parameters.
+It returns whether a node drag asked to keep the seats.
 
 ### filter
 
@@ -986,7 +1066,10 @@ A node drag ended, once. The window writes that layout's seats.
 pub fn filter(&self) -> &str
 ```
 
-The inspector filter. WHOLE is the opening filter.
+The inspector filter word.
+It reads the filter and does not change the desk, the model, or the allow list.
+filter is not a parameter.
+It returns that word.
 
 ### seat_sink
 
@@ -996,10 +1079,12 @@ The inspector filter. WHOLE is the opening filter.
 pub fn seat_sink(&mut self, window: i32, seats: Vec<crate::graph::sink::Seat>)
 ```
 
-The selected cell window and the canvas cards the slot walk reads.
-REICHENBACH fills the allow list from that window. WHOLE leaves the list.
-A later seat while the lens is on fills the list again.
-On the egui thread the last list stays. The seat lane posts the next one.
+The selected cell window and the canvas cards.
+It stores window and seats, marks the sink seated, and fills the allow list when the filter is REICHENBACH.
+It does not change the picture seats or the page.
+window is the cell's model window.
+seats are the canvas cards the slot walk measures.
+It returns nothing.
 
 ### allow
 
@@ -1009,7 +1094,11 @@ On the egui thread the last list stays. The seat lane posts the next one.
 pub fn allow(&mut self, ids: &[String])
 ```
 
-The host allow-list. REICHENBACH lists these ids and no others.
+The host allow list.
+It clears the list, then pushes each id that is not empty and not already kept.
+It does not change ids, the model, or the filter.
+ids is the list the host allowed.
+It returns nothing.
 
 ### allowed
 
@@ -1019,6 +1108,12 @@ The host allow-list. REICHENBACH lists these ids and no others.
 pub fn allowed(&self, id: &str) -> bool
 ```
 
+Whether one id is on the allow list.
+It is true when id equals a kept id.
+It does not change the list or the desk.
+id is the id to test.
+It returns that match.
+
 ### fill_reichenbach
 
 <a id="method-fill_reichenbach"></a>
@@ -1027,9 +1122,13 @@ pub fn allowed(&self, id: &str) -> bool
 fn fill_reichenbach(&mut self)
 ```
 
-The lens lists the intents the selected cell window keeps.
-A desk the host has not seated leaves the allow list alone.
-On the egui thread the last list stays until the seat lane posts the next one.
+The allow list for the REICHENBACH lens.
+When the host has not seated a cell window it returns and leaves the list.
+On the egui thread it posts a sink job and leaves the last list.
+Otherwise it computes the allowed ids from the model, the window, and the sink seats, then stores that list.
+It does not change the filter or the picture seats.
+It has no parameters.
+It returns nothing.
 
 ### store
 
@@ -1039,7 +1138,14 @@ On the egui thread the last list stays until the seat lane posts the next one.
 pub fn store(&mut self, group: &str, ink: &str)
 ```
 
-Stores one palette ink. Color reads the intent group. PALETTE does not call this.
+One palette ink for a group.
+An empty group or an empty ink returns and leaves the palette.
+A group already stored replaces that ink.
+Any other pair is appended.
+It does not change the model colors or the slots.
+group is the palette group.
+ink is the color text.
+It returns nothing.
 
 ### stored
 
@@ -1049,6 +1155,11 @@ Stores one palette ink. Color reads the intent group. PALETTE does not call this
 pub fn stored(&self, group: &str) -> Option<&str>
 ```
 
+The ink stored for one group.
+It finds the pair whose group equals group and does not change the palette.
+group is the group to read.
+It returns that ink, or nothing when the group is absent.
+
 ### caution_line
 
 <a id="method-caution_line"></a>
@@ -1057,7 +1168,10 @@ pub fn stored(&self, group: &str) -> Option<&str>
 pub fn caution_line(&self) -> Option<&str>
 ```
 
-The yellow reason under the actions. An empty line is hidden.
+The yellow reason under the actions.
+It reads the caution and does not change the desk.
+caution_line is not a parameter.
+It returns that line, or nothing when the line is empty.
 
 ### listed_intents
 
@@ -1066,6 +1180,13 @@ The yellow reason under the actions. An empty line is hidden.
 ```rust
 fn listed_intents(&self) -> Vec<String>
 ```
+
+The intent ids the inspector lists.
+When the filter is REICHENBACH it keeps only ids that are in the allow list.
+Otherwise it keeps every intent id.
+It does not change the model, the filter, or the allow list.
+It has no parameters.
+It returns those ids.
 
 ### paint_user_combo
 
@@ -1076,7 +1197,14 @@ fn paint_user_combo(&mut self, ui: &mut egui::Ui)
 ```
 
 The user pull-down under the intent label.
-It is allocated only while the parent bar and BB2 are both open.
+It clears the painted combo rect.
+When the parent bar or BB2 is closed it returns.
+It takes the closed combo width from the available column and returns when that width is below 1.
+It sets the font from the inspector type size, with a floor of 8, and centers the combo in the column.
+The combo lists the user names, a click on a name that is not already selected is passed to the combo listener, and the painted rect is stored.
+It does not change the model or the seats.
+ui is the column under the badge.
+It returns nothing.
 
 ### generation
 
@@ -1087,6 +1215,9 @@ pub(crate) fn generation(&self) -> u64
 ```
 
 The graph generation a pour, a save, a clear, and a recall must match.
+It reads the generation and does not change the desk.
+generation is not a parameter.
+It returns that generation.
 
 ### advance_generation
 
@@ -1096,7 +1227,10 @@ The graph generation a pour, a save, a clear, and a recall must match.
 pub(crate) fn advance_generation(&mut self) -> u64
 ```
 
-Load, a canvas read, Clear Turns, and a halt each take the next generation.
+The next graph generation.
+It adds one to the generation with wrapping and does not change the model, the seats, or the mood hold.
+It has no parameters.
+It returns the generation it stored.
 
 ### land_poured
 
@@ -1111,8 +1245,15 @@ pub(crate) fn land_poured(
 ) -> bool
 ```
 
-A stored pour lands only for this generation.
-A miss returns before the model replace, before ignore_mood, and before the footer hold.
+A stored pour for this generation.
+A generation other than this desk's generation returns false before the model replace, before ignore_mood, and before the footer hold.
+When the stored model has at least one intent it replaces the desk model and absorbs seats.
+After that check, whether or not the model was replaced, it tells the model to ignore mood, holds the footer mood, and returns true.
+It does not change an older generation's desk.
+generation is the pour's generation.
+model is the stored graph.
+seats are the stored seat rows.
+It returns whether this pour landed.
 
 ### recall_is_current
 
@@ -1122,8 +1263,10 @@ A miss returns before the model replace, before ignore_mood, and before the foot
 pub(crate) fn recall_is_current(&self, generation: u64) -> bool
 ```
 
-A failed save of this generation leaves the memory model.
-An older generation is not this save.
+Whether a generation is the one this desk is on.
+It compares generation with the desk generation and does not change the desk or the model.
+generation is the generation to test.
+It returns that match.
 
 ### hold_mood
 
@@ -1133,7 +1276,10 @@ An older generation is not this save.
 pub fn hold_mood(&mut self)
 ```
 
-A poured graph keeps the stored rows. The footer mood stays off that graph.
+The hold that keeps a poured graph off the footer mood.
+It sets the mood hold and does not change the model or the seats.
+It has no parameters.
+It returns nothing.
 
 ### release_mood
 
@@ -1143,7 +1289,10 @@ A poured graph keeps the stored rows. The footer mood stays off that graph.
 pub fn release_mood(&mut self)
 ```
 
-The footer switch changed. Later frames seat the mood again.
+The release after the footer switch changes.
+It clears the mood hold and does not change the model.
+It has no parameters.
+It returns nothing.
 
 ### seat_footer_mood
 
@@ -1153,8 +1302,13 @@ The footer switch changed. Later frames seat the mood again.
 pub fn seat_footer_mood(&mut self, mood_on: bool, mood_line: &str)
 ```
 
-The footer mood seats when this graph was not poured.
-A poured graph ignores that mood until the switch changes.
+The footer mood, seated only when this graph was not poured.
+When the mood hold is set it returns and leaves the model.
+Otherwise it splits mood_line into mood words and seats that mood on the model.
+It does not change the seats or the filter.
+mood_on is the footer switch.
+mood_line is the footer text.
+It returns nothing.
 
 ### begin_quiet_load
 
@@ -1164,9 +1318,13 @@ A poured graph ignores that mood until the switch changes.
 pub(crate) fn begin_quiet_load(&mut self, mood_on: bool)
 ```
 
-A quiet Load drops the mood aims before the clear.
-The next frame does not seat them again.
-A live Load keeps the mood seat.
+A quiet load.
+When mood_on is false it tells the model to ignore mood, arms a mood turn, and holds the footer.
+A true mood_on skips those three steps.
+It then vacates the model and begins the load.
+It does not change the zoom.
+mood_on is whether the footer mood is live.
+It returns nothing.
 
 ### ui
 
@@ -1176,7 +1334,29 @@ A live Load keeps the mood seat.
 pub fn ui(&mut self, ui: &mut egui::Ui, mood_on: bool, mood_line: &str)
 ```
 
-An empty model still draws the page. LOAD has not been pressed.
+The graph page.
+It polls a waiting page-10 place and the seat lane, seats the footer mood, fits the palette span, and seals palette ink onto the model.
+It syncs the layout mark and reseats.
+When a seat job or a sink job is waiting it asks egui to repaint.
+It paints the north bar with the strip for the current filter, runs a reported press, paints the caution, the intent badge, and the user pull-down, and records the bar rect.
+It opens a gap when the share row starts below the cursor.
+It uses the visible clip when that clip is at least one pixel in each direction, and otherwise the full row.
+It stores the share height, asks the divider for the picture width, and keeps eleven pixels for the bar.
+When the strip zoom changed it remembers the nodes in view, stores the zoom, fits the canvas, and keeps the zoom place.
+It fills the picture ground.
+On a home scroll it centers the graph, grows the canvas for off-view nodes, and queues a zero follow when none is set.
+A follow offset grows the canvas to cover the view, clears the stored scroll state, and scrolls to that offset.
+The picture paints with the REICHENBACH filter and the allow list, and this function takes the stroke.
+It records the scroll offset, the picture rect, and the scroll id, and paints the orange frame inset inside the portal.
+It paints the divider when the bar is at least one pixel, and the inspector when its width is at least one pixel.
+An inspector choice clears the note, chooses that id, and centers it.
+It paints the act menu and, when the note is not empty, the note label.
+When the palette chooser is open it paints that chooser and focuses a returned color index.
+It does not write a file.
+ui is the egui surface.
+mood_on is the footer switch.
+mood_line is the footer text.
+It returns nothing.
 
 ### focus_palette
 
@@ -1186,11 +1366,13 @@ An empty model still draws the page. LOAD has not been pressed.
 fn focus_palette(&mut self, index: i32)
 ```
 
-A color bar selects every intent that wears that color.
-The electric blue stroke follows that set.
-The move lands the last wearer at the center of the viewport.
-The selection follows that move.
-A color with no intent leaves the selection and leaves the view.
+A color bar's selection.
+It asks the slots for the names that wear index.
+An empty name list returns and leaves the selection and the view.
+Otherwise it scrolls the last name to the center, then chooses each name, with the add flag set after the first.
+It does not change the slot inks.
+index is the color bar index.
+It returns nothing.
 
 ### take_stroke
 
@@ -1200,6 +1382,21 @@ A color with no intent leaves the selection and leaves the view.
 fn take_stroke(&mut self, stroke: crate::graph::picture::Stroke)
 ```
 
+One picture stroke applied to the desk.
+A nudge while the closer picture is open shifts that close seat.
+A nudge on the wide picture moves the seat group, marks the seats dirty, fits the canvas, queues a scroll that reveals the move, clears the note, and chooses the id.
+A pan moves the viewport and leaves the seats.
+A menu on an intent stores the menu point and chooses that id.
+On page 10, when the stroke is not an add-click and not a focus, a place on an intent waits half a second and a place elsewhere clicks the canvas, and this function then returns.
+A select clears the note.
+A focus clears the pending place and opens the closer picture.
+Any other select chooses the id, and a plain click on an already picked pinned intent toggles the pin and asks to save.
+A keep while the closer picture is closed marks the seats dirty.
+It then settles a finished drag.
+It does not write a file.
+stroke is the picture's report for this frame.
+It returns nothing.
+
 ### view_offset
 
 <a id="method-view_offset"></a>
@@ -1208,7 +1405,10 @@ fn take_stroke(&mut self, stroke: crate::graph::picture::Stroke)
 pub fn view_offset(&self) -> egui::Vec2
 ```
 
-The picture viewport. The pair is the scroll offset. Zoom is not this pair.
+The picture's scroll offset.
+It reads the picture offset and does not change the desk or the zoom.
+view_offset is not a parameter.
+It returns that offset.
 
 ### scroll_pending
 
@@ -1218,7 +1418,11 @@ The picture viewport. The pair is the scroll offset. Zoom is not this pair.
 pub fn scroll_pending(&self) -> bool
 ```
 
-True when this frame already owns the scroll. A restore does not overwrite that owner.
+Whether this frame already owns the scroll.
+It is true when a home scroll is waiting or a follow offset is waiting.
+It does not change the desk.
+scroll_pending is not a parameter.
+It returns that flag.
 
 ### view_room
 
@@ -1228,7 +1432,11 @@ True when this frame already owns the scroll. A restore does not overwrite that 
 pub fn view_room(&self) -> egui::Vec2
 ```
 
-The farthest scroll the canvas can hold right now.
+The farthest scroll the canvas can hold.
+It subtracts the view size from the canvas size and floors each part at zero.
+It does not change the canvas or the view.
+view_room is not a parameter.
+It returns that room.
 
 ### place_view
 
@@ -1238,7 +1446,11 @@ The farthest scroll the canvas can hold right now.
 pub fn place_view(&mut self, offset: egui::Vec2)
 ```
 
-The next frame seats this offset. A negative part becomes zero. Zoom stays on the picture.
+The offset the next frame seats.
+It stores offset with each negative part replaced by zero.
+It does not change the zoom or the seats.
+offset is the scroll to seat.
+It returns nothing.
 
 ### pan_picture
 
@@ -1248,7 +1460,13 @@ The next frame seats this offset. A negative part becomes zero. Zoom stays on th
 fn pan_picture(&mut self, dx: f32, dy: f32)
 ```
 
-An unpainted press scrolls the picture. The delta is in screen pixels.
+A scroll from an unpainted press.
+It subtracts dx from the horizontal offset and dy from the vertical offset, floors each part at zero, and caps each part at the canvas room.
+It stores that offset as the next scroll.
+It does not change the seats.
+dx is the horizontal pointer move in screen pixels.
+dy is the vertical pointer move in screen pixels.
+It returns nothing.
 
 ### seat_screen
 
@@ -1258,6 +1476,13 @@ An unpainted press scrolls the picture. The delta is in screen pixels.
 fn seat_screen(&self, id: &str) -> (f32, f32)
 ```
 
+The screen point of one seat.
+It reads the drawn place and returns zero and zero when that place is missing.
+Otherwise it returns the picture's screen spot for that place.
+It does not change the desk.
+id is the seat to read.
+It returns the screen x and y.
+
 ### drawn_xy
 
 <a id="method-drawn_xy"></a>
@@ -1266,7 +1491,13 @@ fn seat_screen(&self, id: &str) -> (f32, f32)
 fn drawn_xy(&self, id: &str) -> Option<(i32, i32)>
 ```
 
-The seat the picture draws. The close ring wins while that picture is open.
+The place the picture draws for one id.
+A close-ring place wins and is returned.
+While a closer picture is open, an id that picture does not show returns nothing.
+Otherwise it returns the x and y of the matching seat, or nothing when the id is not seated.
+It does not change the seats.
+id is the node to read.
+It returns that place.
 
 ### keep_zoom_place
 
@@ -1276,9 +1507,15 @@ The seat the picture draws. The close ring wins while that picture is open.
 fn keep_zoom_place(&mut self, prior: i32, held: &[String])
 ```
 
-The percent changed. The point at the center of the pane stays on that same point of the picture.
-A selected intent stays at that center when the nodes that were inside stay inside.
-A node that was inside and would sit outside centers the graph. The seats stay.
+The scroll after a zoom change.
+When prior is below 1, or the view is below one pixel in either direction, it returns.
+When a picked intent exists it scrolls that intent to the center.
+Otherwise it scrolls by the relative offset of prior.
+When an id in held has left the pane it centers the graph.
+It does not change the seats.
+prior is the zoom before the change.
+held is the ids that were inside the view.
+It returns nothing.
 
 ### relative_offset
 
@@ -1288,7 +1525,11 @@ A node that was inside and would sit outside centers the graph. The seats stay.
 fn relative_offset(&self, prior: i32) -> (f32, f32)
 ```
 
-Component pixels. The layout point under the viewport center stays under that center.
+The scroll that keeps the same picture point under the viewport center.
+It scales the old center by the new zoom over prior, then subtracts half the view.
+It does not change the offset or the zoom.
+prior is the zoom before the change.
+It returns the next horizontal and vertical offsets.
 
 ### cover_view
 
@@ -1298,8 +1539,14 @@ Component pixels. The layout point under the viewport center stays under that ce
 fn cover_view(&mut self, mut nx: f32, mut ny: f32) -> egui::Vec2
 ```
 
-The canvas covers this offset plus the viewport. A negative part becomes zero.
-The grown size keeps the next fit from uncovering the portal.
+The offset after the canvas grows to cover the view.
+It floors nx and ny at zero.
+When the offset plus the view is wider or taller than the canvas it grows the canvas, and it grows the remembered size when the new size is larger.
+It then caps the offset at the canvas room.
+It does not shrink the canvas and does not change the seats.
+nx is the horizontal offset.
+ny is the vertical offset.
+It returns the capped offset.
 
 ### place_scroll
 
@@ -1309,6 +1556,13 @@ The grown size keeps the next fit from uncovering the portal.
 fn place_scroll(&mut self, nx: f32, ny: f32)
 ```
 
+The scroll stored for the next frame and for the current offset.
+It covers nx and ny, stores that vector as the follow scroll, and copies it onto the picture offset.
+It does not change the seats.
+nx is the horizontal offset.
+ny is the vertical offset.
+It returns nothing.
+
 ### nodes_in_view
 
 <a id="method-nodes_in_view"></a>
@@ -1316,6 +1570,13 @@ fn place_scroll(&mut self, nx: f32, ny: f32)
 ```rust
 fn nodes_in_view(&self) -> Vec<String>
 ```
+
+The seat ids inside the viewport.
+When the view is below one pixel in either direction it returns an empty list.
+Otherwise it keeps each seat id that sits in the view.
+It does not change the seats or the offset.
+It has no parameters.
+It returns those ids.
 
 ### left_the_pane
 
@@ -1325,6 +1586,12 @@ fn nodes_in_view(&self) -> Vec<String>
 fn left_the_pane(&self, held: &[String]) -> bool
 ```
 
+Whether a node that was inside has left.
+It is true when some id in held is still seated and is not in the view.
+It does not change the desk.
+held is the ids that were inside.
+It returns that test.
+
 ### in_view
 
 <a id="method-in_view"></a>
@@ -1333,7 +1600,12 @@ fn left_the_pane(&self, held: &[String]) -> bool
 fn in_view(&self, id: &str) -> bool
 ```
 
-Two pixels of slack keep a rounding step from counting as a leave.
+Whether a drawn seat sits in the viewport, with two pixels of slack.
+A missing drawn place returns false.
+Otherwise it subtracts the scroll offset from the screen spot and tests that point against the view, expanded by two pixels on each side.
+It does not change the desk.
+id is the seat to test.
+It returns that test.
 
 ### scroll_node_to_center
 
@@ -1343,6 +1615,14 @@ Two pixels of slack keep a rounding step from counting as a leave.
 fn scroll_node_to_center(&mut self, id: &str)
 ```
 
+The scroll that puts one node at the center of the view.
+When the view is below one pixel in either direction it returns.
+Up to three times it reads the drawn place, and when that place is left of or above the center it grows the picture pan and fits the canvas.
+It then scrolls so the screen spot sits at the center.
+It does not change the seats.
+id is the node to center.
+It returns nothing.
+
 ### center_graph
 
 <a id="method-center_graph"></a>
@@ -1350,6 +1630,14 @@ fn scroll_node_to_center(&mut self, id: &str)
 ```rust
 fn center_graph(&mut self)
 ```
+
+The scroll that puts the cluster midpoint at the center of the view.
+When the view is below one pixel, or the cluster spot is missing, it returns.
+Up to three times it grows the picture pan when the spot is left of or above the center, and fits the canvas.
+It then scrolls so that spot sits at the center.
+It does not change the seats.
+It has no parameters.
+It returns nothing.
 
 ### open_off_view
 
@@ -1359,8 +1647,13 @@ fn center_graph(&mut self)
 fn open_off_view(&mut self)
 ```
 
-A node outside the viewport grows the canvas until a drag can put that node inside.
-A node already inside does not grow the canvas. The grown canvas does not shrink.
+The canvas growth for a node outside the viewport.
+When the view is below one pixel it returns.
+It fits the canvas, then for each drawn screen spot that is outside the view it extends the far edge by a 32 pixel margin.
+It raises the canvas width and height when the far edge is larger, and raises the remembered grown size to match.
+It does not shrink the canvas and does not move the seats.
+It has no parameters.
+It returns nothing.
 
 ### off_view_spots
 
@@ -1370,7 +1663,11 @@ A node already inside does not grow the canvas. The grown canvas does not shrink
 fn off_view_spots(&self) -> Vec<(f32, f32)>
 ```
 
-Screen spots of the seats the picture draws.
+The screen spots of the seats the picture draws.
+It skips a seat with no drawn place and pushes the screen spot of each other seat.
+It does not change the seats.
+It has no parameters.
+It returns those spots.
 
 ### cluster_spot
 
@@ -1380,6 +1677,14 @@ Screen spots of the seats the picture draws.
 fn cluster_spot(&self) -> Option<(i32, i32)>
 ```
 
+The midpoint of the drawn seats.
+It tracks the minimum and maximum layout spots of seats that have a drawn place.
+When none do, it returns nothing.
+Otherwise it returns the average of the minimum and maximum on each axis.
+It does not change the seats.
+It has no parameters.
+It returns that midpoint.
+
 ### choose
 
 <a id="method-choose"></a>
@@ -1387,6 +1692,16 @@ fn cluster_spot(&self) -> Option<(i32, i32)>
 ```rust
 fn choose(&mut self, id: &str, more: bool)
 ```
+
+The selection change for one id.
+When more is false it replaces the pick with id and selects id when id is an intent.
+When more is true and id is already picked it removes that id and, if it was selected, selects the last remaining intent.
+When more is true and id is new it appends id and selects it when it is an intent.
+It then rebuilds the meat-word list from the pick.
+It does not move the seats.
+id is the id to choose.
+more is true when the click adds to the selection.
+It returns nothing.
 
 ### last_intent
 
@@ -1396,6 +1711,11 @@ fn choose(&mut self, id: &str, more: bool)
 fn last_intent(&self) -> Option<String>
 ```
 
+The last picked id that is an intent.
+It walks the pick from the end and does not change the selection.
+It has no parameters.
+It returns that id, or nothing when no picked id is an intent.
+
 ### sync_words
 
 <a id="method-sync_words"></a>
@@ -1403,6 +1723,12 @@ fn last_intent(&self) -> Option<String>
 ```rust
 fn sync_words(&mut self)
 ```
+
+The meat words in the selection.
+It keeps each picked id that is not an intent and is a node, and replaces the word list with that result.
+It does not change the pick or the model.
+It has no parameters.
+It returns nothing.
 
 ### center
 
@@ -1412,9 +1738,12 @@ fn sync_words(&mut self)
 fn center(&mut self, id: &str)
 ```
 
-An inspector click seats this intent at the center of the view.
-The zoom stays. The seats stay.
-The scroll moves. Pan grows only when the node sits left of or above that center.
+An inspector click brought to the middle of the view.
+When id is not an intent, or is not picked, it returns and leaves the scroll.
+Otherwise it scrolls that node to the center.
+It does not change the zoom or the seats.
+id is the intent to center.
+It returns nothing.
 
 ### focus
 
@@ -1424,10 +1753,18 @@ The scroll moves. Pan grows only when the node sits left of or above that center
 fn focus(&mut self, id: &str)
 ```
 
-The closer picture. The intent, its meat words, and each door intent.
-The opening picture uses the layout the wide picture already holds.
-A later button lays out this neighborhood only. The zoom stays. The stored seats stay.
-The bar shows that layout's page.
+The closer picture for one intent.
+When id is not an intent it returns.
+It keeps the zoom.
+On the first open it stores the current layout and the page for that layout, and holds the picture frame.
+When id is a new focus it advances the focus wave and clears the focus layout name.
+It stores the focus, chooses id, shows the held page, and places the close ring.
+On an opening it lays out that neighborhood with the open layout.
+On the same intent it only syncs the layout mark.
+It then centers id.
+It does not change the stored wide-picture seats.
+id is the intent to open.
+It returns nothing.
 
 ### zero_showing
 
@@ -1437,9 +1774,14 @@ The bar shows that layout's page.
 pub(crate) fn zero_showing(&mut self)
 ```
 
-Clear Turns vacates this desk. Mood aims stay. Old seats go.
-The closer picture leaves. The zoom stays.
-A bare mood intent that was already seated stays. An unborn aim stays off the graph.
+Clear Turns on this desk.
+It remembers seated bare mood intents and whether mood is live, vacates the model, and adds back each bare mood intent the vacant model dropped.
+A bare mood intent added back while mood is not live is excluded.
+It clears the showing seats and the held seats, clears the dirty and relay flags, stores an empty walk list, zeros the inspector pending count, and releases the closer picture.
+When the mood is not new it seats the mood line again.
+It does not change the zoom, the filter, or the user pull-down.
+It has no parameters.
+It returns nothing.
 
 ### release_focus
 
@@ -1449,7 +1791,14 @@ A bare mood intent that was already seated stays. An unborn aim stays off the gr
 fn release_focus(&mut self)
 ```
 
-The layout that was open before the first double-click. The zoom stays.
+The return from the closer picture.
+When no focus is open it returns.
+It restores the held page and the held layout, advances the focus wave, and clears the focus layout name and the focus id.
+A held frame offset is restored onto the scroll.
+It clears the quiet layout mark.
+It does not change the zoom or the stored seats.
+It has no parameters.
+It returns nothing.
 
 ### sync_layout_mark
 
@@ -1459,6 +1808,14 @@ The layout that was open before the first double-click. The zoom stays.
 fn sync_layout_mark(&mut self)
 ```
 
+The strip page that matches the closer picture.
+When a focus layout name is set it shows page 11 for layered, 13 for radial, and 12 otherwise, and clears the quiet mark.
+When a focus is open and no layout name is set it shows the held page and marks the layout quiet.
+Otherwise it clears the quiet mark.
+It does not change the seats or the wide layout kind.
+It has no parameters.
+It returns nothing.
+
 ### show_focus_layout
 
 <a id="method-show_focus_layout"></a>
@@ -1466,6 +1823,15 @@ fn sync_layout_mark(&mut self)
 ```rust
 fn show_focus_layout(&mut self, kind: layout::LayoutKind)
 ```
+
+The neighborhood laid out for the closer picture.
+When no focus is open it returns.
+It places the close ring, reads the focus anchor, advances the focus wave, and stores the layout name.
+It places kind on a copy of the shown neighborhood and seats the close picture so the focus stays on the anchor.
+It syncs the layout mark and centers the graph.
+It does not replace the wide-picture seats.
+kind is the layout to apply to the neighborhood.
+It returns nothing.
 
 ### shown_copy
 
@@ -1475,6 +1841,14 @@ fn show_focus_layout(&mut self, kind: layout::LayoutKind)
 fn shown_copy(&self) -> GraphModel
 ```
 
+A model of the open neighborhood.
+When no focus is open it returns a new empty model for the same conversation.
+Otherwise it copies the focus, each other intent the focus shows, the meat words those intents show, and any shown meat word that no copied intent already holds.
+It then copies edges whose both ends are in that set.
+It does not change the desk model.
+It has no parameters.
+It returns that copy.
+
 ### paint_menu
 
 <a id="method-paint_menu"></a>
@@ -1482,6 +1856,15 @@ fn shown_copy(&self) -> GraphModel
 ```rust
 fn paint_menu(&mut self, ui: &mut egui::Ui)
 ```
+
+The act menu at the stored point.
+When no menu is open it returns.
+It paints Include or Exclude from the selected id's excluded flag, and Color.
+A click on Include or Exclude runs that act and closes the menu.
+A click on Color colors the selection and closes the menu.
+A missed click leaves the menu open.
+ui is the egui surface.
+It returns nothing.
 
 ### exclude_selected
 
@@ -1491,6 +1874,14 @@ fn paint_menu(&mut self, ui: &mut egui::Ui)
 fn exclude_selected(&mut self)
 ```
 
+Include or exclude for the selected intent.
+When nothing is selected it stores the model's exclude block, or the sentence that exclude acts on an intent, and returns.
+A block from the model is stored and it returns.
+Otherwise it includes an excluded id or excludes the id, clears the caution, and asks to save.
+It does not change the seats.
+It has no parameters.
+It returns nothing.
+
 ### color_selected
 
 <a id="method-color_selected"></a>
@@ -1498,6 +1889,14 @@ fn exclude_selected(&mut self)
 ```rust
 fn color_selected(&mut self)
 ```
+
+The stored intent color applied to the selection.
+When the selection is missing or is not an intent it stores the model's color block, or the sentence that color acts on an intent, and returns.
+When no intent ink is stored it stores the sentence that asks for a palette color and returns.
+Otherwise it sets that ink on the intent and clears the caution.
+It does not ask to save.
+It has no parameters.
+It returns nothing.
 
 ### split_picked
 
@@ -1507,6 +1906,14 @@ fn color_selected(&mut self)
 fn split_picked(&mut self) -> bool
 ```
 
+Split on the picked meat words.
+It rebuilds the meat-word list.
+When no meat word is picked it stores the model's split block, or the sentence that split acts on a meat word, and returns false.
+Otherwise it splits each word the model allows, keeps the first block as the caution, and clears the caution when none blocked.
+It does not move the seats.
+It has no parameters.
+It returns whether any split ran.
+
 ### merge_picked
 
 <a id="method-merge_picked"></a>
@@ -1514,6 +1921,14 @@ fn split_picked(&mut self) -> bool
 ```rust
 fn merge_picked(&mut self) -> bool
 ```
+
+Merge on the picked meat words.
+It rebuilds the meat-word list.
+When fewer than two meat words are picked it stores the model's merge block, or the sentence that merge acts on two meat words, and returns false.
+Otherwise it merges each later word into the first when the model allows it, keeps the first block as the caution, and clears the caution when none blocked.
+It does not move the seats.
+It has no parameters.
+It returns whether any merge ran.
 
 ### promote_picked
 
@@ -1523,6 +1938,13 @@ fn merge_picked(&mut self) -> bool
 fn promote_picked(&mut self) -> bool
 ```
 
+Promote on the picked meat words.
+It rebuilds the meat-word list.
+When no meat word is picked it stores the first block from the picked intents, or a block with no id when no intent was picked, and returns false.
+Otherwise it promotes each word the model allows, seats that new intent apart from its old home, keeps the first block as the caution, and clears the caution when none blocked.
+It has no parameters.
+It returns whether any promote ran.
+
 ### demote_picked
 
 <a id="method-demote_picked"></a>
@@ -1530,6 +1952,16 @@ fn promote_picked(&mut self) -> bool
 ```rust
 fn demote_picked(&mut self) -> bool
 ```
+
+Demote on the picked intents.
+It skips an id that is not an intent.
+A block is kept as the first caution and that id is skipped.
+A demote that runs drops the id from the pick, repairs the selection, and notes a release when that id is the focus.
+It rebuilds the meat-word list, releases the closer picture when needed, and stores a block when no intent was seen.
+It clears the caution when none blocked.
+It does not place seats.
+It has no parameters.
+It returns whether any demote ran.
 
 ### mark_intents
 
@@ -1539,6 +1971,18 @@ fn demote_picked(&mut self) -> bool
 fn mark_intents(&mut self, pin: bool) -> bool
 ```
 
+Pin or reject on the picked intents.
+A true pin uses the pin act and the Pin title.
+A false pin uses the reject act and the Reject title.
+It skips an id that is not an intent.
+A block is kept as the first caution.
+Otherwise it pins or rejects the id.
+When no intent was seen it stores the model's block, or a sentence that the act needs an intent.
+It clears the caution when none blocked.
+It does not move the seats and does not ask to save.
+pin is true to pin and false to reject.
+It returns whether any mark ran.
+
 ### seat_apart
 
 <a id="method-seat_apart"></a>
@@ -1547,7 +1991,15 @@ fn mark_intents(&mut self, pin: bool) -> bool
 fn seat_apart(&mut self, id: &str, home: Option<&str>)
 ```
 
-The new intent sits outside the intent that held the word. The other seats stay.
+The new intent placed beside the intent that held the word.
+When home is absent, when home equals id, or when home has no seat, it returns and leaves the seats.
+Otherwise it sets the gap from the two diameters plus 48, and at least 96.
+It moves id to the home's y and to the home's x plus that gap, or appends that seat when id is not seated.
+It sets the seat hold.
+It does not move the other seats.
+id is the new intent.
+home is the intent that held the word.
+It returns nothing.
 
 ### paint_caution
 
@@ -1557,6 +2009,13 @@ The new intent sits outside the intent that held the word. The other seats stay.
 fn paint_caution(&self, ui: &mut egui::Ui)
 ```
 
+The yellow caution under the strip.
+When the caution is empty it returns and paints nothing.
+Otherwise it paints a brown frame and the caution text at the inspector type size, and a size below 8 is painted at 8.
+It does not change the caution text.
+ui is the column under the strip.
+It returns nothing.
+
 ### poll_place
 
 <a id="method-poll_place"></a>
@@ -1564,6 +2023,12 @@ fn paint_caution(&self, ui: &mut egui::Ui)
 ```rust
 fn poll_place(&mut self)
 ```
+
+The waiting page-10 click.
+When the pending time has been reached it finishes the place.
+Otherwise it leaves the pending click.
+It has no parameters.
+It returns nothing.
 
 ### finish_place
 
@@ -1573,6 +2038,12 @@ fn poll_place(&mut self)
 fn finish_place(&mut self)
 ```
 
+The page-10 click after the wait.
+It takes the pending point and, when one was stored, clicks the canvas at that x and y.
+It leaves the page when nothing is pending.
+It has no parameters.
+It returns nothing.
+
 ### click_canvas
 
 <a id="method-click_canvas"></a>
@@ -1581,7 +2052,13 @@ fn finish_place(&mut self)
 fn click_canvas(&mut self, x: i32, y: i32)
 ```
 
-Page 10 only. Force anchors at this canvas place, then the closer view shows page 1.
+A page-10 click turned into a force layout.
+When the page is not 10 it returns.
+It sets the layout to force, sets the page to 1, places force seats at x and y, remembers those seats, asks to save, holds the seats, and clears the pending place.
+It does not change the zoom.
+x is the canvas x.
+y is the canvas y.
+It returns nothing.
 
 ### layout_focus
 
@@ -1591,6 +2068,14 @@ Page 10 only. Force anchors at this canvas place, then the closer view shows pag
 fn layout_focus(&self, kind: layout::LayoutKind) -> Option<String>
 ```
 
+The focus id for a layout place.
+It uses the first picked intent.
+A radial layout uses that id, or the first intent when none is picked.
+Any other layout uses only the picked intent.
+It does not change the selection.
+kind is the layout.
+It returns that id, or nothing when a non-radial layout has no picked intent.
+
 ### show_page
 
 <a id="method-show_page"></a>
@@ -1599,7 +2084,13 @@ fn layout_focus(&self, kind: layout::LayoutKind) -> Option<String>
 fn show_page(&mut self, next: i32)
 ```
 
-Pages 1 through 13, except 9. Layout pages 11, 12, and 13 place the graph.
+A numbered page.
+Page 9, and any page outside 1 through 13, returns and leaves the page.
+Otherwise it advances the focus wave, clears the focus layout name, and stores next.
+Pages 11, 12, and 13 seat layered, force, and radial.
+Any other accepted page only changes the strip page.
+next is the page number.
+It returns nothing.
 
 ### seat_layout
 
@@ -1609,6 +2100,14 @@ Pages 1 through 13, except 9. Layout pages 11, 12, and 13 place the graph.
 fn seat_layout(&mut self, kind: layout::LayoutKind, page: i32)
 ```
 
+One layout applied to the wide picture.
+When the open layout differs from kind it remembers the active seats first.
+It stores kind and page, places that layout, and when held seats for that word exist and are not empty it lays them over the fresh seats and clears the note.
+Otherwise it stores the fresh seats, remembers them, asks to save, and clears the note.
+kind is the layout.
+page is the strip page for that layout.
+It returns nothing.
+
 ### reset_layout
 
 <a id="method-reset_layout"></a>
@@ -1616,6 +2115,14 @@ fn seat_layout(&mut self, kind: layout::LayoutKind, page: i32)
 ```rust
 fn reset_layout(&mut self)
 ```
+
+The open layout placed again.
+When a closer picture is open it clears that focus, drops the held frame, and clears the quiet mark.
+It forgets the held seats for this layout word, sets the page to 11, 12, or 13 for layered, force, or radial, places the layout, and remembers the seats.
+It asks to save, zeros the picture pan and shift, ends a drag, clears the dirty flag, asks for a home scroll, clears a follow offset and the note, and keeps a bare mood intent.
+It does not change the zoom.
+It has no parameters.
+It returns nothing.
 
 ### keep_open_mood
 
@@ -1625,7 +2132,14 @@ fn reset_layout(&mut self)
 fn keep_open_mood(&mut self)
 ```
 
-A bare mood intent stays in the model and keeps a seat after Reset Layout.
+A bare mood intent kept after the layout is reset.
+When none is seated it returns.
+It adds each missing mood intent.
+When nothing was added and every kept id already has a seat it returns.
+Otherwise it places the open layout again and remembers those seats.
+It does not change the page.
+It has no parameters.
+It returns nothing.
 
 ### land_walk
 
@@ -1635,11 +2149,19 @@ A bare mood intent stays in the model and keeps a seat after Reset Layout.
 pub(crate) fn land_walk(&mut self)
 ```
 
-Places one landed turn.
-A new id takes a fresh place.
-A node moves when the correct place changed.
-A node that still fits stays, including a seat the operator moved.
-An empty generation clears the active seats.
+One landed turn placed on the seats.
+An empty painted-id list clears the seats, stores an empty walk list, remembers that, and returns.
+Otherwise it places the open layout.
+An id missing from the prior seats is marked to move.
+When a walk baseline exists, an id whose canonical place differs from the fresh place, or that has no canonical place, is also marked to move.
+Each meat word of a moved intent is marked to move as well.
+A moved id keeps the meat seat from that move.
+An unmoved id keeps its prior x and y.
+Any other fresh row is copied.
+It separates overlaps, stores the fresh places as the walk seats, and remembers the active seats.
+It does not change the model.
+It has no parameters.
+It returns nothing.
 
 ### separate_overlaps
 
@@ -1649,7 +2171,14 @@ An empty generation clears the active seats.
 fn separate_overlaps(&mut self, prior: &[Seat], fresh: &[Seat])
 ```
 
-A family that still sits on its prior coordinate and now overlaps takes the fresh place.
+A family that stayed on its prior point and now overlaps, moved to the fresh place.
+It passes at most once per fresh seat.
+For each fresh row that still has a prior seat, still sits on that prior point, and overlaps another node, it seats that family from fresh.
+It stops when a pass moves nothing.
+It does not change prior or fresh.
+prior is the seats before this place.
+fresh is the layout just computed.
+It returns nothing.
 
 ### seat_family
 
@@ -1659,6 +2188,15 @@ A family that still sits on its prior coordinate and now overlaps takes the fres
 fn seat_family(&mut self, id: &str, fresh: &[Seat])
 ```
 
+One id and its meat words moved to the fresh places.
+It seats id when fresh has that id.
+When id is not an intent it returns.
+Otherwise it seats each meat word of that intent at the fresh place.
+It does not add a seat the seat update cannot find.
+id is the intent or word to move.
+fresh is the layout just computed.
+It returns nothing.
+
 ### seat_on
 
 <a id="method-seat_on"></a>
@@ -1666,6 +2204,15 @@ fn seat_family(&mut self, id: &str, fresh: &[Seat])
 ```rust
 fn seat_on(&mut self, id: &str, x: i32, y: i32)
 ```
+
+One existing seat moved to a point.
+When id is seated it sets that seat's x and y.
+When id is missing it leaves the seats.
+It does not add a seat.
+id is the seat to move.
+x is the new x.
+y is the new y.
+It returns nothing.
 
 ### overlaps_another
 
@@ -1675,6 +2222,16 @@ fn seat_on(&mut self, id: &str, x: i32, y: i32)
 fn overlaps_another(&self, id: &str) -> bool
 ```
 
+Whether one node's box hits a node outside its family.
+A missing span returns false.
+An intent's family is itself.
+A meat word's family is its tether.
+It skips that family intent, tests every other intent box, and tests every meat word except id.
+The first hit returns true.
+It does not move the seats.
+id is the node to test.
+It returns that hit.
+
 ### span_of
 
 <a id="method-span_of"></a>
@@ -1682,6 +2239,15 @@ fn overlaps_another(&self, id: &str) -> bool
 ```rust
 fn span_of(&self, id: &str) -> Option<[i32; 4]>
 ```
+
+The box of one seat.
+A missing seat returns nothing.
+An intent box uses the gathered reach.
+A meat word uses reach zero.
+It builds left, top, right, and bottom around the seat from that box.
+It does not change the seat.
+id is the node to measure.
+It returns that box.
 
 ### reseat
 
@@ -1691,10 +2257,18 @@ fn span_of(&self, id: &str) -> Option<[i32; 4]>
 fn reseat(&mut self)
 ```
 
-A known seat stays. A new id takes the fresh place.
-While a load is in flight, a generation that is already seated stays.
-Reset Layout does not use this path.
-On the egui thread the last seats stay. The seat lane places the miss.
+The seats brought up to the painted ids.
+An empty model clears a non-empty seat list, remembers that, notes the edition, and returns.
+During a load, a matching edition returns.
+When the seats do not cover the painted ids it places the landed turn.
+It then notes the edition and returns.
+A seat hold clears that flag and returns without noting the edition.
+A matching edition returns.
+On the egui thread it posts a seat job and leaves the last seats.
+Otherwise it places the uncovered seats.
+It does not use the reset-layout path.
+It has no parameters.
+It returns nothing.
 
 ### seated_matches
 
@@ -1704,6 +2278,11 @@ On the egui thread the last seats stay. The seat lane places the miss.
 fn seated_matches(&self) -> bool
 ```
 
+Whether the noted edition is the model's current edition.
+It compares the noted edition with the model's edition and does not change the desk.
+It has no parameters.
+It returns that match.
+
 ### note_seated
 
 <a id="method-note_seated"></a>
@@ -1711,6 +2290,12 @@ fn seated_matches(&self) -> bool
 ```rust
 fn note_seated(&mut self)
 ```
+
+The edition whose seats already cover the painted ids.
+It stores the model's edition and clears the seat wait.
+It does not move the seats.
+It has no parameters.
+It returns nothing.
 
 ### drop_seat_post
 
@@ -1720,6 +2305,12 @@ fn note_seated(&mut self)
 fn drop_seat_post(&mut self)
 ```
 
+A load or a pour throwing away an in-flight place.
+It clears the noted edition and the posted edition, advances the seat wave, and clears the seat wait.
+It does not move the seats.
+It has no parameters.
+It returns nothing.
+
 ### place_uncovered
 
 <a id="method-place_uncovered"></a>
@@ -1727,6 +2318,14 @@ fn drop_seat_post(&mut self)
 ```rust
 fn place_uncovered(&mut self)
 ```
+
+The seats placed when the picture does not cover the painted ids.
+It reads the held seats for the open layout and asks which seats to post.
+When the seats stay it notes the edition.
+When the new seats differ it stores them and remembers the layout, then notes the edition.
+It does not post a lane job.
+It has no parameters.
+It returns nothing.
 
 ### post_seat
 
@@ -1736,6 +2335,14 @@ fn place_uncovered(&mut self)
 fn post_seat(&mut self)
 ```
 
+A seat job posted once for this edition.
+When this edition was already posted it returns.
+Otherwise it sends a seat job with the edition, the wave, the model, the seats, the held seats, the layout, and the pick.
+It stores the posted edition, marks the desk as waiting, and sends the job.
+It does not change the seats in this function.
+It has no parameters.
+It returns nothing.
+
 ### post_sink
 
 <a id="method-post_sink"></a>
@@ -1743,6 +2350,14 @@ fn post_seat(&mut self)
 ```rust
 fn post_sink(&mut self)
 ```
+
+A sink job posted once for this stamp.
+When this stamp was already posted it returns.
+Otherwise it sends a sink job with the edition, the window, the model, and the sink seats.
+It stores the stamp, marks the desk as waiting, and sends the job.
+It does not change the allow list in this function.
+It has no parameters.
+It returns nothing.
 
 ### sink_stamp
 
@@ -1752,6 +2367,12 @@ fn post_sink(&mut self)
 fn sink_stamp(&self) -> u64
 ```
 
+The stamp of the model edition, the sink window, and the sink cards.
+It starts from the model edition, mixes in the window and the seat count, then mixes each card's user length, reply length, card length, and a one when the card is a head.
+It does not change the sink seats.
+It has no parameters.
+It returns that stamp.
+
 ### post_job
 
 <a id="method-post_job"></a>
@@ -1759,6 +2380,13 @@ fn sink_stamp(&self) -> u64
 ```rust
 fn post_job(&mut self, job: DeskJob)
 ```
+
+One job sent on the seat lane.
+When the lane is missing it opens one.
+If the send fails it opens a fresh lane and sends the job that came back.
+It does not apply the job on this thread.
+job is the seat job or the sink job.
+It returns nothing.
 
 ### poll_lane
 
@@ -1768,6 +2396,15 @@ fn post_job(&mut self, job: DeskJob)
 fn poll_lane(&mut self)
 ```
 
+The notes waiting on the seat lane.
+When no lane is open it returns.
+It drains every note.
+A disconnected channel clears the lane, the posted stamps, and both wait flags.
+It applies each note that arrived.
+It does not send a new job.
+It has no parameters.
+It returns nothing.
+
 ### apply_note
 
 <a id="method-apply_note"></a>
@@ -1775,6 +2412,16 @@ fn poll_lane(&mut self)
 ```rust
 fn apply_note(&mut self, note: DeskNote)
 ```
+
+One note from the seat lane.
+A held note notes the edition when the wave and the edition still match.
+A placed note returns when the wave or the edition differs.
+Otherwise it stores the seats when they differ, remembers them, and notes the edition.
+An allowed note returns when the edition differs.
+Otherwise it stores those ids and clears the sink wait.
+It does not apply a note from an older wave or an older edition.
+note is the lane's reply.
+It returns nothing.
 
 ### settle_drag
 
@@ -1784,6 +2431,13 @@ fn apply_note(&mut self, note: DeskNote)
 fn settle_drag(&mut self)
 ```
 
+A finished node drag recorded once.
+When the seats are not dirty, or the picture is still settling, it returns.
+Otherwise it clears the dirty flag, remembers the seats, and asks to keep them and to save.
+It does not move the seats.
+It has no parameters.
+It returns nothing.
+
 ### remember_active
 
 <a id="method-remember_active"></a>
@@ -1791,6 +2445,12 @@ fn settle_drag(&mut self)
 ```rust
 fn remember_active(&mut self)
 ```
+
+The open layout's seats stored under that layout word.
+It replaces the held rows for the open word, or appends them when that word is new.
+It does not change the showing seats.
+It has no parameters.
+It returns nothing.
 
 ### forget_word
 
@@ -1800,6 +2460,11 @@ fn remember_active(&mut self)
 fn forget_word(&mut self, word: &str)
 ```
 
+The held seats for one layout word, dropped.
+It keeps every other layout's rows.
+word is the layout word to drop.
+It returns nothing.
+
 ### copy_held
 
 <a id="method-copy_held"></a>
@@ -1808,6 +2473,12 @@ fn forget_word(&mut self, word: &str)
 fn copy_held(&self, word: &str) -> Option<Vec<Seat>>
 ```
 
+A copy of the seats held for one layout word.
+It finds that word and clones the rows.
+It does not change the held seats.
+word is the layout word.
+It returns those seats, or nothing when the word is absent.
+
 ### press
 
 <a id="method-press"></a>
@@ -1815,6 +2486,20 @@ fn copy_held(&self, word: &str) -> Option<Vec<Seat>>
 ```rust
 fn press(&mut self, name: &str)
 ```
+
+One control-strip name.
+LAYERED, FORCE, and RADIAL show that layout on the closer picture when a focus is open, and otherwise seat that layout on the wide picture.
+EVERYTHING releases a focus, or shows page 10 when no focus is open.
+WHOLE sets the filter to WHOLE.
+REICHENBACH sets that filter and fills the allow list.
+PIN and REJECT mark the intents and ask to save when a mark ran.
+RESET LAYOUT resets the open layout.
+SPLIT, MERGE, PROMOTE, and DEMOTE run that act and ask to save when it ran.
+MODEL, LOAD, and STOP set that ask and clear the note.
+PALETTE opens the slot chooser.
+Any other name does nothing.
+name is the button word.
+It returns nothing.
 
 ## impl Default for GraphDesk
 
@@ -1829,6 +2514,13 @@ impl Default for GraphDesk
 ```rust
 fn default() -> Self
 ```
+
+A new desk with nothing loaded.
+It stores an empty model, a default picture, strip, inspector, and divider, and empty seats, picks, names, and held seats.
+The layout is force, the held page is 12, the filter is WHOLE, the palette index is -1, and the user tip is the empty-name sentence.
+It does not read a file and does not open the seat lane.
+default is not a parameter.
+It returns that desk.
 
 ---
 

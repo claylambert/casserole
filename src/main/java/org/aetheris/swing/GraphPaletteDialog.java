@@ -47,7 +47,6 @@ import org.aetheris.lcarsgraph.GraphPane;
  *
  * @author clayl (2026-12-13)
  */
-// @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
 public final class GraphPaletteDialog extends JDialog {
 
     private static final int BAR = 28;
@@ -61,6 +60,11 @@ public final class GraphPaletteDialog extends JDialog {
 
     /**
      * The method opens the modal and waits until it closes.
+     * A null pane returns before a dialog is built.
+     * The dialog is built hidden, then shown.
+     * The show waits because the dialog is application modal.
+     * The method disposes the dialog when that wait returns.
+     * Colors written while the dialog was open stay on the graph.
      *
      * @param owner The owner is the shell window. A null owner still opens the modal.
      * @param pane The pane is the graph whose slots change.
@@ -76,6 +80,18 @@ public final class GraphPaletteDialog extends JDialog {
 
     /**
      * The method builds the modal and leaves it hidden.
+     * The title is Palette and the dialog is application modal.
+     * The name is graph-palette and the close operation disposes the dialog.
+     * The worn slots come from the pane.
+     * The chooser starts on the ink of the first worn slot, or slot 0 when none are worn.
+     * One bar is built for each worn slot and placed in a vertical column.
+     * The bar list scrolls and does not scroll sideways.
+     * A chooser change applies that color to the selected slot.
+     * The Close button hides the dialog and does not dispose it.
+     * The bars sit on the west, the chooser sits in the center, and Close sits on the south.
+     * The dialog is packed and parked beside the owner.
+     * When a slot is worn, that first slot is selected and its bar is painted.
+     * The graph colors stay until a later chooser change.
      * A test counts the worn bars. The test does not show the modal.
      *
      * @param owner The owner is the shell window.
@@ -86,7 +102,6 @@ public final class GraphPaletteDialog extends JDialog {
         this.pane = pane;
         setName("graph-palette");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
         // The list holds one bar for each slot an intent wears.
         List<Integer> worn = pane.wornPaletteSlots();
         int first = worn.isEmpty() ? 0 : worn.get(0).intValue();
@@ -104,6 +119,13 @@ public final class GraphPaletteDialog extends JDialog {
         scroll.getVerticalScrollBar().setUnitIncrement(BAR);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         chooser.getSelectionModel().addChangeListener(new ChangeListener() {
+            /**
+             * The method applies the chooser color to the selected slot.
+             * The event is not read.
+             * The chooser selection stays.
+             *
+             * @param event The event is the chooser change.
+             */
             @Override
             public void stateChanged(ChangeEvent event) {
                 applyChooser();
@@ -112,6 +134,14 @@ public final class GraphPaletteDialog extends JDialog {
         JButton close = new JButton("Close");
         close.setName("graph-palette-close");
         close.addActionListener(new ActionListener() {
+            /**
+             * The method hides the dialog.
+             * The dialog is not disposed here.
+             * The event is not read.
+             * The graph colors stay.
+             *
+             * @param event The event is the Close press.
+             */
             @Override
             public void actionPerformed(ActionEvent event) {
                 setVisible(false);
@@ -140,7 +170,6 @@ public final class GraphPaletteDialog extends JDialog {
      *
      * @param owner The owner is the shell window.
      */
-    // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
     private void seatBeside(Window owner) {
         if (owner == null) {
             setLocationRelativeTo(null);
@@ -157,6 +186,8 @@ public final class GraphPaletteDialog extends JDialog {
 
     /**
      * The method reports how many bars the list holds.
+     * The method returns the list size.
+     * The bars stay.
      *
      * @return The return value is the palette span.
      */
@@ -166,7 +197,9 @@ public final class GraphPaletteDialog extends JDialog {
 
     /**
      * The method returns one worn bar.
+     * The slot is looked up in the worn list.
      * A slot that is absent returns null.
+     * The lists stay.
      *
      * @param index The index is the slot.
      * @return The return value is that bar, or null.
@@ -181,7 +214,10 @@ public final class GraphPaletteDialog extends JDialog {
 
     /**
      * The method returns the line painted on one worn bar.
+     * The slot is looked up in the worn list.
      * A slot that is absent returns an empty line.
+     * The label text is returned as it is painted.
+     * The lists stay.
      *
      * @param index The index is the slot.
      * @return The return value is the index and the hex color.
@@ -196,6 +232,7 @@ public final class GraphPaletteDialog extends JDialog {
 
     /**
      * The method returns the chooser.
+     * The same chooser is returned. It is not copied.
      * A test writes a color through it. The modal stays hidden.
      *
      * @return The return value is that chooser.
@@ -222,13 +259,19 @@ public final class GraphPaletteDialog extends JDialog {
         for (int i = 0; i < shown.size(); i++) {
             paintBar(shown.get(i).intValue());
         }
-        // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
-        // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
-        // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
-        // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
         pane.focusPalette(selected, this);
     }
 
+    /**
+     * The method finds the list row for one slot.
+     * The worn list is walked from the top.
+     * The first equal slot returns that row.
+     * A slot that is absent returns -1.
+     * The lists stay.
+     *
+     * @param slot The slot is the palette index.
+     * @return The return value is the row, or -1.
+     */
     private int rowOf(int slot) {
         for (int i = 0; i < shown.size(); i++) {
             if (shown.get(i).intValue() == slot) {
@@ -238,6 +281,18 @@ public final class GraphPaletteDialog extends JDialog {
         return -1;
     }
 
+    /**
+     * The method builds one worn bar and keeps it in the lists.
+     * The row is named for the slot and is 28 pixels high.
+     * The label is named for the slot, is not opaque, and fills the row.
+     * A press on the row or on the label selects that slot.
+     * The row, the label, and the slot are appended.
+     * The bar is painted from the pane ink.
+     * The selected index stays until that press.
+     *
+     * @param index The index is the slot.
+     * @return The return value is that bar.
+     */
     private JPanel bar(final int index) {
         JPanel row = new JPanel(new BorderLayout());
         row.setName("graph-palette-bar-" + index);
@@ -251,13 +306,19 @@ public final class GraphPaletteDialog extends JDialog {
         label.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
         row.add(label, BorderLayout.CENTER);
         MouseAdapter press = new MouseAdapter() {
+            /**
+             * The method selects this bar.
+             * The event is not read.
+             * The other bars stay in the list.
+             *
+             * @param event The event is the press.
+             */
             @Override
             public void mousePressed(MouseEvent event) {
                 select(index);
             }
         };
         // The label fills the bar. A press on the color must reach the row.
-        // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
         row.addMouseListener(press);
         label.addMouseListener(press);
         bars.add(row);
@@ -267,6 +328,15 @@ public final class GraphPaletteDialog extends JDialog {
         return row;
     }
 
+    /**
+     * The method writes the chooser color onto the selected slot.
+     * A paint that is already updating the chooser returns.
+     * An empty bar list returns.
+     * A hex color that matches the pane ink, ignoring case, returns.
+     * Any other color is stored on that slot and the bar is painted again.
+     * The selected index stays.
+     * The other slots stay.
+     */
     private void applyChooser() {
         if (painting || bars.isEmpty()) {
             return;
@@ -280,6 +350,17 @@ public final class GraphPaletteDialog extends JDialog {
         paintBar(selected);
     }
 
+    /**
+     * The method paints one worn bar from the pane ink.
+     * A slot that is absent returns.
+     * The bar background becomes that color.
+     * The label text is the slot, two spaces, and the hex color.
+     * A luma above 150 uses black text. Any other luma uses white text.
+     * The selected slot gets an orange border. Every other slot gets an empty border.
+     * The pane ink stays.
+     *
+     * @param index The index is the slot.
+     */
     private void paintBar(int index) {
         int rowAt = rowOf(index);
         if (rowAt < 0) {
@@ -300,10 +381,27 @@ public final class GraphPaletteDialog extends JDialog {
         }
     }
 
+    /**
+     * The method reads a hex color.
+     * The characters after the first are parsed as a base-16 RGB color.
+     * The text stays.
+     *
+     * @param hex The hex is the ink text, with a leading hash.
+     * @return The return value is that color.
+     */
     private static Color decode(String hex) {
         return new Color(Integer.parseInt(hex.substring(1), 16));
     }
 
+    /**
+     * The method writes a color as hex text.
+     * The text is a hash and six uppercase digits, two for each channel.
+     * The root locale formats the digits.
+     * The color stays.
+     *
+     * @param color The color is the chooser color.
+     * @return The return value is that hex text.
+     */
     private static String hexOf(Color color) {
         return String.format(Locale.ROOT, "#%02X%02X%02X",
                 Integer.valueOf(color.getRed()),
@@ -311,3 +409,6 @@ public final class GraphPaletteDialog extends JDialog {
                 Integer.valueOf(color.getBlue()));
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPaletteDialog.java 122026
+ ****************************************************************************************/

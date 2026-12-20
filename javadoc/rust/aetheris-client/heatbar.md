@@ -12,7 +12,7 @@ The track is 5 pixels tall. The needle is 2 pixels wide and 9 pixels tall. An am
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| struct | [`Beat`](heatbar/struct.Beat.md) | The [`Beat`] struct is the animation state stored on the egui context. // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md |
+| struct | [`Beat`](heatbar/struct.Beat.md) | The [`Beat`] struct is the animation state stored on the egui context. |
 
 ## Constant Summary
 

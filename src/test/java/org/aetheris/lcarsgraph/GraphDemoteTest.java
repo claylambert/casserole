@@ -33,6 +33,11 @@ import org.junit.jupiter.api.Test;
  */
 class GraphDemoteTest {
 
+    /**
+     * A lone intent named porch, with the meat word red, refuses demote.
+     * The call returns false.
+     * Porch stays an intent, red stays its meat word, and the tether of red stays porch.
+     */
     @Test
     void anUnjoinedIntentStaysAnIntent() {
         GraphModel model = new GraphModel("demote-lone");
@@ -46,6 +51,14 @@ class GraphDemoteTest {
         assertEquals("porch", model.tether("red"));
     }
 
+    /**
+     * Porch joins shelter by contains and yard by supports, and it carries the meat words red and lane.
+     * Demote returns true and porch stops being an intent.
+     * Shelter and yard both gain porch, red, and lane as meat.
+     * The contains row still names porch and the supports row still names yard.
+     * Porch keeps no meat of its own.
+     * The tether of porch is shelter or yard, and red and lane still have a tether.
+     */
     @Test
     void aJoinedIntentBecomesMeatOnEveryNeighbor() {
         GraphModel model = new GraphModel("demote-join");
@@ -73,6 +86,11 @@ class GraphDemoteTest {
         assertTrue(model.tether("lane") != null);
     }
 
+    /**
+     * Shelter and porch share the referent place, with the surface words home and house.
+     * Demote of porch returns true.
+     * Porch stops being an intent, and shelter carries porch, house, and home as meat.
+     */
     @Test
     void aReferentMateBecomesMeat() {
         GraphModel model = new GraphModel("demote-mate");
@@ -89,6 +107,11 @@ class GraphDemoteTest {
         assertTrue(model.meatWords("shelter").contains("home"));
     }
 
+    /**
+     * The meat word lane on porch is linked across to shelter.
+     * Demote of porch returns true.
+     * Porch stops being an intent, shelter carries porch and lane, and the word edges of lane no longer name porch.
+     */
     @Test
     void aSharedWordJoinsTheIntent() {
         GraphModel model = new GraphModel("demote-link");
@@ -105,6 +128,11 @@ class GraphDemoteTest {
         assertFalse(model.wordEdges("lane").contains("porch"));
     }
 
+    /**
+     * Porch is pinned and shelter contains it.
+     * Demote returns false.
+     * Porch stays an intent and stays pinned, the contains row still names porch, and shelter does not gain porch as meat.
+     */
     @Test
     void aPinnedIntentStaysAnIntent() {
         GraphModel model = new GraphModel("demote-pin");
@@ -121,6 +149,11 @@ class GraphDemoteTest {
         assertFalse(model.meatWords("shelter").contains("porch"));
     }
 
+    /**
+     * Calm is seated as a mood aim and shelter supports it.
+     * Demote of calm returns false.
+     * Calm stays an intent and a mood aim, and the supports row still names calm.
+     */
     @Test
     void aMoodIntentStaysAnIntent() {
         GraphModel model = new GraphModel("demote-mood");
@@ -135,6 +168,13 @@ class GraphDemoteTest {
         assertEquals(List.of("calm"), model.targets("shelter", "supports"));
     }
 
+    /**
+     * Shelter contains porch, and lone carries the meat word red.
+     * The demote control is visible.
+     * The test picks porch, adds lone, and runs demote.
+     * Porch becomes meat on shelter.
+     * Lone stays an intent with the meat word red, stays picked, and stays the selection.
+     */
     @Test
     void demoteUsesEachSelectedIntent() throws Exception {
         GraphModel model = new GraphModel("demote-pick");
@@ -162,6 +202,12 @@ class GraphDemoteTest {
         });
     }
 
+    /**
+     * The closer picture is open on porch, and shelter contains porch.
+     * Demote clears the focus id and the focused mark.
+     * Porch stops being an intent and becomes meat on shelter.
+     * The closer picture does not stay open.
+     */
     @Test
     void aDemotedFocusLeavesTheCloserPicture() throws Exception {
         GraphModel model = new GraphModel("demote-focus");
@@ -183,6 +229,13 @@ class GraphDemoteTest {
         });
     }
 
+    /**
+     * Porch carries contains from shelter, supports toward yard, refines toward shelter, and pulls against from yard.
+     * Demote leaves those four target lists in place.
+     * Promote returns true, porch is an intent again, and neither neighbor keeps porch as meat.
+     * The four target lists match the rows from before the demote.
+     * Yard does not gain a contains row.
+     */
     @Test
     void aPromoteRestoresTheDemotedEdges() {
         GraphModel model = new GraphModel("demote-restore");
@@ -212,6 +265,12 @@ class GraphDemoteTest {
         assertTrue(model.targets("yard", "contains").isEmpty());
     }
 
+    /**
+     * Porch is demoted after shelter contains it and it supports yard.
+     * A snap of that model is poured into a second model.
+     * The second model has no porch intent, shelter still carries porch as meat, and both edge lists still name their targets.
+     * The pour does not ask the first model to drop those rows.
+     */
     @Test
     void aPouredDemotionKeepsEveryEdge() {
         GraphModel model = new GraphModel("demote-pour");
@@ -231,6 +290,13 @@ class GraphDemoteTest {
         assertEquals(List.of("yard"), again.targets("porch", "supports"));
     }
 
+    /**
+     * Porch is demoted onto shelter, then a pass births porch and lane on the same turn.
+     * The fault read is null and the pass is applied.
+     * Porch stays off the intent list and stays meat on shelter.
+     * Lane is born as an intent.
+     * The later birth does not revive porch.
+     */
     @Test
     void aLaterBirthKeepsTheMeatWord() {
         GraphModel model = new GraphModel("demote-birth");
@@ -253,6 +319,14 @@ class GraphDemoteTest {
         assertTrue(model.meatWords("shelter").contains("porch"));
     }
 
+    /**
+     * The method builds one graph pane on the event thread and waits for that build.
+     * The method does not open a window and does not seat the desk.
+     *
+     * @param model The model is the graph the pane shows.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -264,3 +338,6 @@ class GraphDemoteTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDemoteTest.java 122026
+ ****************************************************************************************/

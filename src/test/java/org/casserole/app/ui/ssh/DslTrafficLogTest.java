@@ -32,6 +32,13 @@ import org.junit.jupiter.api.Test;
  */
 class DslTrafficLogTest {
 
+    /**
+     * The method seats a null directory on {@link DslTrafficLog}.
+     * The method does not delete the temporary file the test wrote.
+     * The method does not open a socket.
+     *
+     * @return The method returns nothing.
+     */
     @AfterEach
     void release() {
         DslTrafficLog.seat(null);
@@ -39,10 +46,18 @@ class DslTrafficLogTest {
 
     /**
      * The method writes a request and then a response for one user.
+     * The method seats a temporary directory and writes Alice's request {@code intent-ask: 1} with the window line {@code turn-1 porch}.
      * The request is on disk before the response is written.
+     * The file contains the Alice request fence and the request body, and it does not yet contain an Alice response fence.
+     * The method then writes Alice's response {@code intent-pass: 1} and Clay's request {@code intent-ask: 1}.
      * A second user opens a later block.
+     * The Alice request fence precedes the Alice response fence, and that response precedes the Clay request fence.
+     * The file contains {@code intent-pass: 1} and {@code act: none}.
+     * The method does not open a socket.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because creating the directory and reading the file can throw that failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
     @Test
     void aRequestLandsBeforeTheResponse() throws Exception {
         File dir = Files.createTempDirectory("dsl-log").toFile();
@@ -67,10 +82,18 @@ class DslTrafficLogTest {
 
     /**
      * The method logs the text the pool door sends and the message it returns.
+     * The method seats a temporary directory and a pool chat that records the sent text and the boot word, then completes with an intent pass.
+     * The method builds a {@link GraphPoolDoor} for {@code alice}, turns fast on, and asks with {@code intent-ask: 1} and {@code turn: turn-1}.
+     * The reply starts with {@code intent-pass: 1}.
      * The fence names the user.
+     * The Alice request fence precedes the Alice response fence.
+     * The sent text starts with the ordinary preamble and contains the ask. The boot word is {@code dsl}. The log contains the sent text and the reply.
+     * A second ask without fast uses boot {@code dsl-deep} and starts with the deep preamble. The log contains that sent text.
+     * The method does not open a socket.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because the ask and the file read can throw that failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void aPoolAskWritesTheUserBlock() throws Exception {
         File dir = Files.createTempDirectory("dsl-door").toFile();
@@ -78,10 +101,34 @@ class DslTrafficLogTest {
         final String[] sent = new String[1];
         final String[] bootHeld = new String[1];
         PoolChat chat = new PoolChat() {
+            /**
+             * The method ignores the user and the seat.
+             * The method does not record text.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void start(String user, PoolChat.Seat seat) {
             }
 
+            /**
+             * The method stores the sent text and the boot word.
+             * The method completes the sink with an empty reason and an intent pass that names porch born.
+             * The method does not throw.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @param text The text is the body the door sent.
+             * @param boot The boot word is {@code dsl} or {@code dsl-deep}.
+             * @param think The think flag is unused.
+             * @param rules The rules text is unused.
+             * @param effort The effort word is unused.
+             * @param sink The sink receives the completed message.
+             * @return The method returns nothing.
+             * @throws Exception The method declares {@link Exception} because {@link PoolChat#prompt} declares that failure.
+             */
             @Override
             public void prompt(String user, PoolChat.Seat seat, String text, String boot, boolean think,
                     String rules, String effort, PoolChat.Sink sink) throws Exception {
@@ -90,15 +137,37 @@ class DslTrafficLogTest {
                 sink.done("", "intent-pass: 1\nact:\n- porch born\nshift: none\n");
             }
 
+            /**
+             * The method ignores the user and the seat.
+             * The method does not record a cancel.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void cancel(String user, PoolChat.Seat seat) {
             }
 
+            /**
+             * The method reports the pool as ready.
+             * The method does not read the user or the seat.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @return The method returns {@link PoolChat.Health#READY}.
+             */
             @Override
             public PoolChat.Health health(String user, PoolChat.Seat seat) {
                 return PoolChat.Health.READY;
             }
 
+            /**
+             * The method returns at once.
+             * The method does not clear the recorded text.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void shutdown() {
             }
@@ -127,33 +196,85 @@ class DslTrafficLogTest {
 
     /**
      * The method writes the failure on the response fence when the ask throws.
+     * The method seats a temporary directory and a pool chat whose prompt throws {@link Exception} with the message {@code down}.
+     * The method asks a {@link GraphPoolDoor} for {@code alice} with {@code intent-ask: 1}.
+     * The ask throws, and the message is {@code down}.
      * The request is already on disk.
+     * The log contains the Alice request fence, the Alice response fence, and the word {@code down}.
+     * The method does not open a socket.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because creating the directory and reading the file can throw that failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
     @Test
     void aFailedAskClosesTheBlock() throws Exception {
         File dir = Files.createTempDirectory("dsl-fail").toFile();
         DslTrafficLog.seat(dir);
         PoolChat chat = new PoolChat() {
+            /**
+             * The method ignores the user and the seat.
+             * The method does not throw.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void start(String user, PoolChat.Seat seat) {
             }
 
+            /**
+             * The method throws {@link Exception} with the message {@code down}.
+             * The method does not call the sink.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @param text The text is unused.
+             * @param boot The boot word is unused.
+             * @param think The think flag is unused.
+             * @param rules The rules text is unused.
+             * @param effort The effort word is unused.
+             * @param sink The sink is unused.
+             * @return The method returns nothing.
+             * @throws Exception The method throws this exception with the message {@code down}.
+             */
             @Override
             public void prompt(String user, PoolChat.Seat seat, String text, String boot, boolean think,
                     String rules, String effort, PoolChat.Sink sink) throws Exception {
                 throw new Exception("down");
             }
 
+            /**
+             * The method ignores the user and the seat.
+             * The method does not throw.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void cancel(String user, PoolChat.Seat seat) {
             }
 
+            /**
+             * The method reports the pool as down.
+             * The method does not read the user or the seat.
+             *
+             * @param user The user is unused.
+             * @param seat The seat is unused.
+             * @return The method returns {@link PoolChat.Health#DOWN}.
+             */
             @Override
             public PoolChat.Health health(String user, PoolChat.Seat seat) {
                 return PoolChat.Health.DOWN;
             }
 
+            /**
+             * The method returns at once.
+             * The method does not throw.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void shutdown() {
             }
@@ -171,3 +292,6 @@ class DslTrafficLogTest {
         assertTrue(full.contains("down"));
     }
 }
+/*****************************************************************************************
+ * End of Class: DslTrafficLogTest.java 122026
+ ****************************************************************************************/

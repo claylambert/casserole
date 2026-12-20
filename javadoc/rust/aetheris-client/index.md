@@ -10,7 +10,6 @@ The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crat
 
 | | |
 | --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-23) |
 
 ## Type Summary

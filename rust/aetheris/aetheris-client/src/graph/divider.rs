@@ -1,5 +1,6 @@
 //! The divider between the picture and the inspector.
-//! It is the same bar the canvas inspector uses: eleven pixels, two arrow buttons, a drag on the body.
+//! The bar is eleven pixels wide. Two arrow buttons sit on the body, and a drag on the body moves the share. The upper arrow hides the picture. The lower arrow hides the inspector.
+//! It does not paint the picture and it does not paint the inspector list.
 
 use crate::graph::picture::hover_line;
 
@@ -25,6 +26,9 @@ pub struct GraphDivider {
 }
 
 impl Default for GraphDivider {
+    /// The `default` method returns a divider at the open share.
+    /// `share` is `DEFAULT_SHARE`. `parked`, `pending`, and `placed` are empty.
+    /// It does not read a stored per-mille. It returns that divider.
     fn default() -> Self {
         Self {
             share: DEFAULT_SHARE,
@@ -36,7 +40,9 @@ impl Default for GraphDivider {
 }
 
 impl GraphDivider {
-    /// A drag on the body. The room is the span minus the bar.
+    /// The `drag_by` method moves the share by one drag on the body.
+    /// It clamps the current share to 0 through 1. The room is `span` minus `BREADTH`. A room of zero or less returns without a change. Otherwise the share becomes the clamped share plus `dx` divided by that room, clamped again to 0 through 1.
+    /// It does not arm a save and it does not change `parked` or `placed`. It returns nothing.
     pub fn drag_by(&mut self, dx: f32, span: f32) {
         let held = self.share.clamp(0.0, 1.0);
         let room = span - BREADTH;
@@ -46,8 +52,9 @@ impl GraphDivider {
         self.share = (held + dx / room).clamp(0.0, 1.0);
     }
 
-    /// The upper arrow hides the picture. The lower arrow hides the inspector.
-    /// A press on a pane that is already hidden brings the parked share back.
+    /// The `press_arrow` method applies one arrow. The upper arrow hides the picture. The lower arrow hides the inspector.
+    /// `hide_picture` true asks `arrow_share` to hide the picture. False asks it to hide the inspector. A press on a pane that is already hidden brings the parked share back. The returned share and parked value replace `share` and `parked`. `note_save` then arms the save.
+    /// It does not change `placed`. It returns nothing.
     pub fn press_arrow(&mut self, hide_picture: bool) {
         let (next, parked) = arrow_share(self.share, self.parked, hide_picture);
         self.share = next;
@@ -55,22 +62,32 @@ impl GraphDivider {
         self.note_save();
     }
 
-    /// A stored per-mille. The saver is not armed.
+    /// The `recall` method installs a stored per-mille. The saver is not armed.
+    /// `per_mille` above 1000 is read as 1000. `share` becomes that value divided by 1000. `pending` is cleared.
+    /// It does not change `parked` or `placed`. It returns nothing.
     pub fn recall(&mut self, per_mille: u16) {
         let capped = u16::min(per_mille, 1000);
         self.share = f32::from(capped) / 1000.0;
         self.pending = None;
     }
 
-    /// The share the operator just set, once.
+    /// The `take_save` method returns the share the operator just set, once.
+    /// It takes `pending` and leaves that slot empty. A second call finds nothing until another save is armed.
+    /// It does not change `share`. It returns the armed per-mille, or nothing when none is armed.
     pub fn take_save(&mut self) -> Option<u16> {
         self.pending.take()
     }
 
+    /// The `note_save` method arms one save of the current share.
+    /// It stores `per_mille` of `share` in `pending`. A later arm replaces that value.
+    /// It does not change `share`, `parked`, or `placed`. It returns nothing.
     fn note_save(&mut self) {
         self.pending = Some(per_mille(self.share));
     }
 
+    /// The `picture_width` method returns the picture width inside `span`.
+    /// The room is `span` minus `BREADTH`. A room of zero or less returns 0. Otherwise the width is that room times `share` clamped to 0 through 1.
+    /// It does not change `self`. It returns that width.
     pub fn picture_width(&self, span: f32) -> f32 {
         let room = span - BREADTH;
         if room <= 0.0 {
@@ -79,6 +96,9 @@ impl GraphDivider {
         room * self.share.clamp(0.0, 1.0)
     }
 
+    /// The `inspector_width` method returns the inspector width inside `span`.
+    /// A `share` of 1 or more returns 0. The room is `span` minus `BREADTH`. A room of zero or less returns 0. Otherwise the width is that room times one minus `share` clamped to 0 through 1.
+    /// It does not change `self`. It returns that width.
     pub fn inspector_width(&self, span: f32) -> f32 {
         if self.share >= 1.0 {
             return 0.0;
@@ -90,10 +110,16 @@ impl GraphDivider {
         room * (1.0 - self.share.clamp(0.0, 1.0))
     }
 
+    /// The `qualifying` method reports whether both panes still have room.
+    /// It is true when `span` is at least 32 and `share` is above 0 and below 1.
+    /// It does not change `self`. It returns that flag.
     pub fn qualifying(&self, span: f32) -> bool {
         span >= 32.0 && self.share > 0.0 && self.share < 1.0
     }
 
+    /// The `ui` method paints the bar and applies a drag or an arrow click.
+    /// It allocates a bar `BREADTH` wide and at least 32 tall, with click-and-drag sense, and stores that rectangle in `placed`. The upper zone is the picture arrow and the lower zone is the inspector arrow. A drag, or a hover that is not on an arrow, sets the resize cursor. A hover on an arrow while the bar is not dragging sets the hand cursor. A picture-arrow click calls `press_arrow` with true. An inspector-arrow click calls `press_arrow` with false. A drag that is not an arrow click calls `drag_by` with the horizontal drag delta and `span`. A stopped drag calls `note_save`. Any of those changes asks `ui` to repaint. Each arrow receives `hover_line` with its hide sentence. The bar is filled and stroked, and both arrows are painted.
+    /// It does not paint the picture or the inspector. It returns nothing.
     pub fn ui(&mut self, ui: &mut egui::Ui, span: f32) {
         let (rect, response) = ui.allocate_exact_size(
             egui::vec2(BREADTH, ui.available_height().max(32.0)),
@@ -132,7 +158,6 @@ impl GraphDivider {
         }
         if moved {
             // The click frame still shows the seat from before the arrow. The next paint seats the bar.
-            // @aa-sdd L40 aetheris-plan-f-420.001.md FINESSE:f-420
             ui.ctx().request_repaint();
         }
         hover_line(hide_picture, "Hide the picture. The inspector takes the width.");
@@ -145,6 +170,9 @@ impl GraphDivider {
     }
 }
 
+/// The `arrow_share` function returns the next share and the parked share for one arrow.
+/// `share` is clamped to 0 through 1. `hide_picture` true hides the picture: a share already at 1 restores `parked` and clears it, a share already at 0 stays 0 and keeps `parked`, and any other share becomes 0 and parks the current share. False hides the inspector: a share already at 0 restores `parked` and clears it, a share already at 1 stays 1 and keeps `parked`, and any other share becomes 1 and parks the current share.
+/// It does not change the inputs. It returns that pair.
 fn arrow_share(share: f32, parked: Option<f32>, hide_picture: bool) -> (f32, Option<f32>) {
     let share = share.clamp(0.0, 1.0);
     if hide_picture {
@@ -165,10 +193,16 @@ fn arrow_share(share: f32, parked: Option<f32>, hide_picture: bool) -> (f32, Opt
     (1.0, Some(share))
 }
 
+/// The `per_mille` function returns `share` as parts per thousand.
+/// `share` is clamped to 0 through 1, multiplied by 1000, rounded, and clamped to 0 through 1000.
+/// It does not change `share`. It returns that whole number.
 pub fn per_mille(share: f32) -> u16 {
     (share.clamp(0.0, 1.0) * 1000.0).round().clamp(0.0, 1000.0) as u16
 }
 
+/// The `restore_share` function returns the share to bring back from `parked`.
+/// A parked value above 0 and below 1 is returned. Any other `parked`, including none, returns `DEFAULT_SHARE`.
+/// It does not change `parked`. It returns that share.
 fn restore_share(parked: Option<f32>) -> f32 {
     match parked {
         Some(value) if value > 0.0 && value < 1.0 => value,
@@ -176,6 +210,9 @@ fn restore_share(parked: Option<f32>) -> f32 {
     }
 }
 
+/// The `arrow_zones` function returns the picture arrow and the inspector arrow on `bar`.
+/// Both arrows are `ARROW_H` tall and as wide as `BREADTH` or the bar, whichever is smaller. They are centered on the bar. The picture arrow's center sits above the bar center by half the sum of `ARROW_H` and `ARROW_GAP`. The inspector arrow's center sits the same distance below.
+/// It does not paint. It returns the picture rectangle and then the inspector rectangle.
 fn arrow_zones(bar: egui::Rect) -> (egui::Rect, egui::Rect) {
     let mid = bar.center();
     let step = (ARROW_H + ARROW_GAP) * 0.5;
@@ -185,6 +222,9 @@ fn arrow_zones(bar: egui::Rect) -> (egui::Rect, egui::Rect) {
     (picture, inspector)
 }
 
+/// The `paint_arrow` function paints one arrow button.
+/// `hot` true fills `rect` with the hot color. False fills it with the rest color. The fill is rounded by `ARROW_ROUND` and stroked inside. The triangle is inset by `ARROW_INSET`. `points_left` true points the triangle left. False points it right.
+/// It does not change `rect`. It returns nothing.
 fn paint_arrow(painter: &egui::Painter, rect: egui::Rect, points_left: bool, hot: bool) {
     let fill = if hot { ARROW_HOT } else { ARROW_FILL };
     painter.rect_filled(rect, ARROW_ROUND, fill);
@@ -211,6 +251,9 @@ fn paint_arrow(painter: &egui::Painter, rect: egui::Rect, points_left: bool, hot
 mod tests {
     use super::*;
 
+    /// The `the_open_share_is_the_canvas_share` test checks the default share.
+    /// A default divider has share 0.72. `picture_width` of 811 is 800 times 0.72.
+    /// It does not change the default share. It returns nothing.
     #[test]
     fn the_open_share_is_the_canvas_share() {
         let divider = GraphDivider::default();
@@ -218,6 +261,9 @@ mod tests {
         assert!((divider.picture_width(811.0) - 800.0 * 0.72).abs() < 0.01);
     }
 
+    /// The `the_upper_arrow_hides_the_picture_and_the_lower_arrow_brings_it_back` test hides the picture and restores it.
+    /// `press_arrow` true sets the share to 0, and `inspector_width` of 811 is 800. `press_arrow` false then restores the share to 0.72.
+    /// It does not drag the bar. It returns nothing.
     #[test]
     fn the_upper_arrow_hides_the_picture_and_the_lower_arrow_brings_it_back() {
         let mut divider = GraphDivider::default();
@@ -228,6 +274,9 @@ mod tests {
         assert!((divider.share - 0.72).abs() < 0.001);
     }
 
+    /// The `the_lower_arrow_hides_the_inspector` test hides the inspector and restores it.
+    /// `press_arrow` false sets the share to 1, and `inspector_width` of 811 is 0. `press_arrow` true then restores the share to 0.72.
+    /// It does not drag the bar. It returns nothing.
     #[test]
     fn the_lower_arrow_hides_the_inspector() {
         let mut divider = GraphDivider::default();
@@ -238,6 +287,9 @@ mod tests {
         assert!((divider.share - 0.72).abs() < 0.001);
     }
 
+    /// The `a_recalled_share_does_not_ask_to_be_saved` test recalls a share without arming a save.
+    /// `recall` of 250 sets the share to 0.25, and `take_save` is empty. `press_arrow` true then arms 0, and a second `take_save` is empty.
+    /// It does not write a file. It returns nothing.
     #[test]
     fn a_recalled_share_does_not_ask_to_be_saved() {
         let mut divider = GraphDivider::default();
@@ -249,6 +301,9 @@ mod tests {
         assert!(divider.take_save().is_none());
     }
 
+    /// The `a_drag_uses_the_room_beside_the_bar` test drags inside the room and ignores a drag with no room.
+    /// `drag_by` of 40 on a span of 811 raises the share. `drag_by` of 10 on a span of 11 leaves that share in place.
+    /// It does not arm a save. It returns nothing.
     #[test]
     fn a_drag_uses_the_room_beside_the_bar() {
         let mut divider = GraphDivider::default();
@@ -260,3 +315,6 @@ mod tests {
         assert!((divider.share - parked).abs() < 0.001);
     }
 }
+/*****************************************************************************************
+ * End of Class: divider.rs 122026
+ ****************************************************************************************/

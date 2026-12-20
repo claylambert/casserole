@@ -11,10 +11,6 @@ pub struct ThinkSnap
 The [`ThinkSnap`](struct.ThinkSnap.md) struct is the think state for one cell.
 It is not a vault column. `ollama_on` is the Ollama checkbox. `ollama_level` is the Ollama effort. `ollama_id` is the Ollama model id. `grok_on` is the Grok checkbox. `pool_on` is the pool checkbox. `llama_id` is the llama model id. `llama_temperature` and `llama_cap` are the llama card fields. A blank llama field stays off the body.
 
-| | |
-| --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
-
 ## Field Summary
 
 | Modifier and Type | Member | Description |

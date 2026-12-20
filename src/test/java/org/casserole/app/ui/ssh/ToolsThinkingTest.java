@@ -25,11 +25,9 @@ import org.junit.jupiter.api.Test;
  * The class checks the Tools menu and the Show Thinking state in {@link ToolsThinking}.
  * The test does not open a window.
  * The test does not build a pane.
- * // @aa-sdd L40 aa-sdd-source-prose.md#ToolsThinkingTest
  *
  * @author clayl (2026-10-31)
  */
-// @aa-sdd GK-1188 aetheris-audit-slice-d.draft.001.md
 class ToolsThinkingTest {
 
     /**
@@ -176,6 +174,7 @@ class ToolsThinkingTest {
      * Tab {@code -1} returns the ssh panel.
      * Tab {@code 1} returns the canvas panel.
      * Tab {@code 2} returns the graph panel.
+     * The three panels are not reparented.
      *
      * @return The method returns nothing.
      */
@@ -190,3 +189,6 @@ class ToolsThinkingTest {
         assertSame(graph, FoldingPanel.liveSeat(2, ssh, canvas, graph));
     }
 }
+/*****************************************************************************************
+ * End of Class: ToolsThinkingTest.java 122026
+ ****************************************************************************************/

@@ -1,4 +1,8 @@
-//! The desk. Bar on the north, share row in the center.
+//! The graph desk.
+//! It paints the north bar and the share row, keeps the seats for the open layout, and holds one graph for each login.
+//! The north bar carries the control strip, the intent badge, and the user pull-down.
+//! The share row carries the picture, the divider, and the inspector.
+//! A press records an ask. This module does not open a file and does not send a host request.
 
 use crate::graph::divider::GraphDivider;
 use crate::graph::inspector::GraphInspector;
@@ -12,13 +16,22 @@ pub const USER_PREF: f32 = 160.0;
 /// The pull-down does not grow past this width. Java seats 180.
 pub const USER_MAX: f32 = 180.0;
 
-/// The closed combo width. The column may be narrower. The ceiling is [`USER_MAX`].
+/// The closed width of the user pull-down.
+/// It raises a negative column to zero, then keeps the smaller of that width, USER_PREF, and USER_MAX.
+/// It does not change column, USER_PREF, or USER_MAX.
+/// column is the width available for the pull-down.
+/// It returns that clamped width.
 pub fn user_combo_span(column: f32) -> f32 {
     column.max(0.0).min(USER_PREF).min(USER_MAX)
 }
 
-/// Hover text for the graph user pull-down.
-/// An empty name says that no user is selected.
+/// The hover sentence for the user pull-down.
+/// An empty name returns the sentence that no user is selected.
+/// Any other name returns a sentence that names that user.
+/// Both sentences say that choosing a name switches the graph to that connected user.
+/// It does not change name.
+/// name is the selected user, or an empty string when none is selected.
+/// It returns the sentence.
 pub fn graph_user_tip(name: &str) -> String {
     if name.is_empty() {
         "No user is selected. Choosing a name switches the graph to that connected user.".to_string()
@@ -27,6 +40,11 @@ pub fn graph_user_tip(name: &str) -> String {
     }
 }
 
+/// The user names with blanks and repeats removed.
+/// It walks names in order, skips an empty name, skips a name already kept, and pushes each other name.
+/// It does not change names.
+/// names is the list to thin.
+/// It returns the kept names.
 fn distinct_users(names: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for name in names {
@@ -38,15 +56,38 @@ fn distinct_users(names: &[String]) -> Vec<String> {
     out
 }
 
+/// Whether the seats already hold every painted id.
+/// It is true when seats and ids have the same length and every id is the id of some seat.
+/// It does not change seats or ids.
+/// seats is the seats already held.
+/// ids is the painted ids.
+/// It returns that match.
 fn seats_cover(seats: &[Seat], ids: &[String]) -> bool {
     seats.len() == ids.len() && ids.iter().all(|id| seats.iter().any(|seat| seat.id == *id))
 }
 
+/// Whether two boxes overlap.
+/// It is true when each box starts before the other box ends, on both axes.
+/// A shared edge does not count.
+/// It does not change one or two.
+/// one is the first box as left, top, right, and bottom.
+/// two is the second box in that same order.
+/// It returns that overlap.
 fn hits(one: [i32; 4], two: [i32; 4]) -> bool {
     one[0] < two[2] && two[0] < one[2] && one[1] < two[3] && two[1] < one[3]
 }
 
-/// A word moves with its intent. A word whose home stayed shifts by the home's kept delta.
+/// The seat a meat word keeps when an intent moves.
+/// An intent id, a word with no home, a home listed in move_ids, or a home missing from fresh or prior returns a clone of row.
+/// A home whose fresh place still matches its prior place also returns a clone of row.
+/// Otherwise it returns the same id shifted by the home's kept x and y delta.
+/// It does not change model, prior, fresh, move_ids, or row.
+/// model is the graph.
+/// prior is the seats already held.
+/// fresh is the newly placed seats.
+/// move_ids is the ids that take a new place.
+/// row is the meat word's fresh seat.
+/// It returns the seat to keep.
 fn kept_meat(
     model: &GraphModel,
     prior: &[Seat],
@@ -81,6 +122,13 @@ fn kept_meat(
     }
 }
 
+/// The fresh seats with stored places written over matching ids.
+/// It walks fresh, and when stored has the same id it copies that stored x and y.
+/// An id missing from stored keeps the fresh place.
+/// It does not change stored.
+/// fresh is the newly placed seats, and this function updates those copies.
+/// stored is the places already held.
+/// It returns the updated seats.
 fn overlay_seats(mut fresh: Vec<Seat>, stored: &[Seat]) -> Vec<Seat> {
     for seat in &mut fresh {
         if let Some(old) = stored.iter().find(|row| row.id == seat.id) {
@@ -91,6 +139,12 @@ fn overlay_seats(mut fresh: Vec<Seat>, stored: &[Seat]) -> Vec<Seat> {
     fresh
 }
 
+/// The ids the picture paints.
+/// It starts with the model's intent ids, then appends each meat word that is not already listed.
+/// An intent the model no longer holds is skipped.
+/// It does not change model.
+/// model is the graph.
+/// It returns those ids, intents first.
 fn painted_ids(model: &GraphModel) -> Vec<String> {
     let mut ids = model.intent_ids();
     for intent in model.intent_ids() {
@@ -106,8 +160,17 @@ fn painted_ids(model: &GraphModel) -> Vec<String> {
     ids
 }
 
-/// `None` keeps the seats. `Some` is the picture the lane posts.
-/// An empty vector clears a picture that no longer has ids.
+/// The seats to post when the picture no longer covers the painted ids.
+/// An empty id list returns None when seats is empty, and an empty vector otherwise.
+/// When seats already cover the ids it returns None.
+/// Otherwise it places a fresh layout, copies seats, appends each stored row whose id is missing, and lays the stored places over the fresh seats.
+/// It does not change model, seats, or stored.
+/// model is the graph.
+/// kind is the layout to place.
+/// focus is the optional focus id for that place.
+/// seats is the seats already showing.
+/// stored is the seats kept for this layout.
+/// It returns None when the current seats stay, or the seats to show.
 fn covered_seats(
     model: &GraphModel,
     kind: layout::LayoutKind,
@@ -132,6 +195,15 @@ fn covered_seats(
     Some(overlay_seats(fresh, &prior))
 }
 
+/// The focus id a layout place uses.
+/// It takes the first id in picked that is an intent.
+/// A radial layout uses that id, or the first intent id when none of the picked ids is an intent.
+/// Any other layout uses only the picked intent.
+/// It does not change model, picked, or kind.
+/// model is the graph.
+/// picked is the current selection.
+/// kind is the layout.
+/// It returns that id, or nothing when a non-radial layout has no picked intent.
 fn focus_for(model: &GraphModel, picked: &[String], kind: layout::LayoutKind) -> Option<String> {
     let chosen = picked.iter().find(|id| model.has_intent(id)).cloned();
     if kind == layout::LayoutKind::Radial {
@@ -174,6 +246,12 @@ struct SeatLane {
     rx: std::sync::mpsc::Receiver<DeskNote>,
 }
 
+/// The background lane that places seats and allow lists.
+/// It opens a job channel and a note channel, then spawns a thread named aetheris-seat that runs the seat worker.
+/// A spawn error is ignored, and the lane is still returned.
+/// It does not place a seat itself.
+/// It has no parameters.
+/// It returns the sending end of the jobs and the receiving end of the notes.
 fn open_seat_lane() -> SeatLane {
     let (job_tx, job_rx) = std::sync::mpsc::channel();
     let (note_tx, note_rx) = std::sync::mpsc::channel();
@@ -183,6 +261,15 @@ fn open_seat_lane() -> SeatLane {
     SeatLane { tx: job_tx, rx: note_rx }
 }
 
+/// The thread that turns a desk job into a note.
+/// It reads jobs until the channel closes.
+/// A seat job asks for the focus and the covered seats, then sends Held when the seats stay or Placed with the new seats.
+/// A sink job asks for the allowed ids and sends Allowed.
+/// If sending the note fails, it returns.
+/// It does not change the desk.
+/// rx is the job channel.
+/// tx is the note channel.
+/// It returns nothing.
 fn seat_worker(rx: std::sync::mpsc::Receiver<DeskJob>, tx: std::sync::mpsc::Sender<DeskNote>) {
     while let Ok(job) = rx.recv() {
         let note = match job {
@@ -306,6 +393,12 @@ pub struct GraphDesk {
 }
 
 impl Default for GraphDesk {
+    /// A new desk with nothing loaded.
+    /// It stores an empty model, a default picture, strip, inspector, and divider, and empty seats, picks, names, and held seats.
+    /// The layout is force, the held page is 12, the filter is WHOLE, the palette index is -1, and the user tip is the empty-name sentence.
+    /// It does not read a file and does not open the seat lane.
+    /// default is not a parameter.
+    /// It returns that desk.
     fn default() -> Self {
         Self {
             model: GraphModel::new(""),
@@ -378,36 +471,58 @@ impl Default for GraphDesk {
 }
 
 impl GraphDesk {
-    /// A stored palette index. An index outside 0 through 99 is left as it stands.
+    /// The stored palette index.
+    /// When at is from 0 through 99 it stores at on the desk.
+    /// Any other index leaves the stored index as it stands.
+    /// It does not change the model, the slots, or the picture.
+    /// at is the index to store.
+    /// It returns nothing.
     pub fn show_palette(&mut self, at: i32) {
         if (0..100).contains(&at) {
             self.palette_at = at;
         }
     }
 
-    /// The last palette index. -1 means none yet.
+    /// The last palette index stored on this desk.
+    /// It reads that index and does not change the desk, the model, or the slots.
+    /// palette_at is not a parameter.
+    /// It returns that index, and -1 means none yet.
     pub fn palette_at(&self) -> i32 {
         self.palette_at
     }
 
-    /// The showing login wears that user's palette overrides.
-    /// An empty login leaves the slots. A missing file leaves the generated colors.
-    /// Loading sets slot ink. It does not walk the model.
+    /// The call that binds the palette slots to one login.
+    /// It passes user to the slots' bind_user.
+    /// It does not change the model, the seats, or the picture in this function.
+    /// user is the login passed to the slots.
+    /// It returns nothing.
     pub fn bind_palette_user(&mut self, user: &str) {
-        // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
         self.slots.bind_user(user);
     }
 
-    /// A stored per-mille. The saver is not armed.
+    /// The stored divider share.
+    /// It passes per_mille to the divider's recall.
+    /// It does not arm a save and does not change the picture or the seats.
+    /// per_mille is the stored share passed to the divider.
+    /// It returns nothing.
     pub fn recall_divider(&mut self, per_mille: u16) {
         self.divider.recall(per_mille);
     }
 
+    /// The word of the open layout.
+    /// It reads the layout kind's word and does not change the desk, the layout, or the seats.
+    /// layout_word is not a parameter.
+    /// It returns that word.
     pub fn layout_word(&self) -> &'static str {
         self.layout_kind.word()
     }
 
-    /// The open layout, before any nodes are placed. An unknown word stays on the layout already open.
+    /// The open layout, set from a word before any nodes are placed.
+    /// An unknown word returns and leaves the open layout, the page, and the seats.
+    /// A known word stores that kind, sets the strip page to 11 for layered, 13 for radial, or 12 for force, and stores the same kind and page as the held layout.
+    /// It does not place seats and does not change the model.
+    /// word is the layout name.
+    /// It returns nothing.
     pub fn adopt_kind(&mut self, word: &str) {
         let Some(kind) = layout::kind_of(word) else {
             return;
@@ -423,8 +538,15 @@ impl GraphDesk {
         self.held_page = page;
     }
 
-    /// Seats read from the vault. Each row is the layout word, the painted id, the x, and the y.
-    /// The open layout's rows become the picture. The other layouts wait.
+    /// The seats read from stored rows.
+    /// It clears the held seats.
+    /// It skips an unknown layout word and skips an empty name.
+    /// It groups the remaining seats by the layout word, and a repeated id in the same layout replaces that seat's x and y.
+    /// It copies the open layout's held rows onto the showing seats and sets the seat hold when that copy exists.
+    /// It clears the walk seats and drops the seat post.
+    /// It does not change rows.
+    /// rows is the list of layout word, painted id, x, and y.
+    /// It returns nothing.
     pub fn absorb_seats(&mut self, rows: &[(String, String, i32, i32)]) {
         self.held_seats.clear();
         for (layout, name, x, y) in rows {
@@ -461,12 +583,19 @@ impl GraphDesk {
         self.drop_seat_post();
     }
 
+    /// The open seats as id, x, and y.
+    /// It maps each showing seat to that triple and does not change the desk or the seats.
+    /// seat_rows is not a parameter.
+    /// It returns the triples.
     pub fn seat_rows(&self) -> Vec<(String, i32, i32)> {
         self.seats.iter().map(|seat| (seat.id.clone(), seat.x, seat.y)).collect()
     }
 
-    /// LOAD clears the picture and remembers an empty generation.
-    /// Each landed turn then places what changed.
+    /// The start of a load.
+    /// It sets the relay flag, clears the dirty flag, clears the showing seats and the held seats, stores an empty walk list, and drops the seat post.
+    /// It does not change the model or the zoom.
+    /// It has no parameters.
+    /// It returns nothing.
     pub(crate) fn begin_load(&mut self) {
         self.relay = true;
         self.seat_dirty = false;
@@ -476,7 +605,12 @@ impl GraphDesk {
         self.drop_seat_post();
     }
 
-    /// The load walk ended. The seats already landed stay. The window stores them.
+    /// The end of a load.
+    /// When the relay flag is clear it returns and leaves the desk.
+    /// Otherwise it clears that flag and asks for a save.
+    /// It does not move the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     pub(crate) fn finish_load(&mut self) {
         if !self.relay {
             return;
@@ -485,20 +619,32 @@ impl GraphDesk {
         self.save_ask = true;
     }
 
-    /// The share the operator just set, once.
+    /// The divider share the operator just set, taken once.
+    /// It returns whatever the divider's take_save returns.
+    /// It does not change the seats or the picture.
+    /// It has no parameters.
+    /// It returns that share, or nothing when no save is waiting.
     pub fn take_divider_save(&mut self) -> Option<u16> {
         self.divider.take_save()
     }
 
-    /// The control bar seats this size. The pending strip uses it. A size below 8 seats as 8.
-    /// The user pull-down takes that same size.
+    /// The type size the control bar seats.
+    /// It stores points on the inspector, and a value below 8 is stored as 8.
+    /// It does not change the picture, the seats, or the pull-down names.
+    /// points is the size the bar asked for.
+    /// It returns nothing.
     pub fn seat_type(&mut self, points: i32) {
         self.inspector.type_points = if points < 8 { 8 } else { points };
     }
 
-    /// Fill the user pull-down.
-    /// An empty name is skipped. A repeated name is kept once.
-    /// An empty selection clears the index. The fill does not choose a user.
+    /// The fill of this desk's user pull-down.
+    /// It marks the fill in progress, stores the distinct names, and keeps selected only when that name is listed and is not empty.
+    /// Otherwise it clears the shown name.
+    /// It writes the hover tip from selected even when that name is not listed, then clears the fill mark.
+    /// It does not increment the pick count and does not set a pick.
+    /// names is the connected names.
+    /// selected is the name to show, or empty to clear the index.
+    /// It returns nothing.
     pub fn show_users(&mut self, names: &[String], selected: &str) {
         self.users_adjusting = true;
         self.user_names = distinct_users(names);
@@ -512,8 +658,14 @@ impl GraphDesk {
         self.users_adjusting = false;
     }
 
-    /// The combo listener. A fill does not call this.
-    /// The same name does not pick again. A quiet desk changes the shown name and returns.
+    /// The combo listener.
+    /// A fill in progress, or an empty name, returns and leaves the pick.
+    /// Otherwise it stores name as the shown name and writes the hover tip.
+    /// When the shown name was already name, or the desk has not heard a shell focus, it returns without a pick.
+    /// Otherwise it increments the pick count, stores name as the chosen name, and sets the pick.
+    /// It does not change the model or the seats.
+    /// name is the name the combo reported.
+    /// It returns nothing.
     pub fn choose_user(&mut self, name: &str) {
         if self.users_adjusting || name.is_empty() {
             return;
@@ -529,57 +681,78 @@ impl GraphDesk {
         self.user_pick = Some(name.to_string());
     }
 
-    /// The name chosen this frame, once. The shell focuses that connected user.
+    /// The name chosen this frame, taken once.
+    /// It takes the waiting pick and leaves the shown name, the tip, and the pick count.
+    /// It has no parameters.
+    /// It returns that name, or nothing when this frame did not choose.
     pub fn take_user_pick(&mut self) -> Option<String> {
         self.user_pick.take()
     }
 
-    /// MODEL was pressed, once. The dialog opens from this ask.
+    /// The model ask, taken once.
+    /// It reads the model ask, clears it, and does not change the model or the note.
+    /// It has no parameters.
+    /// It returns whether MODEL was waiting.
     pub fn take_model_ask(&mut self) -> bool {
         let asked = self.model_ask;
         self.model_ask = false;
         asked
     }
 
-    /// LOAD was pressed, once. The walk starts from this ask.
+    /// The load ask, taken once.
+    /// It reads the load ask, clears it, and does not change the model or the seats.
+    /// It has no parameters.
+    /// It returns whether LOAD was waiting.
     pub fn take_load_ask(&mut self) -> bool {
         let asked = self.load_ask;
         self.load_ask = false;
         asked
     }
 
-    /// STOP was pressed, once. The walk stops from this ask.
+    /// The stop ask, taken once.
+    /// It reads the stop ask, clears it, and does not change the model or the seats.
+    /// It has no parameters.
+    /// It returns whether STOP was waiting.
     pub fn take_stop_ask(&mut self) -> bool {
         let asked = self.stop_ask;
         self.stop_ask = false;
         asked
     }
 
-    /// A completed act wrote the graph, once. The window saves that snap.
+    /// The save ask, taken once.
+    /// It reads the save ask, clears it, and does not change the model or the seats.
+    /// It has no parameters.
+    /// It returns whether a completed act asked for a save.
     pub fn take_save_ask(&mut self) -> bool {
         let asked = self.save_ask;
         self.save_ask = false;
         asked
     }
 
-    /// A node drag ended, once. The window writes that layout's seats.
+    /// The keep ask, taken once.
+    /// It reads the keep ask, clears it, and does not change the seats.
+    /// It has no parameters.
+    /// It returns whether a node drag asked to keep the seats.
     pub fn take_keep_ask(&mut self) -> bool {
         let asked = self.keep_ask;
         self.keep_ask = false;
         asked
     }
 
-    /// The inspector filter. WHOLE is the opening filter.
+    /// The inspector filter word.
+    /// It reads the filter and does not change the desk, the model, or the allow list.
+    /// filter is not a parameter.
+    /// It returns that word.
     pub fn filter(&self) -> &str {
         &self.filter
     }
 
-    /// The selected cell window and the canvas cards the slot walk reads.
-    /// REICHENBACH fills the allow list from that window. WHOLE leaves the list.
-    /// A later seat while the lens is on fills the list again.
-    /// On the egui thread the last list stays. The seat lane posts the next one.
-    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
-    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
+    /// The selected cell window and the canvas cards.
+    /// It stores window and seats, marks the sink seated, and fills the allow list when the filter is REICHENBACH.
+    /// It does not change the picture seats or the page.
+    /// window is the cell's model window.
+    /// seats are the canvas cards the slot walk measures.
+    /// It returns nothing.
     pub fn seat_sink(&mut self, window: i32, seats: Vec<crate::graph::sink::Seat>) {
         self.sink_window = window;
         self.sink_seats = seats;
@@ -589,7 +762,11 @@ impl GraphDesk {
         }
     }
 
-    /// The host allow-list. REICHENBACH lists these ids and no others.
+    /// The host allow list.
+    /// It clears the list, then pushes each id that is not empty and not already kept.
+    /// It does not change ids, the model, or the filter.
+    /// ids is the list the host allowed.
+    /// It returns nothing.
     pub fn allow(&mut self, ids: &[String]) {
         self.allowed.clear();
         for id in ids {
@@ -600,14 +777,22 @@ impl GraphDesk {
         }
     }
 
+    /// Whether one id is on the allow list.
+    /// It is true when id equals a kept id.
+    /// It does not change the list or the desk.
+    /// id is the id to test.
+    /// It returns that match.
     pub fn allowed(&self, id: &str) -> bool {
         self.allowed.iter().any(|kept| kept == id)
     }
 
-    /// The lens lists the intents the selected cell window keeps.
-    /// A desk the host has not seated leaves the allow list alone.
-    /// On the egui thread the last list stays until the seat lane posts the next one.
-    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
+    /// The allow list for the REICHENBACH lens.
+    /// When the host has not seated a cell window it returns and leaves the list.
+    /// On the egui thread it posts a sink job and leaves the last list.
+    /// Otherwise it computes the allowed ids from the model, the window, and the sink seats, then stores that list.
+    /// It does not change the filter or the picture seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn fill_reichenbach(&mut self) {
         if !self.sink_seated {
             return;
@@ -620,7 +805,14 @@ impl GraphDesk {
         self.allow(&ids);
     }
 
-    /// Stores one palette ink. Color reads the intent group. PALETTE does not call this.
+    /// One palette ink for a group.
+    /// An empty group or an empty ink returns and leaves the palette.
+    /// A group already stored replaces that ink.
+    /// Any other pair is appended.
+    /// It does not change the model colors or the slots.
+    /// group is the palette group.
+    /// ink is the color text.
+    /// It returns nothing.
     pub fn store(&mut self, group: &str, ink: &str) {
         if group.is_empty() || ink.is_empty() {
             return;
@@ -632,11 +824,18 @@ impl GraphDesk {
         }
     }
 
+    /// The ink stored for one group.
+    /// It finds the pair whose group equals group and does not change the palette.
+    /// group is the group to read.
+    /// It returns that ink, or nothing when the group is absent.
     pub fn stored(&self, group: &str) -> Option<&str> {
         self.palette.iter().find(|(held, _)| held == group).map(|(_, ink)| ink.as_str())
     }
 
-    /// The yellow reason under the actions. An empty line is hidden.
+    /// The yellow reason under the actions.
+    /// It reads the caution and does not change the desk.
+    /// caution_line is not a parameter.
+    /// It returns that line, or nothing when the line is empty.
     pub fn caution_line(&self) -> Option<&str> {
         if self.caution.is_empty() {
             None
@@ -645,6 +844,12 @@ impl GraphDesk {
         }
     }
 
+    /// The intent ids the inspector lists.
+    /// When the filter is REICHENBACH it keeps only ids that are in the allow list.
+    /// Otherwise it keeps every intent id.
+    /// It does not change the model, the filter, or the allow list.
+    /// It has no parameters.
+    /// It returns those ids.
     fn listed_intents(&self) -> Vec<String> {
         let reichenbach = self.filter == "REICHENBACH";
         let allowed: std::collections::HashSet<&str> = if reichenbach {
@@ -660,7 +865,14 @@ impl GraphDesk {
     }
 
     /// The user pull-down under the intent label.
-    /// It is allocated only while the parent bar and BB2 are both open.
+    /// It clears the painted combo rect.
+    /// When the parent bar or BB2 is closed it returns.
+    /// It takes the closed combo width from the available column and returns when that width is below 1.
+    /// It sets the font from the inspector type size, with a floor of 8, and centers the combo in the column.
+    /// The combo lists the user names, a click on a name that is not already selected is passed to the combo listener, and the painted rect is stored.
+    /// It does not change the model or the seats.
+    /// ui is the column under the badge.
+    /// It returns nothing.
     fn paint_user_combo(&mut self, ui: &mut egui::Ui) {
         self.user_rect = None;
         if !self.strip.bars_open || !self.strip.tools_open {
@@ -704,20 +916,31 @@ impl GraphDesk {
     }
 
     /// The graph generation a pour, a save, a clear, and a recall must match.
+    /// It reads the generation and does not change the desk.
+    /// generation is not a parameter.
+    /// It returns that generation.
     pub(crate) fn generation(&self) -> u64 {
         self.generation
     }
 
-    /// Load, a canvas read, Clear Turns, and a halt each take the next generation.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
+    /// The next graph generation.
+    /// It adds one to the generation with wrapping and does not change the model, the seats, or the mood hold.
+    /// It has no parameters.
+    /// It returns the generation it stored.
     pub(crate) fn advance_generation(&mut self) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         self.generation
     }
 
-    /// A stored pour lands only for this generation.
-    /// A miss returns before the model replace, before ignore_mood, and before the footer hold.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
+    /// A stored pour for this generation.
+    /// A generation other than this desk's generation returns false before the model replace, before ignore_mood, and before the footer hold.
+    /// When the stored model has at least one intent it replaces the desk model and absorbs seats.
+    /// After that check, whether or not the model was replaced, it tells the model to ignore mood, holds the footer mood, and returns true.
+    /// It does not change an older generation's desk.
+    /// generation is the pour's generation.
+    /// model is the stored graph.
+    /// seats are the stored seat rows.
+    /// It returns whether this pour landed.
     pub(crate) fn land_poured(
         &mut self,
         generation: u64,
@@ -731,31 +954,42 @@ impl GraphDesk {
             self.model = model;
             self.absorb_seats(seats);
         }
-        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
         self.model.ignore_mood();
         self.hold_mood();
         true
     }
 
-    /// A failed save of this generation leaves the memory model.
-    /// An older generation is not this save.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
+    /// Whether a generation is the one this desk is on.
+    /// It compares generation with the desk generation and does not change the desk or the model.
+    /// generation is the generation to test.
+    /// It returns that match.
     pub(crate) fn recall_is_current(&self, generation: u64) -> bool {
         generation == self.generation
     }
 
-    /// A poured graph keeps the stored rows. The footer mood stays off that graph.
+    /// The hold that keeps a poured graph off the footer mood.
+    /// It sets the mood hold and does not change the model or the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     pub fn hold_mood(&mut self) {
         self.mood_held = true;
     }
 
-    /// The footer switch changed. Later frames seat the mood again.
+    /// The release after the footer switch changes.
+    /// It clears the mood hold and does not change the model.
+    /// It has no parameters.
+    /// It returns nothing.
     pub fn release_mood(&mut self) {
         self.mood_held = false;
     }
 
-    /// The footer mood seats when this graph was not poured.
-    /// A poured graph ignores that mood until the switch changes.
+    /// The footer mood, seated only when this graph was not poured.
+    /// When the mood hold is set it returns and leaves the model.
+    /// Otherwise it splits mood_line into mood words and seats that mood on the model.
+    /// It does not change the seats or the filter.
+    /// mood_on is the footer switch.
+    /// mood_line is the footer text.
+    /// It returns nothing.
     pub fn seat_footer_mood(&mut self, mood_on: bool, mood_line: &str) {
         if self.mood_held {
             return;
@@ -764,14 +998,16 @@ impl GraphDesk {
         self.model.seat_mood(&aims, mood_on, mood_line);
     }
 
-    /// A quiet Load drops the mood aims before the clear.
-    /// The next frame does not seat them again.
-    /// A live Load keeps the mood seat.
-    // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
+    /// A quiet load.
+    /// When mood_on is false it tells the model to ignore mood, arms a mood turn, and holds the footer.
+    /// A true mood_on skips those three steps.
+    /// It then vacates the model and begins the load.
+    /// It does not change the zoom.
+    /// mood_on is whether the footer mood is live.
+    /// It returns nothing.
     pub(crate) fn begin_quiet_load(&mut self, mood_on: bool) {
         if !mood_on {
             self.model.ignore_mood();
-            // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
             self.model.arm_mood_turn();
             self.hold_mood();
         }
@@ -779,7 +1015,29 @@ impl GraphDesk {
         self.begin_load();
     }
 
-    /// An empty model still draws the page. LOAD has not been pressed.
+    /// The graph page.
+    /// It polls a waiting page-10 place and the seat lane, seats the footer mood, fits the palette span, and seals palette ink onto the model.
+    /// It syncs the layout mark and reseats.
+    /// When a seat job or a sink job is waiting it asks egui to repaint.
+    /// It paints the north bar with the strip for the current filter, runs a reported press, paints the caution, the intent badge, and the user pull-down, and records the bar rect.
+    /// It opens a gap when the share row starts below the cursor.
+    /// It uses the visible clip when that clip is at least one pixel in each direction, and otherwise the full row.
+    /// It stores the share height, asks the divider for the picture width, and keeps eleven pixels for the bar.
+    /// When the strip zoom changed it remembers the nodes in view, stores the zoom, fits the canvas, and keeps the zoom place.
+    /// It fills the picture ground.
+    /// On a home scroll it centers the graph, grows the canvas for off-view nodes, and queues a zero follow when none is set.
+    /// A follow offset grows the canvas to cover the view, clears the stored scroll state, and scrolls to that offset.
+    /// The picture paints with the REICHENBACH filter and the allow list, and this function takes the stroke.
+    /// It records the scroll offset, the picture rect, and the scroll id, and paints the orange frame inset inside the portal.
+    /// It paints the divider when the bar is at least one pixel, and the inspector when its width is at least one pixel.
+    /// An inspector choice clears the note, chooses that id, and centers it.
+    /// It paints the act menu and, when the note is not empty, the note label.
+    /// When the palette chooser is open it paints that chooser and focuses a returned color index.
+    /// It does not write a file.
+    /// ui is the egui surface.
+    /// mood_on is the footer switch.
+    /// mood_line is the footer text.
+    /// It returns nothing.
     pub fn ui(&mut self, ui: &mut egui::Ui, mood_on: bool, mood_line: &str) {
         self.poll_place();
         self.poll_lane();
@@ -853,7 +1111,6 @@ impl GraphDesk {
                 let visible = full_row.intersect(ui.clip_rect());
                 // The strip above can run past the window. The share row stays in the visible clip,
                 // so a closed inspector keeps the 11 px bar on the right edge of the screen.
-                // @aa-sdd L40 aetheris-plan-f-420.001.md FINESSE:f-420
                 let row = if visible.width() >= 1.0 && visible.height() >= 1.0 {
                     visible
                 } else {
@@ -925,7 +1182,6 @@ impl GraphDesk {
                         // scroll_offset leaves kinetic velocity, which moves the view again next frame.
                         // The drag resized the virtual space last frame. A reset centers the cluster. This frame scrolls to that size.
                         // A saved offset grows the canvas first. The portal then paints across its whole width.
-                        // @aa-sdd L40 aetheris-plan-f-401.001.md FINESSE:f-401
                         let offset = self.cover_view(offset.x, offset.y);
                         if let Some(id) = self.picture_scroll_id {
                             egui::containers::scroll_area::State::default().store(ui.ctx(), id);
@@ -1007,26 +1263,21 @@ impl GraphDesk {
                 }
             },
         );
-        // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
         if self.slots.is_open() {
             let ctx = ui.ctx().clone();
-            // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
             if let Some(index) = self.slots.ui(&ctx, &mut self.model) {
                 self.focus_palette(index);
             }
         }
     }
 
-    /// A color bar selects every intent that wears that color.
-    /// The electric blue stroke follows that set.
-    /// The move lands the last wearer at the center of the viewport.
-    /// The selection follows that move.
-    /// A color with no intent leaves the selection and leaves the view.
-    // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
-    // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
-    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
-    // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
-    // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
+    /// A color bar's selection.
+    /// It asks the slots for the names that wear index.
+    /// An empty name list returns and leaves the selection and the view.
+    /// Otherwise it scrolls the last name to the center, then chooses each name, with the add flag set after the first.
+    /// It does not change the slot inks.
+    /// index is the color bar index.
+    /// It returns nothing.
     fn focus_palette(&mut self, index: i32) {
         let names = self.slots.names_for(&self.model, index);
         if names.is_empty() {
@@ -1041,6 +1292,20 @@ impl GraphDesk {
         }
     }
 
+    /// One picture stroke applied to the desk.
+    /// A nudge while the closer picture is open shifts that close seat.
+    /// A nudge on the wide picture moves the seat group, marks the seats dirty, fits the canvas, queues a scroll that reveals the move, clears the note, and chooses the id.
+    /// A pan moves the viewport and leaves the seats.
+    /// A menu on an intent stores the menu point and chooses that id.
+    /// On page 10, when the stroke is not an add-click and not a focus, a place on an intent waits half a second and a place elsewhere clicks the canvas, and this function then returns.
+    /// A select clears the note.
+    /// A focus clears the pending place and opens the closer picture.
+    /// Any other select chooses the id, and a plain click on an already picked pinned intent toggles the pin and asks to save.
+    /// A keep while the closer picture is closed marks the seats dirty.
+    /// It then settles a finished drag.
+    /// It does not write a file.
+    /// stroke is the picture's report for this frame.
+    /// It returns nothing.
     fn take_stroke(&mut self, stroke: crate::graph::picture::Stroke) {
         if let Some((id, dx, dy)) = stroke.nudge {
             if self.focus_id.is_some() {
@@ -1107,17 +1372,28 @@ impl GraphDesk {
         self.settle_drag();
     }
 
-    /// The picture viewport. The pair is the scroll offset. Zoom is not this pair.
+    /// The picture's scroll offset.
+    /// It reads the picture offset and does not change the desk or the zoom.
+    /// view_offset is not a parameter.
+    /// It returns that offset.
     pub fn view_offset(&self) -> egui::Vec2 {
         self.picture_offset
     }
 
-    /// True when this frame already owns the scroll. A restore does not overwrite that owner.
+    /// Whether this frame already owns the scroll.
+    /// It is true when a home scroll is waiting or a follow offset is waiting.
+    /// It does not change the desk.
+    /// scroll_pending is not a parameter.
+    /// It returns that flag.
     pub fn scroll_pending(&self) -> bool {
         self.home_scroll || self.follow_scroll.is_some()
     }
 
-    /// The farthest scroll the canvas can hold right now.
+    /// The farthest scroll the canvas can hold.
+    /// It subtracts the view size from the canvas size and floors each part at zero.
+    /// It does not change the canvas or the view.
+    /// view_room is not a parameter.
+    /// It returns that room.
     pub fn view_room(&self) -> egui::Vec2 {
         egui::vec2(
             (self.picture.canvas_wide as f32 - self.view.x).max(0.0),
@@ -1125,12 +1401,22 @@ impl GraphDesk {
         )
     }
 
-    /// The next frame seats this offset. A negative part becomes zero. Zoom stays on the picture.
+    /// The offset the next frame seats.
+    /// It stores offset with each negative part replaced by zero.
+    /// It does not change the zoom or the seats.
+    /// offset is the scroll to seat.
+    /// It returns nothing.
     pub fn place_view(&mut self, offset: egui::Vec2) {
         self.follow_scroll = Some(egui::vec2(offset.x.max(0.0), offset.y.max(0.0)));
     }
 
-    /// An unpainted press scrolls the picture. The delta is in screen pixels.
+    /// A scroll from an unpainted press.
+    /// It subtracts dx from the horizontal offset and dy from the vertical offset, floors each part at zero, and caps each part at the canvas room.
+    /// It stores that offset as the next scroll.
+    /// It does not change the seats.
+    /// dx is the horizontal pointer move in screen pixels.
+    /// dy is the vertical pointer move in screen pixels.
+    /// It returns nothing.
     fn pan_picture(&mut self, dx: f32, dy: f32) {
         let mut nx = self.picture_offset.x - dx;
         let mut ny = self.picture_offset.y - dy;
@@ -1151,6 +1437,12 @@ impl GraphDesk {
         self.follow_scroll = Some(egui::vec2(nx, ny));
     }
 
+    /// The screen point of one seat.
+    /// It reads the drawn place and returns zero and zero when that place is missing.
+    /// Otherwise it returns the picture's screen spot for that place.
+    /// It does not change the desk.
+    /// id is the seat to read.
+    /// It returns the screen x and y.
     fn seat_screen(&self, id: &str) -> (f32, f32) {
         let Some((x, y)) = self.drawn_xy(id) else {
             return (0.0, 0.0);
@@ -1158,7 +1450,13 @@ impl GraphDesk {
         self.picture.screen_spot(x, y)
     }
 
-    /// The seat the picture draws. The close ring wins while that picture is open.
+    /// The place the picture draws for one id.
+    /// A close-ring place wins and is returned.
+    /// While a closer picture is open, an id that picture does not show returns nothing.
+    /// Otherwise it returns the x and y of the matching seat, or nothing when the id is not seated.
+    /// It does not change the seats.
+    /// id is the node to read.
+    /// It returns that place.
     fn drawn_xy(&self, id: &str) -> Option<(i32, i32)> {
         if let Some(xy) = self.picture.close_xy(id) {
             return Some(xy);
@@ -1169,9 +1467,15 @@ impl GraphDesk {
         self.seats.iter().find(|seat| seat.id == id).map(|seat| (seat.x, seat.y))
     }
 
-    /// The percent changed. The point at the center of the pane stays on that same point of the picture.
-    /// A selected intent stays at that center when the nodes that were inside stay inside.
-    /// A node that was inside and would sit outside centers the graph. The seats stay.
+    /// The scroll after a zoom change.
+    /// When prior is below 1, or the view is below one pixel in either direction, it returns.
+    /// When a picked intent exists it scrolls that intent to the center.
+    /// Otherwise it scrolls by the relative offset of prior.
+    /// When an id in held has left the pane it centers the graph.
+    /// It does not change the seats.
+    /// prior is the zoom before the change.
+    /// held is the ids that were inside the view.
+    /// It returns nothing.
     fn keep_zoom_place(&mut self, prior: i32, held: &[String]) {
         if prior < 1 || self.view.x < 1.0 || self.view.y < 1.0 {
             return;
@@ -1192,7 +1496,11 @@ impl GraphDesk {
         }
     }
 
-    /// Component pixels. The layout point under the viewport center stays under that center.
+    /// The scroll that keeps the same picture point under the viewport center.
+    /// It scales the old center by the new zoom over prior, then subtracts half the view.
+    /// It does not change the offset or the zoom.
+    /// prior is the zoom before the change.
+    /// It returns the next horizontal and vertical offsets.
     fn relative_offset(&self, prior: i32) -> (f32, f32) {
         let next = self.picture.zoom.max(1);
         let prior = prior.max(1);
@@ -1205,8 +1513,14 @@ impl GraphDesk {
         ((sx - half_w) as f32, (sy - half_h) as f32)
     }
 
-    /// The canvas covers this offset plus the viewport. A negative part becomes zero.
-    /// The grown size keeps the next fit from uncovering the portal.
+    /// The offset after the canvas grows to cover the view.
+    /// It floors nx and ny at zero.
+    /// When the offset plus the view is wider or taller than the canvas it grows the canvas, and it grows the remembered size when the new size is larger.
+    /// It then caps the offset at the canvas room.
+    /// It does not shrink the canvas and does not change the seats.
+    /// nx is the horizontal offset.
+    /// ny is the vertical offset.
+    /// It returns the capped offset.
     fn cover_view(&mut self, mut nx: f32, mut ny: f32) -> egui::Vec2 {
         if nx < 0.0 {
             nx = 0.0;
@@ -1239,12 +1553,24 @@ impl GraphDesk {
         egui::vec2(nx, ny)
     }
 
+    /// The scroll stored for the next frame and for the current offset.
+    /// It covers nx and ny, stores that vector as the follow scroll, and copies it onto the picture offset.
+    /// It does not change the seats.
+    /// nx is the horizontal offset.
+    /// ny is the vertical offset.
+    /// It returns nothing.
     fn place_scroll(&mut self, nx: f32, ny: f32) {
         let offset = self.cover_view(nx, ny);
         self.follow_scroll = Some(offset);
         self.picture_offset = offset;
     }
 
+    /// The seat ids inside the viewport.
+    /// When the view is below one pixel in either direction it returns an empty list.
+    /// Otherwise it keeps each seat id that sits in the view.
+    /// It does not change the seats or the offset.
+    /// It has no parameters.
+    /// It returns those ids.
     fn nodes_in_view(&self) -> Vec<String> {
         let mut held = Vec::new();
         if self.view.x < 1.0 || self.view.y < 1.0 {
@@ -1258,13 +1584,23 @@ impl GraphDesk {
         held
     }
 
+    /// Whether a node that was inside has left.
+    /// It is true when some id in held is still seated and is not in the view.
+    /// It does not change the desk.
+    /// held is the ids that were inside.
+    /// It returns that test.
     fn left_the_pane(&self, held: &[String]) -> bool {
         held.iter().any(|id| {
             self.seats.iter().any(|seat| seat.id == *id) && !self.in_view(id)
         })
     }
 
-    /// Two pixels of slack keep a rounding step from counting as a leave.
+    /// Whether a drawn seat sits in the viewport, with two pixels of slack.
+    /// A missing drawn place returns false.
+    /// Otherwise it subtracts the scroll offset from the screen spot and tests that point against the view, expanded by two pixels on each side.
+    /// It does not change the desk.
+    /// id is the seat to test.
+    /// It returns that test.
     fn in_view(&self, id: &str) -> bool {
         let Some((x, y)) = self.drawn_xy(id) else {
             return false;
@@ -1275,6 +1611,13 @@ impl GraphDesk {
         x >= -2.0 && y >= -2.0 && x < self.view.x + 2.0 && y < self.view.y + 2.0
     }
 
+    /// The scroll that puts one node at the center of the view.
+    /// When the view is below one pixel in either direction it returns.
+    /// Up to three times it reads the drawn place, and when that place is left of or above the center it grows the picture pan and fits the canvas.
+    /// It then scrolls so the screen spot sits at the center.
+    /// It does not change the seats.
+    /// id is the node to center.
+    /// It returns nothing.
     fn scroll_node_to_center(&mut self, id: &str) {
         if self.view.x < 1.0 || self.view.y < 1.0 {
             return;
@@ -1317,6 +1660,13 @@ impl GraphDesk {
         self.place_scroll(sx - half_w, sy - half_h);
     }
 
+    /// The scroll that puts the cluster midpoint at the center of the view.
+    /// When the view is below one pixel, or the cluster spot is missing, it returns.
+    /// Up to three times it grows the picture pan when the spot is left of or above the center, and fits the canvas.
+    /// It then scrolls so that spot sits at the center.
+    /// It does not change the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn center_graph(&mut self) {
         if self.view.x < 1.0 || self.view.y < 1.0 || self.cluster_spot().is_none() {
             return;
@@ -1357,8 +1707,13 @@ impl GraphDesk {
         self.place_scroll(spot_x as f32 * scale - half_w, spot_y as f32 * scale - half_h);
     }
 
-    /// A node outside the viewport grows the canvas until a drag can put that node inside.
-    /// A node already inside does not grow the canvas. The grown canvas does not shrink.
+    /// The canvas growth for a node outside the viewport.
+    /// When the view is below one pixel it returns.
+    /// It fits the canvas, then for each drawn screen spot that is outside the view it extends the far edge by a 32 pixel margin.
+    /// It raises the canvas width and height when the far edge is larger, and raises the remembered grown size to match.
+    /// It does not shrink the canvas and does not move the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn open_off_view(&mut self) {
         if self.view.x < 1.0 || self.view.y < 1.0 {
             return;
@@ -1395,7 +1750,11 @@ impl GraphDesk {
         }
     }
 
-    /// Screen spots of the seats the picture draws.
+    /// The screen spots of the seats the picture draws.
+    /// It skips a seat with no drawn place and pushes the screen spot of each other seat.
+    /// It does not change the seats.
+    /// It has no parameters.
+    /// It returns those spots.
     fn off_view_spots(&self) -> Vec<(f32, f32)> {
         let mut spots = Vec::new();
         for seat in &self.seats {
@@ -1407,6 +1766,13 @@ impl GraphDesk {
         spots
     }
 
+    /// The midpoint of the drawn seats.
+    /// It tracks the minimum and maximum layout spots of seats that have a drawn place.
+    /// When none do, it returns nothing.
+    /// Otherwise it returns the average of the minimum and maximum on each axis.
+    /// It does not change the seats.
+    /// It has no parameters.
+    /// It returns that midpoint.
     fn cluster_spot(&self) -> Option<(i32, i32)> {
         let mut any = false;
         let mut min_x = 0;
@@ -1439,6 +1805,15 @@ impl GraphDesk {
         Some(((min_x + max_x) / 2, (min_y + max_y) / 2))
     }
 
+    /// The selection change for one id.
+    /// When more is false it replaces the pick with id and selects id when id is an intent.
+    /// When more is true and id is already picked it removes that id and, if it was selected, selects the last remaining intent.
+    /// When more is true and id is new it appends id and selects it when it is an intent.
+    /// It then rebuilds the meat-word list from the pick.
+    /// It does not move the seats.
+    /// id is the id to choose.
+    /// more is true when the click adds to the selection.
+    /// It returns nothing.
     fn choose(&mut self, id: &str, more: bool) {
         if !more {
             self.picked = vec![id.to_string()];
@@ -1457,10 +1832,19 @@ impl GraphDesk {
         self.sync_words();
     }
 
+    /// The last picked id that is an intent.
+    /// It walks the pick from the end and does not change the selection.
+    /// It has no parameters.
+    /// It returns that id, or nothing when no picked id is an intent.
     fn last_intent(&self) -> Option<String> {
         self.picked.iter().rev().find(|id| self.model.has_intent(id)).cloned()
     }
 
+    /// The meat words in the selection.
+    /// It keeps each picked id that is not an intent and is a node, and replaces the word list with that result.
+    /// It does not change the pick or the model.
+    /// It has no parameters.
+    /// It returns nothing.
     fn sync_words(&mut self) {
         self.words = self
             .picked
@@ -1470,9 +1854,12 @@ impl GraphDesk {
             .collect();
     }
 
-    /// An inspector click seats this intent at the center of the view.
-    /// The zoom stays. The seats stay.
-    /// The scroll moves. Pan grows only when the node sits left of or above that center.
+    /// An inspector click brought to the middle of the view.
+    /// When id is not an intent, or is not picked, it returns and leaves the scroll.
+    /// Otherwise it scrolls that node to the center.
+    /// It does not change the zoom or the seats.
+    /// id is the intent to center.
+    /// It returns nothing.
     fn center(&mut self, id: &str) {
         if !self.model.has_intent(id) || !self.picked.iter().any(|kept| kept == id) {
             return;
@@ -1480,10 +1867,18 @@ impl GraphDesk {
         self.scroll_node_to_center(id);
     }
 
-    /// The closer picture. The intent, its meat words, and each door intent.
-    /// The opening picture uses the layout the wide picture already holds.
-    /// A later button lays out this neighborhood only. The zoom stays. The stored seats stay.
-    /// The bar shows that layout's page.
+    /// The closer picture for one intent.
+    /// When id is not an intent it returns.
+    /// It keeps the zoom.
+    /// On the first open it stores the current layout and the page for that layout, and holds the picture frame.
+    /// When id is a new focus it advances the focus wave and clears the focus layout name.
+    /// It stores the focus, chooses id, shows the held page, and places the close ring.
+    /// On an opening it lays out that neighborhood with the open layout.
+    /// On the same intent it only syncs the layout mark.
+    /// It then centers id.
+    /// It does not change the stored wide-picture seats.
+    /// id is the intent to open.
+    /// It returns nothing.
     fn focus(&mut self, id: &str) {
         if !self.model.has_intent(id) {
             return;
@@ -1491,7 +1886,6 @@ impl GraphDesk {
         let zoom = self.picture.zoom;
         if self.focus_id.is_none() {
             self.held_layout = self.layout_kind;
-            // @aa-sdd L40 aetheris-plan-f-426.001.md FINESSE:f-426
             // Pages 1 through 8 hide layered, force, and radial. The closer picture shows them.
             self.held_page = match self.layout_kind {
                 layout::LayoutKind::Layered => 11,
@@ -1511,7 +1905,6 @@ impl GraphDesk {
         self.picture.place_close(&self.model, &self.seats, id);
         self.picture.zoom = zoom;
         if opening {
-            // @aa-sdd L40 aetheris-plan-f-436.001.md FINESSE:f-436
             // The opening seats are the held layout. A second call on the same intent keeps a drag.
             self.show_focus_layout(self.layout_kind);
         } else {
@@ -1520,12 +1913,15 @@ impl GraphDesk {
         self.center(id);
     }
 
-    /// Clear Turns vacates this desk. Mood aims stay. Old seats go.
-    /// The closer picture leaves. The zoom stays.
-    /// A bare mood intent that was already seated stays. An unborn aim stays off the graph.
+    /// Clear Turns on this desk.
+    /// It remembers seated bare mood intents and whether mood is live, vacates the model, and adds back each bare mood intent the vacant model dropped.
+    /// A bare mood intent added back while mood is not live is excluded.
+    /// It clears the showing seats and the held seats, clears the dirty and relay flags, stores an empty walk list, zeros the inspector pending count, and releases the closer picture.
+    /// When the mood is not new it seats the mood line again.
+    /// It does not change the zoom, the filter, or the user pull-down.
+    /// It has no parameters.
+    /// It returns nothing.
     pub(crate) fn zero_showing(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
-        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         let kept = crate::graph::walk::seated_bare_mood(&self.model);
         let live = self.model.mood_live();
         self.model.vacant();
@@ -1545,7 +1941,6 @@ impl GraphDesk {
         self.walk_seats = Some(Vec::new());
         self.inspector.pending = 0;
         self.release_focus();
-        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
         // Clear Turns replaces a seated mood line. An unborn aim stays off. An empty line leaves none.
         if !self.model.mood_new() {
             let line = self.model.mood_line().to_string();
@@ -1555,7 +1950,14 @@ impl GraphDesk {
         }
     }
 
-    /// The layout that was open before the first double-click. The zoom stays.
+    /// The return from the closer picture.
+    /// When no focus is open it returns.
+    /// It restores the held page and the held layout, advances the focus wave, and clears the focus layout name and the focus id.
+    /// A held frame offset is restored onto the scroll.
+    /// It clears the quiet layout mark.
+    /// It does not change the zoom or the stored seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn release_focus(&mut self) {
         if self.focus_id.is_none() {
             return;
@@ -1574,6 +1976,13 @@ impl GraphDesk {
         self.strip.layout_quiet = false;
     }
 
+    /// The strip page that matches the closer picture.
+    /// When a focus layout name is set it shows page 11 for layered, 13 for radial, and 12 otherwise, and clears the quiet mark.
+    /// When a focus is open and no layout name is set it shows the held page and marks the layout quiet.
+    /// Otherwise it clears the quiet mark.
+    /// It does not change the seats or the wide layout kind.
+    /// It has no parameters.
+    /// It returns nothing.
     fn sync_layout_mark(&mut self) {
         if let Some(name) = self.focus_layout.as_deref() {
             self.strip.layout_quiet = false;
@@ -1590,6 +1999,14 @@ impl GraphDesk {
         }
     }
 
+    /// The neighborhood laid out for the closer picture.
+    /// When no focus is open it returns.
+    /// It places the close ring, reads the focus anchor, advances the focus wave, and stores the layout name.
+    /// It places kind on a copy of the shown neighborhood and seats the close picture so the focus stays on the anchor.
+    /// It syncs the layout mark and centers the graph.
+    /// It does not replace the wide-picture seats.
+    /// kind is the layout to apply to the neighborhood.
+    /// It returns nothing.
     fn show_focus_layout(&mut self, kind: layout::LayoutKind) {
         let Some(focus) = self.focus_id.clone() else {
             return;
@@ -1614,6 +2031,13 @@ impl GraphDesk {
         self.center_graph();
     }
 
+    /// A model of the open neighborhood.
+    /// When no focus is open it returns a new empty model for the same conversation.
+    /// Otherwise it copies the focus, each other intent the focus shows, the meat words those intents show, and any shown meat word that no copied intent already holds.
+    /// It then copies edges whose both ends are in that set.
+    /// It does not change the desk model.
+    /// It has no parameters.
+    /// It returns that copy.
     fn shown_copy(&self) -> GraphModel {
         let Some(focus) = self.focus_id.clone() else {
             return GraphModel::new(self.model.conversation());
@@ -1667,6 +2091,14 @@ impl GraphDesk {
         copy
     }
 
+    /// The act menu at the stored point.
+    /// When no menu is open it returns.
+    /// It paints Include or Exclude from the selected id's excluded flag, and Color.
+    /// A click on Include or Exclude runs that act and closes the menu.
+    /// A click on Color colors the selection and closes the menu.
+    /// A missed click leaves the menu open.
+    /// ui is the egui surface.
+    /// It returns nothing.
     fn paint_menu(&mut self, ui: &mut egui::Ui) {
         let Some((id, pos)) = self.menu.clone() else {
             return;
@@ -1703,6 +2135,13 @@ impl GraphDesk {
         }
     }
 
+    /// Include or exclude for the selected intent.
+    /// When nothing is selected it stores the model's exclude block, or the sentence that exclude acts on an intent, and returns.
+    /// A block from the model is stored and it returns.
+    /// Otherwise it includes an excluded id or excludes the id, clears the caution, and asks to save.
+    /// It does not change the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn exclude_selected(&mut self) {
         let Some(id) = self.selected.clone() else {
             self.caution = self
@@ -1724,6 +2163,13 @@ impl GraphDesk {
         self.save_ask = true;
     }
 
+    /// The stored intent color applied to the selection.
+    /// When the selection is missing or is not an intent it stores the model's color block, or the sentence that color acts on an intent, and returns.
+    /// When no intent ink is stored it stores the sentence that asks for a palette color and returns.
+    /// Otherwise it sets that ink on the intent and clears the caution.
+    /// It does not ask to save.
+    /// It has no parameters.
+    /// It returns nothing.
     fn color_selected(&mut self) {
         let id = self.selected.clone();
         if id.as_deref().is_none_or(|id| !self.model.has_intent(id)) {
@@ -1742,6 +2188,13 @@ impl GraphDesk {
         self.caution.clear();
     }
 
+    /// Split on the picked meat words.
+    /// It rebuilds the meat-word list.
+    /// When no meat word is picked it stores the model's split block, or the sentence that split acts on a meat word, and returns false.
+    /// Otherwise it splits each word the model allows, keeps the first block as the caution, and clears the caution when none blocked.
+    /// It does not move the seats.
+    /// It has no parameters.
+    /// It returns whether any split ran.
     fn split_picked(&mut self) -> bool {
         self.sync_words();
         let meat = self.words.clone();
@@ -1769,6 +2222,13 @@ impl GraphDesk {
         any
     }
 
+    /// Merge on the picked meat words.
+    /// It rebuilds the meat-word list.
+    /// When fewer than two meat words are picked it stores the model's merge block, or the sentence that merge acts on two meat words, and returns false.
+    /// Otherwise it merges each later word into the first when the model allows it, keeps the first block as the caution, and clears the caution when none blocked.
+    /// It does not move the seats.
+    /// It has no parameters.
+    /// It returns whether any merge ran.
     fn merge_picked(&mut self) -> bool {
         self.sync_words();
         let meat = self.words.clone();
@@ -1797,6 +2257,12 @@ impl GraphDesk {
         any
     }
 
+    /// Promote on the picked meat words.
+    /// It rebuilds the meat-word list.
+    /// When no meat word is picked it stores the first block from the picked intents, or a block with no id when no intent was picked, and returns false.
+    /// Otherwise it promotes each word the model allows, seats that new intent apart from its old home, keeps the first block as the caution, and clears the caution when none blocked.
+    /// It has no parameters.
+    /// It returns whether any promote ran.
     fn promote_picked(&mut self) -> bool {
         self.sync_words();
         let meat = self.words.clone();
@@ -1838,6 +2304,15 @@ impl GraphDesk {
         any
     }
 
+    /// Demote on the picked intents.
+    /// It skips an id that is not an intent.
+    /// A block is kept as the first caution and that id is skipped.
+    /// A demote that runs drops the id from the pick, repairs the selection, and notes a release when that id is the focus.
+    /// It rebuilds the meat-word list, releases the closer picture when needed, and stores a block when no intent was seen.
+    /// It clears the caution when none blocked.
+    /// It does not place seats.
+    /// It has no parameters.
+    /// It returns whether any demote ran.
     fn demote_picked(&mut self) -> bool {
         let mut any = false;
         let mut release = false;
@@ -1877,6 +2352,17 @@ impl GraphDesk {
         any
     }
 
+    /// Pin or reject on the picked intents.
+    /// A true pin uses the pin act and the Pin title.
+    /// A false pin uses the reject act and the Reject title.
+    /// It skips an id that is not an intent.
+    /// A block is kept as the first caution.
+    /// Otherwise it pins or rejects the id.
+    /// When no intent was seen it stores the model's block, or a sentence that the act needs an intent.
+    /// It clears the caution when none blocked.
+    /// It does not move the seats and does not ask to save.
+    /// pin is true to pin and false to reject.
+    /// It returns whether any mark ran.
     fn mark_intents(&mut self, pin: bool) -> bool {
         let act = if pin { "pin" } else { "reject" };
         let title = if pin { "Pin" } else { "Reject" };
@@ -1910,7 +2396,15 @@ impl GraphDesk {
         any
     }
 
-    /// The new intent sits outside the intent that held the word. The other seats stay.
+    /// The new intent placed beside the intent that held the word.
+    /// When home is absent, when home equals id, or when home has no seat, it returns and leaves the seats.
+    /// Otherwise it sets the gap from the two diameters plus 48, and at least 96.
+    /// It moves id to the home's y and to the home's x plus that gap, or appends that seat when id is not seated.
+    /// It sets the seat hold.
+    /// It does not move the other seats.
+    /// id is the new intent.
+    /// home is the intent that held the word.
+    /// It returns nothing.
     fn seat_apart(&mut self, id: &str, home: Option<&str>) {
         let Some(home) = home else {
             return;
@@ -1944,6 +2438,12 @@ impl GraphDesk {
         self.seat_hold = true;
     }
 
+    /// The yellow caution under the strip.
+    /// When the caution is empty it returns and paints nothing.
+    /// Otherwise it paints a brown frame and the caution text at the inspector type size, and a size below 8 is painted at 8.
+    /// It does not change the caution text.
+    /// ui is the column under the strip.
+    /// It returns nothing.
     fn paint_caution(&self, ui: &mut egui::Ui) {
         if self.caution.is_empty() {
             return;
@@ -1963,6 +2463,11 @@ impl GraphDesk {
             });
     }
 
+    /// The waiting page-10 click.
+    /// When the pending time has been reached it finishes the place.
+    /// Otherwise it leaves the pending click.
+    /// It has no parameters.
+    /// It returns nothing.
     fn poll_place(&mut self) {
         let due = self
             .pending_place
@@ -1973,6 +2478,11 @@ impl GraphDesk {
         }
     }
 
+    /// The page-10 click after the wait.
+    /// It takes the pending point and, when one was stored, clicks the canvas at that x and y.
+    /// It leaves the page when nothing is pending.
+    /// It has no parameters.
+    /// It returns nothing.
     fn finish_place(&mut self) {
         let Some((x, y, _)) = self.pending_place.take() else {
             return;
@@ -1980,7 +2490,13 @@ impl GraphDesk {
         self.click_canvas(x, y);
     }
 
-    /// Page 10 only. Force anchors at this canvas place, then the closer view shows page 1.
+    /// A page-10 click turned into a force layout.
+    /// When the page is not 10 it returns.
+    /// It sets the layout to force, sets the page to 1, places force seats at x and y, remembers those seats, asks to save, holds the seats, and clears the pending place.
+    /// It does not change the zoom.
+    /// x is the canvas x.
+    /// y is the canvas y.
+    /// It returns nothing.
     fn click_canvas(&mut self, x: i32, y: i32) {
         if self.strip.page != 10 {
             return;
@@ -1994,6 +2510,13 @@ impl GraphDesk {
         self.pending_place = None;
     }
 
+    /// The focus id for a layout place.
+    /// It uses the first picked intent.
+    /// A radial layout uses that id, or the first intent when none is picked.
+    /// Any other layout uses only the picked intent.
+    /// It does not change the selection.
+    /// kind is the layout.
+    /// It returns that id, or nothing when a non-radial layout has no picked intent.
     fn layout_focus(&self, kind: layout::LayoutKind) -> Option<String> {
         let picked = self
             .picked
@@ -2007,7 +2530,13 @@ impl GraphDesk {
         }
     }
 
-    /// Pages 1 through 13, except 9. Layout pages 11, 12, and 13 place the graph.
+    /// A numbered page.
+    /// Page 9, and any page outside 1 through 13, returns and leaves the page.
+    /// Otherwise it advances the focus wave, clears the focus layout name, and stores next.
+    /// Pages 11, 12, and 13 seat layered, force, and radial.
+    /// Any other accepted page only changes the strip page.
+    /// next is the page number.
+    /// It returns nothing.
     fn show_page(&mut self, next: i32) {
         if next == 9 || !(1..=13).contains(&next) {
             return;
@@ -2026,6 +2555,13 @@ impl GraphDesk {
         }
     }
 
+    /// One layout applied to the wide picture.
+    /// When the open layout differs from kind it remembers the active seats first.
+    /// It stores kind and page, places that layout, and when held seats for that word exist and are not empty it lays them over the fresh seats and clears the note.
+    /// Otherwise it stores the fresh seats, remembers them, asks to save, and clears the note.
+    /// kind is the layout.
+    /// page is the strip page for that layout.
+    /// It returns nothing.
     fn seat_layout(&mut self, kind: layout::LayoutKind, page: i32) {
         if self.layout_kind != kind {
             self.remember_active();
@@ -2047,6 +2583,13 @@ impl GraphDesk {
         self.note.clear();
     }
 
+    /// The open layout placed again.
+    /// When a closer picture is open it clears that focus, drops the held frame, and clears the quiet mark.
+    /// It forgets the held seats for this layout word, sets the page to 11, 12, or 13 for layered, force, or radial, places the layout, and remembers the seats.
+    /// It asks to save, zeros the picture pan and shift, ends a drag, clears the dirty flag, asks for a home scroll, clears a follow offset and the note, and keeps a bare mood intent.
+    /// It does not change the zoom.
+    /// It has no parameters.
+    /// It returns nothing.
     fn reset_layout(&mut self) {
         if self.focus_id.is_some() {
             self.focus_wave += 1;
@@ -2075,11 +2618,17 @@ impl GraphDesk {
         self.home_scroll = true;
         self.follow_scroll = None;
         self.note.clear();
-        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         self.keep_open_mood();
     }
 
-    /// A bare mood intent stays in the model and keeps a seat after Reset Layout.
+    /// A bare mood intent kept after the layout is reset.
+    /// When none is seated it returns.
+    /// It adds each missing mood intent.
+    /// When nothing was added and every kept id already has a seat it returns.
+    /// Otherwise it places the open layout again and remembers those seats.
+    /// It does not change the page.
+    /// It has no parameters.
+    /// It returns nothing.
     fn keep_open_mood(&mut self) {
         let kept = crate::graph::walk::seated_bare_mood(&self.model);
         if kept.is_empty() {
@@ -2101,12 +2650,19 @@ impl GraphDesk {
         self.remember_active();
     }
 
-    /// Places one landed turn.
-    /// A new id takes a fresh place.
-    /// A node moves when the correct place changed.
-    /// A node that still fits stays, including a seat the operator moved.
-    /// An empty generation clears the active seats.
-    // @aa-sdd L40 aetheris-plan-f-423.001.md FINESSE:f-423
+    /// One landed turn placed on the seats.
+    /// An empty painted-id list clears the seats, stores an empty walk list, remembers that, and returns.
+    /// Otherwise it places the open layout.
+    /// An id missing from the prior seats is marked to move.
+    /// When a walk baseline exists, an id whose canonical place differs from the fresh place, or that has no canonical place, is also marked to move.
+    /// Each meat word of a moved intent is marked to move as well.
+    /// A moved id keeps the meat seat from that move.
+    /// An unmoved id keeps its prior x and y.
+    /// Any other fresh row is copied.
+    /// It separates overlaps, stores the fresh places as the walk seats, and remembers the active seats.
+    /// It does not change the model.
+    /// It has no parameters.
+    /// It returns nothing.
     pub(crate) fn land_walk(&mut self) {
         let ids = painted_ids(&self.model);
         if ids.is_empty() {
@@ -2171,7 +2727,14 @@ impl GraphDesk {
         self.remember_active();
     }
 
-    /// A family that still sits on its prior coordinate and now overlaps takes the fresh place.
+    /// A family that stayed on its prior point and now overlaps, moved to the fresh place.
+    /// It passes at most once per fresh seat.
+    /// For each fresh row that still has a prior seat, still sits on that prior point, and overlaps another node, it seats that family from fresh.
+    /// It stops when a pass moves nothing.
+    /// It does not change prior or fresh.
+    /// prior is the seats before this place.
+    /// fresh is the layout just computed.
+    /// It returns nothing.
     fn separate_overlaps(&mut self, prior: &[Seat], fresh: &[Seat]) {
         let guard = fresh.len();
         for _pass in 0..guard {
@@ -2203,6 +2766,14 @@ impl GraphDesk {
         }
     }
 
+    /// One id and its meat words moved to the fresh places.
+    /// It seats id when fresh has that id.
+    /// When id is not an intent it returns.
+    /// Otherwise it seats each meat word of that intent at the fresh place.
+    /// It does not add a seat the seat update cannot find.
+    /// id is the intent or word to move.
+    /// fresh is the layout just computed.
+    /// It returns nothing.
     fn seat_family(&mut self, id: &str, fresh: &[Seat]) {
         if let Some(at) = fresh.iter().find(|seat| seat.id == id) {
             self.seat_on(id, at.x, at.y);
@@ -2230,6 +2801,14 @@ impl GraphDesk {
         }
     }
 
+    /// One existing seat moved to a point.
+    /// When id is seated it sets that seat's x and y.
+    /// When id is missing it leaves the seats.
+    /// It does not add a seat.
+    /// id is the seat to move.
+    /// x is the new x.
+    /// y is the new y.
+    /// It returns nothing.
     fn seat_on(&mut self, id: &str, x: i32, y: i32) {
         if let Some(seat) = self.seats.iter_mut().find(|seat| seat.id == id) {
             seat.x = x;
@@ -2237,6 +2816,15 @@ impl GraphDesk {
         }
     }
 
+    /// Whether one node's box hits a node outside its family.
+    /// A missing span returns false.
+    /// An intent's family is itself.
+    /// A meat word's family is its tether.
+    /// It skips that family intent, tests every other intent box, and tests every meat word except id.
+    /// The first hit returns true.
+    /// It does not move the seats.
+    /// id is the node to test.
+    /// It returns that hit.
     fn overlaps_another(&self, id: &str) -> bool {
         let Some(mine) = self.span_of(id) else {
             return false;
@@ -2276,6 +2864,14 @@ impl GraphDesk {
         false
     }
 
+    /// The box of one seat.
+    /// A missing seat returns nothing.
+    /// An intent box uses the gathered reach.
+    /// A meat word uses reach zero.
+    /// It builds left, top, right, and bottom around the seat from that box.
+    /// It does not change the seat.
+    /// id is the node to measure.
+    /// It returns that box.
     fn span_of(&self, id: &str) -> Option<[i32; 4]> {
         let seat = self.seats.iter().find(|seat| seat.id == id)?;
         let intent = self.model.has_intent(id);
@@ -2293,11 +2889,18 @@ impl GraphDesk {
         ])
     }
 
-    /// A known seat stays. A new id takes the fresh place.
-    /// While a load is in flight, a generation that is already seated stays.
-    /// Reset Layout does not use this path.
-    /// On the egui thread the last seats stay. The seat lane places the miss.
-    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
+    /// The seats brought up to the painted ids.
+    /// An empty model clears a non-empty seat list, remembers that, notes the edition, and returns.
+    /// During a load, a matching edition returns.
+    /// When the seats do not cover the painted ids it places the landed turn.
+    /// It then notes the edition and returns.
+    /// A seat hold clears that flag and returns without noting the edition.
+    /// A matching edition returns.
+    /// On the egui thread it posts a seat job and leaves the last seats.
+    /// Otherwise it places the uncovered seats.
+    /// It does not use the reset-layout path.
+    /// It has no parameters.
+    /// It returns nothing.
     fn reseat(&mut self) {
         if self.model.intent_count() == 0 {
             if !self.seats.is_empty() {
@@ -2332,15 +2935,29 @@ impl GraphDesk {
         self.place_uncovered();
     }
 
+    /// Whether the noted edition is the model's current edition.
+    /// It compares the noted edition with the model's edition and does not change the desk.
+    /// It has no parameters.
+    /// It returns that match.
     fn seated_matches(&self) -> bool {
         self.seated_edit == Some(self.model.edited())
     }
 
+    /// The edition whose seats already cover the painted ids.
+    /// It stores the model's edition and clears the seat wait.
+    /// It does not move the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn note_seated(&mut self) {
         self.seated_edit = Some(self.model.edited());
         self.await_seat = false;
     }
 
+    /// A load or a pour throwing away an in-flight place.
+    /// It clears the noted edition and the posted edition, advances the seat wave, and clears the seat wait.
+    /// It does not move the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn drop_seat_post(&mut self) {
         self.seated_edit = None;
         self.seat_posted = None;
@@ -2348,6 +2965,13 @@ impl GraphDesk {
         self.await_seat = false;
     }
 
+    /// The seats placed when the picture does not cover the painted ids.
+    /// It reads the held seats for the open layout and asks which seats to post.
+    /// When the seats stay it notes the edition.
+    /// When the new seats differ it stores them and remembers the layout, then notes the edition.
+    /// It does not post a lane job.
+    /// It has no parameters.
+    /// It returns nothing.
     fn place_uncovered(&mut self) {
         let stored = self.copy_held(self.layout_kind.word()).unwrap_or_default();
         let focus = self.layout_focus(self.layout_kind);
@@ -2369,6 +2993,13 @@ impl GraphDesk {
         }
     }
 
+    /// A seat job posted once for this edition.
+    /// When this edition was already posted it returns.
+    /// Otherwise it sends a seat job with the edition, the wave, the model, the seats, the held seats, the layout, and the pick.
+    /// It stores the posted edition, marks the desk as waiting, and sends the job.
+    /// It does not change the seats in this function.
+    /// It has no parameters.
+    /// It returns nothing.
     fn post_seat(&mut self) {
         let edited = self.model.edited();
         if self.seat_posted == Some(edited) {
@@ -2389,6 +3020,13 @@ impl GraphDesk {
         self.post_job(job);
     }
 
+    /// A sink job posted once for this stamp.
+    /// When this stamp was already posted it returns.
+    /// Otherwise it sends a sink job with the edition, the window, the model, and the sink seats.
+    /// It stores the stamp, marks the desk as waiting, and sends the job.
+    /// It does not change the allow list in this function.
+    /// It has no parameters.
+    /// It returns nothing.
     fn post_sink(&mut self) {
         let stamp = self.sink_stamp();
         if self.sink_posted == Some(stamp) {
@@ -2405,6 +3043,11 @@ impl GraphDesk {
         self.post_job(job);
     }
 
+    /// The stamp of the model edition, the sink window, and the sink cards.
+    /// It starts from the model edition, mixes in the window and the seat count, then mixes each card's user length, reply length, card length, and a one when the card is a head.
+    /// It does not change the sink seats.
+    /// It has no parameters.
+    /// It returns that stamp.
     fn sink_stamp(&self) -> u64 {
         let mut stamp = self.model.edited();
         stamp = stamp
@@ -2430,6 +3073,12 @@ impl GraphDesk {
         stamp
     }
 
+    /// One job sent on the seat lane.
+    /// When the lane is missing it opens one.
+    /// If the send fails it opens a fresh lane and sends the job that came back.
+    /// It does not apply the job on this thread.
+    /// job is the seat job or the sink job.
+    /// It returns nothing.
     fn post_job(&mut self, job: DeskJob) {
         if self.lane.is_none() {
             self.lane = Some(open_seat_lane());
@@ -2441,6 +3090,14 @@ impl GraphDesk {
         }
     }
 
+    /// The notes waiting on the seat lane.
+    /// When no lane is open it returns.
+    /// It drains every note.
+    /// A disconnected channel clears the lane, the posted stamps, and both wait flags.
+    /// It applies each note that arrived.
+    /// It does not send a new job.
+    /// It has no parameters.
+    /// It returns nothing.
     fn poll_lane(&mut self) {
         let (notes, dead) = {
             let Some(lane) = self.lane.as_ref() else {
@@ -2472,6 +3129,15 @@ impl GraphDesk {
         }
     }
 
+    /// One note from the seat lane.
+    /// A held note notes the edition when the wave and the edition still match.
+    /// A placed note returns when the wave or the edition differs.
+    /// Otherwise it stores the seats when they differ, remembers them, and notes the edition.
+    /// An allowed note returns when the edition differs.
+    /// Otherwise it stores those ids and clears the sink wait.
+    /// It does not apply a note from an older wave or an older edition.
+    /// note is the lane's reply.
+    /// It returns nothing.
     fn apply_note(&mut self, note: DeskNote) {
         match note {
             DeskNote::Held { edited, wave } => {
@@ -2499,6 +3165,12 @@ impl GraphDesk {
         }
     }
 
+    /// A finished node drag recorded once.
+    /// When the seats are not dirty, or the picture is still settling, it returns.
+    /// Otherwise it clears the dirty flag, remembers the seats, and asks to keep them and to save.
+    /// It does not move the seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn settle_drag(&mut self) {
         if !self.seat_dirty || self.picture.node_settling() {
             return;
@@ -2509,6 +3181,11 @@ impl GraphDesk {
         self.save_ask = true;
     }
 
+    /// The open layout's seats stored under that layout word.
+    /// It replaces the held rows for the open word, or appends them when that word is new.
+    /// It does not change the showing seats.
+    /// It has no parameters.
+    /// It returns nothing.
     fn remember_active(&mut self) {
         let word = self.layout_kind.word().to_string();
         let rows = self.seats.clone();
@@ -2519,10 +3196,19 @@ impl GraphDesk {
         }
     }
 
+    /// The held seats for one layout word, dropped.
+    /// It keeps every other layout's rows.
+    /// word is the layout word to drop.
+    /// It returns nothing.
     fn forget_word(&mut self, word: &str) {
         self.held_seats.retain(|(held, _)| held != word);
     }
 
+    /// A copy of the seats held for one layout word.
+    /// It finds that word and clones the rows.
+    /// It does not change the held seats.
+    /// word is the layout word.
+    /// It returns those seats, or nothing when the word is absent.
     fn copy_held(&self, word: &str) -> Option<Vec<Seat>> {
         self.held_seats
             .iter()
@@ -2530,6 +3216,19 @@ impl GraphDesk {
             .map(|(_, rows)| rows.clone())
     }
 
+    /// One control-strip name.
+    /// LAYERED, FORCE, and RADIAL show that layout on the closer picture when a focus is open, and otherwise seat that layout on the wide picture.
+    /// EVERYTHING releases a focus, or shows page 10 when no focus is open.
+    /// WHOLE sets the filter to WHOLE.
+    /// REICHENBACH sets that filter and fills the allow list.
+    /// PIN and REJECT mark the intents and ask to save when a mark ran.
+    /// RESET LAYOUT resets the open layout.
+    /// SPLIT, MERGE, PROMOTE, and DEMOTE run that act and ask to save when it ran.
+    /// MODEL, LOAD, and STOP set that ask and clear the note.
+    /// PALETTE opens the slot chooser.
+    /// Any other name does nothing.
+    /// name is the button word.
+    /// It returns nothing.
     fn press(&mut self, name: &str) {
         match name {
             "LAYERED" => {
@@ -2609,9 +3308,6 @@ impl GraphDesk {
                 self.note.clear();
             }
             "PALETTE" => {
-                // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
-                // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
-                // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
                 self.slots.open(&self.model);
             }
             _ => {}
@@ -2629,27 +3325,47 @@ pub struct GraphShelf {
 }
 
 impl GraphShelf {
-    /// The names every held desk shows, and the name a later desk inherits.
+    /// The names stored for every held desk.
+    /// It reads the known list and does not change the shelf.
+    /// known is not a parameter.
+    /// It returns that slice.
     pub fn known(&self) -> &[String] {
         &self.known
     }
 
-    /// The focused name last written by [`Self::show_users`]. Empty clears every pull-down.
+    /// The focused name last written by a fill.
+    /// It reads the shelf selection and does not change the shelf.
+    /// selected is not a parameter.
+    /// It returns that name, and an empty name means the pull-downs were cleared.
     pub fn selected(&self) -> &str {
         &self.selected
     }
 
+    /// Whether the shelf has a desk for one username.
+    /// It checks the pane map and does not change the shelf.
+    /// username is the login to test.
+    /// It returns that presence.
     pub fn holds(&self, username: &str) -> bool {
         self.panes.contains_key(username)
     }
 
+    /// How many desks the shelf holds.
+    /// It reads the pane-map length and does not change the shelf.
+    /// len is not a parameter.
+    /// It returns that count.
     pub fn len(&self) -> usize {
         self.panes.len()
     }
 
-    /// Fill every held desk. A later desk keeps this list.
-    /// An empty name is skipped. A repeated name is kept once.
-    /// An empty selection clears every pull-down. The fill does not choose.
+    /// The fill of every held desk.
+    /// It stores the distinct names as the known list.
+    /// An empty selected clears the shelf selection.
+    /// Any other selected is stored as written, even when it is not in the list.
+    /// It then fills each held desk with that known list and that selection.
+    /// It does not add or remove a desk.
+    /// names is the connected names.
+    /// selected is the name to show, or empty to clear every pull-down.
+    /// It returns nothing.
     pub fn show_users(&mut self, names: &[String], selected: &str) {
         self.known = distinct_users(names);
         self.selected = if selected.is_empty() {
@@ -2664,9 +3380,13 @@ impl GraphShelf {
         }
     }
 
-    /// The desk for one username. The same username returns the same desk.
-    /// The first call keeps `conversation`. A later call does not replace it.
+    /// The desk for one username.
     /// An empty username returns nothing and stores nothing.
+    /// The first call for a username inserts a fresh desk that keeps conversation.
+    /// A later call returns the same desk and does not replace the conversation.
+    /// username is the login.
+    /// conversation is the conversation used only when the desk is created.
+    /// It returns that desk, or nothing for an empty username.
     pub fn pane(&mut self, username: &str, conversation: &str) -> Option<&mut GraphDesk> {
         if username.is_empty() {
             return None;
@@ -2677,9 +3397,13 @@ impl GraphShelf {
         self.panes.get_mut(username)
     }
 
-    /// Take the desk out of the shelf so the shell can show it.
-    /// An empty username returns a transient desk and stores nothing.
-    /// A missing username mints one desk and keeps the known users.
+    /// The desk taken off the shelf.
+    /// An empty username returns a default desk and stores nothing.
+    /// A stored username is removed and returned.
+    /// A missing username returns a fresh desk and does not insert it.
+    /// username is the login.
+    /// conversation is the conversation used only when a desk is minted.
+    /// It returns that desk.
     pub fn lift(&mut self, username: &str, conversation: &str) -> GraphDesk {
         if username.is_empty() {
             return GraphDesk::default();
@@ -2690,7 +3414,12 @@ impl GraphShelf {
         self.fresh(conversation)
     }
 
-    /// Park a desk under its username. An empty username stores nothing.
+    /// A desk parked under its username.
+    /// An empty username returns and stores nothing.
+    /// Otherwise it inserts desk under that username, replacing a desk that was already there.
+    /// username is the login.
+    /// desk is the graph to park.
+    /// It returns nothing.
     pub fn store(&mut self, username: &str, desk: GraphDesk) {
         if username.is_empty() {
             return;
@@ -2698,6 +3427,11 @@ impl GraphShelf {
         self.panes.insert(username.to_string(), desk);
     }
 
+    /// A new desk for a conversation, wearing the shelf's known users.
+    /// It builds a default desk, replaces the model with a new model for conversation, and fills the pull-down from the shelf's known names and selection.
+    /// It does not insert the desk into the shelf.
+    /// conversation is the conversation name.
+    /// It returns that desk.
     fn fresh(&self, conversation: &str) -> GraphDesk {
         let mut desk = GraphDesk::default();
         desk.model = GraphModel::new(conversation);
@@ -2713,11 +3447,24 @@ mod tests {
     struct ClearUi;
 
     impl Drop for ClearUi {
+        /// The test guard that clears the egui-thread flag.
+        /// It sets that flag to false when the guard is dropped.
+        /// It does not change a desk.
+        /// It has no parameters.
+        /// It returns nothing.
         fn drop(&mut self) {
             crate::lane::set_ui(false);
         }
     }
 
+    /// The egui thread leaves placing to the seat lane.
+    /// It sets the egui-thread flag, adds the house intent, and reseats.
+    /// The seats stay empty on that call.
+    /// It polls the lane until house is seated, then reseats again and checks that those seats stay.
+    /// The guard clears the flag when the test ends.
+    /// It does not paint a frame.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_tab_show_leaves_the_place_on_the_lane() {
         let _clear = ClearUi;
@@ -2740,6 +3487,14 @@ mod tests {
         assert_eq!(desk.seats, placed, "a later tab laid the picture again");
     }
 
+    /// The egui thread leaves the sink walk to the seat lane.
+    /// It presses REICHENBACH, sets the egui-thread flag, and seats a window of 128 with one card.
+    /// The allow list stays empty on that call.
+    /// It polls until house is allowed, seats the same window again, polls once, and checks that the list did not change.
+    /// The guard clears the flag when the test ends.
+    /// It does not change the page.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_sink_walk_leaves_the_ui() {
         let _clear = ClearUi;
@@ -2772,6 +3527,13 @@ mod tests {
         assert_eq!(desk.allowed, before, "the same seat walked the sink again");
     }
 
+    /// An empty model still paints the page.
+    /// It paints a default desk at 1100 by 700 with the mood off.
+    /// The seats stay empty, BB2 stays closed, BB1 is wider than 600, and the badge sits inside the north bar.
+    /// The share is taller than 500 and the canvas is taller than 500.
+    /// It does not add an intent and does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn an_empty_model_still_draws_the_page() {
         let ctx = egui::Context::default();
@@ -2802,6 +3564,12 @@ mod tests {
         assert!(desk.picture.canvas_high > 500);
     }
 
+    /// A closed inspector keeps the divider on the right.
+    /// It hides the inspector and paints a default desk at 1100 by 700.
+    /// The divider is 11 pixels wide, its right edge matches the north bar, and its left edge is more than 200 pixels from the bar's left.
+    /// It does not add an intent.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_closed_inspector_keeps_the_bar_on_the_right() {
         let ctx = egui::Context::default();
@@ -2832,9 +3600,13 @@ mod tests {
         assert!(placed.left() > north.left() + 200.0);
     }
 
-    /// The lower arrow hides the inspector during the click frame. That frame still
-    /// paints the open seat. The next paint, with no focus event, seats the 11 px bar
-    /// on the right edge of the screen.
+    /// The lower arrow collapses the inspector and the next paint keeps the bar on the screen.
+    /// It paints at 1100 by 700, then clicks nine pixels below the center of the open bar.
+    /// The share becomes 1 and that click frame asks for an immediate repaint.
+    /// The next paint puts an 11 pixel bar on the north bar's right edge, inside the screen, and the gray fill stays inside the clip.
+    /// It does not add an intent.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_lower_arrow_paints_the_collapsed_bar() {
         let ctx = egui::Context::default();
@@ -2882,8 +3654,12 @@ mod tests {
         );
     }
 
-    /// A parent wider than the window used to park the closed bar past the clip.
-    /// The share row now stops at the clip, and the 11 px bar sits on that edge.
+    /// A closed bar stays inside a clip that is narrower than its parent.
+    /// It hides the inspector and paints the desk in a 1116-wide child clipped to a 1000-wide screen.
+    /// The divider is 11 pixels wide, the clip contains it, and its right edge sits on the clip's right edge.
+    /// It does not add an intent.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_closed_bar_stays_inside_a_narrow_clip() {
         let ctx = egui::Context::default();
@@ -2926,6 +3702,13 @@ mod tests {
         );
     }
 
+    /// A load count paints under the inspector.
+    /// It adds house, sets the pending count to 2, and paints at 1100 by 700.
+    /// The pending line reads pending updates: 2.
+    /// The foot is taller than 8, sits below the north bar, and shares the north bar's right edge.
+    /// It does not clear the pending count.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_load_shows_the_remaining_turns_under_the_inspector() {
         let ctx = egui::Context::default();
@@ -2954,6 +3737,15 @@ mod tests {
         assert!(foot.bottom() > foot.top() + 8.0);
     }
 
+    /// The pending strip's rule, ground, letters, and type size.
+    /// It paints house with a pending count of 2.
+    /// It checks a gray one-pixel rule on the foot, a ground whose red runs from at least 0x90 down to at most 0x70, a foot at least 28 high, and letters of size 20 in the pale ink, 8 pixels in and 5 down.
+    /// Type size 28 grows the letters and the foot.
+    /// Type size 4 paints the letters at 8.
+    /// A pending count of 0 hides the foot and the pending letters.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_pending_updates_strip_matches_java() {
         let ctx = egui::Context::default();
@@ -2991,6 +3783,12 @@ mod tests {
         assert!(strip_letters_missing(&quiet, "pending updates:"));
     }
 
+    /// Whether the pending foot has its one-pixel rule.
+    /// It looks for a rect filled 0x828790, one pixel tall, along the top of foot, and as wide as foot.
+    /// It does not change shapes or foot.
+    /// shapes is the painted shapes.
+    /// foot is the pending strip rect.
+    /// It returns whether that rule was found.
     fn strip_rule(shapes: &[egui::epaint::ClippedShape], foot: &egui::Rect) -> bool {
         let rule = egui::Color32::from_rgb(0x82, 0x87, 0x90);
         let mut found = false;
@@ -3008,6 +3806,12 @@ mod tests {
         found
     }
 
+    /// The brightest and darkest red in the pending foot's thin rows.
+    /// It looks at rects inside foot that are thinner than 2 pixels and below the foot's top, and tracks the largest and smallest red channel.
+    /// It does not change shapes or foot.
+    /// shapes is the painted shapes.
+    /// foot is the pending strip rect.
+    /// It returns that high red and that low red.
     fn strip_ground(shapes: &[egui::epaint::ClippedShape], foot: &egui::Rect) -> (u8, u8) {
         let mut high = 0u8;
         let mut low = 255u8;
@@ -3026,7 +3830,20 @@ mod tests {
         (high, low)
     }
 
+    /// A walk of every shape that is not a vector.
+    /// It visits each clipped shape through the inner walk.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// visit is the callback for each leaf shape.
+    /// It returns nothing.
     fn visit_shapes(shapes: &[egui::epaint::ClippedShape], visit: &mut dyn FnMut(&egui::Shape)) {
+        /// One shape walked into visit.
+        /// A vector walks each child.
+        /// Any other shape is passed to visit.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// visit is the callback.
+        /// It returns nothing.
         fn walk(shape: &egui::Shape, visit: &mut dyn FnMut(&egui::Shape)) {
             match shape {
                 egui::Shape::Vec(list) => {
@@ -3042,7 +3859,22 @@ mod tests {
         }
     }
 
+    /// The size, color, and position of one exact text galley.
+    /// It walks the shapes and keeps the last galley whose text equals word.
+    /// It reads that galley's first section font size and color, and the text position.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// word is the exact galley text.
+    /// It returns that size, color, and position.
     fn strip_letters(shapes: &[egui::epaint::ClippedShape], word: &str) -> (f32, egui::Color32, egui::Pos2) {
+        /// One shape searched for an exact galley.
+        /// A matching text galley stores its font size, color, and position, replacing an earlier match.
+        /// A vector walks each child.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// word is the exact galley text.
+        /// found is the slot that receives the last match.
+        /// It returns nothing.
         fn walk(
             shape: &egui::Shape,
             word: &str,
@@ -3077,7 +3909,21 @@ mod tests {
         found.expect("strip letters")
     }
 
+    /// Whether no galley contains a needle.
+    /// It is true when every clipped shape's walk says the needle is absent.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// needle is the text to look for.
+    /// It returns that absence.
     fn strip_letters_missing(shapes: &[egui::epaint::ClippedShape], needle: &str) -> bool {
+        /// Whether one shape contains no needle.
+        /// A text galley that contains needle returns false.
+        /// A vector returns true only when every child does.
+        /// Any other shape returns true.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// needle is the text to look for.
+        /// It returns that absence.
         fn walk(shape: &egui::Shape, needle: &str) -> bool {
             match shape {
                 egui::Shape::Text(text) if text.galley.text().contains(needle) => false,
@@ -3088,6 +3934,13 @@ mod tests {
         shapes.iter().all(|clipped| walk(&clipped.shape, needle))
     }
 
+    /// The inspector scroll stays on the window's right edge.
+    /// It adds 80 intents and paints at 1100 by 700.
+    /// The scroll's right edge matches the north bar and its width is greater than 80.
+    /// Recalling a divider share of 400 keeps that right edge and moves the left edge left by more than 20.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_inspector_apple_bar_stays_on_the_window_right() {
         let ctx = egui::Context::default();
@@ -3140,6 +3993,12 @@ mod tests {
         assert!(wider.left() < left - 20.0, "left stayed {left} then {}", wider.left());
     }
 
+    /// The canvas grows for a far seat and does not shrink.
+    /// It fits an empty seat list, then a house seat at 900 by 700, and checks that both canvas axes grew.
+    /// A later empty fit keeps the grown width.
+    /// It does not build a desk and does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_canvas_grows_with_seats_and_does_not_shrink() {
         let mut model = GraphModel::new("talk");
@@ -3161,6 +4020,13 @@ mod tests {
         assert!(picture.canvas_wide >= grown);
     }
 
+    /// A walk of every shape that is not a vector.
+    /// A vector walks each child.
+    /// Any other shape is passed to visit.
+    /// It does not change shape.
+    /// shape is the shape to walk.
+    /// visit is the callback.
+    /// It returns nothing.
     fn walk_shapes(shape: &egui::Shape, visit: &mut dyn FnMut(&egui::Shape)) {
         match shape {
             egui::Shape::Vec(list) => {
@@ -3172,6 +4038,13 @@ mod tests {
         }
     }
 
+    /// The orange frame is a one-pixel stroke inside a larger clip.
+    /// It paints an empty desk at 1400 by 900.
+    /// The view is wider than 640 and the canvas covers the view on both axes.
+    /// It looks for a rect with the frame ink, a one-pixel stroke, the frame corner radius, inside a clip wider than that rect.
+    /// It does not add an intent.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_canvas_frame_is_the_java_orange() {
         let ctx = egui::Context::default();
@@ -3224,6 +4097,11 @@ mod tests {
         assert!(seen, "the orange frame was clipped off the canvas");
     }
 
+    /// The orange frame rects in a paint.
+    /// It keeps each rect whose stroke is the frame ink, whose stroke width is 1, and whose corner radius is the frame radius.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// It returns those rects.
     fn orange_frames(shapes: &[egui::epaint::ClippedShape]) -> Vec<egui::Rect> {
         let ink = crate::graph::picture::rgb(crate::graph::picture::FRAME);
         let radius = egui::CornerRadius::same(crate::graph::picture::FRAME_RADIUS);
@@ -3243,6 +4121,12 @@ mod tests {
         found
     }
 
+    /// The orange frame follows the portal, not the canvas scroll.
+    /// It paints a canvas of 3200 by 2400, checks one frame inset by 1 and 2 from the portal, and checks that the frame is narrower than the canvas.
+    /// A scroll of 180 by 90 and a later canvas of at least 4800 leave that same frame on the portal inset.
+    /// It does not add an intent.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_orange_frame_is_the_viewport() {
         let ctx = egui::Context::default();
@@ -3298,6 +4182,11 @@ mod tests {
         assert!((frames[0].max - expect.max).length() < 1.5);
     }
 
+    /// The visible field rects in a paint.
+    /// It keeps a field-colored rect wider and taller than 40 when its intersection with the clip is bigger than one pixel on each axis.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// It returns those visible rects.
     fn field_cover(shapes: &[egui::epaint::ClippedShape]) -> Vec<egui::Rect> {
         let field = crate::graph::picture::rgb(crate::graph::picture::FIELD);
         let mut found = Vec::new();
@@ -3316,8 +4205,14 @@ mod tests {
         found
     }
 
-    /// A quiet Load paints the whole picture portal.
-    /// A saved offset does not leave half the portal black.
+    /// A quiet load paints the whole picture portal.
+    /// It begins a quiet load with the mood off and paints at 1600 by 1000.
+    /// The portal is wider than 640, the canvas covers the portal, and a field rect covers the portal shrunk by 12.
+    /// It then seats an offset of half the portal width and 40, paints again, and checks that the offset and the field cover remain.
+    /// The next frame keeps that offset and that cover.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_quiet_load_paints_the_viewport() {
         let ctx = egui::Context::default();
@@ -3383,7 +4278,12 @@ mod tests {
         );
     }
 
-    /// Reset Layout lays the selected layout again. A bare mood intent stays seated.
+    /// Reset Layout keeps a bare mood intent that was already seated.
+    /// It adds house, seats the mood word warm, presses LAYERED, and presses RESET LAYOUT.
+    /// Warm and house stay as intents and as seats.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn reset_layout_keeps_an_unprocessed_mood_intent() {
         let mut desk = GraphDesk::default();
@@ -3399,8 +4299,12 @@ mod tests {
         assert!(desk.seats.iter().any(|seat| seat.id == "house"));
     }
 
-    /// Clear Turns drops the house intent. A bare mood intent that was already seated stays.
-    /// An aim that is not an intent yet stays off the graph.
+    /// Clear Turns keeps a bare mood intent and drops an unborn aim.
+    /// It ignores mood, arms a mood turn, seats warm and hearth while the mood is new, then adds warm as an intent.
+    /// Clear Turns keeps warm and drops hearth and house.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn clear_turns_keeps_an_unprocessed_mood_intent() {
         let mut desk = GraphDesk::default();
@@ -3421,6 +4325,12 @@ mod tests {
         assert!(!desk.model.has_intent("house"));
     }
 
+    /// Reset Layout places the layout that is already selected.
+    /// It presses LAYERED, nudges house, and sets a pan and a shift.
+    /// Reset restores the fresh seats, zeros the pan and the shift, stays on page 11, and asks for a home scroll.
+    /// It does not change the zoom.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn reset_layout_uses_the_selected_layout() {
         let mut desk = GraphDesk::default();
@@ -3442,6 +4352,16 @@ mod tests {
         assert!(desk.home_scroll);
     }
 
+    /// A moved node stays until reset or load places the layout again.
+    /// Force asks to save, a nudge and a settled drag ask to keep and to save, and LAYERED then FORCE keeps the moved seat.
+    /// A later reseat keeps it.
+    /// A new desk that adopts FORCE and absorbs those rows keeps it.
+    /// Reset returns the fresh place, and FORCE does not lay the moved seat again.
+    /// Another nudge, a begun load, and a reseat return the fresh place.
+    /// Finishing the load and reseating stay there and ask to save.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_moved_node_returns_and_only_reset_or_load_lays_again() {
         let mut desk = GraphDesk::default();
@@ -3500,9 +4420,13 @@ mod tests {
         assert!(desk.take_save_ask());
     }
 
-    /// A walk paints each landed turn.
-    /// A node that still fits stays, including a seat the operator moved.
-    /// A node moves when the correct place changed. A new id takes a fresh place.
+    /// A landed walk keeps a seat that still fits and places a new intent.
+    /// It seats porch at 500 by 500 on the layered layout.
+    /// Two landed turns leave porch there.
+    /// Adding shelter, with shelter supports porch, adds shelter and moves porch's y.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_walk_paints_the_next_place() {
         let mut desk = GraphDesk::default();
@@ -3524,8 +4448,12 @@ mod tests {
         assert_ne!(xy(&desk, "porch").1, 500);
     }
 
-    /// Meat of a moved intent takes the fresh place with that intent.
-    /// A word seated beside an intent that still fits stays there.
+    /// A moved intent takes its meat word to the fresh place.
+    /// It seats porch and step, and the first landed turn leaves both places.
+    /// Adding shelter, with shelter supports porch, moves porch and step onto the fresh places.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_moved_intent_takes_its_meat() {
         let mut desk = GraphDesk::default();
@@ -3559,6 +4487,12 @@ mod tests {
         assert_ne!(xy(&desk, "porch"), (500, 500));
     }
 
+    /// BB2 sits under BB1 and inside the north bar.
+    /// It opens the tools and paints at 1100 by 700.
+    /// BB2's top is at or below BB1's bottom, BB2 is not shifted to the right of BB1, and BB2's bottom stays inside the bar.
+    /// It does not add an intent.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn bb2_sits_under_bb1() {
         let ctx = egui::Context::default();
@@ -3589,6 +4523,13 @@ mod tests {
         );
     }
 
+    /// One quiet paint at 1100 by 700.
+    /// It paints desk with the mood off and the given events, and returns the clipped shapes.
+    /// It does not pass a mood line.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// events are the pointer events for that frame.
+    /// It returns the shapes.
     fn show_quiet(
         ctx: &egui::Context,
         desk: &mut GraphDesk,
@@ -3597,6 +4538,14 @@ mod tests {
         show_sized(ctx, desk, events, egui::vec2(1100.0, 700.0))
     }
 
+    /// One paint at a chosen size.
+    /// It paints desk with the mood off and the given events, and returns the clipped shapes.
+    /// It does not pass a mood line.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// events are the pointer events for that frame.
+    /// size is the screen size.
+    /// It returns the shapes.
     fn show_sized(
         ctx: &egui::Context,
         desk: &mut GraphDesk,
@@ -3618,6 +4567,15 @@ mod tests {
         shapes
     }
 
+    /// One paint together with the root repaint delay.
+    /// It paints desk with the mood off and the given events.
+    /// It reads the root viewport's repaint delay, or the maximum duration when that viewport output is missing.
+    /// It does not pass a mood line.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// events are the pointer events for that frame.
+    /// size is the screen size.
+    /// It returns that delay and the shapes.
     fn show_output(
         ctx: &egui::Context,
         desk: &mut GraphDesk,
@@ -3644,13 +4602,30 @@ mod tests {
         (delay, shapes)
     }
 
-    /// The bar fill is #3A3A3A. A visible bar keeps that fill inside the screen and inside its clip.
+    /// Whether the divider fill is visible inside the screen and inside its clip.
+    /// It looks for a rect filled 0x3A3A3A whose width matches placed, whose right edge matches placed, whose clipped area is bigger than 8 pixels, and which the screen contains.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// placed is the divider rect.
+    /// screen is the screen rect.
+    /// It returns whether that fill was seen.
     fn bar_fill_is_visible(
         shapes: &[egui::epaint::ClippedShape],
         placed: &egui::Rect,
         screen: &egui::Rect,
     ) -> bool {
         let fill = egui::Color32::from_rgb(0x3A, 0x3A, 0x3A);
+        /// Whether one shape is the visible divider fill.
+        /// A vector is true when any child is.
+        /// A rect is true when its fill matches, its width and right edge match placed, the clipped visible part is bigger than 8, and screen contains that part.
+        /// Any other shape is false.
+        /// It does not change shape.
+        /// shape is the shape to test.
+        /// clip is the clip rect.
+        /// fill is the gray to match.
+        /// placed is the divider rect.
+        /// screen is the screen rect.
+        /// It returns that match.
         fn walk(shape: &egui::Shape, clip: egui::Rect, fill: egui::Color32, placed: &egui::Rect, screen: &egui::Rect) -> bool {
             match shape {
                 egui::Shape::Vec(list) => list.iter().any(|child| walk(child, clip, fill, placed, screen)),
@@ -3669,7 +4644,21 @@ mod tests {
         shapes.iter().any(|clipped| walk(&clipped.shape, clipped.clip_rect, fill, placed, screen))
     }
 
+    /// The positions of one exact galley.
+    /// It walks the shapes and collects each text position whose galley equals word.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// word is the exact galley text.
+    /// It returns those positions.
     fn text_spots(shapes: &[egui::epaint::ClippedShape], word: &str) -> Vec<egui::Pos2> {
+        /// One shape searched for an exact galley.
+        /// A matching text galley pushes its position.
+        /// A vector walks each child.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// word is the exact galley text.
+        /// found is the list that receives the positions.
+        /// It returns nothing.
         fn walk(shape: &egui::Shape, word: &str, found: &mut Vec<egui::Pos2>) {
             match shape {
                 egui::Shape::Text(text) if text.galley.text() == word => {
@@ -3690,6 +4679,12 @@ mod tests {
         found
     }
 
+    /// A drag upward off the frame keeps the node in the portal.
+    /// It paints house, presses the glyph, and moves the pointer up past the frame.
+    /// The seat's y falls below -200, the letter stays inside the portal vertically, the virtual spot stays on the canvas, and the picture shift is positive.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_drag_up_off_the_frame_keeps_the_node_in_view() {
         let ctx = egui::Context::default();
@@ -3774,11 +4769,22 @@ mod tests {
         assert!(desk.picture.shift_y > 0, "shift {}", desk.picture.shift_y);
     }
 
+    /// The x and y of one showing seat.
+    /// It finds the seat whose id matches and reads that x and y.
+    /// It does not change desk.
+    /// desk is the desk to read.
+    /// id is the seat id.
+    /// It returns that pair.
     fn xy(desk: &GraphDesk, id: &str) -> (i32, i32) {
         let seat = desk.seats.iter().find(|seat| seat.id == id).expect(id);
         (seat.x, seat.y)
     }
 
+    /// A desk with one intent named house at the origin.
+    /// It builds a default desk, adds that intent, and seats it at 0 by 0.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns that desk.
     fn lone_house() -> GraphDesk {
         let mut desk = GraphDesk::default();
         desk.model.add_intent("house");
@@ -3790,6 +4796,15 @@ mod tests {
         desk
     }
 
+    /// A press and one move at a chosen screen size.
+    /// It moves the pointer to from, presses the primary button, and moves the pointer to to.
+    /// It does not release the button.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// from is the press point.
+    /// to is the move point.
+    /// size is the screen size.
+    /// It returns nothing.
     fn press_drag_sized(
         ctx: &egui::Context,
         desk: &mut GraphDesk,
@@ -3812,13 +4827,26 @@ mod tests {
         show_sized(ctx, desk, vec![egui::Event::PointerMoved(to)], size);
     }
 
+    /// A pointer release at a chosen screen size.
+    /// It paints a primary release at at, then ends the picture drag.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// at is the release point.
+    /// size is the screen size.
+    /// It returns nothing.
     fn release_sized(ctx: &egui::Context, desk: &mut GraphDesk, at: egui::Pos2, size: egui::Vec2) {
         show_sized(ctx, desk, vec![pointer_button(at, false)], size);
         desk.picture.end_drag();
     }
 
-    /// One intent. The virtual canvas may be larger than the view, or the same size.
-    /// The node follows the pointer. The canvas grows when the node reaches the edge.
+    /// One intent follows a drag, on a large canvas and on a fitted canvas.
+    /// On a grown canvas larger than the view, a drag of 64 by 28 moves the house letter.
+    /// On a canvas that matches the view, the same drag moves the letter.
+    /// A long drag grows both canvas axes and keeps the node inside the portal.
+    /// A short stroke nudge on a small view moves the visual place without scrolling, and repeated nudges grow the canvas and keep the node inside the view.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_lone_intent_follows_the_drag() {
         let ctx = egui::Context::default();
@@ -3974,6 +5002,12 @@ mod tests {
         );
     }
 
+    /// The glyph center read from the leftmost house letter inside the portal.
+    /// It takes that letter and shifts it left by 8 zoom units and down by 8 zoom units.
+    /// It does not change desk or shapes.
+    /// desk is the desk whose zoom and portal are used.
+    /// shapes is the painted shapes.
+    /// It returns that center.
     fn house_center(desk: &GraphDesk, shapes: &[egui::epaint::ClippedShape]) -> egui::Pos2 {
         let port = desk.picture_rect.expect("picture");
         let names = text_spots(shapes, "house");
@@ -3987,6 +5021,12 @@ mod tests {
         name + egui::vec2(-8.0 * scale, 8.0 * scale)
     }
 
+    /// A primary pointer button event.
+    /// It builds the event at pos with the pressed flag and the default modifiers.
+    /// It does not change a desk.
+    /// pos is the pointer position.
+    /// pressed is true for a press and false for a release.
+    /// It returns that event.
     fn pointer_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
         egui::Event::PointerButton {
             pos,
@@ -3996,7 +5036,11 @@ mod tests {
         }
     }
 
-    /// Ctrl and command together. The picture treats either key as the canvas hold.
+    /// The modifiers the picture treats as a canvas hold.
+    /// It sets ctrl and command and leaves the other modifiers at their defaults.
+    /// It does not change a desk.
+    /// It has no parameters.
+    /// It returns those modifiers.
     fn canvas_key() -> egui::Modifiers {
         egui::Modifiers {
             ctrl: true,
@@ -4005,12 +5049,27 @@ mod tests {
         }
     }
 
-    /// Press at `from` and move once to `to` while the button stays down.
+    /// A press and one move with no modifiers.
+    /// It runs the keyed drag with the empty modifiers.
+    /// It does not release the button.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// from is the press point.
+    /// to is the move point.
+    /// It returns nothing.
     fn press_drag(ctx: &egui::Context, desk: &mut GraphDesk, from: egui::Pos2, to: egui::Pos2) {
         press_drag_key(ctx, desk, from, to, egui::Modifiers::NONE);
     }
 
-    /// The press frame carries `key`. egui keeps modifiers from `ModifiersChanged`, not from the button.
+    /// A press and one move that carries a modifier set.
+    /// It moves the pointer to from, sends the modifier change and the primary press, then moves the pointer to to.
+    /// It does not release the button.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// from is the press point.
+    /// to is the move point.
+    /// key is the modifier set sent with the press.
+    /// It returns nothing.
     fn press_drag_key(
         ctx: &egui::Context,
         desk: &mut GraphDesk,
@@ -4035,11 +5094,24 @@ mod tests {
         show_quiet(ctx, desk, vec![egui::Event::PointerMoved(to)]);
     }
 
+    /// A pointer release on the quiet paint.
+    /// It paints a primary release at at, then ends the picture drag.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// at is the release point.
+    /// It returns nothing.
     fn release_at(ctx: &egui::Context, desk: &mut GraphDesk, at: egui::Pos2) {
         show_quiet(ctx, desk, vec![pointer_button(at, false)]);
         desk.picture.end_drag();
     }
 
+    /// A press on an intent drags that node and its meat word.
+    /// A drag on the house glyph moves house and home together and leaves the pan at zero.
+    /// A drag on the house name does the same.
+    /// A drag on an empty corner of the portal leaves both seats and the pan where they were.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_press_on_an_intent_drags_that_node() {
         let ctx = egui::Context::default();
@@ -4127,6 +5199,12 @@ mod tests {
         release_at(&ctx, &mut desk, empty + egui::vec2(50.0, 0.0));
     }
 
+    /// An inspector click centers that intent and leaves the seats.
+    /// It seats house at the origin and bird far away, scrolls the view, and checks that bird is not already centered.
+    /// A click on the bird row selects bird, keeps the zoom, the seats, and the pan, and puts bird's screen spot at the view center.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn an_inspector_click_centers_that_intent() {
         let ctx = egui::Context::default();
@@ -4191,6 +5269,13 @@ mod tests {
         );
     }
 
+    /// The leftmost galley of one word that sits inside the portal.
+    /// It filters the text spots to the portal and keeps the smallest x.
+    /// It does not change desk or shapes.
+    /// shapes is the painted shapes.
+    /// desk is the desk whose portal is used.
+    /// word is the exact galley text.
+    /// It returns that position.
     fn port_word(shapes: &[egui::epaint::ClippedShape], desk: &GraphDesk, word: &str) -> egui::Pos2 {
         let port = desk.picture_rect.expect("picture");
         text_spots(shapes, word)
@@ -4200,6 +5285,13 @@ mod tests {
             .unwrap_or_else(|| panic!("{word} left the picture"))
     }
 
+    /// An unmarked pixel pans only while ctrl or command is held.
+    /// A plain drag on empty ground leaves the seats and the offset.
+    /// A drag with the canvas key moves house and home together on the screen and leaves the seats and the pan.
+    /// A canvas-key drag on the glyph pans and does not move the seats, and it does not ask to keep or to save.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn an_unpainted_pixel_drags_the_graph() {
         let ctx = egui::Context::default();
@@ -4274,8 +5366,24 @@ mod tests {
         assert!(!desk.take_save_ask());
     }
 
+    /// The right-center of one word's letters inside the portal.
+    /// It walks the shapes and keeps the last matching galley inside the portal.
+    /// It does not change shapes or desk.
+    /// shapes is the painted shapes.
+    /// desk is the desk whose portal is used.
+    /// word is the exact galley text.
+    /// It returns that point.
     fn letter_end(shapes: &[egui::epaint::ClippedShape], desk: &GraphDesk, word: &str) -> egui::Pos2 {
         let port = desk.picture_rect.expect("picture");
+        /// One shape searched for the end of a galley inside the portal.
+        /// A matching text galley stores a point at the galley's right edge and vertical center, replacing an earlier match.
+        /// A vector walks each child.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// word is the exact galley text.
+        /// port is the portal that must contain the text position.
+        /// found is the slot that receives the last match.
+        /// It returns nothing.
         fn walk(shape: &egui::Shape, word: &str, port: egui::Rect, found: &mut Option<egui::Pos2>) {
             match shape {
                 egui::Shape::Text(text) if text.galley.text() == word && port.contains(text.pos) => {
@@ -4301,8 +5409,22 @@ mod tests {
         found.unwrap_or_else(|| panic!("{word} letters left the picture"))
     }
 
+    /// The midpoint of the longest painted edge inside the portal.
+    /// It walks the shapes and keeps the longest line segment whose midpoint is inside the portal and whose span is greater than 40.
+    /// It does not change shapes or desk.
+    /// shapes is the painted shapes.
+    /// desk is the desk whose portal is used.
+    /// It returns that midpoint.
     fn edge_mid(shapes: &[egui::epaint::ClippedShape], desk: &GraphDesk) -> egui::Pos2 {
         let port = desk.picture_rect.expect("picture");
+        /// One shape searched for the longest edge inside the portal.
+        /// A line segment whose midpoint is inside the portal and whose span is greater than 40 replaces a shorter match.
+        /// A vector walks each child.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// port is the portal that must contain the midpoint.
+        /// found is the slot that receives the longest match and its span.
+        /// It returns nothing.
         fn walk(shape: &egui::Shape, port: egui::Rect, found: &mut Option<(egui::Pos2, f32)>) {
             match shape {
                 egui::Shape::LineSegment { points, .. } => {
@@ -4331,6 +5453,11 @@ mod tests {
         found.map(|(mid, _)| mid).expect("a painted edge")
     }
 
+    /// The seats and scroll used for a load-view drag.
+    /// It seats house, home, and bird, zeros the pan and the shift, clears the pick, and sets the follow scroll to 80 by 36.
+    /// It does not change the model.
+    /// desk is the desk to reset.
+    /// It returns nothing.
     fn restore_load_view(desk: &mut GraphDesk) {
         desk.seats = vec![
             crate::graph::layout::Seat {
@@ -4357,9 +5484,15 @@ mod tests {
         desk.follow_scroll = Some(egui::vec2(80.0, 36.0));
     }
 
-    /// A load grows the canvas past the view. The scroll is not zero.
-    /// A press on a painted node pixel moves that node.
-    /// A pixel with no mark stays until the press holds ctrl or command.
+    /// A drag during a scrolled view moves the painted node and not the empty ground.
+    /// It grows the canvas, scrolls, and drags the house glyph. House and home move together and bird stays, and the drop asks to keep and to save.
+    /// A drag on the home letters moves only home, and that drop asks to keep and to save.
+    /// A drag on the long edge moves one end and that end's meat, not both ends, and that drop asks to keep and to save.
+    /// A plain drag on an empty pixel leaves the seats and the offset and does not ask.
+    /// A canvas-key drag on that pixel pans, leaves the seats, and does not ask.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_node_drag_during_a_load_moves_that_node() {
         let ctx = egui::Context::default();
@@ -4492,6 +5625,12 @@ mod tests {
         assert!(!desk.take_save_ask());
     }
 
+    /// A zoom keeps the picture point under the center of the pane.
+    /// It seats house and bird inside the portal, stores the center point, and sets the strip zoom to 150.
+    /// The new offset still puts that point at the center, the seats stay, and both words stay inside the portal.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_zoom_keeps_the_point_at_the_center_of_the_pane() {
         let ctx = egui::Context::default();
@@ -4557,6 +5696,12 @@ mod tests {
         assert!(port.contains(bird), "bird left {bird:?} {port:?}");
     }
 
+    /// A zoom centers the graph when a node would leave the pane.
+    /// It seats house and bird so that a zoom of 400 would push a node out, then sets that zoom.
+    /// The cluster midpoint lands at the pane center, and the seats and the pan stay.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_zoom_centers_the_graph_when_a_node_leaves() {
         let ctx = egui::Context::default();
@@ -4624,6 +5769,13 @@ mod tests {
         assert_eq!(desk.picture.pan_y, pan_y);
     }
 
+    /// One paint with the footer mood on.
+    /// It paints desk at 1100 by 700 with the mood on and the mood line house bird.
+    /// It does not return the shapes.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// events are the pointer events for that frame.
+    /// It returns nothing.
     fn show_desk(ctx: &egui::Context, desk: &mut GraphDesk, events: Vec<egui::Event>) {
         let mut output = ctx.run_ui(
             egui::RawInput {
@@ -4641,6 +5793,13 @@ mod tests {
         output.textures_delta.clear();
     }
 
+    /// A click on Reset Layout places the selected radial layout and homes the cluster.
+    /// It opens the tools, paints with the mood on, and checks that BB2 stays inside the bar and that mood words seat.
+    /// It presses RADIAL, nudges house, sets a pan, and clicks near the left of BB2.
+    /// The fresh radial seats return, the pan changes, the cluster sits near the pane center, and the page stays 13.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_click_on_reset_layout_homes_the_selected_layout() {
         let ctx = egui::Context::default();
@@ -4702,6 +5861,12 @@ mod tests {
         assert_eq!(desk.strip.page, 13);
     }
 
+    /// Reset Layout homes a picture the wheel has scrolled.
+    /// It opens the tools, grows the canvas, and scrolls with the wheel until the offset moves.
+    /// A click near the left of BB2, followed by one quiet frame, brings the offset length under 1.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn reset_layout_homes_the_scrolled_picture() {
         let ctx = egui::Context::default();
@@ -4750,8 +5915,14 @@ mod tests {
         );
     }
 
-    /// Reset centers the cluster. A node outside that view stays on the canvas.
-    /// A ctrl drag of the canvas moves the view, and the far node can come inside.
+    /// Reset centers the cluster, and a canvas drag can bring a far node into view.
+    /// It seats house at the origin and bird at 4000 by 2200, sets a pan and a shift, and paints with a home scroll.
+    /// The midpoint is near the pane center, the canvas is larger than the view, and bird starts outside.
+    /// A canvas-key drag moves the offset.
+    /// Seating the view on bird brings bird inside, and both seats stay.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn reset_layout_centers_the_graph_and_a_drag_reaches_the_far_node() {
         let ctx = egui::Context::default();
@@ -4860,7 +6031,21 @@ mod tests {
         assert_eq!(seat_at(&desk, "bird"), (4000, 2200));
     }
 
+    /// The x of one exact galley.
+    /// It walks the shapes and keeps the last text position whose galley equals word.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// word is the exact galley text.
+    /// It returns that x.
     fn label_x(shapes: &[egui::epaint::ClippedShape], word: &str) -> f32 {
+        /// One shape searched for a galley's x.
+        /// A matching text galley stores its x, replacing an earlier match.
+        /// A vector walks each child.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// word is the exact galley text.
+        /// found is the slot that receives the last x.
+        /// It returns nothing.
         fn walk(shape: &egui::Shape, word: &str, found: &mut Option<f32>) {
             match shape {
                 egui::Shape::Text(text) if text.galley.text() == word => {
@@ -4881,6 +6066,13 @@ mod tests {
         found.expect(word)
     }
 
+    /// A hot button does not move the row.
+    /// It sets the context zoom to 1.3 and the native pixels per point to 1.5, and paints with the tools open.
+    /// Hovering a point near the upper edge leaves the MODEL label's x in place.
+    /// Hovering the lower row leaves RESET LAYOUT and DEMOTE in place across repeated moves.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_hot_button_keeps_the_row_still() {
         let ctx = egui::Context::default();
@@ -4935,6 +6127,13 @@ mod tests {
         }
     }
 
+    /// MODEL, LOAD, and STOP each ask once.
+    /// It sets a note, presses MODEL, reads the model ask, checks that the note is empty, and checks that a second read is false.
+    /// It presses LOAD, reads the load ask, checks that the note is empty, and checks that a second read is false.
+    /// It presses STOP and reads the stop ask.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_model_button_asks_once() {
         let mut desk = GraphDesk::default();
@@ -4951,11 +6150,23 @@ mod tests {
         assert!(desk.take_stop_ask());
     }
 
+    /// The x and y of one showing seat.
+    /// It finds the seat whose id matches and reads that x and y.
+    /// It does not change desk.
+    /// desk is the desk to read.
+    /// id is the seat id.
+    /// It returns that pair.
     fn seat_at(desk: &GraphDesk, id: &str) -> (i32, i32) {
         let seat = desk.seats.iter().find(|seat| seat.id == id).expect(id);
         (seat.x, seat.y)
     }
 
+    /// An intent drag pulls its meat words and leaves the other intent.
+    /// A nudge of house by 7 and -3 moves house, home, and porch, and leaves bird and wing.
+    /// A nudge of porch by 4 and 1 moves only porch.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn an_intent_drag_pulls_its_meat_words() {
         let mut desk = GraphDesk::default();
@@ -5002,8 +6213,12 @@ mod tests {
         assert_eq!(seat_at(&desk, "wing"), (90, 30));
     }
 
-    /// A discarded layout pass must not freeze the press as a miss.
-    /// The painted glyph is the drag. The later pass still moves that seat.
+    /// A discarded press pass still drags the painted glyph.
+    /// The first pass adds space and asks egui to discard the layout.
+    /// A later move to the right increases house's x.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_discarded_press_pass_still_drags_the_glyph() {
         let ctx = egui::Context::default();
@@ -5059,8 +6274,12 @@ mod tests {
         );
     }
 
-    /// A later drag widget over the picture must not keep the node.
-    /// Java follows the press hit. The widget on top is not that hit.
+    /// A drag widget covering the picture still follows the node.
+    /// It paints an interact sense over the portal, presses the house glyph, and moves the pointer.
+    /// House's x and y both change.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_cover_drag_follows_the_node() {
         let ctx = egui::Context::default();
@@ -5109,8 +6328,12 @@ mod tests {
         );
     }
 
-    /// A release stops the node. The next quiet frame does not slide it.
-    /// Java calls stopCoast on mouseReleased.
+    /// A release holds the seat on the next quiet frame.
+    /// It adds neighbor intents, drags house, and checks that the seat moved.
+    /// The release and the next quiet frame both keep that dragged seat.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_release_holds_the_seat() {
         let ctx = egui::Context::default();
@@ -5148,9 +6371,16 @@ mod tests {
         assert_eq!(held, dragged, "the next frame slid the node {dragged:?} -> {held:?}");
     }
 
-    /// Java keepSeats runs on mouseReleased. The painted spot stays at the drop.
-    /// A later quiet frame does not put the node back. The scroll does not take the move.
-    /// An intent takes its meat words. A meat word moves alone. A drag is not a page-10 click.
+    /// A drop keeps the painted place.
+    /// A lone drop keeps the painted spot, the seat, and the offset, and asks to keep and to save.
+    /// A force drop keeps house and home, moves porch with them, and leaves bird.
+    /// A drag on the home letters moves only that meat word.
+    /// A page-10 drop keeps the page, does not store a pending place, and a short drag still moves the seat.
+    /// A climb off the frame keeps the climbed spot, the seat, and the offset.
+    /// Layered and radial drops keep the dragged intent and its meat, leave the other intent, and ask to keep and to save.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_drop_keeps_the_painted_place() {
         let ctx = egui::Context::default();
@@ -5292,18 +6522,45 @@ mod tests {
         }
     }
 
+    /// Whether one word's letters sit inside the portal.
+    /// It is true when any text spot of word lies in the picture rect.
+    /// It does not change desk or shapes.
+    /// desk is the desk whose portal is used.
+    /// shapes is the painted shapes.
+    /// word is the exact galley text.
+    /// It returns that test.
     fn in_picture(desk: &GraphDesk, shapes: &[egui::epaint::ClippedShape], word: &str) -> bool {
         let port = desk.picture_rect.expect("picture");
         text_spots(shapes, word).iter().any(|pos| port.contains(*pos))
     }
 
+    /// A click with no drag.
+    /// It moves the pointer to at, presses, and releases.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// at is the click point.
+    /// It returns nothing.
     fn click_at(ctx: &egui::Context, desk: &mut GraphDesk, at: egui::Pos2) {
         show_quiet(ctx, desk, vec![egui::Event::PointerMoved(at)]);
         show_quiet(ctx, desk, vec![pointer_button(at, true)]);
         show_quiet(ctx, desk, vec![pointer_button(at, false)]);
     }
 
+    /// Whether any galley contains a word.
+    /// It is true when any clipped shape's walk finds that word.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// word is the text to find.
+    /// It returns that presence.
     fn shape_has(shapes: &[egui::epaint::ClippedShape], word: &str) -> bool {
+        /// Whether one shape contains a word.
+        /// A text galley that contains word returns true.
+        /// A vector returns true when any child does.
+        /// Any other shape returns false.
+        /// It does not change shape.
+        /// shape is the shape to walk.
+        /// word is the text to find.
+        /// It returns that presence.
         fn walk(shape: &egui::Shape, word: &str) -> bool {
             match shape {
                 egui::Shape::Text(text) => text.galley.text().contains(word),
@@ -5314,6 +6571,14 @@ mod tests {
         shapes.iter().any(|clipped| walk(&clipped.shape, word))
     }
 
+    /// The palette chooser paints, and a swatch writes the first slot.
+    /// It presses PALETTE, checks that the model ask is clear, and paints the chooser.
+    /// The paint includes Palette, the first bar, Red, Hex, Swatches, and Close.
+    /// House takes the first slot color and bird keeps its own color.
+    /// A click on the swatch sets slot 0 and house to that swatch and leaves bird, and the model ask stays clear.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_palette_window_paints() {
         let ctx = egui::Context::default();
@@ -5343,6 +6608,12 @@ mod tests {
         assert!(!desk.take_model_ask());
     }
 
+    /// A color bar selects the intents that wear that color.
+    /// It colors kettle and harbor with the first slot and lamp with another color, opens the chooser, and clicks the bar.
+    /// The pick is kettle then harbor, lamp is not picked, and the selection is harbor.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_color_bar_selects_the_nodes() {
         let ctx = egui::Context::default();
@@ -5364,6 +6635,12 @@ mod tests {
         assert_eq!(desk.picked, vec!["kettle".to_string(), "harbor".to_string()]);
     }
 
+    /// A palette bar centers the last intent that wears that color.
+    /// The first bar selects harbor, leaves lamp out, and scrolls harbor to the view center.
+    /// A bar with no wearer leaves the pick, the selection, and the follow scroll.
+    /// It does not paint a frame.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_palette_bar_centers_the_node() {
         let mut desk = GraphDesk::default();
@@ -5398,9 +6675,14 @@ mod tests {
         assert_eq!(desk.follow_scroll, kept);
     }
 
-    /// The list holds one bar for each worn slot. A hand-set hex has no bar.
-    /// A color added while the chooser is open does not add a bar.
-    /// No worn slot writes nothing.
+    /// The chooser lists a worn slot and does not grow while it is open.
+    /// House wears the first slot and lamp wears a color with no slot.
+    /// The open list shows the worn bar, hides the unworn second slot, and hides the foreign color.
+    /// Setting lamp to the second slot while the chooser is open does not add that bar.
+    /// A chooser whose only color has no slot leaves slot 0 and the lamp color unchanged when a swatch is clicked.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_palette_lists_worn_colors() {
         let ctx = egui::Context::default();
@@ -5434,6 +6716,23 @@ mod tests {
         assert_eq!(quiet.model.color("lamp").as_deref(), Some("#ABCDEF"));
     }
 
+    /// The action buttons run on the desk and leave the page unless the button is a page.
+    /// WHOLE then REICHENBACH sets the filter and keeps the page.
+    /// An allow list of bird lists only bird, and WHOLE lists house and bird.
+    /// PALETTE does not ask for the model.
+    /// PIN with no selection cautions and does not save.
+    /// PIN on house pins and saves.
+    /// MERGE joins lane and path, and SPLIT separates lane.
+    /// PROMOTE turns lane into an intent seated at least 96 to the right of house.
+    /// DEMOTE from the closer picture clears the focus and returns lane to house.
+    /// Color without stored ink cautions, and stored ink colors house without a save.
+    /// EVERYTHING shows page 10.
+    /// A place on an intent waits, and finishing that place goes to page 1 at that point.
+    /// A place on empty ground goes to page 1 at once.
+    /// Page 9 leaves the page.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_action_buttons_run_on_the_canvas() {
         let mut desk = GraphDesk::default();
@@ -5538,6 +6837,13 @@ mod tests {
         assert_eq!(desk.strip.page, before);
     }
 
+    /// REICHENBACH rings the intents the sink will not carry.
+    /// It presses REICHENBACH, keeps the page, does not save, lists nothing, and rings house, lane, and bird.
+    /// Allowing bird lists bird and clears bird's ring, and house stays ringed.
+    /// WHOLE lists both intents, clears the rings, keeps the page, and does not save.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn reichenbach_marks_the_intents_the_sink_will_not_carry() {
         let ctx = egui::Context::default();
@@ -5569,6 +6875,13 @@ mod tests {
         assert!(!desk.take_save_ask());
     }
 
+    /// A cell window keeps the intents that fit and rings the ones that do not.
+    /// A window of 256000 lists older, newer, and bare, and none of them wear a ring.
+    /// A window of 8 lists newer and bare, rings older and dust, and leaves newer and spark clear.
+    /// The page stays and it does not save.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_cell_window_keeps_the_intents_that_fit() {
         let ctx = egui::Context::default();
@@ -5638,6 +6951,13 @@ mod tests {
         assert!(!desk.take_save_ask());
     }
 
+    /// Whether an orange ring sits near one word.
+    /// No text spot returns false.
+    /// Otherwise it is true when some spot is within 48 pixels of an orange circle center.
+    /// It does not change shapes.
+    /// shapes is the painted shapes.
+    /// word is the exact galley text.
+    /// It returns that nearness.
     fn orange_near(shapes: &[egui::epaint::ClippedShape], word: &str) -> bool {
         let spots = text_spots(shapes, word);
         if spots.is_empty() {
@@ -5651,6 +6971,13 @@ mod tests {
         spots.iter().any(|spot| rings.iter().any(|ring| ring.distance(*spot) < 48.0))
     }
 
+    /// The centers of the orange rings in one shape.
+    /// A circle whose stroke is red 255, green 102, blue 0, and whose alpha is above zero, pushes its center.
+    /// A vector walks each child.
+    /// It does not change shape.
+    /// shape is the shape to walk.
+    /// rings is the list that receives the centers.
+    /// It returns nothing.
     fn walk_orange(shape: &egui::Shape, rings: &mut Vec<egui::Pos2>) {
         match shape {
             egui::Shape::Circle(circle) => {
@@ -5668,6 +6995,16 @@ mod tests {
         }
     }
 
+    /// A double-click on an intent opens the closer picture and leaves the stored seats.
+    /// Two clicks on house open the force close picture, keep the zoom, show page 12, and match the force offsets.
+    /// Lane and wing are not in that picture.
+    /// A drag in the close picture does not write the stored seats and does not ask to keep or to save, and a second focus on house keeps the dragged close place.
+    /// A nudge of bird moves only the close seat.
+    /// Two clicks on bird focus bird and keep the held page.
+    /// EVERYTHING clears the focus, restores the zoom, and shows lane and wing again.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_double_click_on_an_intent_opens_the_closer_picture() {
         let ctx = egui::Context::default();
@@ -5765,6 +7102,12 @@ mod tests {
         assert!(in_picture(&desk, &shapes, "wing"));
     }
 
+    /// A held mood ignores the footer, and a released mood can disable a mood intent.
+    /// Holding the mood and seating warm hearth does not add warm and does not disable house.
+    /// Releasing the mood, adding warm, and seating the footer off disables warm, does not exclude it, and does not disable house.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_loaded_graph_ignores_mood() {
         let mut desk = GraphDesk::default();
@@ -5783,9 +7126,13 @@ mod tests {
         assert!(!desk.model.disabled("house"));
     }
 
-    /// A quiet Load draws no mood intent.
-    /// The inspector list omits those words.
-    /// A later live switch leaves them for the next turn.
+    /// A quiet load draws no mood intent, and a live load keeps one.
+    /// Seating the footer on and then off, then beginning a quiet load with the mood off, drops warm, hearth, house, and lane.
+    /// Later footer seats do not add those words, including after the hold is released, while the mood is live and new.
+    /// A second desk that seats the footer and begins a quiet load with the mood on keeps warm and hearth and lists warm.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_quiet_load_draws_no_mood_intent() {
         let mut desk = GraphDesk::default();
@@ -5828,7 +7175,13 @@ mod tests {
         assert!(live.listed_intents().iter().any(|id| id == "warm"));
     }
 
-    /// A live Load advances the generation. A pour from the older generation does not strip the mood.
+    /// A pour from an older generation does not strip the live mood.
+    /// It advances the generation twice, begins a quiet load with the mood on, and keeps warm and hearth.
+    /// Landing the older generation returns false, leaves warm and hearth, does not add house, and does not hold the mood.
+    /// A later footer seat keeps warm.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_stale_pour_keeps_the_live_mood() {
         let mut desk = GraphDesk::default();
@@ -5852,7 +7205,13 @@ mod tests {
         assert!(desk.model.has_intent("warm"));
     }
 
-    /// The opening pour of this generation still ignores the footer and keeps the stored rows.
+    /// A pour of this generation ignores the footer and keeps the stored rows.
+    /// It seats warm, advances the generation, and lands a model that has house.
+    /// House replaces warm, the mood is not live, and the hold is set.
+    /// A later footer seat does not add warm, and house stays listed.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_poured_graph_of_this_generation_ignores_mood() {
         let mut desk = GraphDesk::default();
@@ -5871,7 +7230,14 @@ mod tests {
         assert!(desk.listed_intents().iter().any(|id| id == "house"));
     }
 
-    /// A failed save of this generation leaves the memory model. The footer is not held.
+    /// A failed save of this generation leaves the memory model and does not hold the footer.
+    /// It begins a quiet load with the mood on and advances the generation.
+    /// An older generation is not current, and this generation is.
+    /// Warm and hearth stay, the mood stays live, and the hold stays clear.
+    /// A later footer seat still lists both words.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_failed_save_of_this_generation_leaves_the_mood() {
         let mut desk = GraphDesk::default();
@@ -5890,7 +7256,13 @@ mod tests {
         assert!(desk.listed_intents().iter().any(|id| id == "hearth"));
     }
 
-    /// Clear Turns leaves the closer picture. Mood aims stay. The old aim goes. The zoom stays.
+    /// Clear Turns leaves the closer picture and keeps the zoom.
+    /// It pins house, seats a quiet mood, focuses house, and clears the desk.
+    /// The focus, house, the pin, the seats, and the pending count are gone.
+    /// Warm is excluded, the zoom stays, and the close place of house is gone.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn clear_turns_leaves_the_closer_picture() {
         let mut desk = GraphDesk::default();
@@ -5919,6 +7291,12 @@ mod tests {
         assert_eq!(desk.picture.close_xy("house"), None);
     }
 
+    /// One paint wide enough for the user pull-down.
+    /// It paints desk at 1800 by 700 with the mood off and no pointer events.
+    /// It does not return the shapes.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// It returns nothing.
     fn paint_user(ctx: &egui::Context, desk: &mut GraphDesk) {
         let mut output = ctx.run_ui(
             egui::RawInput {
@@ -5935,6 +7313,12 @@ mod tests {
         output.textures_delta.clear();
     }
 
+    /// A click at 1800 by 700.
+    /// It moves the pointer to at, presses, and releases.
+    /// ctx is the egui context.
+    /// desk is the desk to paint.
+    /// at is the click point.
+    /// It returns nothing.
     fn click_rect(ctx: &egui::Context, desk: &mut GraphDesk, at: egui::Pos2) {
         let press = |pressed| egui::Event::PointerButton {
             pos: at,
@@ -5963,7 +7347,14 @@ mod tests {
         frame(desk, vec![press(false)]);
     }
 
-    /// The pull-down sits under the intent label and shows only while BB2 is open.
+    /// The pull-down sits under the intent badge and shows only while both bars are open.
+    /// The preferred width is 160, the ceiling is 180, and a wide column clamps to 160 while a narrow column keeps its own width.
+    /// A closed BB2 paints no combo.
+    /// Opening the tools shows the combo under the badge, centered on the badge, at the preferred width.
+    /// Folding the parent hides it, unfolding the parent restores it, and folding the tools hides it again.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn the_pull_down_sits_under_the_intent_label() {
         assert_eq!(USER_PREF, 160.0);
@@ -6011,7 +7402,14 @@ mod tests {
         assert!(desk.strip.bb2_rect.is_none());
     }
 
-    /// A fill does not choose. A different name picks once. An empty selection clears the index.
+    /// A fill does not choose, and a different name picks once.
+    /// A heard desk filled with alice, a blank, alice again, and joe keeps alice and joe and shows alice, with no pick.
+    /// Choosing joe counts one pick, stores joe, and the taken pick is joe once.
+    /// An empty selection clears the shown name, leaves the pick count, and writes the empty-user tip.
+    /// A quiet desk changes the shown name to joe and does not pick, and an empty choice does not pick.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_choice_names_that_user_once() {
         let mut desk = GraphDesk::default();
@@ -6053,7 +7451,15 @@ mod tests {
         assert_eq!(quiet.user_picks, 0);
     }
 
-    /// A later desk keeps the connected names. The same username keeps the first conversation.
+    /// A later pane keeps the connected names and the first conversation.
+    /// The shelf fills alice and joe with joe selected.
+    /// A new pane inherits those names, that selection, and its own conversation.
+    /// A later call with another conversation keeps the first conversation and a note written on the desk.
+    /// An empty username returns nothing and is not held.
+    /// A later empty fill clears the names and the selection.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_later_pane_keeps_the_connected_users() {
         let mut shelf = GraphShelf::default();
@@ -6082,7 +7488,14 @@ mod tests {
         assert!(cleared.user_selected.is_empty());
     }
 
-    /// Two logins keep two graphs. An empty name stores nothing.
+    /// Two logins keep two graphs, and an empty name stores nothing.
+    /// Alice keeps house, zoom 150, and open tools.
+    /// Bob keeps bird, zoom 50, and closed tools.
+    /// Lifting each name again returns that graph, and the conversation is not replaced.
+    /// An empty lift is a transient empty desk, and storing it does not hold an empty name.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_login_keeps_its_graph() {
         let mut shelf = GraphShelf::default();
@@ -6118,7 +7531,13 @@ mod tests {
         assert_eq!(shelf.len(), 2);
     }
 
-    /// A saved offset waits on the next frame. A home already owns the scroll. Zoom stays.
+    /// A saved offset waits on the next frame, and a home scroll already owns the scroll.
+    /// A negative x is stored as zero and a positive y is kept, the scroll is pending, and the zoom stays 100.
+    /// The room is the canvas minus the view.
+    /// A home scroll with no follow offset is still pending.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_place_view_seats_the_offset_and_a_home_owns_the_scroll() {
         let mut desk = GraphDesk::default();
@@ -6136,9 +7555,16 @@ mod tests {
         desk.follow_scroll = None;
         assert!(desk.scroll_pending());
     }
-    /// A double-click from the working page keeps the layout buttons.
-    /// Layered, force, and radial lay out that picture alone.
-    /// The stored seats stay. Everything mode lays out the open picture.
+    /// A closer picture keeps its own layout and leaves the stored seats.
+    /// Layered seats are nudged, the page is set to 1, and focusing house shows page 11 with layered close offsets.
+    /// Barn stays outside.
+    /// FORCE, RADIAL, and LAYERED change only the close picture, keep the stored seats and the focus anchor, and do not save.
+    /// EVERYTHING releases the focus and keeps the seats and the layered page.
+    /// A later RADIAL on the wide picture replaces the seats.
+    /// A painted LAYERED click on a force close picture switches that close layout and keeps the stored seats.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_focused_view_keeps_its_own_layout() {
         let mut desk = GraphDesk::default();
@@ -6219,9 +7645,14 @@ mod tests {
         assert!(clicked.picture.close_xy("barn").is_none());
     }
 
-    /// A double-click opens on the layout the wide picture already holds.
-    /// Unseated neighbors do not share the focus point. A later button still
-    /// lays out that neighborhood only. The stored seats stay. The same intent keeps a drag.
+    /// A closer picture opens on the layout the wide picture already holds.
+    /// Focusing house from the default force layout does not write the seats, keeps the zoom, shows page 12, and gives the neighbors distinct close places.
+    /// RADIAL keeps the seats, and a second focus on house keeps the bird place.
+    /// A layered wide picture opens on layered.
+    /// EVERYTHING keeps the seats, and FORCE then replaces them.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
     #[test]
     fn a_closer_picture_opens_on_the_held_layout() {
         let mut desk = GraphDesk::default();
@@ -6280,12 +7711,25 @@ mod tests {
         assert_ne!(wide.seats, stored, "everything mode lays out the open picture");
     }
 
+    /// The close place of one id minus the close place of house.
+    /// It reads both close places and subtracts house from id.
+    /// It does not change desk.
+    /// desk is the desk to read.
+    /// id is the node whose offset is measured.
+    /// It returns that x and y.
     fn close_offset(desk: &GraphDesk, id: &str) -> (i32, i32) {
         let (fx, fy) = desk.picture.close_xy("house").expect("house");
         let (x, y) = desk.picture.close_xy(id).expect(id);
         (x - fx, y - fy)
     }
 
+    /// The fresh place of one id minus the fresh place of house.
+    /// It places kind on the shown copy with house as the focus, then subtracts house from id.
+    /// It does not change desk.
+    /// desk is the desk to read.
+    /// kind is the layout to place.
+    /// id is the node whose offset is measured.
+    /// It returns that x and y.
     fn placed_offset(desk: &GraphDesk, kind: layout::LayoutKind, id: &str) -> (i32, i32) {
         let placed = layout::place(kind, &desk.shown_copy(), Some("house"));
         let house = placed.iter().find(|seat| seat.id == "house").expect("house");
@@ -6293,3 +7737,6 @@ mod tests {
         (node.x - house.x, node.y - house.y)
     }
 }
+/*****************************************************************************************
+ * End of Class: desk.rs 122026
+ ****************************************************************************************/

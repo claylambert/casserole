@@ -69,15 +69,15 @@ import org.roux.token.HeuristicTokenCounter;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.prompt.Prompt;
 
-// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md FINESSE:f-173
-// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md FINESSE:f-185
-// @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
-// @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md FINESSE:f-38
-// @aa-sdd PK-1053 docs/specs/common/formal-plan.spec.md FINESSE:f-39
-// @aa-sdd PK-1052 docs/specs/common/formal-plan.spec.md FINESSE:f-40
-// @aa-sdd PK-1051 docs/specs/common/formal-plan.spec.md FINESSE:f-41
-// @aa-sdd PK-1020 docs/specs/common/formal-plan.spec.md FINESSE:f-75
-// @aa-sdd PK-1019 docs/specs/common/formal-plan.spec.md FINESSE:f-76
+// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1053 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1052 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1051 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1020 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1019 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1257 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
 // @aa-sdd PK-1257 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
 // @aa-sdd PK-1257 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
@@ -85,7 +85,6 @@ import org.springframework.ai.chat.prompt.Prompt;
  * The {@code ChatShell} class is the VT100 shell for one SSH connection.
  * It implements {@link Command}, {@link Runnable}, and {@link CommandContext}. It holds the line buffer, the escape mode, and the chat session.
  * Command echo is green. Enter goes to the command processor or the model worker. The shell does not name the commands. Terminal bytes stay on this connection.
- * // @aa-sdd L40 aa-sdd-source-prose.md#ChatShell
  *
  * @author clayl (2026-08-24)
  */
@@ -297,7 +296,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The field is the undo memory for the unsent draft. A history visit keeps its own undo memory.
      * Neither memory is written to the history file.
-     * // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md FINESSE:f-191
+     * @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
      */
     private EditMemory draftSeat;
     /** The field is the undo memory for the history line now on the screen. A history move drops this stack. */
@@ -327,6 +326,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
      * The constructor stores the session, the command processor, and the model services.
      * Think starts empty. The family starts as {@code ollama}. Effort sending starts on. Stream starts off. Temperature starts at {@code 1.0} and is not sent. The max-token value starts at {@code 128000} and is not sent. The pool boot is a new random id. The mode starts as chat. The terminal width starts at 80.
      * The escape timer is a daemon named {@code casserole-esc}. The spinner timer is a daemon named {@code casserole-spinner}.
+     * The history list, the line buffer, and the escape buffer start empty.
+     * None of the arguments is called.
      *
      * @param session The session is the chat state for this connection.
      * @param processor The processor is the command registry for this connection.
@@ -506,7 +507,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
         }
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code seat} method stores the live shell for one user.
      * A null user, a blank user, or a null shell is ignored.
@@ -525,7 +525,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
         }
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code unseat} method removes one shell when it is still the seated shell.
      * A null user or a null shell is ignored.
@@ -546,7 +545,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
         }
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code promptTextFor} method returns the prompt the seated shell would send.
      * A missing user returns null.
@@ -576,7 +574,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
         }
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code promptText} method builds the prompt the next chat turn would send.
      * The caps are the chat limits on this shell.
@@ -595,7 +592,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
         return joinPrompt(prompt);
     }
 
-    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code joinPrompt} method joins each message text with a newline.
      * A null prompt returns an empty string.
@@ -862,7 +858,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
      * The {@code handleCommandLine} method runs one command line.
      * An empty line writes the prompt and stays in command mode. An unknown command writes {@code Unknown command:} in red. A thrown exception is written by {@link #formatError}. If the shell is exiting, the exit callback receives status {@code 0}.
      * The prompt stays {@code cmd>} except for {@code chat start} and {@code exit}. {@code exit} leaves through the exit path. {@code chat start} returns to chat or idle.
-     * // @aa-sdd G-24 STICKY-CMD aetheris-stages-1-3.finalize.md
      *
      * @param line The line is the trimmed command text.
      * @throws IOException The method throws this exception when a write fails.
@@ -888,7 +883,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
             return;
         }
         // Clear, chat start, and the other commands leave the Roux count current.
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
         publishSessionTokens();
         if (leavesCommandMode(line)) {
             returnToChatOrIdle();
@@ -902,7 +896,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The {@code leavesCommandMode} method reports whether the command returns to chat.
      * The normalized line {@code chat start}, or a line that starts with {@code chat start }, returns true. Every other line returns false and stays in command mode.
-     * // @aa-sdd STICKY-CMD aetheris-stages-1-3.finalize.md
      *
      * @param line The line is the trimmed command.
      * @return The return value is true when command mode should be left.
@@ -950,7 +943,7 @@ public class ChatShell implements Command, Runnable, CommandContext {
          * The task runs one model turn off the SSH read loop.
          */
         LaminaTask llmTask = new LaminaTask(Lane.LLM_EXEC, "casserole-llm", new Runnable() {
-            // @aa-sdd PK-1258 docs/specs/java/org/casserole/ssh/shell/shell.spec.md FINESSE:f-222
+            // @aa-sdd PK-1258 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
             /**
              * The {@code run} method calls {@link #runLlmTurn} with the captured limits.
              */
@@ -1018,10 +1011,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
                     if ("true".equals(consolePoolThink)) {
                         req.think = "true";
                     }
-                    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
                     String level = org.casserole.pool.PoolChatServer.poolLevel(consolePoolEffort);
                     req.reasoningEffort = level.length() == 0 ? "high" : level;
-                // @aa-sdd aetheris-plan-f-278.001.md
                 } else if ("llama-openapi".equals(provider)) {
                     String id = consoleLlamaModel == null ? "" : consoleLlamaModel.trim();
                     req.executionTarget = "llama-openapi/" + id;
@@ -1060,7 +1051,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
                 session.noteClipSuccess();
                 session.checkpoint();
                 // The stored turn is in Roux. The heatbar hears that count.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                 publishSessionTokens();
                 write(Ansi.replyHeader(LocalDateTime.now().format(REPLY_STAMP), consoleTargetLabel(), terminalColumns));
                 write(colorReply(formatRouter.format(text, replyContext())));
@@ -1116,8 +1106,11 @@ public class ChatShell implements Command, Runnable, CommandContext {
 
     /**
      * The {@code rollIfTight} method rolls once when the remaining percent fires.
-     * The rebuilt prompt is the one that is sent.
+     * It counts {@code line}, reads the mood opener when a mood is on, and chooses the capacity and the percent.
+     * It estimates the head, then sets remaining to the unused capacity when the estimate is below that capacity.
      * A quiet percent returns the prompt that was passed in.
+     * A firing percent rolls the head and returns a prompt rebuilt from the same caps and the line.
+     * The passed-in prompt is not changed on the quiet path.
      *
      * @param prompt The prompt is the walk before the roll.
      * @param line The line is the live user text.
@@ -1148,7 +1141,10 @@ public class ChatShell implements Command, Runnable, CommandContext {
 
     /**
      * The {@code rollForTruncation} method rolls after a provider truncation.
-     * The turn is not sent again.
+     * It counts {@code line} and reads the mood opener when a mood is on.
+     * It reads the console family, using {@code ollama} when that family is null or empty.
+     * It chooses the capacity from that family and rolls the head.
+     * The turn is not sent again. The console family is not changed.
      *
      * @param line The line is the live user text.
      * @param maxMessages The limit is the history cap.
@@ -1169,6 +1165,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
      * The {@code percentFires} method reports the integer percent test.
      * Percent {@code 0} does not run the comparison.
      * A capacity of {@code 0} or less stays quiet.
+     * Otherwise it returns true when {@code remaining * 100} is at most {@code capacity * percent}, using long arithmetic.
+     * The three numbers are not changed.
      *
      * @param remaining The remaining count is the unused capacity.
      * @param capacity The capacity is the token window.
@@ -1184,8 +1182,11 @@ public class ChatShell implements Command, Runnable, CommandContext {
 
     /**
      * The {@code clipCapacity} method chooses the token window.
-     * Ollama uses the smaller of a positive max-tokens and a positive num-ctx.
-     * Any other family uses max-tokens only.
+     * A positive max-tokens value is the first window. A non-positive value contributes nothing.
+     * Ollama with a positive num-ctx contributes that second window. Any other family contributes none.
+     * When both windows are positive, the smaller one is returned.
+     * When only one is positive, that one is returned. When neither is positive, the result is {@code 0}.
+     * The arguments are not changed.
      *
      * @param provider The provider is the seated family.
      * @param maxTokens The max-tokens value is the first integer.
@@ -1212,8 +1213,12 @@ public class ChatShell implements Command, Runnable, CommandContext {
 
     /**
      * The {@code truncationMatch} method classifies a provider failure.
-     * A match contains {@code context length}, {@code truncat}, {@code maximum context}, or {@code num_ctx}.
-     * Text that contains {@code AMWP} or {@code paste exceeds} is not a match.
+     * A null text returns false.
+     * The text is compared in lower case.
+     * Text that contains {@code amwp} or {@code paste exceeds} returns false before the other tests.
+     * A match contains {@code context length}, {@code truncat}, {@code maximum context}, or {@code num_ctx}, in that order.
+     * Any other text returns false.
+     * The argument is not changed.
      *
      * @param text The text is the provider message.
      * @return The flag is true when the failure should roll.
@@ -1662,7 +1667,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
          * The task treats a lone escape as a mode toggle when the timer fires.
          */
         pendingEscapeTask = new TimerTask() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#ChatShell
             /**
              * The {@code run} method calls {@link #onEscapeTimeout}.
              */
@@ -1709,7 +1713,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
          * The task paints the next thinking frame on each timer tick.
          */
         spinnerTask = new TimerTask() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#ChatShell
             /**
              * The {@code run} method calls {@link #paintSpinnerFrame}.
              */
@@ -1966,7 +1969,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The {@code paintDiff} method patches the cells that changed.
      * Erase-to-end of the screen stays off this path. A change in the prompt cell's row or column uses {@link #paintFull}. Otherwise {@link PagePaint#update} writes the difference. Command mode paints characters in green.
-     * // @aa-sdd G-22 aetheris-stages-1-3.finalize.md
      */
     private void paintDiff() {
         clampEditCursor();
@@ -1997,7 +1999,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The {@code paintFull} method replaces the whole page in one flush.
      * A resize uses this path. A character edit does not. The old page is erased to the end of the screen, the prompt is written, and the line is drawn with row breaks. Command mode wraps each character in green. The cursor is then moved to its cell.
-     * // @aa-sdd G-22 aetheris-stages-1-3.finalize.md
      */
     private void paintFull() {
         clampEditCursor();
@@ -2497,7 +2498,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The {@code listenForWindowChange} method listens for a terminal window change and refreshes the wrap width.
      * A null environment returns. Only {@code WINCH} is handled.
-     * // @aa-sdd G-22 naws-on-resize aetheris-stages-1-3.finalize.md
      *
      * @param channel The channel is the SSH channel.
      * @param env The environment is the session environment.
@@ -2510,7 +2510,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
          * The listener refreshes the wrap width when the terminal window changes.
          */
         env.addSignalListener(new SignalListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#ChatShell
             /**
              * The {@code signal} method applies a new column count on {@code WINCH}.
              * Any other signal returns.
@@ -2531,7 +2530,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The {@code applyWindowColumns} method reads the column count again and redraws the input line.
      * An unchanged width returns. The redraw uses {@link #paintFull}.
-     * // @aa-sdd G-22 aetheris-stages-1-3.finalize.md
      */
     private void applyWindowColumns() {
         int next = parseColumns(environment);
@@ -2829,7 +2827,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The {@code sessionTokenReply} method builds the stored-session count reply.
      * A chat with no messages uses 1 token, 0 characters, and 0 blocks. A chat with messages sums the token count, the character count, and the block count. Empty message text counts as empty. The screen is not written.
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
      *
      * @return The return value is the {@code session_tokens_result:} body.
      */
@@ -2858,7 +2855,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
     /**
      * The {@code publishSessionTokens} method sends the stored-session count on the console path.
      * A null facade or an empty user name returns. A user name that fails sanitizing returns. A failed send does not break the shell. The screen is not written.
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
      */
     private void publishSessionTokens() {
         if (amwpFacade == null || sshUsername == null || sshUsername.length() == 0) {
@@ -2934,7 +2930,6 @@ public class ChatShell implements Command, Runnable, CommandContext {
             return replaceResult(false, "the table is not input and reply rows");
         }
         // The replaced region is the count the heatbar wears.
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
         publishSessionTokens();
         return replaceResult(true, "");
     }

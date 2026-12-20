@@ -35,6 +35,13 @@ import org.junit.jupiter.api.Test;
  */
 class GraphNodeTipTest {
 
+    /**
+     * House sits at the origin and bird sits at four hundred by two hundred. The zoom is one hundred.
+     * The picture tip is the ground tip. A hover on house names house. A hover on bird names bird.
+     * The ground between them and the ground far from house name the ground tip and return no node tip.
+     * The zoom drops to twenty-five. House and bird keep those names. The far ground still has no node tip.
+     * The test does not open a window.
+     */
     @Test
     void aHoverNamesTheIntentAndTheMeatWord() throws Exception {
         GraphModel model = new GraphModel("node-tip");
@@ -68,6 +75,13 @@ class GraphNodeTipTest {
         });
     }
 
+    /**
+     * House has evidence on card-1 and card-3 and a carry on card-2.
+     * The turn roll names four turns. Turn 2 and turn 4 are marked carried.
+     * A hover on house names turn 1, turn 2, and turn 3. A hover on bird names bird.
+     * After house is excluded, the house tip names turn 2 and turn 4. Bird stays bird.
+     * The test does not open a window.
+     */
     @Test
     void theTurnsRowNamesTheCanvas() throws Exception {
         GraphModel model = new GraphModel("turns");
@@ -108,6 +122,18 @@ class GraphNodeTipTest {
         });
     }
 
+    /**
+     * The shared tip manager is enabled and the initial delay is five hundred fifty.
+     * Empty ground shows nothing at the start and at four hundred milliseconds.
+     * Five hundred fifty milliseconds shows the ground tip. A press hides it.
+     * The tip stays down through one thousand one hundred forty-nine and shows at one thousand one hundred fifty.
+     * It is still up at two thousand six hundred and down at two thousand six hundred fifty and at three thousand.
+     * A point outside the picture, then a return, starts the wait again. The tip shows five hundred fifty later.
+     * A disabled manager shows nothing.
+     * A delay of thirty thousand shows nothing after the pointer returns, even at forty thousand.
+     * The enabled flag and the delay are restored.
+     * The test does not open a window.
+     */
     @Test
     void theEmptyCanvasTipShowsAndLeaves() throws Exception {
         ToolTipManager tips = ToolTipManager.sharedInstance();
@@ -167,6 +193,15 @@ class GraphNodeTipTest {
         });
     }
 
+    /**
+     * The method asks for the tip at a layout point.
+     * The pointer event is a move with no modifiers, mapped through the screen seat.
+     *
+     * @param picture The picture under the pointer.
+     * @param layoutX The layout x.
+     * @param layoutY The layout y.
+     * @return The tip text, or null on empty ground.
+     */
     private static String tip(GraphPicture picture, int layoutX, int layoutY) {
         MouseEvent event = new MouseEvent(
                 picture,
@@ -180,6 +215,13 @@ class GraphNodeTipTest {
         return picture.getToolTipText(event);
     }
 
+    /**
+     * The method builds one graph pane on the event thread.
+     *
+     * @param model The graph the pane shows.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -191,3 +233,6 @@ class GraphNodeTipTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphNodeTipTest.java 122026
+ ****************************************************************************************/

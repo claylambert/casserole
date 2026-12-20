@@ -18,9 +18,9 @@ pub struct Hear
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`hear`](#method-hear) |  |
-| fn | [`send`](#method-send) |  |
-| fn | [`is_set`](#method-is_set) |  |
+| fn | [`hear`](#method-hear) | The `hear` method stores the listener. |
+| fn | [`send`](#method-send) | The `send` method forwards one card to the listener. |
+| fn | [`is_set`](#method-is_set) | The `is_set` method reports whether a listener is stored. |
 
 ## Field Detail
 
@@ -42,6 +42,10 @@ listener: Option<Box<dyn GraphNotice>>
 pub fn hear(&mut self, listener: Option<Box<dyn GraphNotice>>)
 ```
 
+The `hear` method stores the listener.
+`listener` replaces the listener already held. `None` clears it. A later call replaces the box from the earlier call.
+It does not call `notice`. It returns nothing.
+
 ### send
 
 <a id="method-send"></a>
@@ -50,6 +54,10 @@ pub fn hear(&mut self, listener: Option<Box<dyn GraphNotice>>)
 pub fn send(&mut self, card: &str, mark: NoticeMark)
 ```
 
+The `send` method forwards one card to the listener.
+A stored listener receives `notice` with `card` and `mark`. A missing listener is not called.
+It does not change `card`. It does not store the pair. It returns nothing.
+
 ### is_set
 
 <a id="method-is_set"></a>
@@ -57,6 +65,10 @@ pub fn send(&mut self, card: &str, mark: NoticeMark)
 ```rust
 pub fn is_set(&self) -> bool
 ```
+
+The `is_set` method reports whether a listener is stored.
+It reads the listener slot. A stored box is true. An empty slot is false.
+It does not call the listener. It returns that flag.
 
 ---
 

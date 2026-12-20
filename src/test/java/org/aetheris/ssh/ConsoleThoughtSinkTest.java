@@ -53,3 +53,6 @@ class ConsoleThoughtSinkTest {
         assertFalse(AmwpFacade.consoleCarriesThought("pool", "true"));
     }
 }
+/*****************************************************************************************
+ * End of Class: ConsoleThoughtSinkTest.java 122026
+ ****************************************************************************************/

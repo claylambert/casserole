@@ -13,7 +13,7 @@ The connection stays until this value drops. `_db` is held so the file stays ope
 
 | | |
 | --- | --- |
-| **Specification** | PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222 |
+| **Specification** | PK-1182 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md |
 
 ## Field Summary
 
@@ -44,16 +44,16 @@ The connection stays until this value drops. `_db` is held so the file stays ope
 | fn | [`add_column_quiet`](#method-add_column_quiet) | The `add_column_quiet` method runs `sql` and ignores the result. |
 | fn | [`load_cells`](#method-load_cells) | The `load_cells` method reads the cells of one canvas. |
 | fn | [`insert_cell`](#method-insert_cell) | The `insert_cell` method inserts one cell row. |
-| fn | [`save_graph`](#method-save_graph) | Write the graph for one canvas. Children are deleted before the nodes. |
-| fn | [`keep_seats`](#method-keep_seats) | Replace the seats of one layout. A length fault returns before the delete. |
-| fn | [`write_kept_seats`](#method-write_kept_seats) | One layout's seats. The same layout under another case is the same layout. |
-| fn | [`insert_graph`](#method-insert_graph) | Insert one canvas graph. The caller owns the transaction. |
-| fn | [`same_stored_picture`](#method-same_stored_picture) | The stored nodes still match. A drag has not changed the picture. |
-| fn | [`load_graph`](#method-load_graph) | Read the graph for one canvas. An empty canvas returns an empty model. |
-| fn | [`clear_graph`](#method-clear_graph) | Delete one canvas graph. The cell rows stay. |
-| fn | [`insert_act`](#method-insert_act) |  |
-| fn | [`graph_rows`](#method-graph_rows) |  |
-| fn | [`layout_seats`](#method-layout_seats) |  |
+| fn | [`save_graph`](#method-save_graph) | The `save_graph` method writes the graph for one canvas. |
+| fn | [`keep_seats`](#method-keep_seats) | The `keep_seats` method replaces the seats of one layout. |
+| fn | [`write_kept_seats`](#method-write_kept_seats) | The `write_kept_seats` method writes one layout's seats. |
+| fn | [`insert_graph`](#method-insert_graph) | The `insert_graph` method inserts one canvas graph. |
+| fn | [`same_stored_picture`](#method-same_stored_picture) | The `same_stored_picture` method reports whether the stored nodes still match `model`. |
+| fn | [`load_graph`](#method-load_graph) | The `load_graph` method reads the graph for one canvas. |
+| fn | [`clear_graph`](#method-clear_graph) | The `clear_graph` method deletes one canvas graph. |
+| fn | [`insert_act`](#method-insert_act) | The `insert_act` method stores one graph act. |
+| fn | [`graph_rows`](#method-graph_rows) | The `graph_rows` method runs `sql` for one canvas and reads `width` columns. |
+| fn | [`layout_seats`](#method-layout_seats) | The `layout_seats` method reads every seat for `canvas_id`. |
 | fn | [`exec`](#method-exec) | The `exec` method runs one statement. |
 
 ## Field Detail
@@ -297,11 +297,17 @@ pub(crate) async fn save_graph(
 ) -> Result<(), String>
 ```
 
-Write the graph for one canvas. Children are deleted before the nodes.
-A picture that still matches the stored nodes writes seats only.
+The `save_graph` method writes the graph for one canvas.
+`canvas_id` names the canvas. `model` is the picture. `layout` names the seat rows. `seats` are name, x, and y.
+It calls `same_stored_picture` first. A picture that still matches the stored nodes writes seats only.
 A painted color still matches. Word order and edge order still match.
+That path calls `keep_seats` and discards its result, then returns `Ok`.
 That seat write is what a later open reads.
-That fault leaves the picture. A structural save rolls the transaction back.
+That fault leaves the picture. Cell rows stay on this path.
+A picture that does not match runs `BEGIN IMMEDIATE` and then `insert_graph`.
+Children are deleted before the nodes.
+A successful insert commits and returns `Ok`. A commit error rolls the transaction back and returns that error.
+A structural save rolls the transaction back. An insert error does that and returns the insert error.
 
 ### keep_seats
 
@@ -316,8 +322,14 @@ pub(crate) async fn keep_seats(
 ) -> Result<(), String>
 ```
 
+The `keep_seats` method replaces the seats of one layout.
+`canvas_id` is the canvas. `layout` is the layout name. `seats` are name, x, and y.
 Replace the seats of one layout. A length fault returns before the delete.
-A failure rolls the transaction back. The caller leaves the picture.
+An empty `canvas_id`, a `canvas_id` longer than 36, an empty `layout`, or a `layout` longer than 16 returns `length`.
+A name in `seats` longer than 64 returns `length`. Those returns do not start a transaction and do not delete.
+Otherwise it runs `BEGIN IMMEDIATE` and calls `write_kept_seats`.
+A success commits and returns `Ok`. A failure rolls the transaction back. The caller leaves the picture.
+This method does not write nodes. A commit error returns that error after the rollback.
 
 ### write_kept_seats
 
@@ -332,7 +344,13 @@ async fn write_kept_seats(
 ) -> Result<(), String>
 ```
 
+The `write_kept_seats` method writes one layout's seats.
 One layout's seats. The same layout under another case is the same layout.
+`canvas_id` and `layout` select the rows. `seats` are the replacements. The caller owns the transaction.
+It deletes `graph_seat` rows for that canvas whose layout matches `layout` without ASCII case.
+An empty name is skipped. A repeated name replaces x and y on the row already folded. A new name is appended.
+Each folded row is inserted with the canvas, `layout` as given, the name, x, and y.
+Other layouts stay. Node rows stay. `Ok` is every insert. A driver error returns that string.
 
 ### insert_graph
 
@@ -348,8 +366,20 @@ async fn insert_graph(
 ) -> Result<(), String>
 ```
 
+The `insert_graph` method inserts one canvas graph.
 Insert one canvas graph. The caller owns the transaction.
+`canvas_id` names the canvas. `model` is the picture. `layout` is the layout being written. `seats` are name, x, and y.
 Seats for the layout being written come from `seats`. The other layouts stay.
+It reads `layout_seats` first, then calls `clear_graph`.
+Each intent id is inserted into `graph_node` with its mark, quiet flag, excluded flag, and color. An empty color is stored as null.
+A pin, a reject, or a disabled intent also calls `insert_act` with that act name.
+Each referent row is inserted, then each of its surface words.
+Each held edge whose ends are both intents is written. The first pair of from-name and relation inserts `graph_relation` with a null ink.
+A repeated from-name and relation does not insert that row again. Every end inserts `graph_relation_end`. An edge with a missing end is skipped.
+Evidence rows and carry rows are inserted. Cell rows are not deleted by this method.
+Each seat with a non-empty name is inserted for `layout`. An empty name is skipped.
+A prior seat is inserted again when its layout name differs from `layout` without ASCII case and `seat_still_shown` is true.
+A prior seat of this layout, or a name no longer shown, is not put back. `Ok` means those inserts finished.
 
 ### same_stored_picture
 
@@ -363,7 +393,10 @@ async fn same_stored_picture(
 ) -> bool
 ```
 
-The stored nodes still match. A drag has not changed the picture.
+The `same_stored_picture` method reports whether the stored nodes still match `model`.
+`canvas_id` selects the stored graph. The stored nodes still match. A drag has not changed the picture.
+It calls `load_graph`. A load error returns false and does not compare.
+A loaded model is passed to `same_picture` with `model`. The file is not written. The return is that flag.
 
 ### load_graph
 
@@ -376,7 +409,16 @@ pub(crate) async fn load_graph(
 ) -> Result<(crate::graph::model::GraphModel, Vec<(String, String, i32, i32)>), String>
 ```
 
-Read the graph for one canvas. An empty canvas returns an empty model.
+The `load_graph` method reads the graph for one canvas.
+`canvas_id` selects every query. Read the graph for one canvas. An empty canvas returns an empty model.
+The model starts as `GraphModel::new` with the word `vault`.
+Node rows are read by name. Each name is added. A mark of `inferred` or `stated` is stored. Any other mark text does not call `set_mark`.
+`set_quiet` is called with true for `1` or `true`, and false for every other text. Excluded is set only from `1` or `true`. A non-empty color is stored.
+Words and referents are read. Each referent is seated with the words that share its id, in the order that word query returns.
+Relation ends are read by `to_name` and seated. Evidence rows and carry rows are seated.
+An act of `pin`, `reject`, or `disabled` sets that flag. Any other act word is skipped.
+`layout_seats` supplies the seat vector. The tables are not written.
+The return is the model and those seats. A driver error returns that string.
 
 ### clear_graph
 
@@ -386,7 +428,10 @@ Read the graph for one canvas. An empty canvas returns an empty model.
 pub(crate) async fn clear_graph(&self, canvas_id: &str) -> Result<(), String>
 ```
 
-Delete one canvas graph. The cell rows stay.
+The `clear_graph` method deletes one canvas graph.
+`canvas_id` is the only bound parameter. Delete one canvas graph. The cell rows stay.
+It deletes words, referents, relation ends, relations, evidence, acts, cell feeds, seats, and then nodes.
+A driver error returns that string and does not run the later deletes. `Ok` means every delete ran.
 
 ### insert_act
 
@@ -396,6 +441,10 @@ Delete one canvas graph. The cell rows stay.
 async fn insert_act(&self, canvas_id: &str, act: &str, name: &str) -> Result<(), String>
 ```
 
+The `insert_act` method stores one graph act.
+It inserts `canvas_id`, `act`, and `name` into `graph_act`. The word and the other word are empty strings.
+Other tables stay. `Ok` is the insert. A driver error returns that string.
+
 ### graph_rows
 
 <a id="method-graph_rows"></a>
@@ -404,6 +453,11 @@ async fn insert_act(&self, canvas_id: &str, act: &str, name: &str) -> Result<(),
 async fn graph_rows(&self, sql: &str, canvas_id: &str, width: usize) -> Result<Vec<Vec<String>>, String>
 ```
 
+The `graph_rows` method runs `sql` for one canvas and reads `width` columns.
+`canvas_id` is the only bound parameter. Each row becomes a vector of that width.
+A column that does not read as text becomes an empty string. The tables are not written.
+A query error or a row-step error returns that string. The return is the rows.
+
 ### layout_seats
 
 <a id="method-layout_seats"></a>
@@ -411,6 +465,10 @@ async fn graph_rows(&self, sql: &str, canvas_id: &str, width: usize) -> Result<V
 ```rust
 async fn layout_seats(&self, canvas_id: &str) -> Result<Vec<(String, String, i32, i32)>, String>
 ```
+
+The `layout_seats` method reads every seat for `canvas_id`.
+Each row is layout, node name, x, and y. A missing text is empty. A missing number is 0, then cast to `i32`.
+The tables are not written. A query error or a row-step error returns that string. The return is those seats.
 
 ### exec
 

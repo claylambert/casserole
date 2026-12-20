@@ -14,8 +14,6 @@
 //!
 //! A missing YAML file can be filled once from `.ssh-client.properties` in the home directory. That older file is left in place. The imported map is written to the YAML path. A missing YAML file with no legacy file is written once. That map holds every key this type reads. An existing YAML file is not rewritten to fill a gap.
 //!
-//! @aa-sdd L37 rust-aetheris-client.draft.001.md
-//! @aa-sdd L40 aa-sdd-source-prose.md#RustSshDoor
 //! @author clayl (2026-10-23)
 
 use std::fs;
@@ -75,7 +73,6 @@ const LINE_CHARS: u32 = 80;
 /// The value is 4. Swing `getAetherisViewRows` uses the same number.
 const VIEW_ROWS: u32 = 4;
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`DoorError`] enum is why a [`Door`] read or write stopped.
 /// The value carries no file body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,7 +85,6 @@ pub enum DoorError {
     Write,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `Account` struct is one stored user name and password.
 /// A row with an empty user name is skipped on read. The password may be empty.
 // @aa-sdd PK-988 docs/specs/rust/aetheris/aetheris-client/src/door.spec.md
@@ -98,7 +94,7 @@ struct Account {
     password: String,
 }
 
-/// @aa-sdd PK-1150 docs/specs/common/formal-plan.spec.md FINESSE:f-107
+/// @aa-sdd PK-1150 docs/specs/common/formal-plan.spec.md
 /// The [`Door`] type is the SSH client settings store.
 /// It holds the host text, the port, the user name, the password, the remember flag, and the account rows. It also holds the YAML map so keys this type does not edit stay in the file.
 ///
@@ -147,7 +143,8 @@ impl Door {
     }
 
     /// The `yaml_path` method returns the settings file path.
-    /// A door held only in memory returns none. The connect worker opens this path on its own thread.
+    /// It copies `self.path`. A door held only in memory returns none. The connect worker opens this path on its own thread.
+    /// The map and the file stay. `Some` is that path. `None` means no path is stored.
     pub(crate) fn yaml_path(&self) -> Option<PathBuf> {
         self.path.clone()
     }
@@ -338,9 +335,11 @@ impl Door {
     }
 
     /// The `product_tab` method returns the stored product word.
+    /// It reads `ui.product.tab` through `text_of` and trims that text.
     /// The word `aetheris` is returned only when that exact word is stored after trim.
     /// The word `graph` is returned only when that exact word is stored after trim.
     /// Every other value returns `ssh`. A missing key returns `ssh`.
+    /// The map and the file stay. The return is one of those three words.
     pub fn product_tab(&self) -> &'static str {
         match text_of(self.map.get(PRODUCT_TAB_KEY)).as_deref().map(str::trim) {
             Some(PRODUCT_TAB_AETHERIS) => PRODUCT_TAB_AETHERIS,
@@ -356,9 +355,12 @@ impl Door {
     }
 
     /// The `save_product_tab` method stores `ssh`, `graph`, or `aetheris`.
-    /// Only the exact word `aetheris` after trim is stored as `aetheris`.
+    /// `word` is trimmed. Only the exact word `aetheris` after trim is stored as `aetheris`.
     /// Only the exact word `graph` after trim is stored as `graph`.
     /// Every other value is stored as `ssh`. The same stored text does not rewrite the file. Other keys stay. No path returns [`DoorError::Write`].
+    /// A door that is not writable returns [`DoorError::Write`] before the map changes.
+    /// Otherwise `ui.product.tab` is stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+    /// `Ok` is the write or the skipped rewrite. A failed dump, directory, or replace is [`DoorError::Write`].
     pub fn save_product_tab(&mut self, word: &str) -> Result<(), DoorError> {
         let text = if word.trim() == PRODUCT_TAB_AETHERIS {
             PRODUCT_TAB_AETHERIS
@@ -385,8 +387,11 @@ impl Door {
         Ok(())
     }
 
-    /// The saved picture viewport. The keys are `ui.graph.view.x` and `ui.graph.view.y`.
+    /// The `graph_view` method returns the saved picture viewport.
+    /// The keys are `ui.graph.view.x` and `ui.graph.view.y`.
+    /// Each key is read with `text_of` and passed to `graph_view_px`.
     /// A missing key is `0`. A value that is not an integer is `0`. A negative value is `0`. Zoom is not read.
+    /// The map and the file stay. The return is that pair.
     pub fn graph_view(&self) -> (i32, i32) {
         (
             graph_view_px(text_of(self.map.get(GRAPH_VIEW_X_KEY)).as_deref()),
@@ -394,8 +399,13 @@ impl Door {
         )
     }
 
-    /// Writes the picture viewport. A negative coordinate is stored as `0`.
+    /// The `save_graph_view` method writes the picture viewport.
+    /// `x` and `y` are clamped with `max(0)` before the compare. A negative coordinate is stored as `0`.
     /// The same pair does not rewrite the file. Other keys stay. Zoom is not written.
+    /// That skip also requires both view keys to already be present.
+    /// A missing path returns [`DoorError::Write`] before the map changes. A door that is not writable does the same.
+    /// Otherwise both keys are stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+    /// `Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`].
     pub fn save_graph_view(&mut self, x: i32, y: i32) -> Result<(), DoorError> {
         let sx = x.max(0);
         let sy = y.max(0);
@@ -421,7 +431,10 @@ impl Door {
         Ok(())
     }
 
-    /// The open graph layout. The key is `ui.graph.layout`. A missing or unknown word is `FORCE`.
+    /// The `graph_layout` method returns the open graph layout.
+    /// The key is `ui.graph.layout`. The stored text is trimmed and made ASCII uppercase.
+    /// `LAYERED` and `RADIAL` are returned as those words. A missing or unknown word is `FORCE`.
+    /// The map and the file stay. The return is one of those three words.
     pub fn graph_layout(&self) -> &'static str {
         let word = text_of(self.map.get(GRAPH_LAYOUT_KEY)).unwrap_or_default();
         let upper = word.trim().to_ascii_uppercase();
@@ -432,7 +445,12 @@ impl Door {
         }
     }
 
-    /// Writes the open graph layout. The same word does not rewrite the file. Other keys stay.
+    /// The `save_graph_layout` method writes the open graph layout.
+    /// `word` is trimmed and made ASCII uppercase. `LAYERED` and `RADIAL` stay those words. Any other text is stored as `FORCE`.
+    /// The same word does not rewrite the file. Other keys stay.
+    /// A missing path returns [`DoorError::Write`] before the map changes. A door that is not writable does the same.
+    /// Otherwise `ui.graph.layout` is stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+    /// `Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`].
     pub fn save_graph_layout(&mut self, word: &str) -> Result<(), DoorError> {
         let stored = match word.trim().to_ascii_uppercase().as_str() {
             "LAYERED" => "LAYERED",
@@ -781,19 +799,28 @@ impl Door {
         self.remember = remember;
     }
 
+    /// The `graph_enabled` method reads whether the graph flag is on.
+    /// It reads `ui.graph.enabled` through `text_of`. The text is trimmed and compared without ASCII case.
     /// Missing `ui.graph.enabled` reads off. Only the word `true` is on.
+    /// The map and the file stay. The return is that flag.
     pub fn graph_enabled(&self) -> bool {
         text_of(self.map.get("ui.graph.enabled"))
             .is_some_and(|word| word.trim().eq_ignore_ascii_case("true"))
     }
 
+    /// The `set_graph_enabled` method stores the graph flag on the map.
+    /// `on` true stores the text `true`. `on` false stores the text `false`. The key is `ui.graph.enabled`.
     /// Stores the flag. Other keys stay. The file is not written until `save`.
+    /// Host, port, user, password, and the account rows stay. It returns nothing.
     pub fn set_graph_enabled(&mut self, on: bool) {
         put_str(&mut self.map, "ui.graph.enabled", if on { "true" } else { "false" });
     }
 
-    /// The saved graph inspector share. The key is `ui.graph.divider`.
+    /// The `graph_divider` method returns the saved graph inspector share.
+    /// The key is `ui.graph.divider`. The text is parsed as an `i32` with no trim.
+    /// Text that is not an integer returns `None`.
     /// The number is a per-mille from 0 through 1000. An absent key returns `None`. A negative number returns `None`. A number above 1000 returns 1000.
+    /// A value from 0 through 1000 is returned as that `u16`. The map and the file stay.
     pub fn graph_divider(&self) -> Option<u16> {
         let text = text_of(self.map.get(GRAPH_DIVIDER_KEY))?;
         let value: i32 = text.parse().ok()?;
@@ -806,8 +833,12 @@ impl Door {
         Some(value as u16)
     }
 
-    /// Writes one per-mille for the graph inspector divider.
-    /// A value above 1000 is stored as 1000. The same value does not rewrite the file. Other keys stay.
+    /// The `save_graph_divider` method writes one per-mille for the graph inspector divider.
+    /// `per_mille` above 1000 is reduced to 1000. A value above 1000 is stored as 1000. The same value does not rewrite the file. Other keys stay.
+    /// That skip is `graph_divider` already returning that clamped value.
+    /// A missing path returns [`DoorError::Write`] before the map changes. A door that is not writable does the same.
+    /// Otherwise `ui.graph.divider` is stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+    /// `Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`].
     pub fn save_graph_divider(&mut self, per_mille: u16) -> Result<(), DoorError> {
         let value = u16::min(per_mille, 1000);
         if self.graph_divider() == Some(value) {
@@ -828,7 +859,10 @@ impl Door {
         Ok(())
     }
 
-    /// The stored graph model seat. The key is `ui.graph.model`. An absent key returns `None`.
+    /// The `graph_model` method returns the stored graph model seat.
+    /// The key is `ui.graph.model`. The text is read with `text_of`. An absent key returns `None`.
+    /// Text that is empty after trim returns `None`. Any other text is returned as stored, including surrounding spaces.
+    /// The map and the file stay.
     pub fn graph_model(&self) -> Option<String> {
         let text = text_of(self.map.get(GRAPH_MODEL_KEY))?;
         if text.trim().is_empty() {
@@ -838,7 +872,12 @@ impl Door {
         }
     }
 
-    /// Writes the graph model seat. The same text does not rewrite the file. Other keys stay.
+    /// The `save_graph_model` method writes the graph model seat.
+    /// `wire` is compared with `graph_model`. The same text does not rewrite the file. Other keys stay.
+    /// A blank stored value is not that text, so an empty `wire` still continues.
+    /// A missing path returns [`DoorError::Write`] before the map changes. A door that is not writable does the same.
+    /// Otherwise `ui.graph.model` stores `wire` as given, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+    /// `Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`].
     pub fn save_graph_model(&mut self, wire: &str) -> Result<(), DoorError> {
         if self.graph_model().as_deref() == Some(wire) {
             return Ok(());
@@ -1177,7 +1216,10 @@ fn touch_account(map: &mut Mapping, user: &str, password: &str, remember: bool) 
     map.insert(Value::String(ACCOUNTS_KEY.to_string()), Value::Sequence(rows));
 }
 
-/// A picture viewport coordinate. A missing or unreadable text is 0. A negative value is 0.
+/// The `graph_view_px` function reads one picture viewport coordinate from `text`.
+/// A missing `text` returns 0. A missing or unreadable text is 0. A negative value is 0.
+/// The remaining text is trimmed and parsed as an `i32`. A parsed value below 0 becomes 0.
+/// `text` is not changed. The return is that coordinate.
 fn graph_view_px(text: Option<&str>) -> i32 {
     let Some(text) = text else {
         return 0;
@@ -1273,6 +1315,12 @@ fn replace_file(path: &Path, bytes: &[u8]) -> Result<(), ()> {
     write_file(path, bytes)
 }
 
+/// The `write_file` function replaces `path` with `bytes`.
+/// It writes `bytes` to the path whose extension is `yaml.writing`.
+/// A rename of that temporary file onto `path` returns `Ok`.
+/// A failed write returns `Err` and does not rename. `path` stays.
+/// A failed rename deletes `path` and tries the rename again. A second failed rename returns `Err`.
+/// The door map is not touched.
 fn write_file(path: &Path, bytes: &[u8]) -> Result<(), ()> {
     let tmp = path.with_extension("yaml.writing");
     fs::write(&tmp, bytes).map_err(|_| ())?;
@@ -1289,6 +1337,10 @@ enum DoorMsg {
     Flush(std::sync::mpsc::Sender<()>),
 }
 
+/// The `door_sender` function returns the lane sender.
+/// The first call builds a channel, starts a thread named `aetheris-door`, and that thread runs `door_worker`.
+/// A later call returns the same sender and does not start another thread.
+/// It takes no argument. The return is that sender.
 fn door_sender() -> &'static std::sync::mpsc::Sender<DoorMsg> {
     static SENDER: std::sync::OnceLock<std::sync::mpsc::Sender<DoorMsg>> = std::sync::OnceLock::new();
     SENDER.get_or_init(|| {
@@ -1300,13 +1352,22 @@ fn door_sender() -> &'static std::sync::mpsc::Sender<DoorMsg> {
     })
 }
 
+/// The `queue_door` function queues one settings write.
+/// It sends `DoorMsg::Write` carrying `path` and `bytes` on the sender from `door_sender`.
+/// A failed send returns `Err`. A queued send returns `Ok`.
+/// The file is not renamed in this call. The map is not touched.
 fn queue_door(path: PathBuf, bytes: Vec<u8>) -> Result<(), ()> {
     door_sender()
         .send(DoorMsg::Write { path, bytes })
         .map_err(|_| ())
 }
 
-/// The last queued door bytes are on disk when this returns.
+/// The `flush_door_lane` function waits until the lane has applied the queue.
+/// It takes no argument. It builds an acknowledgement channel.
+/// It sends `DoorMsg::Flush` with that sender. A failed send returns without waiting.
+/// Otherwise it waits until the acknowledgement arrives, or until that wait fails.
+/// A received acknowledgement follows the worker write, so the queued bytes are on disk.
+/// A failed send or a failed wait does not show that write. It returns nothing.
 pub(crate) fn flush_door_lane() {
     let (ack_tx, ack_rx) = std::sync::mpsc::channel();
     if door_sender().send(DoorMsg::Flush(ack_tx)).is_err() {
@@ -1315,12 +1376,21 @@ pub(crate) fn flush_door_lane() {
     let _ = ack_rx.recv();
 }
 
+/// The `hold_door_lane` function sets the lane hold and then flushes.
+/// It sends `DoorMsg::Hold` with `held` and ignores a failed send.
+/// It then calls `flush_door_lane`.
 /// While held, a UI write stays queued. `false` lets the lane rename again.
+/// It returns nothing.
 pub(crate) fn hold_door_lane(held: bool) {
     let _ = door_sender().send(DoorMsg::Hold(held));
     flush_door_lane();
 }
 
+/// The `door_worker` function is the door-lane thread.
+/// `held` starts false. `pending` starts empty.
+/// Each `DoorMsg` from `rx` is passed to `door_apply` with those two.
+/// A disconnected `rx` ends the loop. Pending bytes still in the map are dropped with it.
+/// It returns nothing. It does not write on that disconnect.
 fn door_worker(rx: std::sync::mpsc::Receiver<DoorMsg>) {
     let mut held = false;
     let mut pending: std::collections::HashMap<PathBuf, Vec<u8>> = std::collections::HashMap::new();
@@ -1329,6 +1399,18 @@ fn door_worker(rx: std::sync::mpsc::Receiver<DoorMsg>) {
     }
 }
 
+/// The `door_apply` function handles one lane message.
+/// `held` is the hold flag. `pending` maps each path to the latest bytes. `msg` is the message. `rx` is the lane receiver.
+/// A `Write` stores `bytes` under `path`, replacing an older write for that path.
+/// Further messages are taken with `try_recv`. Another `Write` is stored the same way.
+/// Any other message writes `pending` when `held` is false, then this function calls itself with that message and returns.
+/// When `held` is true, that other message is handled without a write first.
+/// After only writes, `pending` is written when `held` is false and left in the map when `held` is true.
+/// A `Hold` stores `on` in `held`. When `on` is false, `pending` is written. When `on` is true, `pending` stays.
+/// A `Flush` takes further messages. A nested `Write` is stored. A nested `Hold` stores its flag and does not write by itself.
+/// A nested `Flush` writes `pending` and acknowledges that extra sender, then the loop continues.
+/// The outer flush then writes `pending` and acknowledges its sender, even when `held` is true.
+/// It returns nothing. A write error is ignored inside `door_write`.
 fn door_apply(
     held: &mut bool,
     pending: &mut std::collections::HashMap<PathBuf, Vec<u8>>,
@@ -1381,6 +1463,9 @@ fn door_apply(
     }
 }
 
+/// The `door_write` function renames every waiting file.
+/// It drains `pending`. Each path is passed to `write_file` with its bytes. A write error is ignored.
+/// `pending` is empty when this returns. Other maps are not touched. It returns nothing.
 fn door_write(pending: &mut std::collections::HashMap<PathBuf, Vec<u8>>) {
     for (path, bytes) in pending.drain() {
         let _ = write_file(&path, &bytes);
@@ -1620,7 +1705,13 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// A stored graph divider share is read back. The canvas key stays.
+    /// The `the_graph_divider_is_read_back` test reads and writes the graph divider.
+    /// The file stores `theme.extra` as `kept`, the inspector divider as 250, and `ui.graph.divider` as 400.
+    /// Open reads the graph share as 400 and the inspector share as 250.
+    /// Saving 180 is read back as 180. The canvas key stays.
+    /// `theme.extra` stays `kept`. Saving 1800 is read as 1000 on that door.
+    /// A file of `ui.graph.divider: -3` reads as none. The scratch directory is removed.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn the_graph_divider_is_read_back() {
         let dir = scratch("graph-divider");
@@ -1648,7 +1739,12 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// A stored graph model seat is read back. The divider key stays.
+    /// The `the_graph_model_is_read_back` test reads and writes the graph model seat.
+    /// The file stores `theme.extra` as `kept`, the graph divider as 400, and a seat of `e=pool` plus `k=1`.
+    /// Open reads that seat and the divider 400.
+    /// Saving `e=grok/grok-4.3` plus `k=1` is read back as that seat. The divider key stays.
+    /// `theme.extra` stays `kept`. The same seat is saved again. The scratch directory is removed.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn the_graph_model_is_read_back() {
         let dir = scratch("graph-model");
@@ -1946,7 +2042,15 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// The `the_graph_view_stays_with_the_other_keys` test stores the picture viewport.
+    /// The file starts with `theme.extra` kept, the product tab `graph`, and `ui.graph.zoom` 150.
+    /// Open reads the viewport as `(0, 0)`. Saving 180 and -4 stores both view keys.
     /// The picture viewport stays with the other keys. Zoom is not a key this save writes.
+    /// The product tab and `theme.extra` stay. Reopen reads `(180, 0)` and the product tab `graph`.
+    /// Saving 180 and 0 does not change the file bytes.
+    /// A file of `nope` and `-9` reads as `(0, 0)`.
+    /// A memory-only save of 3 and 4 returns [`DoorError::Write`] and the viewport stays `(0, 0)`.
+    /// The scratch directory is removed. The test takes no argument and returns nothing.
     #[test]
     fn the_graph_view_stays_with_the_other_keys() {
         let dir = scratch("graph-view");
@@ -1982,7 +2086,13 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// The open layout stays with the viewport keys. An unknown word reads as FORCE.
+    /// The `the_graph_layout_stays_with_the_view` test stores the open layout.
+    /// The file starts with view x 12 and view y 4. Open reads the layout as `FORCE`.
+    /// Saving `layered` is read back as `LAYERED`. The open layout stays with the viewport keys. An unknown word reads as FORCE.
+    /// The viewport stays `(12, 4)`. Saving `LAYERED` again does not change the file bytes.
+    /// A file of `sideways` reads as `FORCE`.
+    /// A memory-only save of `RADIAL` returns [`DoorError::Write`] and the layout stays `FORCE`.
+    /// The scratch directory is removed. The test takes no argument and returns nothing.
     #[test]
     fn the_graph_layout_stays_with_the_view() {
         let dir = scratch("graph-layout");
@@ -2230,12 +2340,22 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// The `a_tab_store_waits_for_the_lane` test stores the product tab through the door lane.
+    /// A guard clears the hold and the UI flag when the test drops it.
+    /// Open writes a fresh file. That text contains `ui.product.tab` and does not contain `ui.product.tab: graph`.
+    /// The lane is held and the UI flag is set. Saving `graph` returns before the file bytes change.
+    /// The door then reads `graph`. The file text is still the earlier text.
+    /// Releasing the hold and flushing writes the word. The file then contains `ui.product.tab: graph`.
     /// A tab store on the UI thread returns before the file changes. The flush writes the word.
     /// The test opens no socket and no window.
+    /// The UI flag is cleared and the scratch directory is removed. The test takes no argument and returns nothing.
     #[test]
     fn a_tab_store_waits_for_the_lane() {
         struct Guard;
         impl Drop for Guard {
+            /// The `drop` method releases the lane hold for this test.
+            /// It calls `hold_door_lane` with false and `lane::set_ui` with false.
+            /// `self` is the guard. The scratch directory is left for the test. It returns nothing.
             fn drop(&mut self) {
                 super::hold_door_lane(false);
                 crate::lane::set_ui(false);
@@ -2263,3 +2383,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
+/*****************************************************************************************
+ * End of Class: door.rs 122026
+ ****************************************************************************************/

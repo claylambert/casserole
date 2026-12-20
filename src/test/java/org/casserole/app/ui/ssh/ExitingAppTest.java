@@ -39,12 +39,30 @@ import org.junit.jupiter.api.Test;
  */
 class ExitingAppTest {
 
+    /**
+     * The method builds the exit dialog on the event thread with ground {@code 0x121212}, word {@code 0xDCDCDC}, and ink {@code 0xFF6600}.
+     * The dialog is modal and not visible. Close does nothing. The title and the label are {@link ExitingApp#WORD}.
+     * The method paints the mark at degree {@code 0} and at degree {@code 180}.
+     * At degree {@code 0} the right sample has orange pixels and the left sample has none.
+     * At degree {@code 180} the right sample has none and the left sample has orange pixels.
+     * The method disposes the dialog.
+     * The window stayed closed.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
+     */
     @Test
     void theExitModalSaysExitingApp() throws Exception {
         final Color ground = new Color(0x121212);
         final Color word = new Color(0xDCDCDC);
         final Color ink = new Color(0xFF6600);
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method builds the dialog, checks the modal flag, the title, the label, and the arc samples, then disposes the dialog.
+             * The method does not call {@code setVisible}.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 JDialog dialog = ExitingApp.dialog(null, ground, word, ink);
@@ -69,11 +87,19 @@ class ExitingAppTest {
     }
 
     /**
+     * The method builds the exit dialog on the event thread, starts the mark, and records that thread.
      * The method blocks the event thread.
+     * The event-thread body sleeps {@code 250} milliseconds.
      * The arc degree still changes.
      * The painter is the arc thread.
+     * The painter is named {@code exiting-app-arc}, is a daemon, is not the event thread, and the mark does not paint on the event thread.
+     * The method stops the mark, disposes the dialog, and joins the painter for up to {@code 1000} milliseconds.
+     * The painter is no longer alive.
+     * The window stayed closed.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-381.001.md FINESSE:f-381
     @Test
     void theArcTurnsWhileTheEventThreadWaits() throws Exception {
         final Color ground = new Color(0x121212);
@@ -83,6 +109,12 @@ class ExitingAppTest {
         final ExitingApp.Mark[] marks = new ExitingApp.Mark[1];
         final Thread[] event = new Thread[1];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method records the event thread, builds the dialog, stores the mark, and starts the arc.
+             * The method does not sleep and does not stop the arc.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 event[0] = Thread.currentThread();
@@ -94,6 +126,13 @@ class ExitingAppTest {
         });
         int before = marks[0].arc();
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method sleeps {@code 250} milliseconds on the event thread.
+             * An interrupt restores the interrupt flag and leaves the sleep.
+             * The method does not read the arc.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 try {
@@ -111,6 +150,12 @@ class ExitingAppTest {
         assertTrue(painter != event[0]);
         assertFalse(marks[0].paintsOnEventThread());
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method stops the mark and disposes the dialog.
+             * The method does not join the painter.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 marks[0].stop();
@@ -121,6 +166,18 @@ class ExitingAppTest {
         assertFalse(painter.isAlive());
     }
 
+    /**
+     * The method sizes the mark to {@code 36} by {@code 36}, places it at {@code degrees}, and paints it into a {@code 36} by {@code 36} image.
+     * The method counts orange pixels in the three-by-three neighborhood of {@code (x, y)}, skipping pixels outside the image.
+     * The method disposes the graphics.
+     * The method does not show a window.
+     *
+     * @param mark The mark is the arc component.
+     * @param degrees The degrees value is the arc position to paint.
+     * @param x The x value is the sample column.
+     * @param y The y value is the sample row.
+     * @return The method returns the number of orange pixels in that neighborhood.
+     */
     private static int orangeAt(ExitingApp.Mark mark, int degrees, int x, int y) {
         mark.setSize(36, 36);
         mark.place(degrees);
@@ -144,6 +201,14 @@ class ExitingAppTest {
         return orange;
     }
 
+    /**
+     * The method splits {@code rgb} into red, green, and blue.
+     * Orange means red above {@code 170}, green between {@code 40} and {@code 180}, blue below {@code 60}, and red at least {@code 40} above green.
+     * The method does not change the image.
+     *
+     * @param rgb The rgb value is one packed pixel.
+     * @return The method returns true when that pixel is orange.
+     */
     private static boolean orange(int rgb) {
         int red = (rgb >> 16) & 0xFF;
         int green = (rgb >> 8) & 0xFF;
@@ -151,6 +216,15 @@ class ExitingAppTest {
         return red > 170 && green > 40 && green < 180 && blue < 60 && red > green + 40;
     }
 
+    /**
+     * The method returns the text when {@code node} is a label.
+     * Otherwise the method walks the children and returns the first text it finds.
+     * A node with no label returns null.
+     * The method does not change the tree.
+     *
+     * @param node The node is the dialog content or one child.
+     * @return The method returns the label text, or null.
+     */
     private static String label(Component node) {
         if (node instanceof JLabel) {
             return ((JLabel) node).getText();
@@ -167,6 +241,15 @@ class ExitingAppTest {
         return null;
     }
 
+    /**
+     * The method returns {@code node} when it is an {@link ExitingApp.Mark}.
+     * Otherwise the method walks the children and returns the first mark it finds.
+     * A tree with no mark returns null.
+     * The method does not change the tree.
+     *
+     * @param node The node is the dialog content or one child.
+     * @return The method returns the mark, or null.
+     */
     private static ExitingApp.Mark mark(Component node) {
         if (node instanceof ExitingApp.Mark) {
             return (ExitingApp.Mark) node;
@@ -183,3 +266,6 @@ class ExitingAppTest {
         return null;
     }
 }
+/*****************************************************************************************
+ * End of Class: ExitingAppTest.java 122026
+ ****************************************************************************************/

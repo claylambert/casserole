@@ -26,9 +26,16 @@ import org.junit.jupiter.api.Test;
  *
  * @author clayl (2026-12-01)
  */
-// @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
 class GraphDividerMemoryTest {
 
+    /**
+     * A new pane starts at 720 per mille and the divider has no shell key.
+     * A recall to 400 does not tell the saver, the share reads 0.4, and an edge read at width 1011 stays 400.
+     * An edge read at width 1111 is 472 and still does not tell the saver.
+     * The lower arrow tells the saver once and the share becomes 1000 per mille.
+     * A second recall to 400 does not tell the saver again.
+     * The window stayed closed.
+     */
     @Test
     void aRecalledShareReturnsAndAnArrowTellsTheSaver() {
         GraphPane pane = new GraphPane(new GraphModel("divider-memory"));
@@ -57,3 +64,6 @@ class GraphDividerMemoryTest {
         assertEquals(400, pane.dividerPerMille());
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDividerMemoryTest.java 122026
+ ****************************************************************************************/

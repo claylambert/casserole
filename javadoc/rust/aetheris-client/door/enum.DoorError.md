@@ -11,10 +11,6 @@ pub enum DoorError
 The [`DoorError`](enum.DoorError.md) enum is why a [`Door`](struct.Door.md) read or write stopped.
 The value carries no file body.
 
-| | |
-| --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
-
 ## Enum Constant Summary
 
 | Modifier and Type | Member | Description |

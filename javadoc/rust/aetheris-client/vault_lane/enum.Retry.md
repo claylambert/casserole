@@ -20,8 +20,8 @@ enum Retry
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`at`](#method-at) |  |
-| fn | [`next`](#method-next) |  |
+| fn | [`at`](#method-at) | The `at` method returns the instant when this retry is due. |
+| fn | [`next`](#method-next) | The `next` method turns this retry back into the job it will run. |
 
 ## Enum Constant Detail
 
@@ -77,6 +77,10 @@ Touch {
 fn at(&self) -> Instant
 ```
 
+The `at` method returns the instant when this retry is due.
+An open, a pour, and a touch each return the `at` stored on that retry.
+It does not change `self`. It returns that instant.
+
 ### next
 
 <a id="method-next"></a>
@@ -84,6 +88,10 @@ fn at(&self) -> Instant
 ```rust
 fn next(self) -> VaultJob
 ```
+
+The `next` method turns this retry back into the job it will run.
+An open retry returns `Open` with its epoch, user, and path. A pour retry returns `Pour` with its epoch, generation, user, and canvas. A touch retry returns `Touch` with its user and path. The delay and the instant are dropped.
+It consumes `self`. It returns that job.
 
 ---
 

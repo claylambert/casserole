@@ -26,10 +26,10 @@ the fold event returns before the plate runs. The thread is the `SwingWorker` qu
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`idle`](#method-idle) | A queue with no thread yet. The first post starts the thread. |
-| fn | [`ensure`](#method-ensure) | Starts the named thread once. |
-| fn | [`post`](#method-post) | Posts one beat and wakes the plate thread. This call does not wait. |
-| fn | [`take`](#method-take) | Takes a beat the plate thread has published. A missing beat returns false. |
+| fn | [`idle`](#method-idle) | The method `idle` builds a plate queue that has not started a thread. |
+| fn | [`ensure`](#method-ensure) | The method `ensure` starts the named thread once. |
+| fn | [`post`](#method-post) | The method `post` posts one beat and wakes the plate thread. This call does not wait. |
+| fn | [`take`](#method-take) | The method `take` takes a beat the plate thread has published. A missing beat returns false. |
 
 ## Field Detail
 
@@ -67,7 +67,12 @@ thread: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>
 fn idle(name: &'static str) -> Self
 ```
 
+The method `idle` builds a plate queue that has not started a thread.
+`name` is the thread name stored for the first post.
+The slot starts with `pending` false, `published` false, and `stop` false.
+The condition variable is new. The thread handle is absent.
 A queue with no thread yet. The first post starts the thread.
+The method returns that queue. No thread is started here.
 
 ### ensure
 
@@ -77,7 +82,10 @@ A queue with no thread yet. The first post starts the thread.
 fn ensure(&self)
 ```
 
-Starts the named thread once.
+The method `ensure` starts the named thread once.
+The thread handle is locked. A handle that is already present returns, and that thread stays.
+A missing handle clones the shared slot and spawns `plate_worker` on a thread named `name`.
+The new handle is stored. The slot flags are not changed here. The call returns nothing.
 
 ### post
 
@@ -87,7 +95,10 @@ Starts the named thread once.
 fn post(&self)
 ```
 
-Posts one beat and wakes the plate thread. This call does not wait.
+The method `post` posts one beat and wakes the plate thread. This call does not wait.
+The slot lock sets `pending` to true and then drops. `published` is not cleared here.
+`ensure` starts the thread when it has not started. `notify_all` wakes the worker.
+The call returns nothing.
 
 ### take
 
@@ -97,8 +108,10 @@ Posts one beat and wakes the plate thread. This call does not wait.
 fn take(&self) -> bool
 ```
 
-Takes a beat the plate thread has published. A missing beat returns false.
+The method `take` takes a beat the plate thread has published. A missing beat returns false.
 This call does not wait.
+The slot lock is taken. A `published` flag that is true is cleared, and the method returns true.
+A quiet flag stays false, and the method returns false. `pending` and `stop` are not changed.
 
 ## impl Drop for PlateEvents
 
@@ -114,7 +127,10 @@ impl Drop for PlateEvents
 fn drop(&mut self)
 ```
 
-Stops the plate thread and joins it. A queue that never started has nothing to join.
+The method `drop` stops the plate thread and joins it. A queue that never started has nothing to join.
+The slot lock sets `stop` to true and then drops. `notify_all` wakes the worker.
+The thread handle is taken. A present handle is joined. A join error is ignored.
+`pending` and `published` are not cleared here. The call returns nothing.
 
 ---
 

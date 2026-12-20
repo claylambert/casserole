@@ -24,15 +24,15 @@ The same username returns the same desk. An empty username stores nothing.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`known`](#method-known) | The names every held desk shows, and the name a later desk inherits. |
-| fn | [`selected`](#method-selected) | The focused name last written by [`Self::show_users`]. Empty clears every pull-down. |
-| fn | [`holds`](#method-holds) |  |
-| fn | [`len`](#method-len) |  |
-| fn | [`show_users`](#method-show_users) | Fill every held desk. A later desk keeps this list. |
-| fn | [`pane`](#method-pane) | The desk for one username. The same username returns the same desk. |
-| fn | [`lift`](#method-lift) | Take the desk out of the shelf so the shell can show it. |
-| fn | [`store`](#method-store) | Park a desk under its username. An empty username stores nothing. |
-| fn | [`fresh`](#method-fresh) |  |
+| fn | [`known`](#method-known) | The names stored for every held desk. |
+| fn | [`selected`](#method-selected) | The focused name last written by a fill. |
+| fn | [`holds`](#method-holds) | Whether the shelf has a desk for one username. |
+| fn | [`len`](#method-len) | How many desks the shelf holds. |
+| fn | [`show_users`](#method-show_users) | The fill of every held desk. |
+| fn | [`pane`](#method-pane) | The desk for one username. |
+| fn | [`lift`](#method-lift) | The desk taken off the shelf. |
+| fn | [`store`](#method-store) | A desk parked under its username. |
+| fn | [`fresh`](#method-fresh) | A new desk for a conversation, wearing the shelf's known users. |
 
 ## Field Detail
 
@@ -78,7 +78,10 @@ selected: String
 pub fn known(&self) -> &[String]
 ```
 
-The names every held desk shows, and the name a later desk inherits.
+The names stored for every held desk.
+It reads the known list and does not change the shelf.
+known is not a parameter.
+It returns that slice.
 
 ### selected
 
@@ -88,7 +91,10 @@ The names every held desk shows, and the name a later desk inherits.
 pub fn selected(&self) -> &str
 ```
 
-The focused name last written by `Self::show_users`. Empty clears every pull-down.
+The focused name last written by a fill.
+It reads the shelf selection and does not change the shelf.
+selected is not a parameter.
+It returns that name, and an empty name means the pull-downs were cleared.
 
 ### holds
 
@@ -98,6 +104,11 @@ The focused name last written by `Self::show_users`. Empty clears every pull-dow
 pub fn holds(&self, username: &str) -> bool
 ```
 
+Whether the shelf has a desk for one username.
+It checks the pane map and does not change the shelf.
+username is the login to test.
+It returns that presence.
+
 ### len
 
 <a id="method-len"></a>
@@ -105,6 +116,11 @@ pub fn holds(&self, username: &str) -> bool
 ```rust
 pub fn len(&self) -> usize
 ```
+
+How many desks the shelf holds.
+It reads the pane-map length and does not change the shelf.
+len is not a parameter.
+It returns that count.
 
 ### show_users
 
@@ -114,9 +130,15 @@ pub fn len(&self) -> usize
 pub fn show_users(&mut self, names: &[String], selected: &str)
 ```
 
-Fill every held desk. A later desk keeps this list.
-An empty name is skipped. A repeated name is kept once.
-An empty selection clears every pull-down. The fill does not choose.
+The fill of every held desk.
+It stores the distinct names as the known list.
+An empty selected clears the shelf selection.
+Any other selected is stored as written, even when it is not in the list.
+It then fills each held desk with that known list and that selection.
+It does not add or remove a desk.
+names is the connected names.
+selected is the name to show, or empty to clear every pull-down.
+It returns nothing.
 
 ### pane
 
@@ -126,9 +148,13 @@ An empty selection clears every pull-down. The fill does not choose.
 pub fn pane(&mut self, username: &str, conversation: &str) -> Option<&mut GraphDesk>
 ```
 
-The desk for one username. The same username returns the same desk.
-The first call keeps `conversation`. A later call does not replace it.
+The desk for one username.
 An empty username returns nothing and stores nothing.
+The first call for a username inserts a fresh desk that keeps conversation.
+A later call returns the same desk and does not replace the conversation.
+username is the login.
+conversation is the conversation used only when the desk is created.
+It returns that desk, or nothing for an empty username.
 
 ### lift
 
@@ -138,9 +164,13 @@ An empty username returns nothing and stores nothing.
 pub fn lift(&mut self, username: &str, conversation: &str) -> GraphDesk
 ```
 
-Take the desk out of the shelf so the shell can show it.
-An empty username returns a transient desk and stores nothing.
-A missing username mints one desk and keeps the known users.
+The desk taken off the shelf.
+An empty username returns a default desk and stores nothing.
+A stored username is removed and returned.
+A missing username returns a fresh desk and does not insert it.
+username is the login.
+conversation is the conversation used only when a desk is minted.
+It returns that desk.
 
 ### store
 
@@ -150,7 +180,12 @@ A missing username mints one desk and keeps the known users.
 pub fn store(&mut self, username: &str, desk: GraphDesk)
 ```
 
-Park a desk under its username. An empty username stores nothing.
+A desk parked under its username.
+An empty username returns and stores nothing.
+Otherwise it inserts desk under that username, replacing a desk that was already there.
+username is the login.
+desk is the graph to park.
+It returns nothing.
 
 ### fresh
 
@@ -159,6 +194,12 @@ Park a desk under its username. An empty username stores nothing.
 ```rust
 fn fresh(&self, conversation: &str) -> GraphDesk
 ```
+
+A new desk for a conversation, wearing the shelf's known users.
+It builds a default desk, replaces the model with a new model for conversation, and fills the pull-down from the shelf's known names and selection.
+It does not insert the desk into the shelf.
+conversation is the conversation name.
+It returns that desk.
 
 ---
 

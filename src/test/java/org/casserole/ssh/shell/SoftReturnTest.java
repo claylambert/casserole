@@ -31,7 +31,6 @@ import org.springframework.ai.chat.prompt.Prompt;
  * A lone line feed keeps the input line.
  * A carriage return still submits.
  * A line feed that follows a carriage return stays swallowed.
- * // @aa-sdd L40 aa-sdd-source-prose.md#SoftReturnTest
  *
  * @author clayl (2026-10-29)
  */
@@ -81,3 +80,6 @@ class SoftReturnTest {
         assertEquals("sys\nline", ChatShell.joinPrompt(new Prompt(messages)));
     }
 }
+/*****************************************************************************************
+ * End of Class: SoftReturnTest.java 122026
+ ****************************************************************************************/

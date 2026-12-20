@@ -78,16 +78,27 @@ final class GraphPoolDoor implements GraphDoor {
 
     /**
      * The method sends the brief and returns the done message.
+     * The thought kept from the last ask is cleared first.
+     * A null chat with a lazy door builds the chat on the first ask.
+     * A null chat without a lazy door throws with the message {@code pool} and does not keep the ask.
      * A cold session starts with the preamble for this flag. A later ask continues that session.
+     * The heat of the composed text is published.
+     * The live chat is stored before the prompt and cleared when the ask returns.
+     * An empty pool level is sent as {@code high}.
      * The seat is the DSL seat. Fast uses boot {@code dsl}. Deep uses boot {@code dsl-deep}. The rules are empty.
+     * The request is written before the prompt.
      * A non-empty done reason throws and does not keep the ask.
+     * A null done message is stored as empty.
+     * The session keeps the sent text and the done message.
+     * The heat of the held window is published.
+     * A call that was logged writes the done message, or the failure text, when the ask returns.
      * {@code end} runs when the ask returns, including when the call throws.
+     * The chat field and the effort stay.
      *
      * @param brief The brief is the intent ask.
      * @return The return value is the done message.
      * @throws Exception The exception is a missing chat or a non-empty done reason.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Override
     public String ask(String brief) throws Exception {
         thought = "";
@@ -104,17 +115,14 @@ final class GraphPoolDoor implements GraphDoor {
             }
             Ear ear = new Ear();
             String text = session.compose(teaching(), brief);
-            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(text);
             synchronized (liveLock) {
                 live = held;
             }
-            // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
             String level = org.casserole.pool.PoolChatServer.poolLevel(effort);
             if (level.length() == 0) {
                 level = "high";
             }
-            // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
             DslTrafficLog.request(user, text);
             sent = true;
             held.prompt(user, PoolChat.Seat.DSL, text, GraphGrokDoor.bootFor(fast), thinking, "", level, ear);
@@ -124,7 +132,6 @@ final class GraphPoolDoor implements GraphDoor {
             }
             message = ear.message == null ? "" : ear.message;
             session.land(text, message);
-            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(session.face());
             return message;
         } catch (Exception ex) {
@@ -148,7 +155,6 @@ final class GraphPoolDoor implements GraphDoor {
      * The child stays up. A second call is safe.
      * The desk does not wait for the cancel.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Override
     public void halt() {
         PoolChat held;
@@ -164,7 +170,6 @@ final class GraphPoolDoor implements GraphDoor {
      * The method opens a new DSL session.
      * The next ask sends the preamble.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Override
     public void begin() {
         session.begin();
@@ -188,7 +193,6 @@ final class GraphPoolDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heat() {
         return session.heat();
@@ -200,7 +204,6 @@ final class GraphPoolDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatChars() {
         return session.heatChars();
@@ -212,7 +215,6 @@ final class GraphPoolDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatBlocks() {
         return session.heatBlocks();
@@ -224,8 +226,6 @@ final class GraphPoolDoor implements GraphDoor {
      *
      * @param on The flag is true when the walk sends the fast preamble.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Override
     public void fast(boolean on) {
         session.useGrammar(on);
@@ -238,8 +238,6 @@ final class GraphPoolDoor implements GraphDoor {
      *
      * @return The return value is that preamble.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     String teaching() {
         return GraphGrokDoor.grammarFor(fast);
     }
@@ -251,7 +249,6 @@ final class GraphPoolDoor implements GraphDoor {
      *
      * @return The return value is that thought. It may be empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
     @Override
     public String thought() {
         return thought;
@@ -270,7 +267,11 @@ final class GraphPoolDoor implements GraphDoor {
 
         /**
          * The method keeps the chunk and forwards kind {@code t} when thinking is on.
+         * A null or empty chunk returns.
+         * The chunk is appended to the thought already kept.
+         * Thinking off returns after that append.
          * A null sink does not receive the chunk. The kept text stays.
+         * The done pair stays.
          *
          * @param text The text is the thought chunk.
          * @throws Exception The method throws this exception when the ear rejects the chunk.
@@ -291,6 +292,8 @@ final class GraphPoolDoor implements GraphDoor {
 
         /**
          * The method returns the thought kept for this ask.
+         * The text is copied out under the thought lock.
+         * The buffer stays.
          *
          * @return The return value is that thought. It may be empty.
          */
@@ -302,7 +305,9 @@ final class GraphPoolDoor implements GraphDoor {
 
         /**
          * The method drops a message chunk.
+         * The body does not store the text.
          * The done message is the reply.
+         * The thought buffer stays.
          *
          * @param text The text is the message chunk.
          */
@@ -312,6 +317,8 @@ final class GraphPoolDoor implements GraphDoor {
 
         /**
          * The method stores the completion.
+         * The reason and the message are stored as given.
+         * The thought buffer stays.
          *
          * @param reason The reason is empty on success.
          * @param message The message is the assistant text.
@@ -323,3 +330,6 @@ final class GraphPoolDoor implements GraphDoor {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPoolDoor.java 122026
+ ****************************************************************************************/

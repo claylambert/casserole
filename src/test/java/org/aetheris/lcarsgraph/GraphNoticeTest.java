@@ -22,12 +22,23 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The notice proof runs in memory.
+ * An exclude speaks once for each card that changes, and a second exclude speaks nothing.
+ * A shared card is spoken by the first exclude and not again while another intent still names it.
+ * Include releases a card only when no excluded intent still names it.
+ * A carry speaks each card once and leaves the evidence empty.
+ * A missing listener still stores the exclude. A later listener replaces the earlier one.
+ * The proof runs in memory and does not open a window.
  *
  * @author clayl (2026-11-24)
  */
 class GraphNoticeTest {
 
+    /**
+     * Shelter cites card-a twice and card-b once.
+     * A listener is seated, then shelter is excluded.
+     * The listener hears card-a and card-b, each marked excluded, and card-a is not repeated.
+     * Shelter stays excluded.
+     */
     @Test
     void n1AnExcludeSpeaksOnceForEachChangedCard() {
         GraphModel model = new GraphModel("conversation-1");
@@ -45,6 +56,11 @@ class GraphNoticeTest {
         assertTrue(model.excluded("shelter"));
     }
 
+    /**
+     * Shelter takes the meat word house. Hearth cites that word on the card named cited.
+     * Excluding shelter speaks cited as excluded.
+     * Hearth stays included.
+     */
     @Test
     void n1AMeatWordCitesACard() {
         GraphModel model = new GraphModel("conversation-1");
@@ -62,6 +78,11 @@ class GraphNoticeTest {
         assertFalse(model.excluded("hearth"));
     }
 
+    /**
+     * Shelter and hearth share one card and each has a card of its own.
+     * Excluding shelter speaks the shared card and only-shelter. Hearth stays included.
+     * Excluding hearth then speaks only-hearth as excluded and does not speak the shared card again.
+     */
     @Test
     void n2ASharedCardSeatsOnceAndTheOtherIntentStaysLit() {
         GraphModel model = new GraphModel("conversation-1");
@@ -85,6 +106,11 @@ class GraphNoticeTest {
         assertEquals("excluded", heard.marks.get(2));
     }
 
+    /**
+     * Shelter cites card-a and is excluded once.
+     * A second exclude adds no card.
+     * Shelter stays excluded.
+     */
     @Test
     void n3ASecondExcludeSendsNothing() {
         GraphModel model = new GraphModel("conversation-1");
@@ -100,6 +126,12 @@ class GraphNoticeTest {
         assertTrue(model.excluded("shelter"));
     }
 
+    /**
+     * Shelter and hearth share one card and each has a card of its own. Both are excluded.
+     * Including shelter speaks only-shelter as included. Hearth stays excluded.
+     * Including hearth then speaks the shared card and only-hearth as included.
+     * Hearth is no longer excluded.
+     */
     @Test
     void n4IncludeReleasesOnlyTheCardsNoOtherExcludedIntentNames() {
         GraphModel model = new GraphModel("conversation-1");
@@ -130,6 +162,10 @@ class GraphNoticeTest {
         assertFalse(model.excluded("hearth"));
     }
 
+    /**
+     * Shelter cites card-a. No listener is seated.
+     * Exclude still marks shelter excluded.
+     */
     @Test
     void n5AMissingListenerLeavesTheMark() {
         GraphModel model = new GraphModel("conversation-1");
@@ -145,7 +181,6 @@ class GraphNoticeTest {
      * A light carry speaks each card. The same card is spoken once.
      * Evidence stays empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aCarrySpeaksEachCard() {
         GraphModel model = new GraphModel("conversation-1");
@@ -164,6 +199,13 @@ class GraphNoticeTest {
         assertEquals(2, model.heldCarries().size());
     }
 
+    /**
+     * The first listener is replaced by a second listener before the exclude.
+     * The exclude speaks card-a only to the second listener.
+     * Include speaks to that same listener. A null listener is then seated.
+     * A second exclude still marks shelter excluded and adds nothing for the second listener.
+     * That listener holds excluded and included.
+     */
     @Test
     void n6ALaterHearReplacesTheListener() {
         GraphModel model = new GraphModel("conversation-1");
@@ -190,6 +232,13 @@ class GraphNoticeTest {
         private final List<String> cards = new ArrayList<>();
         private final List<String> marks = new ArrayList<>();
 
+        /**
+         * The method appends the card and the mark.
+         * It does not change the model.
+         *
+         * @param card The card named by the notice.
+         * @param mark The mark named by the notice.
+         */
         @Override
         public void notice(String card, String mark) {
             cards.add(card);
@@ -197,3 +246,6 @@ class GraphNoticeTest {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphNoticeTest.java 122026
+ ****************************************************************************************/

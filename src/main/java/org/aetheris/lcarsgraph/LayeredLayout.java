@@ -18,8 +18,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * LAYERED writes ranks.
- * A cycle's feedback edge is for the picture only.
+ * The layered layout writes one rank for each intent and seats each rank as a row.
+ * A target already on the walk stack is not used as a forward link.
+ * That back edge stays in the model for the picture and is not a rank step.
+ * The model is not edited. Only the seats this layout holds are replaced.
  *
  * @author clayl (2026-11-24)
  */
@@ -34,16 +36,31 @@ public final class LayeredLayout {
     private final Map<String, Integer> xs = new LinkedHashMap<>();
     private final Map<String, Integer> ys = new LinkedHashMap<>();
 
+    /**
+     * The method writes ranks at the factory point size.
+     * It calls {@link #place(GraphModel, int)} with 20.
+     * This method does not build the seats itself and does not edit the model.
+     *
+     * @param model The model supplies the ids. A null model clears the seats.
+     */
     public void place(GraphModel model) {
         place(model, 20);
     }
 
     /**
      * The method writes ranks at this point size.
-     * Each rung packs the intent clusters.
-     * Each meat word sits in a halo under its intent.
+     * It builds two new maps. A null model swaps those empty maps in and returns.
+     * Each intent starts with an empty forward list.
+     * A walk from each unseen intent collects the forward links and drops a back edge.
+     * Every rank starts at 0. The topological order then raises a target to one past its source.
+     * A point size below 1 is read as 1. The model is not edited.
+     * Rank 0 places its first cluster at the origin.
+     * Each later rank places its first cluster just under the shelf the previous rank left.
+     * A further cluster on the same rank sits to the right, aligned with that rank's first top.
+     * Each meat word is stored at its intent center plus the halo shift.
+     * The shelf then drops by the pad, and the new maps replace the seats this layout held.
      *
-     * @param model The model supplies the ids.
+     * @param model The model supplies the ids. A null model clears the seats.
      * @param points The points are the seated font size.
      */
     public void place(GraphModel model, int points) {
@@ -140,6 +157,14 @@ public final class LayeredLayout {
         swap(nextX, nextY);
     }
 
+    /**
+     * The method reads the horizontal seat under the gate.
+     * A missing id returns 0. A stored 0 also returns 0.
+     * The maps are not written. The model is not read.
+     *
+     * @param id The id is an intent or a meat word.
+     * @return The return value is that seat, or 0 when the id is absent.
+     */
     public int x(String id) {
         synchronized (gate) {
             Integer value = xs.get(id);
@@ -147,6 +172,14 @@ public final class LayeredLayout {
         }
     }
 
+    /**
+     * The method reads the vertical seat under the gate.
+     * A missing id returns 0. A stored 0 also returns 0.
+     * The maps are not written. The model is not read.
+     *
+     * @param id The id is an intent or a meat word.
+     * @return The return value is that seat, or 0 when the id is absent.
+     */
     public int y(String id) {
         synchronized (gate) {
             Integer value = ys.get(id);
@@ -154,6 +187,14 @@ public final class LayeredLayout {
         }
     }
 
+    /**
+     * The method reports whether the horizontal map holds the id.
+     * The check takes the gate. A stored seat of 0 still counts as placed.
+     * The maps are not written. The vertical map is not consulted.
+     *
+     * @param id The id is an intent or a meat word.
+     * @return The return value is true when this layout has seated that id.
+     */
     public boolean placed(String id) {
         synchronized (gate) {
             return xs.containsKey(id);
@@ -161,7 +202,10 @@ public final class LayeredLayout {
     }
 
     /**
-     * The method seats one id.
+     * The method stores one id at a point.
+     * A null id returns and writes nothing.
+     * Under the gate, both coordinates replace any seat that id already had.
+     * Other ids stay. The model is not edited.
      *
      * @param id The id is an intent or a meat word.
      * @param px The px is the horizontal seat.
@@ -178,6 +222,8 @@ public final class LayeredLayout {
 
     /**
      * The method clears the seats this layout holds.
+     * Under the gate, both maps are emptied.
+     * The model is not edited. A later read of a cleared id returns 0.
      */
     public void clearSeats() {
         synchronized (gate) {
@@ -188,6 +234,9 @@ public final class LayeredLayout {
 
     /**
      * The method returns the ids this layout holds.
+     * Under the gate, it copies the horizontal map's keys into a new list.
+     * The list is the insertion order of those seats.
+     * A later edit of the list does not change the maps. The maps are not cleared.
      *
      * @return The return value is those ids.
      */
@@ -199,7 +248,10 @@ public final class LayeredLayout {
 
     /**
      * The method moves one seated id.
-     * A missing id is seated at the delta.
+     * A null id returns and writes nothing.
+     * Under the gate, the stored x and y are read and the deltas are added.
+     * A missing id reads as 0, so it is seated at the delta.
+     * Other ids stay. The model is not edited.
      *
      * @param id The id is an intent or a meat word.
      * @param dx The dx is the horizontal move.
@@ -215,6 +267,15 @@ public final class LayeredLayout {
         }
     }
 
+    /**
+     * The method replaces both seat maps under the gate.
+     * The old seats are cleared, then each new map is copied in.
+     * The argument maps are not cleared. The model is not edited.
+     * An empty pair leaves this layout with no seats.
+     *
+     * @param nextX The nextX map is the horizontal seats to keep.
+     * @param nextY The nextY map is the vertical seats to keep.
+     */
     private void swap(Map<String, Integer> nextX, Map<String, Integer> nextY) {
         synchronized (gate) {
             xs.clear();
@@ -224,6 +285,20 @@ public final class LayeredLayout {
         }
     }
 
+    /**
+     * The method records the forward links reachable from one intent.
+     * The intent is marked seen and pushed on the stack before its targets are read.
+     * A target already on the stack is skipped, so a back edge is not a forward link.
+     * A target that is not yet a link of this intent is added.
+     * A target that has not been seen is collected from there.
+     * The intent is then popped. The model is not edited.
+     *
+     * @param model The model supplies the targets.
+     * @param id The id is the intent being walked.
+     * @param stack The stack is the path from the walk's start to this intent.
+     * @param seen The seen list is every intent this walk has entered.
+     * @param forward The forward map receives the links that are not back edges.
+     */
     private void collect(
             GraphModel model,
             String id,
@@ -247,6 +322,19 @@ public final class LayeredLayout {
         stack.remove(stack.size() - 1);
     }
 
+    /**
+     * The method orders the intents so each forward link points later.
+     * Every intent starts at indegree 0, then each forward target is counted once.
+     * The intents whose indegree is 0 become the ready list, in the given id order.
+     * Each ready intent is appended, and each of its targets loses one count.
+     * A target whose count reaches 0 joins the ready list.
+     * An intent that never became ready is appended afterward, still in id order.
+     * The forward map is not edited.
+     *
+     * @param ids The ids are the intents, in model order.
+     * @param forward The forward map is the links {@link #collect} kept.
+     * @return The return value is that order.
+     */
     private static List<String> topo(List<String> ids, Map<String, List<String>> forward) {
         Map<String, Integer> indegree = new LinkedHashMap<>();
         for (String id : ids) {
@@ -285,6 +373,16 @@ public final class LayeredLayout {
         return order;
     }
 
+    /**
+     * The method lists the intents one intent points at.
+     * The nine relations are walked in fixed order, and each target list is walked in model order.
+     * A target already in the result is not added again.
+     * The model is not edited.
+     *
+     * @param model The model holds the relations.
+     * @param from The from id is the source intent.
+     * @return The return value is those targets, with duplicates removed.
+     */
     private static List<String> outgoing(GraphModel model, String from) {
         List<String> found = new ArrayList<>();
         for (String relation : RELATIONS) {
@@ -297,8 +395,20 @@ public final class LayeredLayout {
         return found;
     }
 
+    /**
+     * The method stores both coordinates for one id.
+     * It does not take the gate. The caller already holds it.
+     * One axis is not written alone. Other ids stay. The model is not edited.
+     *
+     * @param id The id is an intent or a meat word.
+     * @param px The px is the horizontal seat.
+     * @param py The py is the vertical seat.
+     */
     private void put(String id, int px, int py) {
         xs.put(id, px);
         ys.put(id, py);
     }
 }
+/*****************************************************************************************
+ * End of Class: LayeredLayout.java 122026
+ ****************************************************************************************/

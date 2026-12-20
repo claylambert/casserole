@@ -20,7 +20,7 @@ pub enum LayoutKind
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`word`](#method-word) |  |
+| fn | [`word`](#method-word) | The `word` method returns the stored name of this layout. |
 
 ## Enum Constant Detail
 
@@ -57,6 +57,10 @@ Radial
 ```rust
 pub fn word(self) -> &'static str
 ```
+
+The `word` method returns the stored name of this layout.
+`Layered` returns `LAYERED`. `Force` returns `FORCE`. `Radial` returns `RADIAL`.
+It does not change `self`. It returns that word.
 
 ---
 

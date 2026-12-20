@@ -19,10 +19,10 @@ The paint thread posts a job and returns. A note carries the session back.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`spawn`](#function-spawn) | The worker thread is named `aetheris-connect`. |
-| fn | [`connect_leaves_the_ui`](#function-connect_leaves_the_ui) | The paint thread posts when this is true. A test thread keeps the synchronous path. |
-| fn | [`note_is_current`](#function-note_is_current) | A note lands only when its epoch is the click that is still current. |
-| fn | [`worker`](#function-worker) |  |
+| fn | [`spawn`](#function-spawn) | The `spawn` function starts the connect worker and returns its lane. |
+| fn | [`connect_leaves_the_ui`](#function-connect_leaves_the_ui) | The `connect_leaves_the_ui` function reports whether the paint thread should post the connect job. |
+| fn | [`note_is_current`](#function-note_is_current) | The `note_is_current` function reports whether a note still belongs to the current click. |
+| fn | [`worker`](#function-worker) | The `worker` function reads `rx` until the channel closes or a shutdown arrives. |
 
 ## Function Detail
 
@@ -34,7 +34,9 @@ The paint thread posts a job and returns. A note carries the session back.
 pub(crate) fn spawn() -> ConnectLane
 ```
 
-The worker thread is named `aetheris-connect`.
+The `spawn` function starts the connect worker and returns its lane.
+It opens a job channel, a note channel, and a done channel. It spawns a thread named `aetheris-connect` that runs `worker` on those receivers and senders. A spawn failure is ignored.
+The caller does not open a session. It returns a `ConnectLane` holding the job sender, the note receiver, and the done receiver.
 
 ### connect_leaves_the_ui
 
@@ -44,7 +46,9 @@ The worker thread is named `aetheris-connect`.
 pub(crate) fn connect_leaves_the_ui(on_ui: bool) -> bool
 ```
 
-The paint thread posts when this is true. A test thread keeps the synchronous path.
+The `connect_leaves_the_ui` function reports whether the paint thread should post the connect job.
+It returns `on_ui` unchanged. True posts. False keeps the synchronous path.
+It does not start a session. It returns that flag.
 
 ### note_is_current
 
@@ -54,7 +58,9 @@ The paint thread posts when this is true. A test thread keeps the synchronous pa
 pub(crate) fn note_is_current(note_epoch: u64, live_epoch: u64) -> bool
 ```
 
-A note lands only when its epoch is the click that is still current.
+The `note_is_current` function reports whether a note still belongs to the current click.
+It compares `note_epoch` with `live_epoch`. Equal epochs are current.
+It does not drop the note. It returns that flag.
 
 ### worker
 
@@ -63,6 +69,10 @@ A note lands only when its epoch is the click that is still current.
 ```rust
 fn worker(rx: Receiver<ConnectJob>, notes: Sender<ConnectNote>, done: Sender<()>)
 ```
+
+The `worker` function reads `rx` until the channel closes or a shutdown arrives.
+A receive error breaks the loop. `Shutdown` sends one value on `done` and breaks. `Start` writes the door when `path` is present: the legacy file is that path with the name `.ssh-client.properties`, and an open door stores `host`, `user`, `password`, `remember`, and `port`, then saves. A missing path or a failed open skips the save and still starts the session. `Session::start` takes `host`, `port`, `user`, `password`, and `term`. Success sends `Up` with `epoch` and the session. Failure sends `Down` with `epoch` and the error text. A test `Probe` sends `Down` with `epoch` and this thread's name.
+It does not return a session to the caller. It returns nothing.
 
 ---
 

@@ -24,9 +24,9 @@ The focused pane keeps its grid and session on [`App`](struct.App.md). This stru
 
 | | |
 | --- | --- |
-| **Specification** | PK-1104 docs/specs/common/formal-plan.spec.md FINESSE:f-175 |
-| **Specification** | PK-1103 docs/specs/common/formal-plan.spec.md FINESSE:f-176 |
-| **Specification** | PK-1102 docs/specs/common/formal-plan.spec.md FINESSE:f-177 |
+| **Specification** | PK-1104 docs/specs/common/formal-plan.spec.md |
+| **Specification** | PK-1103 docs/specs/common/formal-plan.spec.md |
+| **Specification** | PK-1102 docs/specs/common/formal-plan.spec.md |
 
 ## Field Summary
 
@@ -234,10 +234,6 @@ roux_used: Option<i32>
 ```
 
 Roux session count for this pane. None until the reply is held.
-
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-163 |
 
 ### roux_chars
 

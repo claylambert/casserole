@@ -41,12 +41,31 @@ import org.aetheris.vault.VaultStore;
 import org.junit.jupiter.api.Test;
 
 /**
- * The vault proof runs on one memory database.
+ * The class checks graph save, load, reload, seal, mood, and stored seats.
+ * A database proof opens an H2 memory connection and closes it.
+ * Source proofs read the graph SQL text and the graph Java files.
+ * One proof shuts down the memory database named aetheris and deletes its temporary yaml file.
+ * The class does not edit the graph Java files.
  *
  * @author clayl (2026-11-24)
  */
 class GraphVaultTest {
 
+    /**
+     * The test builds a talk graph on memory database {@code v1}.
+     * The test adds {@code house} and {@code bird}, marks {@code bird} inferred, gives {@code house} the word {@code home}, and stores referent {@code bird-place} on {@code bird} with surface {@code wing}.
+     * The test relates {@code supports} from {@code house} to {@code bird} and {@code pulls against} from {@code bird} to {@code house}.
+     * The test adds evidence {@code card-1} for {@code home} on {@code house}, sets {@code house} color {@code #E4DED6}, clears the {@code bird} color, pins {@code house}, rejects {@code bird}, sets {@code bird} not quiet, excludes {@code house}, sets {@code lane} quiet, and links the word {@code and} between {@code house} and {@code bird}.
+     * The test saves canvas {@code canvas-a} and loads it into a new talk model.
+     * The test checks that the referent of {@code home} is present and at most 36 characters, that the intent order is {@code bird} then {@code house}, and that the marks are stated and inferred.
+     * The test checks the meat word {@code home}, the same referent, the surface {@code wing}, both relation targets, the walk card {@code card-1}, the house color, a null bird color, the pin, the rejection, the excluded house, and that {@code bird} is not quiet.
+     * The test checks that {@code lane} is not quiet and that the word edges of {@code and} are empty.
+     * The test saves that loaded model, loads it a third time, and checks that the referent of {@code home} is unchanged.
+     * The test closes the connection. It does not edit a Java source.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v1RestartRestoresTheGraph() throws Exception {
         Connection connection = open("v1");
@@ -101,6 +120,18 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code v2}, saves {@code house} on {@code canvas-a}, and then adds {@code bird}.
+     * The test creates trigger {@code fail_node} before delete on {@code graph_node}. The trigger calls {@code org.aetheris.lcarsgraph.FailWrite}.
+     * The test saves again, checks that the save throws {@link java.sql.SQLException}, and drops the trigger.
+     * The test checks that the model still has {@code house}, no longer has {@code bird}, and that {@code graph_node} still has one row.
+     * The test saves a prior model of {@code house} on {@code canvas-b}, adds an intent of 65 {@code n} characters, and checks that the save throws {@link IllegalArgumentException}.
+     * The test checks that {@code canvas-b} and {@code canvas-a} each still have one node.
+     * The failed saves do not keep {@code bird} and do not store the long name. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v2FailedCommitAndALongName() throws Exception {
         Connection connection = open("v2");
@@ -156,6 +187,15 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code v3} and builds a talk model that has {@code house}.
+     * The test loads canvas {@code canvas-empty} into that model.
+     * The test checks that the intent count is 0.
+     * The empty load clears the unsaved intent. The test does not save, and it closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v3EmptyCanvasStaysEmpty() throws Exception {
         Connection connection = open("v3");
@@ -169,6 +209,14 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test joins the graph DDL and reads {@code GraphSql.java}.
+     * The test checks that neither text contains {@code position}.
+     * The test does not open a connection and it does not edit the source.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v4PictureIsNotStored() throws Exception {
         String sql = joined();
@@ -176,6 +224,15 @@ class GraphVaultTest {
         assertFalse(source("GraphSql.java").contains("position"));
     }
 
+    /**
+     * The test opens memory database {@code v5} and checks that {@code schema_version} id 1 is 4.
+     * The test applies the vault schema again and checks that the version is still 4 and that a count of {@code graph_node} is at least 0.
+     * The test reads {@code GraphStore.java} and {@code GraphSql.java} and checks that neither contains {@code schema_version}.
+     * The second apply does not change the version row. The test does not edit the sources, and it closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v5VersionMovesToFour() throws Exception {
         Connection connection = open("v5");
@@ -193,6 +250,14 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test joins the graph DDL.
+     * The test checks that the text does not reference {@code workspace}, {@code canvas}, {@code cell}, or {@code trace}.
+     * The test does not open a connection and it does not edit the SQL.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v6GraphTablesStayAmongThemselves() throws Exception {
         String sql = joined();
@@ -202,6 +267,14 @@ class GraphVaultTest {
         assertFalse(sql.contains("REFERENCES trace"));
     }
 
+    /**
+     * The test joins the graph DDL and checks that the text contains neither {@code CLOB} nor {@code BLOB}.
+     * The test opens memory database {@code v7} and checks that the connection URL starts with {@code jdbc:h2:mem:}.
+     * The test does not open a file database, and it closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v7OneMemoryFile() throws Exception {
         String sql = joined();
@@ -215,6 +288,16 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test loads {@code org.aetheris.lcarsgraph.GraphDslDriver} and reads {@code GraphStore.java}.
+     * The test checks that the store source does not contain {@code GraphDslDriver}.
+     * The test builds a talk model with {@code house} and calls {@code importEmpty} with turn {@code card-1}, {@code turn-1}, {@code bird}, and a door whose ask would return a shelter pass.
+     * The test checks that the applied count is 0 and that {@code shelter} is not an intent.
+     * The test does not save the model.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void v8StoreDoesNotAsk() throws Exception {
         Class.forName("org.aetheris.lcarsgraph.GraphDslDriver");
@@ -233,6 +316,15 @@ class GraphVaultTest {
         assertFalse(model.hasIntent("shelter"));
     }
 
+    /**
+     * The test opens memory database {@code feed}, saves {@code house} on {@code canvas-a}, and inserts a feed from {@code cell-1} to {@code house}.
+     * The test checks that the feed is held, deletes the feed for {@code cell-1}, and checks that the feed is no longer held.
+     * The test checks that {@code graph_node} still has one row.
+     * Deleting the feed does not delete the intent. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void feedDeleteLeavesTheIntent() throws Exception {
         Connection connection = open("feed");
@@ -251,6 +343,15 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code referent}, saves {@code house} on {@code canvas-a}, and builds a referent id of 37 {@code r} characters.
+     * The test attaches that referent to {@code house} with surface {@code home} and checks that the save throws {@link IllegalArgumentException}.
+     * The test checks that {@code graph_node} still has one row and that {@code graph_referent} has none.
+     * The long id is not stored. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void referentIdMustFit() throws Exception {
         Connection connection = open("referent");
@@ -278,6 +379,16 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code canvases}, saves {@code house} on {@code canvas-a}, and saves {@code bird} on {@code canvas-b}.
+     * The test loads {@code canvas-a} and checks that it has {@code house} and not {@code bird}.
+     * The test loads {@code canvas-b} into the same model and checks that it has {@code bird} and not {@code house}.
+     * The test deletes {@code canvas-a} and checks that its node count is 0 and that {@code canvas-b} still has one node.
+     * The delete does not remove {@code canvas-b}. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void twoCanvasesDoNotShareRows() throws Exception {
         Connection connection = open("canvases");
@@ -304,6 +415,20 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code reload}, saves {@code house} on {@code canvas-r}, and inserts feed {@code card-1} for {@code house}.
+     * The test saves {@code bird} on {@code canvas-b}, seats {@code reload-user} on {@code canvas-r}, and checks that the pane has {@code house}.
+     * The test hydrates one turn, {@code turn-1} with word {@code bird}, through a door that would return a shelter pass.
+     * The test checks that the door was not asked and that {@code house} remains.
+     * The test reloads that turn and waits up to 8000 milliseconds until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that the door was asked once, that the pane has {@code shelter} and not {@code house}, and that the loaded {@code canvas-r} matches that.
+     * The test checks that feed {@code card-1} no longer holds {@code house} and does hold {@code shelter}.
+     * The test loads {@code canvas-b} and checks that it has {@code bird} and not {@code shelter}.
+     * The hydrate does not ask. The reload does not change {@code canvas-b}. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void aReloadClearsAHeldGraph() throws Exception {
         Connection connection = open("reload");
@@ -365,6 +490,16 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code reload-empty}, saves {@code house} on {@code canvas-e}, seats {@code reload-empty}, and checks that the pane has {@code house}.
+     * The test reloads an empty turn list through a door whose ask would return an empty string and count the call.
+     * The test waits up to 8000 milliseconds until the walk is not passing and the pane intent count is 0.
+     * The test checks that the door was not asked, that the pane is empty, and that the loaded canvas is empty.
+     * The reload does not call the door and it does not leave {@code house}. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void aReloadOfAnEmptyConversationClearsTheGraph() throws Exception {
         Connection connection = open("reload-empty");
@@ -403,6 +538,23 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code stop}, saves {@code house} on {@code canvas-s}, seats {@code stop-user}, and checks that the pane has {@code house}.
+     * The test builds a turn of 12001 {@code a} characters and a second turn {@code bird}.
+     * The first door waits inside the first ask until the test releases it, then returns a shelter pass for {@code turn-a}. A later ask would return a porch pass for {@code turn-b}.
+     * The test reloads, waits until the ask count is 1, halts the login, and then releases the waiting ask.
+     * The test waits up to 8000 milliseconds until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that the ask count is still 1, that {@code shelter} is present, and that {@code porch} and {@code house} are absent.
+     * The test waits on the event thread and checks that rendering is off.
+     * The test loads {@code canvas-s} and checks {@code shelter} only.
+     * The test posts a model runnable and checks that it runs once.
+     * The test reloads both turns through a second door and waits until the walk is not passing and the pane has {@code porch}.
+     * The test checks that the second door was asked twice and that both {@code shelter} and {@code porch} are present.
+     * The halted pass does not land {@code porch}. The later reload does ask. The test does not leave rendering on, and it closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void aStopLeavesTheKeptStep() throws Exception {
         Connection connection = open("stop");
@@ -528,8 +680,20 @@ class GraphVaultTest {
      * The method checks Stop cuts the ask that is already waiting.
      * The test does not release that ask. The cut ask does not land.
      * The model thread is not left interrupted. A later reload still asks.
+     * The test opens memory database {@code cut}, saves {@code house} on {@code canvas-c}, seats {@code cut-user}, and checks that the pane has {@code house}.
+     * The test reloads turns {@code turn-a} and {@code turn-b} through a door that waits forever inside the first ask.
+     * The test waits until the ask count is 1, halts the login, and waits until the walk is not passing.
+     * The test checks that the ask count is still 1 and that neither {@code shelter} nor {@code porch} is on the pane.
+     * The test waits on the event thread and checks that rendering is off.
+     * The test loads {@code canvas-c} and checks that neither aim was stored.
+     * The test posts a model runnable, checks that it runs once, and checks that the model thread is not interrupted.
+     * The test reloads both turns through a second door and waits until the walk is not passing and the pane has {@code porch}.
+     * The test checks that the second door was asked twice and that both {@code shelter} and {@code porch} are present.
+     * The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Test
     void aStopCutsTheAskInFlight() throws Exception {
         Connection connection = open("cut");
@@ -628,6 +792,21 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code zero-cycle}, saves {@code house} on {@code canvas-z}, seats {@code zero-user}, and checks that the pane has {@code house}.
+     * The door records each brief. A brief for {@code turn-2} returns a porch pass. Any other brief returns a shelter pass.
+     * The test grows one turn and waits until a model runnable has run.
+     * The test checks that no brief was recorded and that {@code house} remains.
+     * The test zeros {@code canvas-z} and waits until the pane and the loaded canvas are both empty.
+     * The test grows {@code turn-1} and waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that {@code house} is gone and that the first brief contains {@code opening: fresh}.
+     * The test grows {@code turn-1} and {@code turn-2} and waits until the walk is not passing and the pane has {@code porch}.
+     * The test checks that both aims are present and that the last brief contains {@code opening: turn} and does not contain {@code already-read:}.
+     * The quiet grow does not ask. The second grow does not send an already-read line. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void aClearZerosTheGraphAndTheNextTurnIsFresh() throws Exception {
         Connection connection = open("zero-cycle");
@@ -720,8 +899,19 @@ class GraphVaultTest {
      * A settled graph does not ask on grow.
      * A sealed turn asks once for the newest turn.
      * The aim already held stays.
+     * The test opens memory database {@code fold-settled}, saves {@code house} on {@code canvas-fold}, seats {@code fold-user}, and checks that the pane has {@code house}.
+     * The door records each brief and returns a porch pass for {@code turn-2}.
+     * The test grows one turn and waits until a model runnable has run.
+     * The test checks that no brief was recorded and that {@code house} remains.
+     * The test seals {@code turn-1} and {@code turn-2} and waits until the walk is not passing and the pane has {@code porch}.
+     * The test checks that one brief was recorded, that it contains {@code opening: turn} and {@code turn: turn-2}, and that it does not contain {@code already-read:}.
+     * The test checks that the pane still has {@code house} and now has {@code porch}.
+     * The test waits until the loaded canvas has both intents.
+     * The seal does not clear {@code house}. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
     @Test
     void aSettledSealFoldsTheNewestTurn() throws Exception {
         Connection connection = open("fold-settled");
@@ -796,8 +986,15 @@ class GraphVaultTest {
     /**
      * An empty graph walks opening fresh from the first sealed turn.
      * The seat still does not ask until that turn.
+     * The test opens memory database {@code fold-empty}, seats {@code fold-empty} on {@code canvas-fold-empty}, and checks that the intent count is 0 and the walk is not passing.
+     * The test seals one turn through a door that records the brief and returns a shelter pass.
+     * The test waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that one brief was recorded and that it contains {@code opening: fresh}.
+     * The test does not ask before the seal, and it closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
     @Test
     void anEmptySealWalksTheFirstTurn() throws Exception {
         Connection connection = open("fold-empty");
@@ -837,8 +1034,16 @@ class GraphVaultTest {
      * A second login walks its own empty canvas.
      * The login that already holds an aim keeps that aim.
      * The second door is the one that is asked.
+     * The test opens memory databases {@code f358-alice} and {@code f358-joe}, saves {@code house} on {@code canvas-alice}, and seats that login.
+     * The test checks that the alice pane has {@code house}, seats {@code f358-joe} on {@code canvas-joe}, and checks that the joe pane is empty.
+     * The test seals one joe turn through a door that records the brief and returns a shelter pass for the word {@code matrix}.
+     * The test waits until the joe walk is not passing and the joe pane has {@code shelter}.
+     * The test checks one brief containing {@code opening: fresh}, that joe has {@code shelter}, and that alice still has {@code house} and not {@code shelter}.
+     * The test does not write {@code shelter} onto alice. It closes both connections.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
     @Test
     void aSecondLoginWalksAFreshCanvas() throws Exception {
         Connection alice = open("f358-alice");
@@ -886,8 +1091,15 @@ class GraphVaultTest {
     /**
      * A seal that arrives before the seat still walks once the seat lands.
      * The empty canvas is the one that is asked.
+     * The test opens memory database {@code f358-late} and takes the pane for {@code f358-late} before seating it.
+     * The test seals one turn through a door that records the brief and returns a shelter pass, and then seats {@code canvas-late}.
+     * The test waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks one brief containing {@code opening: fresh}.
+     * The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
     @Test
     void aSealBeforeTheSeatStillWalks() throws Exception {
         Connection connection = open("f358-late");
@@ -925,8 +1137,17 @@ class GraphVaultTest {
      * A later canvas keeps the connection this seat brought.
      * The earlier database keeps the aim it already stored.
      * The new aim is written on the later database.
+     * The test opens memory databases {@code f358-move-a} and {@code f358-move-b}, saves {@code house} on {@code canvas-a}, seats {@code f358-move}, and checks that the pane has {@code house}.
+     * The test seats the same login on the second connection and {@code canvas-b}, and checks that the pane is empty.
+     * The test seals one turn that returns a shelter pass and waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that one brief was recorded.
+     * The test waits until {@code canvas-b} on the second connection loads {@code shelter}.
+     * The test opens {@code jdbc:h2:mem:f358-move-a} again, loads {@code canvas-a}, and checks that {@code house} remains and {@code shelter} does not.
+     * The test does not write {@code shelter} onto the first database. It closes the check connection and both seated connections.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-358.001.md FINESSE:f-358
     @Test
     void aMovedCanvasWritesTheNewConnection() throws Exception {
         Connection first = open("f358-move-a");
@@ -991,8 +1212,16 @@ class GraphVaultTest {
 
     /**
      * A cleared canvas keeps the fresh walk when the next turn is sealed.
+     * The test opens memory database {@code fold-born}, saves {@code house} on {@code canvas-born}, seats {@code fold-born}, and checks that the pane has {@code house}.
+     * The door records the brief and returns a shelter pass.
+     * The test zeros the canvas and waits until the pane and the loaded canvas are both empty.
+     * The test seals one turn and waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that {@code house} is gone, that one brief was recorded, and that the brief contains {@code opening: fresh}.
+     * The seal does not keep {@code house}. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
     @Test
     void aClearedSealStillWalksFresh() throws Exception {
         Connection connection = open("fold-born");
@@ -1043,6 +1272,18 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code empty-load}, seats {@code empty-load} on {@code canvas-empty}, and checks that the intent count is 0.
+     * The test hydrates {@code turn-1} word {@code bird} and {@code turn-2} word {@code lane}.
+     * The door records the brief and the intent count, returns a porch pass for {@code turn-2}, and otherwise returns a shelter pass.
+     * The test waits until the walk is not passing and the pane has {@code porch}.
+     * The test checks two briefs, an intent count of 0 on the first ask and at least 1 on the second, {@code opening: fresh} then {@code opening: turn}, and that the second brief contains {@code shelter}.
+     * The test checks that the pane and the loaded canvas both have {@code shelter} and {@code porch}.
+     * The load asks each turn. The test does not leave the canvas empty, and it closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void anEmptyLoadAsksEachTurn() throws Exception {
         Connection connection = open("empty-load");
@@ -1092,6 +1333,18 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The test opens memory database {@code picture-walk} and seats {@code picture-walk} on {@code canvas-picture}.
+     * The test hydrates {@code turn-1} and {@code turn-2}.
+     * On {@code turn-2} the door waits up to 4000 milliseconds until the picture measure count changes, checks that the count grew, and reads the preferred width on the event thread.
+     * The door checks that the measure count did not grow during that read, that the width is at least 640 times the zoom percent divided by {@code GraphPicture.ZOOM_BASIS}, and that the walk is still passing. It then returns a porch pass.
+     * Any earlier ask returns a shelter pass.
+     * The test waits until the walk is not passing and the pane has {@code porch}, and checks that both {@code shelter} and {@code porch} are present.
+     * Reading the preferred size does not add a measure walk. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void aWalkLeavesTheMeasureOnThePicture() throws Exception {
         Connection connection = open("picture-walk");
@@ -1148,8 +1401,13 @@ class GraphVaultTest {
      * A saved graph returns when the seat is poured.
      * The pour does not ask.
      * An empty canvas stays empty and does not ask.
+     * The test opens memory database {@code pour-held}, saves {@code shelter} on {@code canvas-pour}, seats {@code pour-held}, and checks that the pane has {@code shelter} and the walk is not passing.
+     * The test seats {@code pour-empty} on {@code canvas-none} and checks that the intent count is 0 and the walk is not passing.
+     * The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
     @Test
     void aSeatPoursAndDoesNotAsk() throws Exception {
         Connection connection = open("pour-held");
@@ -1173,10 +1431,25 @@ class GraphVaultTest {
     /**
      * A disabled intent stays on the graph and paints grey.
      * The mark does not speak.
-     * A later fold does not clear it.
+     * A later grow does not clear it.
      * A second card can still anchor it.
+     * The test adds {@code house} with evidence {@code card-1}, hears notices, and seats {@code house} disabled.
+     * The test checks that no notice was spoken, that {@code house} is disabled, and that it is not excluded.
+     * The test excludes {@code house}, checks that one notice was spoken, adds {@code house} again, and checks that it is still disabled.
+     * The test opens memory database {@code grey-store} and saves {@code house}, {@code bird}, and {@code lane}, with {@code house} disabled and quiet and with the word {@code roof}.
+     * The test inserts feeds for {@code cell-1} to {@code house}, {@code bird}, and {@code porch}, and for {@code cell-2} to {@code house}.
+     * The test checks the three {@code cell-1} names and empty results for a missing cell and for null.
+     * The test calls {@code markDisabled} on {@code house} twice, then on {@code bird} and {@code porch}, and checks true, true, true, and false.
+     * The test checks two disabled acts and no excluded node.
+     * The test deletes the {@code cell-1} feed and checks that {@code cell-1} no longer holds {@code house}, that {@code cell-2} still does, and that three nodes remain.
+     * The test loads the canvas under a listener and checks that the load speaks nothing, that {@code house} and {@code bird} are disabled and not excluded, and that {@code porch} is not disabled.
+     * The test checks dark gray fills for {@code house}, {@code roof}, and {@code bird}, alpha 1 on {@code house}, and a fill for {@code lane} that is not dark gray.
+     * The test grows one turn through a door that returns a barn pass and checks that the door was asked once, that the brief does not contain {@code disabled}, that {@code house} stays disabled and not excluded, and that {@code barn} is present and not disabled.
+     * The test checks that the login {@code grey-store} is not passing. It closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
     @Test
     void aDisabledIntentStaysGrey() throws Exception {
         GraphModel spoken = new GraphModel("talk");
@@ -1280,8 +1553,22 @@ class GraphVaultTest {
      * Deleting a card disables each intent that card anchored.
      * A card that still anchors the same intent does not keep it enabled.
      * The intent stays. The feed for the removed card goes.
+     * The test writes a temporary yaml that sets the vault mode to ram, loads it, and opens a ram vault named {@code f343}.
+     * The test inserts a workspace, canvas {@code canvas-d}, and cells {@code cell-gone}, {@code cell-stay}, and {@code cell-plain}.
+     * The test saves {@code house} and {@code bird}, and inserts feeds from {@code cell-gone} to {@code house}, {@code bird}, and {@code porch}, plus {@code cell-stay} to {@code house}.
+     * The test deletes {@code cell-gone}, {@code cell-plain}, an empty id, and a null id, with {@code cell-stay} remaining.
+     * The test checks that the returned names are {@code house} and {@code bird} and not {@code porch}.
+     * The test checks that the {@code cell-gone} feeds are gone, that {@code cell-stay} still holds {@code house}, that two nodes and two disabled acts remain, that no node is excluded, and that one cell remains.
+     * The test loads the canvas and checks that the load speaks nothing, that {@code house} and {@code bird} are disabled and not excluded, and that both intents stay.
+     * The test deletes {@code cell-stay} and checks that the returned name is {@code house}.
+     * The test checks that the {@code cell-stay} feed is gone, that one disabled act remains for {@code house}, that two nodes remain, and that the loaded {@code house} is disabled and not excluded.
+     * The test deletes with empty lists and checks that no names return.
+     * The test closes the vault, shuts down {@code jdbc:h2:mem:aetheris} when the vault opened, and deletes the yaml file.
+     * The test does not leave the yaml file and it does not exclude the nodes.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
     @Test
     void aDeletedCellDisablesTheAnchoredIntent() throws Exception {
         Path yamlPath = Files.createTempFile("f343-vault", ".yaml");
@@ -1426,8 +1713,17 @@ class GraphVaultTest {
      * A seated graph for that canvas greys the intent.
      * A different canvas is left alone.
      * A login that is not seated does not ask.
+     * The test opens memory database {@code disable-live}, saves {@code house} with word {@code roof} on {@code canvas-g}, seats {@code disable-live}, and checks that the pane has {@code house}.
+     * The test adds {@code bird} on the pane and disables {@code bird} on {@code canvas-other}. The test checks that {@code bird} is not disabled.
+     * The test disables {@code house} for login {@code disable-absent} and checks that the walk is not passing.
+     * The test disables {@code house} and {@code missing} on {@code canvas-g} for the seated login.
+     * The test waits up to 8000 milliseconds until the pane and the loaded canvas show {@code house} disabled and not excluded, and {@code bird} not disabled.
+     * The test checks the dark gray fills of {@code house} and {@code roof}, alpha 1 on {@code house}, and that the seated login is not passing.
+     * The other canvas is left alone. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
     @Test
     void aSeatedCanvasGreysTheDisabledIntent() throws Exception {
         Connection connection = open("disable-live");
@@ -1486,8 +1782,18 @@ class GraphVaultTest {
      * A saved cell feed returns as a light carry.
      * The load does not speak. A later exclude speaks that card.
      * A second save keeps the feed. An excluded reload stays silent.
+     * The test opens memory database {@code carry-feed}, saves {@code house} on {@code canvas-c}, inserts feed {@code card-1}, and saves again.
+     * The test checks that the feed is held, loads under a listener, and checks that the load speaks nothing.
+     * The test checks that {@code house} is present and not excluded, and that the held carry is {@code house} with {@code card-1}.
+     * The test excludes {@code house} and checks the notice {@code card-1 excluded}.
+     * The test saves, checks that the feed is still held, and loads again under a new listener.
+     * The test checks that the excluded reload speaks nothing, that {@code house} is excluded, and that the carry card is still {@code card-1}.
+     * The test includes {@code house} and checks the notice {@code card-1 included}.
+     * The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aLightFeedSpeaksAfterLoad() throws Exception {
         Connection connection = open("carry-feed");
@@ -1541,8 +1847,14 @@ class GraphVaultTest {
      * A graph load leaves the stored rows alone.
      * The footer mood does not paint a new aim onto that graph.
      * A stored pin stays.
+     * The test opens memory database {@code load-mood}, saves pinned {@code house} on {@code canvas-load-mood}, and hears mood {@code warm hearth} before the seat.
+     * The test seats {@code load-mood}, waits for the model thread, and checks that the pane has pinned {@code house}.
+     * The test checks that {@code warm} and {@code hearth} are absent, that the mood is not live, and that {@code house} is not disabled.
+     * The test does not save after the mood line, and it closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
     @Test
     void aGraphLoadIgnoresMood() throws Exception {
         Connection connection = open("load-mood");
@@ -1571,8 +1883,18 @@ class GraphVaultTest {
      * A quiet Load draws no mood intent.
      * The graph and the inspector both omit those words.
      * A live Load keeps the mood intent.
+     * The live line sets the mood live and new, and it does not add {@code warm} or {@code hearth}.
+     * The test opens memory database {@code quiet-load}, saves {@code house} on {@code canvas-quiet-load}, seats {@code quiet-load}, and checks that the pane has {@code house}.
+     * The test hears quiet mood {@code warm hearth} and waits until {@code warm} and {@code hearth} are present. The mood is not live.
+     * The test reloads an empty turn list through a door that returns an empty string, and waits until the walk is not passing and {@code warm} and {@code house} are gone.
+     * The test checks that {@code hearth} is also gone and that the inspector names omit {@code warm} and {@code hearth}.
+     * The test hears the same words live and waits until the mood is live and new.
+     * The test checks that {@code warm} and {@code hearth} are still absent from the model and from the inspector.
+     * The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
     @Test
     void aQuietLoadDrawsNoMoodIntent() throws Exception {
         Connection connection = open("quiet-load");
@@ -1641,8 +1963,23 @@ class GraphVaultTest {
      * The reasoning spinner shows while that ask is in flight.
      * The same words do not ask again. A quiet switch does not ask.
      * A window that carries nothing does not show the spinner.
+     * The test opens memory database {@code mood-spin}, saves {@code house} on {@code canvas-mood-spin}, seats {@code mood-spin}, and checks that the mood is not live and rendering is off.
+     * The test maps one carried turn through a door that counts asks and returns an empty string. The test checks that the door was not asked and rendering stays off.
+     * The test hears live mood {@code warm hearth} and checks that the mood is live and that {@code warm} and {@code hearth} are present.
+     * The test maps the carried turn through a door that waits inside the ask. The ask records the brief and returns an intent pass whose act and shift are {@code none}.
+     * The test waits until the ask count is 1, waits on the event thread, and checks that rendering is on.
+     * The test checks that the brief contains {@code opening: map}, {@code This is an intent mapping check.}, and {@code - warm}.
+     * The test releases the ask, waits for the model thread, waits on the event thread, and checks that rendering is off and that {@code house} and {@code warm} remain.
+     * The test maps the same carried turn again and checks that the ask count stays 1 and rendering stays off.
+     * The test hears the mood quiet, maps again, and checks that the ask count stays 1, rendering stays off, and the mood is not live.
+     * The test opens memory database {@code mood-spin-parked}, saves {@code house}, seats it, and maps a carried turn through a fresh counter.
+     * The test hears live mood {@code warm} and maps a turn that is not carried.
+     * The test waits on the event thread and checks that the counter is 0, rendering is off, and {@code warm} is present.
+     * The test does not leave rendering on. It closes both connections.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-419.001.md FINESSE:f-419
     @Test
     void aMoodUpdateSpinsWhileTheMapAsks() throws Exception {
         Connection connection = open("mood-spin");
@@ -1787,8 +2124,17 @@ class GraphVaultTest {
      * A quiet mood line stays excluded after Clear turns.
      * The next sealed turn still walks opening fresh.
      * The old aim is gone.
+     * The test opens memory database {@code clear-mood}, saves pinned {@code house} on {@code canvas-mood}, seats {@code clear-mood}, and checks that the pane has {@code house}.
+     * The test hears quiet mood {@code warm hearth} and checks that {@code warm} is excluded.
+     * The test zeros the canvas and waits until {@code house} is gone and {@code warm} is still excluded.
+     * The test checks that the pin is gone.
+     * The test seals one turn that returns a shelter pass and waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that {@code house} is gone, that {@code warm} stays excluded, and that the first brief contains {@code opening: fresh}.
+     * The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
     @Test
     void aQuietMoodClearStillWalksTheFirstTurn() throws Exception {
         Connection connection = open("clear-mood");
@@ -1850,8 +2196,18 @@ class GraphVaultTest {
      * That rebuild seats another canvas. The cleared canvas is seated again.
      * A snapshot taken before the delete is not the start.
      * The next sealed turn walks opening fresh. The old pin is gone.
+     * The test opens memory database {@code clear-return}, saves pinned {@code house} on {@code canvas-cleared} and {@code barn} on {@code canvas-other}, seats the cleared canvas, and checks the pin.
+     * The test posts a vault runnable that waits until the test releases it, and checks that the runnable has entered.
+     * The test holds the login, seats {@code canvas-other}, and checks that the pane has {@code barn}.
+     * The test zeros {@code canvas-cleared}, waits for the model thread, holds again, and seats {@code canvas-cleared}.
+     * The test releases the vault runnable, waits for the model thread, and seals one turn that returns a shelter pass.
+     * The test waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that {@code house} and its pin are gone and that the first brief contains {@code opening: fresh}.
+     * The test releases the latch again and closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
     @Test
     void aClearedCanvasStaysAtTheStartWhenTheSeatReturns() throws Exception {
         Connection connection = open("clear-return");
@@ -1925,8 +2281,16 @@ class GraphVaultTest {
      * A sealed turn that arrives during a walk waits.
      * The inspector shows pending updates and that count.
      * The row hides when the waiting turn's walk starts.
+     * The test opens memory database {@code pending-walk}, saves {@code house} on {@code canvas-pending}, seats {@code pending-walk}, and checks that the pane has {@code house}.
+     * The test seals {@code turn-1} through a door that waits until the test releases it, and waits until that ask has entered.
+     * The test seals {@code turn-1} and {@code turn-2} and waits until the pending line is {@code pending updates: 1}.
+     * The test releases the first ask and waits until the walk is not passing and the pending line is absent.
+     * The test checks that the walk is not passing and that the pending line is null.
+     * The test releases the latch again and closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     @Test
     void aWaitingTurnShowsUnderTheInspector() throws Exception {
         Connection connection = open("pending-walk");
@@ -1987,8 +2351,18 @@ class GraphVaultTest {
      * A load of several turns counts the turns that still sit after the ask in flight.
      * The inspector foot shows pending updates and that count.
      * The last turn hides the row.
+     * The test opens memory database {@code load-count}, saves {@code house} on {@code canvas-load}, seats {@code load-count}, and checks that the pane has {@code house}.
+     * The door records the pending line on each ask. The first ask waits for release and returns a shelter pass. The second returns a porch pass. The third returns a kettle pass.
+     * The test reloads three turns. The first and third are carried. The second is not.
+     * The test waits until the first ask has entered and checks the pending line {@code pending updates: 2}.
+     * The test releases the ask and waits until the walk is not passing, the pending line is absent, and the pane has {@code kettle}.
+     * The test checks three recorded lines: {@code pending updates: 2}, {@code pending updates: 1}, and null.
+     * The test checks that {@code house} is gone and that {@code shelter} is present.
+     * The test releases the latch again and closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     @Test
     void aLoadCountsTheTurnsThatRemain() throws Exception {
         Connection connection = open("load-count");
@@ -2052,8 +2426,16 @@ class GraphVaultTest {
     /**
      * A load of one turn is the last turn.
      * The inspector foot stays hidden while that ask is in flight.
+     * The test opens memory database {@code load-last}, saves {@code house} on {@code canvas-last}, seats {@code load-last}, and checks that the pane has {@code house}.
+     * The door records the pending line, waits for release, and returns a shelter pass.
+     * The test reloads one turn, waits until the ask has entered, and checks that the pending line is null.
+     * The test releases the ask and waits until the walk is not passing and the pane has {@code shelter}.
+     * The test checks that the pending line is still null and that the one recorded line was null.
+     * The test releases the latch again and closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
-    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     @Test
     void aLoadOfTheLastTurnHidesTheRow() throws Exception {
         Connection connection = open("load-last");
@@ -2105,6 +2487,20 @@ class GraphVaultTest {
      * A load publishes the window when each turn starts.
      * An update publishes the continued window before that ask returns.
      * Another login stays empty. The test does not open a socket.
+     * The test opens memory database {@code heat-live}, saves {@code house} on {@code canvas-heat}, seats {@code heat-live}, and checks that the pane has {@code house}.
+     * The door keeps the text sent so far. While an ask is in flight, {@code context} returns that text including the current brief. After the reply, the held text gains an {@code assistant} block and the in-flight text is cleared. {@code begin} clears all three fields.
+     * The first ask returns a shelter pass, the second a porch pass, and a later ask a kettle pass. Each ask waits until the test releases it.
+     * The test reloads turns {@code porch light} and {@code harbor bell} and waits for the first ask.
+     * The test checks that the desk context equals the door context, that it contains {@code porch light}, that its token count is greater than 1, and that login {@code heat-other} has an empty context.
+     * The test releases the first ask, waits for the second, and checks that the context contains {@code harbor bell} and {@code assistant} and that its token count grew.
+     * The test releases the second ask and waits until the walk is not passing and the pane has {@code porch}. The pane also has {@code shelter}.
+     * The test records the quiet context, folds a third turn {@code kettle steam}, and waits for that ask.
+     * The test checks that the live context equals the door context, that it contains {@code kettle steam} and {@code assistant}, that its token count grew, and that {@code heat-other} is still empty.
+     * The test releases the update and waits until the walk is not passing and the pane has {@code kettle}.
+     * The test releases every latch and closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
      */
     @Test
     void theWindowIsLiveWhenTheTurnStarts() throws Exception {
@@ -2240,6 +2636,15 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The method reads the pending line on the event thread.
+     * The method calls {@link GraphPane#pendingLine} and returns that text.
+     * The method does not replace the pane.
+     *
+     * @param pane The pane is the graph whose pending line is read.
+     * @return The method returns that line. The line may be null.
+     * @throws Exception The method declares {@link Exception} because waiting for the event thread can throw that failure.
+     */
     private static String pendingLine(final GraphPane pane) throws Exception {
         final String[] held = new String[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -2251,6 +2656,16 @@ class GraphVaultTest {
         return held[0];
     }
 
+    /**
+     * The method posts a runnable through {@link GraphDesk#model} for {@code username}.
+     * The method waits up to 8000 milliseconds for that runnable to run once.
+     * The method checks that the runnable ran once.
+     * The method does not close a connection.
+     *
+     * @param username The username is the login whose model thread runs the check.
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     private static void awaitModel(String username) throws Exception {
         final int[] ran = new int[1];
         GraphDesk.model(username, new Runnable() {
@@ -2266,6 +2681,16 @@ class GraphVaultTest {
         assertEquals(1, ran[0]);
     }
 
+    /**
+     * The method builds one intent-pass body.
+     * The lines are, in order, intent-pass 1, the turn label, an act that says the aim was born inferred, a shift that says the aim was added, meat of the word on the aim, evidence that the aim sees the word, and a cell of the label and the aim.
+     * The method does not open a connection and it does not change the three arguments.
+     *
+     * @param label The label is the turn name written on the turn line and the cell line.
+     * @param aim The aim is the intent named in the act, the shift, the meat, the evidence, and the cell.
+     * @param word The word is the meat word and the evidence word.
+     * @return The method returns that text.
+     */
     private static String passLine(String label, String aim, String word) {
         return "intent-pass: 1\n"
                 + "turn: " + label + "\n"
@@ -2276,6 +2701,15 @@ class GraphVaultTest {
                 + "cell:\n- " + label + " " + aim + "\n";
     }
 
+    /**
+     * The method opens {@code jdbc:h2:mem:} plus {@code name} plus {@code ;DB_CLOSE_DELAY=-1} as {@code sa} with an empty password.
+     * The method creates {@code cell} and {@code schema_version}, inserts version 2 for id 1, and applies the vault schema.
+     * The method does not close the connection.
+     *
+     * @param name The name is the H2 memory database name.
+     * @return The method returns the open connection.
+     * @throws Exception The method declares {@link Exception} because opening the database can throw that failure.
+     */
     private static Connection open(String name) throws Exception {
         Connection connection = DriverManager.getConnection(
                 "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1", "sa", "");
@@ -2293,6 +2727,16 @@ class GraphVaultTest {
         return connection;
     }
 
+    /**
+     * The method executes {@code sql} on {@code connection}.
+     * The method reads the first column of the first row as an int, then closes the result and the statement.
+     * The method does not close the connection.
+     *
+     * @param connection The connection is the database to query.
+     * @param sql The sql is the query. Its first column is an int.
+     * @return The method returns that int.
+     * @throws Exception The method declares {@link Exception} because the query can throw that failure.
+     */
     private static int count(Connection connection, String sql) throws Exception {
         Statement statement = connection.createStatement();
         try {
@@ -2308,6 +2752,12 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The method concatenates the graph DDL constants in this order: node, referent, word, relation, relation end, evidence, cell feed, cell feed index, act, and seat.
+     * The method does not open a connection and it does not change those constants.
+     *
+     * @return The method returns the joined text.
+     */
     private static String joined() {
         return GraphSql.DDL_NODE
                 + GraphSql.DDL_REFERENT
@@ -2321,6 +2771,22 @@ class GraphVaultTest {
                 + GraphSql.DDL_SEAT;
     }
 
+    /**
+     * The test opens memory database {@code seats}, saves {@code house} and {@code bird} with referent {@code r-roof} on {@code canvas-s}, and seats {@code seat-user}.
+     * The test records the layout seats of {@code house} and {@code roof}, nudges {@code house} by 17 and 19, and keeps the seats.
+     * The test checks three force rows and that {@code house} and {@code roof} moved by 17 and 19.
+     * The test seats {@code seat-two} and checks those moved x values.
+     * The test opens page 11, records {@code bird}, nudges {@code bird} by 4 and 6, keeps the seats, and opens page 12.
+     * The test checks that the force x of {@code house} is still the moved value.
+     * The test seats {@code seat-three}, opens page 11, and checks layout name layered and the moved {@code bird} seat.
+     * The test marks {@code house} inferred on the model that was saved, saves that model, and checks that the force seat of {@code house} and the layered seat of {@code bird} remain.
+     * The test saves {@code barn} on {@code canvas-b}, keeps a force seat of 8, 9, and deletes {@code canvas-s}.
+     * The test checks that {@code canvas-s} has no seat rows, that {@code canvas-b} has one, and that the barn x is 8.
+     * The later save does not drop the kept seats. Deleting {@code canvas-s} does not delete the {@code canvas-b} seat. The test closes the connection.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception}.
+     */
     @Test
     void seatsStayPerLayout() throws Exception {
         Connection connection = open("seats");
@@ -2381,6 +2847,17 @@ class GraphVaultTest {
         }
     }
 
+    /**
+     * The method walks {@code rows} in order.
+     * The method returns the integer in {@code column} of the first row whose column 0 equals {@code name}.
+     * The method returns -1 when no row matches.
+     * The method does not change the list.
+     *
+     * @param rows The rows are the seat records. Column 0 is the name.
+     * @param name The name is the value expected in column 0.
+     * @param column The column is the index parsed as an int.
+     * @return The method returns that int, or -1 when the name is missing.
+     */
     private static int seatAt(List<String[]> rows, String name, int column) {
         for (int i = 0; i < rows.size(); i++) {
             String[] row = rows.get(i);
@@ -2391,8 +2868,19 @@ class GraphVaultTest {
         return -1;
     }
 
+    /**
+     * The method reads {@code src/main/java/org/aetheris/lcarsgraph/} plus {@code name} as UTF-8.
+     * The method does not edit the file.
+     *
+     * @param name The name is the file name under the lcarsgraph source folder.
+     * @return The method returns the file text.
+     * @throws Exception The method declares {@link Exception} because reading the file can throw that failure.
+     */
     private static String source(String name) throws Exception {
         Path path = Path.of("src", "main", "java", "org", "aetheris", "lcarsgraph", name);
         return Files.readString(path, StandardCharsets.UTF_8);
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphVaultTest.java 122026
+ ****************************************************************************************/

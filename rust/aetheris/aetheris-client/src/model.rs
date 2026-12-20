@@ -12,7 +12,6 @@
 //!
 //! Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The document is `aetheris-grok.yaml` under `.casserole` in the home directory. A test passes its own path. This module does not open a socket. This module does not call the Grok API.
 //!
-//! @aa-sdd G-12 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-27)
 
 use std::path::{Path, PathBuf};
@@ -30,6 +29,8 @@ pub const CONSOLE_CELL: &str = "00000000-0000-0000-0000-000000000000";
 pub const GRAPH_CELL: &str = "11111111-1111-4111-8111-111111111111";
 
 /// The `graph_cell` function returns the sixteen bytes of [`GRAPH_CELL`].
+/// The bytes are six `0x11`, then `0x41`, `0x11`, `0x81`, then seven `0x11`.
+/// It takes no argument. It does not read a file and does not write a cell. The return is that array.
 pub fn graph_cell() -> [u8; 16] {
     [
         0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x41, 0x11, 0x81, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
@@ -127,7 +128,9 @@ pub fn normalize_effort(model: &str, value: &str) -> String {
 }
 
 /// The `pool_level` function keeps one of the four pool effort words.
+/// `word` is trimmed. `low`, `medium`, `high`, and `xhigh` are returned as that trimmed text.
 /// Any other word, including a blank word, becomes `high`.
+/// No seat is written. The return is that string.
 pub fn pool_level(word: &str) -> String {
     match word.trim() {
         "low" | "medium" | "high" | "xhigh" => word.trim().to_string(),
@@ -154,7 +157,7 @@ pub fn provider_id(target: &str) -> String {
 /// Any other family returns `ollama/` plus the Ollama id, or `ollama` when that id is blank.
 /// An id that already begins with its family prefix is returned as stored. A canvas cell is not an input.
 /// A llama id is empty on this path. `engine_with_llama` carries that id.
-/// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+/// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 pub fn engine_from_console(provider: &str, ollama_id: &str, grok_id: &str) -> String {
     engine_with_llama(provider, ollama_id, grok_id, "")
 }
@@ -201,7 +204,7 @@ pub fn engine_with_llama(provider: &str, ollama_id: &str, grok_id: &str, llama_i
 /// The `engine_from_shell_result` function reads a `shell_model_result:` body.
 /// A body that does not start with that prefix returns `None`. A missing provider line is Ollama.
 /// The Ollama id is `ollama_model:`, or `model:` when that line is empty. The Grok id is `grok_model:`.
-/// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+/// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 pub fn engine_from_shell_result(text: &str) -> Option<String> {
     if !text.starts_with("shell_model_result:") {
         return None;
@@ -229,7 +232,9 @@ pub fn model_after_slash(target: &str) -> String {
 }
 
 /// The `grok_id` function returns the Grok model id.
-/// A family other than grok returns an empty string. A grok word with no slash tail returns an empty string.
+/// `target` is read by `provider_id`. A family other than grok returns an empty string.
+/// A grok word is passed to `model_after_slash`. A grok word with no slash tail returns an empty string.
+/// `target` is not rewritten. The return is that id.
 pub fn grok_id(target: &str) -> String {
     if provider_id(target) != "grok" {
         return String::new();
@@ -285,7 +290,6 @@ pub fn number_text(value: f64) -> String {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`Family`] enum is the provider family of the dialog.
 /// `Ollama` is the local catalog. `Grok` is the Grok table. `Pool` is the Heavy pool. `Llama` is the llama-openapi catalog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -344,7 +348,6 @@ impl Family {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`ThinkSnap`] struct is the think state for one cell.
 /// It is not a vault column. `ollama_on` is the Ollama checkbox. `ollama_level` is the Ollama effort. `ollama_id` is the Ollama model id. `grok_on` is the Grok checkbox. `pool_on` is the pool checkbox. `llama_id` is the llama model id. `llama_temperature` and `llama_cap` are the llama card fields. A blank llama field stays off the body.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -384,7 +387,6 @@ impl Default for ThinkSnap {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`GrokEntry`] struct is one Grok settings object.
 /// Factory values match the Grok plan. `api` is the API word. `model` is the model id. `reasoning_effort` is the effort word. `send_reasoning_effort` decides whether that word is written. `stream` and `burner_cloud` are flags. `temperature` and `max_completion_tokens` are the call numbers.
 #[derive(Clone, Debug, PartialEq)]
@@ -462,6 +464,12 @@ pub struct GraphSeat {
 }
 
 impl Default for GraphSeat {
+    /// The `default` method builds an empty graph seat.
+    /// The engine is empty. `kept` is false. Effort is `high`. Send effort is on.
+    /// Stream, burner, Grok think, Ollama think, and pool think are off. The Ollama level is empty.
+    /// Temperature is 1. The cap is 128000.
+    /// The llama temperature and cap are absent, and both stored numbers are 0.
+    /// It takes no argument. It does not read a file. The return is that seat.
     fn default() -> Self {
         Self {
             engine: String::new(),
@@ -485,12 +493,16 @@ impl Default for GraphSeat {
 }
 
 impl GraphSeat {
-    /// The stored engine word. Empty means the operator has not chosen one.
+    /// The `engine` method returns the stored engine word.
+    /// It trims `self.engine` and returns that borrow. Empty means the operator has not chosen one.
+    /// The seat is not changed.
     pub fn engine(&self) -> &str {
         self.engine.trim()
     }
 
-    /// The engine the dialog shows. An empty word is `pool`.
+    /// The `engine_word` method returns the engine the dialog shows.
+    /// It trims `self.engine`. An empty word is `pool`.
+    /// Any other word is copied as that trimmed text. The seat is not changed. The return is that string.
     pub fn engine_word(&self) -> String {
         let word = self.engine.trim();
         if word.is_empty() {
@@ -500,30 +512,45 @@ impl GraphSeat {
         }
     }
 
+    /// The `kept` method reports whether this seat has stored options.
+    /// It reads `self.kept`. The seat is not changed. The return is that flag.
     pub fn kept(&self) -> bool {
         self.kept
     }
 
+    /// The `effort` method returns the stored effort word.
+    /// It borrows `self.effort`. The seat is not changed. The return is that word.
     pub fn effort(&self) -> &str {
         &self.effort
     }
 
+    /// The `stream` method reports the stored stream flag.
+    /// It reads `self.stream`. The seat is not changed. The return is that flag.
     pub fn stream(&self) -> bool {
         self.stream
     }
 
+    /// The `grok_on` method reports the stored Grok think flag.
+    /// It reads `self.grok_on`. The seat is not changed. The return is that flag.
     pub fn grok_on(&self) -> bool {
         self.grok_on
     }
 
+    /// The `ollama_on` method reports the stored Ollama think flag.
+    /// It reads `self.ollama_on`. The seat is not changed. The return is that flag.
     pub fn ollama_on(&self) -> bool {
         self.ollama_on
     }
 
+    /// The `pool_on` method reports the stored pool think flag.
+    /// It reads `self.pool_on`. The seat is not changed. The return is that flag.
     pub fn pool_on(&self) -> bool {
         self.pool_on
     }
 
+    /// The `llama_temperature` method returns the stored llama temperature.
+    /// When `llama_temp_present` is set, the return is `Some` of `llama_temperature`.
+    /// When that flag is clear, the return is `None`. The seat is not changed.
     pub fn llama_temperature(&self) -> Option<f64> {
         if self.llama_temp_present {
             Some(self.llama_temperature)
@@ -532,6 +559,9 @@ impl GraphSeat {
         }
     }
 
+    /// The `llama_max_tokens` method returns the stored llama cap.
+    /// When `llama_max_present` is set, the return is `Some` of `llama_max_tokens`.
+    /// When that flag is clear, the return is `None`. The seat is not changed.
     pub fn llama_max_tokens(&self) -> Option<i32> {
         if self.llama_max_present {
             Some(self.llama_max_tokens)
@@ -540,7 +570,10 @@ impl GraphSeat {
         }
     }
 
-    /// Stores `word` only when the engine is still empty.
+    /// The `arm` method stores `word` only when the engine is still empty.
+    /// A trimmed engine that is not empty returns and leaves the seat.
+    /// `word` is then trimmed. An empty word returns and leaves the seat.
+    /// Otherwise the engine becomes that trimmed text. The other fields stay. It returns nothing.
     fn arm(&mut self, word: &str) {
         if !self.engine.trim().is_empty() {
             return;
@@ -552,7 +585,10 @@ impl GraphSeat {
         self.engine = word.to_string();
     }
 
-    /// Stores `word`. An empty word is not a definition.
+    /// The `keep_model` method stores `word` as the engine.
+    /// `word` is trimmed. An empty word is not a definition.
+    /// An empty word returns false and leaves the engine. Any other word replaces the engine and returns true.
+    /// The other fields stay.
     fn keep_model(&mut self, word: &str) -> bool {
         let kept = word.trim();
         if kept.is_empty() {
@@ -562,6 +598,12 @@ impl GraphSeat {
         true
     }
 
+    /// The `keep_grok` method stores the Grok controls on this seat.
+    /// `effort` becomes `normalize_effort` of `model_id` and `effort_word`.
+    /// `send` is stored as send effort. `stream_on` is stored as stream. `burner_on` is stored as burner.
+    /// `temp` is stored as temperature. `max` replaces the cap only when it is at least 1. A smaller `max` leaves the cap.
+    /// `thinking` is stored as `grok_on`. `kept` becomes true.
+    /// The engine, the Ollama fields, the pool flag, and the llama fields stay. It returns nothing.
     fn keep_grok(
         &mut self,
         model_id: &str,
@@ -585,18 +627,27 @@ impl GraphSeat {
         self.kept = true;
     }
 
+    /// The `keep_ollama` method stores the Ollama think controls.
+    /// `on` is stored as `ollama_on`. `level` is trimmed and stored as the Ollama level.
+    /// `kept` becomes true. The engine and the other family fields stay. It returns nothing.
     fn keep_ollama(&mut self, on: bool, level: &str) {
         self.ollama_on = on;
         self.ollama_level = level.trim().to_string();
         self.kept = true;
     }
 
+    /// The `keep_pool` method stores the pool think controls.
+    /// `on` is stored as `pool_on`. `level` is stored through `pool_level` as the effort word.
+    /// `kept` becomes true. The engine and the other family fields stay. It returns nothing.
     fn keep_pool(&mut self, on: bool, level: &str) {
         self.pool_on = on;
         self.effort = pool_level(level);
         self.kept = true;
     }
 
+    /// The `keep_llama` method stores the llama temperature and cap.
+    /// `temp_present` and `temp` are stored. `max_present` and `max` are stored.
+    /// `kept` becomes true. The engine and the other family fields stay. It returns nothing.
     fn keep_llama(&mut self, temp_present: bool, temp: f64, max_present: bool, max: i32) {
         self.llama_temp_present = temp_present;
         self.llama_temperature = temp;
@@ -605,7 +656,11 @@ impl GraphSeat {
         self.kept = true;
     }
 
-    /// The Grok row the graph modal shows. A seat that has not kept options returns none.
+    /// The `grok_entry` method builds the Grok row the graph modal shows.
+    /// A seat that has not kept options returns none.
+    /// The model id is the slash tail when the engine family is grok. Any other family uses an empty id.
+    /// A blank entry for that id copies effort, send effort, stream, burner, temperature, and the cap from the seat.
+    /// The seat is not changed. The return is `Some` of that entry.
     fn grok_entry(&self) -> Option<GrokEntry> {
         if !self.kept {
             return None;
@@ -625,7 +680,13 @@ impl GraphSeat {
         Some(entry)
     }
 
-    /// One door string. The reader is [`GraphSeat::parse`].
+    /// The `wire` method writes one door string.
+    /// The reader is [`GraphSeat::parse`].
+    /// It appends `e`, `k`, `ef`, `send`, `st`, `b`, `t`, `m`, `g`, `o`, `ol`, and `p` through `push_seat`.
+    /// Engine, effort, and the Ollama level are escaped. Flags are `1` or `0`. Temperature and the cap are printed as numbers.
+    /// A present llama temperature appends `lt` as that number. An absent one appends `lt` as `-`.
+    /// A present llama cap appends `lm` as that number. An absent one appends `lm` as `-`.
+    /// The seat is not changed. The return is that string.
     pub fn wire(&self) -> String {
         let mut body = String::new();
         push_seat(&mut body, "e", &esc_seat(&self.engine));
@@ -653,7 +714,18 @@ impl GraphSeat {
         body
     }
 
-    /// Reads one door string. An empty string returns none.
+    /// The `parse` method reads one door string into a seat.
+    /// `text` is trimmed. An empty string returns none.
+    /// It starts from `default`. Each non-empty line is split on the first `=`. A line with no `=` is skipped.
+    /// A line that splits is counted, and the value is passed through `unesc_seat`.
+    /// `e` stores the engine. `k` is kept for `1` or `true`, and any other value clears it.
+    /// `ef` stores effort only when the value is not empty. An empty `ef` leaves the effort from `default`.
+    /// `send` is off only for `0` or `false`. `st`, `b`, `g`, `o`, and `p` are on for `1` or `true`.
+    /// `t` stores a finite float. `m` stores an integer of at least 1. A bad number leaves that field.
+    /// `ol` stores the Ollama level. `lt` of `-` or empty clears the temperature flag. A finite `lt` stores it.
+    /// `lm` of `-` or empty clears the cap flag. Any other integer stores the cap, including a value below 1.
+    /// An unknown key is skipped. A bad `lt` or `lm` leaves that flag as it stands.
+    /// No counted line returns `None`. Otherwise the return is `Some` of that seat. `text` is not rewritten.
     pub fn parse(text: &str) -> Option<Self> {
         let text = text.trim();
         if text.is_empty() {
@@ -725,6 +797,9 @@ impl GraphSeat {
     }
 }
 
+/// The `push_seat` function appends one door line to `body`.
+/// It writes `key`, then `=`, then `value`, then a newline.
+/// Earlier text in `body` stays. It returns nothing.
 fn push_seat(body: &mut String, key: &str, value: &str) {
     body.push_str(key);
     body.push('=');
@@ -732,6 +807,10 @@ fn push_seat(body: &mut String, key: &str, value: &str) {
     body.push('\n');
 }
 
+/// The `esc_seat` function escapes one door value.
+/// `text` is walked by character. A backslash becomes two backslashes. A newline becomes a backslash and `n`.
+/// A carriage return is dropped. Every other character is copied.
+/// `text` is not changed. The return is the new string.
 fn esc_seat(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
@@ -745,6 +824,11 @@ fn esc_seat(text: &str) -> String {
     out
 }
 
+/// The `unesc_seat` function reverses one escaped door value.
+/// `text` is walked by character. A backslash reads the next character.
+/// `n` becomes a newline. A second backslash becomes one backslash. Any other character is copied as itself.
+/// A backslash at the end stays a backslash. A character that is not a backslash is copied.
+/// `text` is not changed. The return is the new string.
 fn unesc_seat(text: &str) -> String {
     let mut out = String::new();
     let mut chars = text.chars();
@@ -763,7 +847,6 @@ fn unesc_seat(text: &str) -> String {
     out
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`GrokDoc`] struct is the Grok settings document.
 /// The file is `aetheris-grok.yaml` under `.casserole` in the home directory. A version other than 1 is left unread. A blocked document is not written. `path` is the file. `blocked` stops reads and writes. `standing` is the default entry. `cells` are the per-cell entries.
 pub struct GrokDoc {
@@ -939,7 +1022,6 @@ pub fn grok_path(home: &Path) -> PathBuf {
     home.join(".casserole").join(GROK_FILE)
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `Parse` enum is the result of reading one settings document.
 /// `Blocked` means the text is refused. `Doc` is a standing entry and the cell rows.
 // @aa-sdd PK-1305 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md
@@ -1399,7 +1481,6 @@ pub fn sync_grok_model(doc: &mut GrokDoc, key: &str, stored: &str) {
     doc.write(key, &entry, false);
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// @aa-sdd PK-1280 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md
 /// The [`ModelWire`] enum is one request the dialog wants written.
 /// `Tags` asks for the Ollama catalog. `GrokModels` asks for the Grok language-model catalog. `LlamaModels` asks for the llama-openapi catalog. `Show` asks for one Ollama model. `ShellModel` asks for the console model. `ShellSet` carries a console settings body.
@@ -1414,7 +1495,6 @@ pub enum ModelWire {
     ShellSet(String),
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`ModelEffect`] struct is the result of one dialog change.
 /// `target` is a new stored target. `think` is a new think snap. `wires` are the requests to write. `status` is a status word, or `None` when the change is quiet.
 #[derive(Clone, Debug, PartialEq)]
@@ -1558,7 +1638,11 @@ impl ModelSession {
         }
     }
 
-    /// Stores the seat read from the door. An open dialog keeps the seat it already has.
+    /// The `recall_graph` method stores the seat read from the door.
+    /// An open dialog keeps the seat it already has.
+    /// When `open` is set, `seat` is not stored and `graph_dirty` stays.
+    /// When the dialog is shut, `graph_seat` becomes `seat` and `graph_dirty` becomes false.
+    /// The other session fields stay. It returns nothing.
     pub fn recall_graph(&mut self, seat: GraphSeat) {
         if self.open {
             return;
@@ -1567,12 +1651,16 @@ impl ModelSession {
         self.graph_dirty = false;
     }
 
-    /// The graph seat. The dialog and the door share this value.
+    /// The `graph_seat` method returns the graph seat.
+    /// The dialog and the door share this value.
+    /// It borrows `self.graph_seat`. The session is not changed. The return is that borrow.
     pub fn graph_seat(&self) -> &GraphSeat {
         &self.graph_seat
     }
 
-    /// The door string when a graph choice changed the seat. `None` means nothing new.
+    /// The `graph_wire_if_dirty` method returns the door string when a graph choice changed the seat.
+    /// When `graph_dirty` is set, it calls `wire` on the seat and returns `Some` of that string.
+    /// `None` means nothing new. The session is not changed.
     pub fn graph_wire_if_dirty(&self) -> Option<String> {
         if self.graph_dirty {
             Some(self.graph_seat.wire())
@@ -1581,12 +1669,17 @@ impl ModelSession {
         }
     }
 
-    /// The door write landed. A later choice can ask again.
+    /// The `clear_graph_dirty` method records that the door write landed.
+    /// It sets `graph_dirty` to false. A later choice can ask again.
+    /// The seat and the other fields stay. It returns nothing.
     pub fn clear_graph_dirty(&mut self) {
         self.graph_dirty = false;
     }
 
-    /// The think snap a graph show reply reads. The level is the one stored on the seat.
+    /// The `graph_show_think` method returns the think snap a graph show reply reads.
+    /// It starts from `ThinkSnap::off`. It copies `ollama_on` and `ollama_level` from the seat.
+    /// The level is the one stored on the seat.
+    /// The other snap fields stay at the off values. The session is not changed. The return is that snap.
     pub fn graph_show_think(&self) -> ThinkSnap {
         let mut think = ThinkSnap::off();
         think.ollama_on = self.graph_seat.ollama_on;
@@ -1651,7 +1744,7 @@ impl ModelSession {
 
     /// The `console_engine_word` method returns the SSH strip word for the stored console model.
     /// Pool, Grok, and Ollama use [`engine_from_console`]. A canvas cell is not this word.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn console_engine_word(&self) -> String {
         let grok = self
             .console_grok
@@ -1669,7 +1762,7 @@ impl ModelSession {
     /// The `show_list_miss` method clears the named list and stores the red notice.
     /// A Grok miss clears the Grok rows. An Ollama miss clears the Ollama rows.
     /// The stored model id stays. The generation increases so the slide can open again.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn show_list_miss(&mut self, words: &'static str) {
         if words == GROK_LIST_MISS {
             self.grok_choices.clear();
@@ -1932,8 +2025,21 @@ impl ModelSession {
 
     /// The `open_graph` method opens Model Config for the graph.
     /// An open dialog returns a quiet effect. The family comes from the stored engine. An empty engine is Pool.
+    /// It takes no argument besides the session. A dialog that is already open returns that quiet effect and leaves the session.
+    /// Otherwise `graph` is set, `console` is cleared, the cell becomes [`graph_cell`], and the cell key becomes [`GRAPH_CELL`].
+    /// The show id and the Ollama level list are cleared. The chosen Ollama level becomes none.
+    /// The shown engine is `engine_word`. Its provider and slash tail are read. `seat_family` stores that provider.
+    /// The Ollama id becomes that slash tail. Ollama think becomes the seat flag when the seat is kept, and false when it is not. Pool think does the same.
+    /// The Ollama level is copied only when the seat is kept and that level is not empty. Otherwise it stays none.
+    /// The pool effort is `pool_level` of the seat effort when kept, and `high` when not.
+    /// A llama-openapi provider copies the slash tail into the llama id. Any other provider clears that id.
+    /// A kept present llama temperature is printed with `number_text`. Otherwise that field is cleared.
+    /// A kept present cap is printed as that integer. Otherwise that field is cleared.
+    /// `load_grok` takes `grok_entry` and the kept Grok flag.
+    /// `remember_graph_grok_id` runs, then `open` is set. The effect starts quiet, so target and think stay empty.
     /// Ollama asks for tags and a show. Grok asks for the catalog. llama-openapi asks for its catalog. Pool asks for nothing.
-    /// A notebook card is not written.
+    /// The llama branch calls `load_graph_llama` before its catalog wire. The cell on each wire is the graph cell.
+    /// A notebook card is not written. The seat and `graph_dirty` stay. The return is that effect.
     pub fn open_graph(&mut self) -> ModelEffect {
         if self.open {
             return ModelEffect::quiet();
@@ -2093,9 +2199,16 @@ impl ModelSession {
     }
 
     /// The `choose_graph_family` method selects a family on the graph dialog.
-    /// Pool stores `pool` at once. Grok stores `grok` or `grok/` plus the stored Grok id. It does not copy another family's id.
+    /// `family` picks the arm. The effect starts with an empty wire list. Target, think, and status stay empty.
+    /// Pool stores `pool` at once. It then stores pool think from `pool_think` and effort from `pool_level` of `pool_effort`.
+    /// That arm sets `graph_dirty` and pushes no wire.
+    /// Grok stores `grok` or `grok/` plus the stored Grok id. It does not copy another family's id.
+    /// It sets `graph_dirty`, loads `grok_entry`, calls `remember_graph_grok_id`, and pushes one Grok catalog wire.
     /// Ollama stores `ollama/` plus an id only when the seat is already Ollama and that id is not empty.
+    /// That id also fills `ollama_id` and sets `graph_dirty`. An empty id leaves the engine. Either way it pushes tags and does not push a show.
     /// llama-openapi stores an id only when the llama field is not empty. That choice does not ask for the catalog.
+    /// A non-empty llama id sets `graph_dirty`. `load_graph_llama` runs either way.
+    /// The document is not an argument. The return is that effect.
     fn choose_graph_family(&mut self, family: Family) -> ModelEffect {
         let mut wires = Vec::new();
         match family {
@@ -2152,7 +2265,10 @@ impl ModelSession {
         }
     }
 
-    /// Fills the llama fields from the graph seat. A missing temperature or cap stays blank.
+    /// The `remember_graph_grok_id` method fills an empty Grok id from the seat.
+    /// When `grok_model` already holds a non-blank id, it returns and leaves that id.
+    /// Otherwise it reads `grok_id` of the seat engine. A non-empty id is stored in `grok_model`.
+    /// An empty id leaves `grok_model`. The seat and the llama fields stay. It returns nothing.
     fn remember_graph_grok_id(&mut self) {
         let empty = self.grok_model.as_ref().is_none_or(|id| id.trim().is_empty());
         if !empty {
@@ -2164,6 +2280,10 @@ impl ModelSession {
         }
     }
 
+    /// The `load_graph_llama` method fills the llama fields from the graph seat.
+    /// When the engine family is llama-openapi, `llama_id` becomes the slash tail. Any other family clears `llama_id`.
+    /// A present temperature is printed with `number_text`. A missing temperature or cap stays blank.
+    /// A present cap is printed as that integer. The seat is not changed. It returns nothing.
     fn load_graph_llama(&mut self) {
         let engine = self.graph_seat.engine().to_string();
         if provider_id(&engine) == "llama-openapi" {
@@ -2183,9 +2303,15 @@ impl ModelSession {
         }
     }
 
-    /// Stores the llama temperature and cap on the graph seat.
+    /// The `store_graph_llama` method stores the llama temperature and cap on the graph seat.
+    /// It takes no argument. It reads `llama_temperature`, then `llama_cap`, then `llama_id`.
     /// A blank field clears that present flag. A bad number returns `settings` and leaves the seat.
+    /// An empty temperature is absent and 0. Text that is not a finite float returns `settings` with no target, no think, and no wires.
+    /// An empty cap is absent and 0. Text that is not an integer, or an integer below 1, returns that same `settings` effect.
+    /// Those returns happen before the seat changes. `graph_dirty` stays.
     /// An empty engine is armed as `llama-openapi` or `llama-openapi/` plus the id.
+    /// `keep_llama` then stores the two flags and the two numbers. A present temperature is printed back with `number_text`.
+    /// A present cap is printed back as that integer. `graph_dirty` becomes true. The return is a quiet effect.
     fn store_graph_llama(&mut self) -> ModelEffect {
         let temp_text = self.llama_temperature.trim().to_string();
         let (temp_present, temp) = if temp_text.is_empty() {
@@ -2249,9 +2375,15 @@ impl ModelSession {
         ModelEffect::quiet()
     }
 
-    /// Stores the open graph Grok controls on the seat.
+    /// The `keep_graph_grok` method stores the open graph Grok controls on the seat.
+    /// It takes no argument. A blank `grok_model` falls back to `grok_id` of the seat engine. The field text is trimmed.
+    /// A blank effort field uses the seat effort. Any other effort text is used as stored, without a trim.
+    /// A blank temperature uses the seat temperature. A blank cap uses the seat cap.
     /// A bad temperature or a bad cap returns `settings` and leaves the seat.
+    /// That effect has no target, no think, and no wires, and it returns before `graph_dirty` changes.
     /// A chosen model id becomes `grok/` plus that id. An empty id arms `grok` only when the engine is empty.
+    /// `keep_grok` then stores effort, send effort, stream, burner, temperature, the cap, and the Grok think flag.
+    /// `grok_effort` becomes the seat effort after that store. `graph_dirty` becomes true. The return is a quiet effect.
     fn keep_graph_grok(&mut self) -> ModelEffect {
         let mut model_id = self.grok_model.clone().unwrap_or_default();
         model_id = model_id.trim().to_string();
@@ -2451,7 +2583,11 @@ impl ModelSession {
     }
 
     /// The `set_pool_effort` method stores the pool effort word.
+    /// `level` is passed through `pool_level` and stored on `pool_effort`. `_think` is not read.
     /// A graph dialog arms `pool` when the engine is empty and keeps the word. A word outside the four levels is `high`.
+    /// That graph arm calls `keep_pool` with `pool_think` and the normalized word, then sets `graph_dirty`.
+    /// A dialog that is not the graph leaves the seat and leaves `graph_dirty`.
+    /// The return is a quiet effect, with no target, no think, and no wires.
     pub fn set_pool_effort(&mut self, level: &str, _think: &ThinkSnap) -> ModelEffect {
         let level = pool_level(level);
         self.pool_effort = level.clone();
@@ -2534,7 +2670,7 @@ impl ModelSession {
     /// The `ollama_pane_owns_cell` method reports that the Ollama pane may write the cell.
     /// The family must be Ollama or still unset. A missing family keeps the old write. The console path does not ask.
     fn ollama_pane_owns_cell(&self) -> bool {
-        // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md FINESSE:f-195
+        // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md
         matches!(self.family, None | Some(Family::Ollama))
     }
 
@@ -2874,7 +3010,7 @@ impl ModelSession {
 
     /// The `apply_grok_models` method stores Grok model ids from a catalog reply.
     /// A shut dialog returns. A key other than the open cell returns. A reply with no model lines clears the combo and stores the red miss. The stored id stays. A selected id that is not in the reply is placed first.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn apply_grok_models(&mut self, cell_key: &str, text: &str) {
         if !self.open || cell_key != self.cell_key {
             return;
@@ -2897,7 +3033,7 @@ impl ModelSession {
 
     /// The `apply_tags` method stores the Ollama model names from a tags reply.
     /// A shut dialog returns. A key other than the open cell returns. The current Ollama id is kept. A reply with no model lines clears the rows and stores the red miss. The typed id is not added as a row.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn apply_tags(&mut self, cell_key: &str, text: &str) {
         if !self.open || cell_key != self.cell_key {
             return;
@@ -3494,14 +3630,12 @@ pub fn shell_model_body() -> &'static str {
     "shell_model:\n"
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`OscHold`] struct removes the private select-model sequence from Scope T bytes.
 /// `tail` holds a prefix that was cut off at the end of the last chunk.
 pub struct OscHold {
     tail: Vec<u8>,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`OscOpen`] struct is one select-model sequence peeled from the stream.
 /// `model` is the text before the semicolon. `think` is the text after it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4213,6 +4347,11 @@ mod tests {
         assert_eq!(kept.console_thought_tag(), "qwen3.5:9b");
     }
 
+    /// The `graph_open` function opens a shut session on the graph.
+    /// It calls `ModelSession::shut`, then `open_graph`.
+    /// It checks that the effect has no target and no think, that the dialog is open, that `graph` is set, and that `console` is clear.
+    /// It checks that the cell key and the cell text are [`GRAPH_CELL`].
+    /// The seat is still the empty default. It takes no argument. The return is that session.
     fn graph_open() -> ModelSession {
         let mut session = ModelSession::shut();
         let effect = session.open_graph();
@@ -4226,7 +4365,10 @@ mod tests {
         session
     }
 
+    /// The `an_empty_graph_door_opens_on_pool` test opens the graph on an empty seat.
+    /// It calls `graph_open`. The family is Pool. The engine is empty. `engine_word` is `pool`.
     /// An empty seat opens on Pool and does not ask a host. The engine stays empty until a choice.
+    /// `graph_wire_if_dirty` is none. The test takes no argument and returns nothing.
     #[test]
     fn an_empty_graph_door_opens_on_pool() {
         let session = graph_open();
@@ -4236,7 +4378,14 @@ mod tests {
         assert!(session.graph_wire_if_dirty().is_none());
     }
 
-    /// Choosing Pool stores the bare word. A later Grok choice does not keep that word as an id.
+    /// The `the_graph_families_store_their_own_words` test checks each graph family word.
+    /// It opens through `graph_open` and uses a memory document. Pool think is set and the effort text is `nope`.
+    /// Choosing Pool stores the bare word. The effect has no target and no wires. The seat is kept, pool think is on, and effort is `high`.
+    /// A later Grok choice does not keep that word as an id. The engine becomes `grok` and the effect asks for the Grok catalog.
+    /// The document has no graph-cell entry. Storing `grok/grok-4.3` and choosing Grok again keeps that id and still asks once.
+    /// Choosing Ollama leaves `grok/grok-4.3`, asks for tags, and does not ask for a show.
+    /// Storing `ollama/qwen` and choosing Ollama again sets the engine to that word and `ollama_id` to `qwen`.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn the_graph_families_store_their_own_words() {
         let mut session = graph_open();
@@ -4273,7 +4422,13 @@ mod tests {
         assert_eq!(back.wires.len(), 1);
     }
 
+    /// The `a_graph_ollama_id_is_committed_and_think_arms_an_empty_engine` test commits an Ollama id.
+    /// `graph_open` starts the session. Typing `mistral` has no target and leaves the engine empty.
+    /// A commit with the show flag set stores `ollama/mistral` and pushes no wire.
     /// A typed Ollama id stores ollama/ plus that id. An empty id does not rewrite. Thinking arms only an empty engine.
+    /// Clearing the field and committing again keeps the stored engine and pushes no wire.
+    /// A fresh session with think turned on stores `ollama` and Ollama think. Storing `grok/grok-4.3` and turning think off keeps that engine and clears Ollama think.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn a_graph_ollama_id_is_committed_and_think_arms_an_empty_engine() {
         let mut session = graph_open();
@@ -4299,7 +4454,14 @@ mod tests {
         assert!(!fresh.graph_seat.ollama_on());
     }
 
-    /// A Grok row stores grok/ plus that id. A bad temperature does not replace the seat.
+    /// The `a_graph_grok_row_stores_options_and_a_bad_temperature_does_not` test stores a Grok row.
+    /// `graph_open` starts the session on a memory document. Choosing Grok, then picking `grok-4.7`, has no target and no status.
+    /// A Grok row stores grok/ plus that id. The seat is kept. The document has no graph-cell entry.
+    /// Setting effort to `low` stores `low`. A bad temperature does not replace the seat.
+    /// The temperature text `nope` returns `settings` and the door string stays the one taken before that call.
+    /// The temperature field is put back to `1` and stream is cleared. Turning Grok think on sets the seat flag, the session stream, and the seat stream.
+    /// Turning it off clears the seat flag and leaves the seat stream on.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn a_graph_grok_row_stores_options_and_a_bad_temperature_does_not() {
         let mut session = graph_open();
@@ -4328,7 +4490,11 @@ mod tests {
         assert!(session.graph_seat.stream());
     }
 
+    /// The `thinking_on_leaves_stream_when_the_family_is_not_grok` test turns Grok think on from Pool.
+    /// `graph_open` leaves the family as Pool. Stream starts false.
     /// Thinking on for a family other than Grok leaves the stream flag.
+    /// The seat Grok flag becomes true. The session stream and the seat stream stay false.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn thinking_on_leaves_stream_when_the_family_is_not_grok() {
         let mut session = graph_open();
@@ -4340,7 +4506,14 @@ mod tests {
         assert!(!session.graph_seat.stream());
     }
 
+    /// The `a_graph_llama_id_is_committed_without_a_family_ask` test commits a llama id.
+    /// `graph_open` starts the session on a memory document. Choosing llama-openapi pushes no wire and leaves the engine empty.
     /// llama-openapi stores a committed id and does not ask on the family change. Opening on that engine does ask.
+    /// Typing `Falcon` has no target and leaves the engine empty. Committing stores `llama-openapi/Falcon` and has no status.
+    /// Temperature text `nope` returns `settings` and the seat temperature stays absent.
+    /// The fields are then `0.2` and `64`. Setting the cap to `64` has no status, stores temperature 0.2, and stores cap 64.
+    /// Close and `open_graph` select llama-openapi, set the llama id to `Falcon`, ask for the llama catalog, and do not ask for tags.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn a_graph_llama_id_is_committed_without_a_family_ask() {
         let mut session = graph_open();
@@ -4372,7 +4545,11 @@ mod tests {
         assert!(!effect.wires.iter().any(|wire| matches!(wire, ModelWire::Tags { .. })));
     }
 
-    /// Opening on Ollama asks for tags and a show. Opening on Grok asks for the catalog.
+    /// The `a_graph_open_asks_for_the_family_list` test opens the graph on a stored engine.
+    /// A shut session stores `ollama/qwen` and calls `open_graph`. The family is Ollama and the Ollama id is `qwen`.
+    /// Opening on Ollama asks for tags and a show. The show id is `qwen` and the cell is [`graph_cell`].
+    /// Close, then storing `grok/grok-4.3` and opening again, selects Grok and sets `grok_model` to `grok-4.3`.
+    /// Opening on Grok asks for the catalog. The test takes no argument and returns nothing.
     #[test]
     fn a_graph_open_asks_for_the_family_list() {
         let mut ollama = ModelSession::shut();
@@ -4398,7 +4575,11 @@ mod tests {
         assert_eq!(effect.wires, vec![ModelWire::GrokModels { cell: graph_cell() }]);
     }
 
+    /// The `the_graph_seat_wire_round_trips` test reads a door string back into a seat.
+    /// `graph_open` starts the session on a memory document. Choosing Pool, then setting effort to `xhigh`, marks the seat dirty.
     /// The door string reads back the same seat.
+    /// `parse` of that string has engine `pool`, effort `xhigh`, and kept set. Its `wire` equals the dirty string.
+    /// The test takes no argument and returns nothing.
     #[test]
     fn the_graph_seat_wire_round_trips() {
         let mut session = graph_open();
@@ -4413,3 +4594,6 @@ mod tests {
         assert_eq!(again.wire(), wire);
     }
 }
+/*****************************************************************************************
+ * End of Class: model.rs 122026
+ ****************************************************************************************/

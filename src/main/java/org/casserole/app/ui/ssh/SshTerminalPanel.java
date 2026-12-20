@@ -44,12 +44,12 @@ import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.TtyConnector;
 import com.jediterm.terminal.ui.TerminalPanel;
 
-// @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md FINESSE:f-175
-// @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md FINESSE:f-176
-// @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md FINESSE:f-36
-// @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
-// @aa-sdd PK-1021 docs/specs/common/formal-plan.spec.md FINESSE:f-74
-// @aa-sdd PK-1013 docs/specs/common/formal-plan.spec.md FINESSE:f-82
+// @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1056 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1021 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1013 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1242 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 // @aa-sdd PK-1242 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
 /**
@@ -58,7 +58,6 @@ import com.jediterm.terminal.ui.TerminalPanel;
  * A new SSH session builds a new widget.
  * Disconnect leaves that widget so the last buffer stays on the screen.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#SshTerminalPanel
  *
  * @author clayl (2026-08-24)
  */
@@ -165,8 +164,8 @@ public class SshTerminalPanel extends JPanel {
                  * {@code cleared} marks the console thought block as finished.
                  */
                 new ThinkStrip.Host() {
-                    // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md FINESSE:f-73
-                    // @aa-sdd PK-1021 docs/specs/common/formal-plan.spec.md FINESSE:f-74
+                    // @aa-sdd PK-1022 docs/specs/common/formal-plan.spec.md
+                    // @aa-sdd PK-1021 docs/specs/common/formal-plan.spec.md
             @Override
             public int maxHeight() {
                 int natural = thinkStrip == null ? 48 : thinkStrip.naturalHeight();
@@ -233,7 +232,6 @@ public class SshTerminalPanel extends JPanel {
      * The caller passes true only for the focused leaf among several panes.
      * A single pane stays bare.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-155 FINESSE:f-161
      *
      * @param on The flag is true when this pane is the focused leaf among several panes.
      */
@@ -260,7 +258,6 @@ public class SshTerminalPanel extends JPanel {
      * The side edges are painted when the width is greater than {@code 1}.
      * A later child paint cannot cover that ring.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-161
      *
      * @param g The graphics object is the border drawing surface.
      */
@@ -308,7 +305,8 @@ public class SshTerminalPanel extends JPanel {
 
     /**
      * The method returns this pane's thinking spinner.
-     * The control bar shows it only while this pane is focused and the SSH tab is in front.
+     * It returns the {@code thinkSpin} field.
+     * It does not start the spinner and it does not stop it.
      * Another pane keeps its own spinner.
      *
      * @return the spinner
@@ -319,6 +317,8 @@ public class SshTerminalPanel extends JPanel {
 
     /**
      * The method stops this pane's thinking spinner.
+     * It calls {@code stopSpin} on this pane's spinner.
+     * The terminal text is left alone.
      * Another pane keeps its own spinner.
      */
     void quietThought() {
@@ -457,7 +457,6 @@ public class SshTerminalPanel extends JPanel {
      * The line is empty after Enter.
      * A null store returns an empty string.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-177
      *
      * @return The return value is the unsent line.
      */
@@ -468,7 +467,7 @@ public class SshTerminalPanel extends JPanel {
     /**
      * The method returns the token estimate last stored for this pane.
      *
-     * // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @return The return value is that stored estimate.
      */
@@ -480,7 +479,7 @@ public class SshTerminalPanel extends JPanel {
      * The method stores the token estimate for this pane.
      * The key handler does not call this method.
      *
-     * // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md FINESSE:f-192
+     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @param count The count is the estimate to store.
      */
@@ -513,11 +512,10 @@ public class SshTerminalPanel extends JPanel {
          * Shift-Enter inserts a newline.
          * Enter without Shift clears the line.
          */
-        // @aa-sdd aetheris-plan-f-280.001.md
         term.getTerminalPanel().addCustomKeyListener(new KeyAdapter() {
-            // @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md FINESSE:f-175
-            // @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md FINESSE:f-176
-            // @aa-sdd PK-1102 docs/specs/common/formal-plan.spec.md FINESSE:f-177
+            // @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-1102 docs/specs/common/formal-plan.spec.md
             @Override
             public void keyTyped(KeyEvent event) {
                 char ch = event.getKeyChar();
@@ -719,7 +717,6 @@ public class SshTerminalPanel extends JPanel {
      * A missing widget returns an empty string.
      * An empty pane is an empty string.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-160
      *
      * @return The return value is the session text the token window counts.
      */

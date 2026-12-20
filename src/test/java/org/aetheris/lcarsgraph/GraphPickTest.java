@@ -37,6 +37,12 @@ import org.junit.jupiter.api.Test;
  */
 class GraphPickTest {
 
+    /**
+     * Hearth holds the meat words warm and fire. The zoom is one hundred.
+     * A plain aim seats warm. A control aim adds fire. The selected intent stays empty.
+     * Merge gives warm and fire the same referent, warm-referent.
+     * The test does not open a window.
+     */
     @Test
     void aCtrlAimKeepsTwoMeatWordsAndMergeJoinsThem() throws Exception {
         GraphModel model = new GraphModel("pick-merge");
@@ -62,6 +68,11 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * A plain aim on warm, then a plain aim on fire, leaves only fire selected.
+     * Warm is not picked. Merge does not give fire a referent.
+     * The test does not open a window.
+     */
     @Test
     void aPlainAimKeepsOneNode() throws Exception {
         GraphModel model = new GraphModel("pick-plain");
@@ -84,6 +95,11 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * A plain aim seats fire. A control aim on the same spot removes it.
+     * The selected words are empty and the selected intent stays empty.
+     * The test does not open a window.
+     */
     @Test
     void aSecondCtrlAimRemovesTheNode() throws Exception {
         GraphModel model = new GraphModel("pick-toggle");
@@ -106,6 +122,14 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * Near and far are both picked. Other is not.
+     * Pin marks near and far and leaves other. A second pin clears near and far.
+     * A pin of near alone marks only near.
+     * Near and far are picked again. Reject marks both and leaves other.
+     * A reject of far alone clears far and leaves near rejected.
+     * The test does not open a window.
+     */
     @Test
     void pinAndRejectUseEachSelectedIntent() throws Exception {
         GraphModel model = new GraphModel("pick-pin");
@@ -143,6 +167,12 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * Warm and fire start as two referents on hearth.
+     * Both are picked. Split gives each its own referent.
+     * Promote births both as intents.
+     * The test does not open a window.
+     */
     @Test
     void splitAndPromoteUseEachSelectedMeatWord() throws Exception {
         GraphModel model = new GraphModel("pick-split");
@@ -166,6 +196,13 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * Near and far are picked. Other is not. The zoom is one hundred and the focus id stays empty.
+     * The inspector rows for near and far wear 0x00D7FF. The other row does not.
+     * Warm and fire are then picked. Both nodes wear the blue stroke on the painted picture.
+     * The zoom stays one hundred.
+     * The test does not open a window.
+     */
     @Test
     void theBlueStrokeShowsEverySeatedNode() throws Exception {
         GraphModel model = new GraphModel("pick-blue");
@@ -209,6 +246,13 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * A release on warm, then a control release on fire, seats both meat words.
+     * A plain release on warm leaves only warm.
+     * Page ten stays page ten when a control release adds fire back.
+     * Warm and fire are both picked. The zoom stays one hundred. The focus id stays empty.
+     * The test does not open a window.
+     */
     @Test
     void aCtrlReleaseSeatsTheNodeOnEveryPage() throws Exception {
         GraphModel model = new GraphModel("pick-release");
@@ -239,6 +283,12 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * A press on near, then a control press on far, picks both. The selected intent is far.
+     * Both inspector rows wear 0x00D7FF. The zoom stays one hundred. The focus id stays empty.
+     * A control press on far removes far and leaves near selected.
+     * The test does not open a window.
+     */
     @Test
     void anInspectorCtrlClickKeepsBothIntents() throws Exception {
         GraphModel model = new GraphModel("pick-inspector");
@@ -270,6 +320,13 @@ class GraphPickTest {
         });
     }
 
+    /**
+     * The method builds one graph pane on the event thread.
+     *
+     * @param model The graph the pane shows.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -281,6 +338,12 @@ class GraphPickTest {
         return held[0];
     }
 
+    /**
+     * The method seats hearth at the origin, warm below it, and fire to the right of warm.
+     * The zoom is one hundred.
+     *
+     * @param pane The pane is the graph under test.
+     */
     private static void seatMeat(GraphPane pane) {
         pane.forceLayout().seat("hearth", 0, 0);
         pane.forceLayout().seat("warm", 0, 180);
@@ -288,6 +351,15 @@ class GraphPickTest {
         pane.picture().seatZoom(100);
     }
 
+    /**
+     * The method posts a left release.
+     * The control mask is set only when more is true.
+     *
+     * @param picture The picture that receives the release.
+     * @param x The pointer x.
+     * @param y The pointer y.
+     * @param more True when the control key is down.
+     */
     private static void release(GraphPicture picture, int x, int y, boolean more) {
         int modifiers = more ? MouseEvent.CTRL_DOWN_MASK : 0;
         picture.dispatchEvent(new MouseEvent(
@@ -302,6 +374,14 @@ class GraphPickTest {
                 MouseEvent.BUTTON1));
     }
 
+    /**
+     * The method posts a left press at x twelve and the given row.
+     * The control mask is set only when more is true.
+     *
+     * @param inspector The inspector that receives the press.
+     * @param y The row coordinate.
+     * @param more True when the control key is down.
+     */
     private static void press(GraphInspector inspector, int y, boolean more) {
         int modifiers = more ? MouseEvent.CTRL_DOWN_MASK : 0;
         inspector.dispatchEvent(new MouseEvent(
@@ -316,6 +396,14 @@ class GraphPickTest {
                 MouseEvent.BUTTON1));
     }
 
+    /**
+     * The method paints the inspector and reads the middle of the named row.
+     * The inspector is sized at least two hundred twenty wide and eighty high.
+     *
+     * @param inspector The inspector under test.
+     * @param id The intent name on the row.
+     * @return The row color without the alpha byte.
+     */
     private static int rowInk(GraphInspector inspector, String id) {
         inspector.setSize(Math.max(220, inspector.getWidth()), Math.max(80, inspector.getHeight()));
         BufferedImage image = new BufferedImage(
@@ -330,6 +418,15 @@ class GraphPickTest {
         return image.getRGB(x, y) & 0xFFFFFF;
     }
 
+    /**
+     * The method looks two pixels each way from the point.
+     * A pixel outside the image is skipped.
+     *
+     * @param image The painted picture.
+     * @param x The center across.
+     * @param y The center down.
+     * @return True when a nearby pixel has red under forty, green above eighty, blue above green, and green more than sixty above red.
+     */
     private static boolean wearsBlue(BufferedImage image, int x, int y) {
         for (int dy = -2; dy <= 2; dy++) {
             for (int dx = -2; dx <= 2; dx++) {
@@ -350,3 +447,6 @@ class GraphPickTest {
         return false;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPickTest.java 122026
+ ****************************************************************************************/

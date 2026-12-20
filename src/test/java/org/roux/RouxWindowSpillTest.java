@@ -556,7 +556,8 @@ class RouxWindowSpillTest { // @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/
 
     /**
      * The method zeroes four bytes at the second page of region {@code hole} and leaves the manifest count.
-     * The open kind is restored.
+     * It spills the seat, zeroes those bytes, reads the manifest, and reopens the region.
+     * The open kind is restored with message count {@code 1}.
      * Message {@code 1} starts with {@code b}.
      * Messages {@code 2} and {@code 3} read as null.
      * The manifest bytes are unchanged.
@@ -583,11 +584,12 @@ class RouxWindowSpillTest { // @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/
 
     /**
      * The method zeroes four bytes at the second page and stores page count {@code 1} for region {@code skip}.
-     * The walk skips the hole.
+     * It also stores hot page {@code 0}, then reopens the region.
      * The open kind is {@link OpenResult#RESTORED} with message count {@code 1}.
      * Message {@code 1} starts with {@code b}.
      * Messages {@code 2} and {@code 3} read as null.
-     * The hot page is the last slot.
+     * The status line contains {@code hot=3} and {@code seq=1}.
+     * The pack file is not deleted.
      *
      * @return The method returns nothing.
      * @throws IOException The method declares {@link IOException} because the file calls can throw that failure.
@@ -1500,3 +1502,6 @@ class RouxWindowSpillTest { // @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: RouxWindowSpillTest.java 122026
+ ****************************************************************************************/

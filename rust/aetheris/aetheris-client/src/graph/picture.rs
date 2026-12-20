@@ -33,59 +33,96 @@ const RING: [&str; 6] = [
 const PALETTE_CAP: i32 = 100;
 pub const REFERENT: [u8; 3] = [0xE7, 0xE1, 0xFF];
 
-/// Displayed percent over the basis. The letter constants carry the hundred face.
+/// The letter scale for one displayed zoom. The letter constants carry the hundred face.
+/// `zoom` below 1 is read as 1. That value is divided by [`ZOOM_BASIS`] as a float.
+/// The letter constants stay, and `zoom` is not stored.
+/// Returns the scale that paints letters.
 pub fn scale_of(zoom: i32) -> f32 {
     zoom.max(1) as f32 / ZOOM_BASIS as f32
 }
 
-/// Stones, rings, and seats. Displayed 100 paints at three quarters of [`scale_of`].
+/// The geometry scale for stones, rings, and seats.
+/// `zoom` is passed to [`scale_of`], then multiplied by [`GEOM_NUM`] over [`GEOM_DEN`].
+/// Displayed 100 paints at three quarters of [`scale_of`]. Letters stay on [`scale_of`].
+/// `zoom` is not stored.
+/// Returns that geometry scale.
 pub fn geom_of(zoom: i32) -> f32 { // @aa-sdd PK-1517 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
     scale_of(zoom) * (GEOM_NUM as f32 / GEOM_DEN as f32)
 }
 
 /// Layout units become screen pixels on the geometry scale.
+/// `zoom` below 1 is read as 1. `layout` is multiplied by that zoom and by [`GEOM_NUM`], then divided by [`ZOOM_BASIS`] times [`GEOM_DEN`], all in integers.
+/// The constants stay, and neither argument is stored.
+/// Returns the truncated screen-pixel count.
 pub fn screen_of(layout: i32, zoom: i32) -> i32 {
     let zoom = zoom.max(1);
     layout * zoom * GEOM_NUM / (ZOOM_BASIS * GEOM_DEN)
 }
 
-/// A letter face in layout units. The painted face stays on [`scale_of`].
+/// A letter face in layout units, for a hit box. The painted face stays on [`scale_of`].
+/// `face` is multiplied by [`GEOM_DEN`] over [`GEOM_NUM`].
+/// Zoom is not read, and nothing is painted.
+/// Returns that layout face.
 fn face_layout(face: f32) -> f32 {
     face * (GEOM_DEN as f32) / (GEOM_NUM as f32)
 }
 
-/// Integer division. A component pixel becomes a layout coordinate on the geometry scale.
+/// Integer division from a component pixel back to a layout coordinate on the geometry scale.
+/// `zoom` below 1 is read as 1. `pixel` is multiplied by [`ZOOM_BASIS`] times [`GEOM_DEN`], then divided by that zoom times [`GEOM_NUM`].
+/// The constants stay, and neither argument is stored. The remainder is dropped.
+/// Returns the truncated layout coordinate.
 pub fn laid(pixel: i32, zoom: i32) -> i32 {
     let zoom = zoom.max(1);
     pixel * ZOOM_BASIS * GEOM_DEN / (zoom * GEOM_NUM)
 }
 
 /// Viewport pixels become layout units, rounded, on the geometry scale.
+/// `zoom` below 1 is read as 1. `pixel` is multiplied by [`ZOOM_BASIS`] times [`GEOM_DEN`], divided by that zoom times [`GEOM_NUM`], and rounded.
+/// The constants stay, and neither argument is stored.
+/// Returns the rounded layout coordinate.
 pub fn uncomp(pixel: i32, zoom: i32) -> i32 {
     let zoom = zoom.max(1) as f32;
     ((pixel as f32) * (ZOOM_BASIS as f32 * GEOM_DEN as f32) / (zoom * GEOM_NUM as f32)).round() as i32
 }
 
+/// The inset of a rejection slash, in the same units as `span`.
+/// `span` is divided by 6. The result is at least 6.
+/// `span` is not stored.
+/// Returns that pad.
 pub fn slash_pad(span: i32) -> i32 {
     6.max(span / 6)
 }
 
+/// The stroke width of a rejection slash, in the same units as `span`.
+/// `span` is divided by 8. The result is at least 6.
+/// `span` is not stored.
+/// Returns that thickness.
 pub fn slash_thick(span: i32) -> i32 {
     6.max(span / 8)
 }
 
-/// Each channel divided by 3. The edge stays.
+/// A darker copy of one ink. Each channel of `rgb` is divided by 3 with integer division.
+/// The edge width stays. `rgb` itself is not written.
+/// Returns the new red, green, and blue.
 pub fn darker(rgb: [u8; 3]) -> [u8; 3] {
     [rgb[0] / 3, rgb[1] / 3, rgb[2] / 3]
 }
 
-/// A graph edge is a plain stroke. The relation ink and the node kind show the direction.
+/// Whether a graph edge draws an arrowhead. It takes no parameters.
+/// The body returns false, so a graph edge is a plain stroke.
+/// The relation ink and the node kind show the direction. Nothing is painted and no edge is stored.
+/// Returns false.
 pub fn edge_wears_an_arrow() -> bool {
     false
 }
 
 /// Band and hole for one intent ring. `diameter` and the floors share one scale.
-/// At half zoom the ring keeps the same share of the glyph it has at full size.
+/// `scale` below 0.01 is read as 0.01.
+/// A pinned ring sets the band to `diameter` over 12, and at least 3 times `scale`. An unpinned ring sets the band to `diameter` over 3, then raises it to 10 times `scale` when it is thinner than that.
+/// The room for the band is `diameter` over 2 minus 8 times `scale`, and at least 4 times `scale`. A band wider than that room is cut down to the room.
+/// The oval is `diameter` minus the band. The hole is the oval minus the band, and at least 4 times `scale`.
+/// At half zoom the ring keeps the same share of the glyph it has at full size. `diameter`, `pinned`, and `scale` are not stored.
+/// Returns the band and the hole.
 pub fn ring_share(diameter: f32, pinned: bool, scale: f32) -> (f32, f32) {
     let scale = scale.max(0.01);
     let mut band = if pinned {
@@ -111,13 +148,20 @@ pub fn ring_share(diameter: f32, pinned: bool, scale: f32) -> (f32, f32) {
     (band, hole)
 }
 
-/// A meat stone corner. The floor of eight shrinks with the zoom.
+/// A meat-stone corner radius. The floor of eight shrinks with the zoom.
+/// `scale` below 0.01 is read as 0.01. The corner is `span` over 2, and at least 8 times `scale`.
+/// `span` and `scale` are not stored.
+/// Returns that radius.
 pub fn stone_corner(span: f32, scale: f32) -> f32 {
     let scale = scale.max(0.01);
     (span / 2.0).max(8.0 * scale)
 }
 
-/// Ellipse rim along the unit vector.
+/// The ellipse rim along the unit vector.
+/// The denominator is the hypotenuse of `ry` times `ux` and `rx` times `uy`.
+/// When that denominator is below 0.001 the rim is 0. Otherwise the rim is `rx` times `ry` divided by the denominator.
+/// The four arguments are not stored, and nothing is painted.
+/// Returns that rim, or 0 when the direction is too small.
 pub fn rim_ellipse(rx: f32, ry: f32, ux: f32, uy: f32) -> f32 {
     let den = (ry * ux).hypot(rx * uy);
     if den < 0.001 {
@@ -126,20 +170,32 @@ pub fn rim_ellipse(rx: f32, ry: f32, ux: f32, uy: f32) -> f32 {
     (rx * ry) / den
 }
 
-/// A drag past Manhattan 3 is a drag.
+/// Whether a pointer move counts as a drag.
+/// The absolute values of `dx` and `dy` are added. A sum above 3 is a drag.
+/// Neither delta is stored.
+/// Returns true when the Manhattan move is past 3, and false otherwise.
 pub fn is_drag(dx: i32, dy: i32) -> bool {
     dx.abs() + dy.abs() > 3
 }
 
+/// The fixed chip size. It takes no parameters.
+/// The body does not read the picture and does not store a size.
+/// Returns width 56 and height 32.
 pub fn chip_size() -> (i32, i32) {
     (56, 32)
 }
 
+/// The intent-ring diameter for one reach count.
+/// `reach` is multiplied by 8 and added to 48. It is not clamped and not stored.
+/// Returns that diameter.
 pub fn intent_diameter(reach: i32) -> i32 {
     48 + 8 * reach
 }
 
 /// A content stamp for one model. A later model drops an older measure.
+/// The hash starts as the intent count of `model`. Each intent id mixes its length and then each byte, by 31. Each held edge then mixes the lengths of its from id, its relation, and its to id.
+/// `model` is not changed.
+/// Returns that hash.
 pub fn model_stamp(model: &GraphModel) -> u64 {
     let mut hash = model.intent_count() as u64;
     for id in model.intent_ids() {
@@ -156,8 +212,10 @@ pub fn model_stamp(model: &GraphModel) -> u64 {
     hash
 }
 
-/// Java arcs start at 3 o'clock and run counter-clockwise.
-/// A positive angle moves up the screen, toward smaller y.
+/// One point on a Java arc. Java arcs start at 3 o'clock and run counter-clockwise.
+/// `degrees` is converted to radians. The x coordinate is `cx` plus `radius` times the cosine. The y coordinate is `cy` minus `radius` times the sine, so a positive angle moves up the screen, toward smaller y.
+/// The arguments are not stored, and nothing is painted.
+/// Returns that x and y.
 pub fn arc_point(cx: f32, cy: f32, radius: f32, degrees: f32) -> (f32, f32) {
     let rad = degrees.to_radians();
     (cx + radius * rad.cos(), cy - radius * rad.sin())
@@ -248,6 +306,16 @@ pub struct GraphPicture {
 }
 
 impl Default for GraphPicture {
+    /// The picture a new graph starts from. It takes no parameters.
+    /// Zoom is 100. Pan and shift are 0. The canvas is 640 by 480, and the grown size is 0.
+    /// The drag id is clear, the press is unseen, the canvas hold is up, travel is 0, and the drag is not armed.
+    /// The coast id is clear, the coast count, steps, and timer are 0. The close ring is empty.
+    /// The frame is not held, the held pan, shift, and grown size are 0, and the held offset is zero and unset.
+    /// Turns and reach are empty, and the reach stamp is 0. The kept shapes are empty, the keep stamp is 0, and the paint walk count is 0.
+    /// Field deferral is off, no stamp has been asked, and no plate is stored. The ground tip is idle.
+    /// The Reichenbach lens is off and the allow-list is empty. No fit key is stored. The hit lists are empty and no hit post has landed.
+    /// No model is read.
+    /// Returns that picture.
     fn default() -> Self {
         Self {
             zoom: 100,
@@ -331,14 +399,22 @@ enum GroundTip {
     Spent,
 }
 
-/// A screen pixel becomes layout units, rounded.
+/// A screen pixel becomes layout units, rounded, on the geometry scale.
+/// `zoom` below 1 is read as 1. `pixel` is multiplied by [`ZOOM_BASIS`] times [`GEOM_DEN`], divided by that zoom times [`GEOM_NUM`], and rounded.
+/// The constants stay, and neither argument is stored.
+/// Returns the rounded layout count.
 pub fn drag_units(pixel: f32, zoom: i32) -> i32 {
     let zoom = zoom.max(1) as f32;
     (pixel * ZOOM_BASIS as f32 * GEOM_DEN as f32 / (zoom * GEOM_NUM as f32)).round() as i32
 }
 
 /// The pointer on this field, in picture space.
-/// A higher layer keeps the press. The bars sit outside the clip.
+/// `ui` supplies the latest pointer position. A missing position returns none.
+/// When another layer owns that global point, the function returns none. A higher layer keeps the press.
+/// Otherwise the point is moved through the layer transform when this layer has one.
+/// `rect` is intersected with the clip. The bars sit outside the clip. A point inside that intersection is kept. A point outside is dropped.
+/// The picture is not changed.
+/// Returns the picture-space point, or none.
 fn place_in_picture(ui: &egui::Ui, rect: egui::Rect) -> Option<egui::Pos2> {
     let global = ui.input(|input| input.pointer.latest_pos())?;
     match ui.ctx().layer_id_at(global) {
@@ -369,21 +445,28 @@ pub struct Stroke {
 }
 
 /// One row of a graph tip. The words do not wrap.
+/// `ui` has its wrap mode set to extend. A label of `text` is added with that same extend wrap.
+/// The picture is not changed. There is no returned value.
 pub fn line_tip(ui: &mut egui::Ui, text: &str) {
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.add(egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend));
 }
 
 /// The hover tip is that same line.
+/// `text` is copied. `response` gains an hover UI that paints the copy through [`line_tip`].
+/// The picture is not changed.
+/// Returns that response.
 pub fn hover_line(response: egui::Response, text: &str) -> egui::Response {
     let owned = text.to_string();
     response.on_hover_ui(move |ui| line_tip(ui, &owned))
 }
 
 /// The turn labels for one intent.
-/// An excluded intent uses the rows marked excluded.
-/// Any other intent uses the rows whose card it cites.
-/// Canvas order is kept. A label is kept once.
+/// When `model` has no `intent`, the result is empty and `rows` are not read.
+/// An excluded intent uses the rows marked excluded. Any other intent uses the rows whose card it cites.
+/// Canvas order is kept. A label is kept once. The kept labels are joined with a comma and a space.
+/// `model` and `rows` are not changed.
+/// Returns that joined list, or an empty string.
 fn turn_words(model: &GraphModel, intent: &str, rows: &[TurnSeat]) -> String {
     if !model.has_intent(intent) {
         return String::new();
@@ -412,7 +495,13 @@ fn turn_words(model: &GraphModel, intent: &str, rows: &[TurnSeat]) -> String {
 }
 
 impl GraphPicture {
-    /// The posted diameter. A meat word stays 28. The paint thread does not gather.
+    /// The posted diameter for one id. A meat word stays 28. The paint thread does not gather.
+    /// When `model` has no intent named `id`, the result is 28.
+    /// When the picture's reach map holds `id`, the result is [`intent_diameter`] of that count.
+    /// On the UI thread a missing reach stays at diameter zero, so the result is [`intent_diameter`] of 0 and the model is not gathered.
+    /// Off the UI thread a missing reach gathers the count from `model` and `id`, then uses [`intent_diameter`].
+    /// The picture is not changed.
+    /// Returns that diameter.
     fn glyph_span(&self, model: &GraphModel, id: &str) -> i32 {
         if !model.has_intent(id) {
             return 28;
@@ -427,33 +516,44 @@ impl GraphPicture {
     }
 
     /// The diameter the picture uses for one id.
+    /// `model` and `id` are passed to the posted-diameter read. The picture is not changed.
+    /// Returns that diameter.
     pub(crate) fn diameter_of(&self, model: &GraphModel, id: &str) -> i32 {
         self.glyph_span(model, id)
     }
 
     /// The stamp of the posted reach. Zero is the empty picture.
+    /// The picture's reach stamp is read. The picture is not changed.
+    /// Returns that stamp.
     pub(crate) fn reach_stamp(&self) -> u64 {
         self.reach_stamp
     }
 
     /// The picture lane stores one generation.
+    /// `reach` replaces the posted diameter map. `stamp` replaces the reach stamp.
+    /// Zoom, seats, and the model are left alone. There is no returned value.
     pub(crate) fn store_reach(&mut self, reach: std::collections::HashMap<String, i32>, stamp: u64) {
         self.reach = reach;
         self.reach_stamp = stamp;
     }
 
     /// The shell seats the canvas turns before the picture paints.
-    /// An empty roster still leaves the turns key on an intent tip.
+    /// `rows` is copied onto the picture. An empty roster still replaces the turns, so the turns key stays on an intent tip.
+    /// `rows` itself is not changed. Zoom and seats are left alone. There is no returned value.
     pub fn seat_turns(&mut self, rows: &[TurnSeat]) {
         self.turns = rows.to_vec();
     }
 
-    /// A node drag or its coast is still moving. The seat write waits until this is false.
+    /// Whether a node drag or its coast is still moving. The seat write waits until this is false.
+    /// The picture is read for an armed drag, a drag id, or a coast count above 0. The picture is not changed.
+    /// Returns true when any of those is set.
     pub fn node_settling(&self) -> bool {
         self.armed || self.drag_id.is_some() || self.coast_left > 0
     }
 
     /// Java `stopCoast` zeros the coast and stops the timer. The drag identity stays.
+    /// The coast id is cleared. The coast count, both coast steps, and the coast time are set to 0.
+    /// The drag id, the armed flag, the press, and the canvas hold stay. There is no returned value.
     pub fn stop_coast(&mut self) {
         self.coast_id = None;
         self.coast_left = 0;
@@ -463,6 +563,8 @@ impl GraphPicture {
     }
 
     /// The gesture is over. Reset Layout uses this. A release clears the same fields after the keep.
+    /// The coast is stopped, then the drag id, the press, the canvas hold, the armed flag, and the travel are cleared.
+    /// Pan, shift, seats, and zoom stay. There is no returned value.
     pub fn end_drag(&mut self) {
         self.stop_coast();
         self.drag_id = None;
@@ -473,6 +575,9 @@ impl GraphPicture {
     }
 
     /// The first double-click remembers the zoomed-out frame. A later one keeps it.
+    /// When the frame is already held, the function returns and the stored frame stays.
+    /// Otherwise the held flag is set, and the current pan, shift, and grown size are copied. `offset` is stored and marked set.
+    /// Zoom and the live pan stay where they are. There is no returned value.
     pub fn hold_frame(&mut self, offset: egui::Vec2) {
         if self.frame_held {
             return;
@@ -489,6 +594,10 @@ impl GraphPicture {
     }
 
     /// The frame from before the double-click. The zoom stays.
+    /// The close ring is dropped first.
+    /// When no frame is held, the pan and the shift stay and the result is none.
+    /// Otherwise the held pan, shift, and grown size are copied back, and the held flag is cleared. The held copies themselves are not wiped.
+    /// Returns the held offset when it was set, and none when it was not.
     pub fn restore_frame(&mut self) -> Option<egui::Vec2> {
         self.drop_cluster();
         if !self.frame_held {
@@ -505,17 +614,26 @@ impl GraphPicture {
     }
 
     /// A reset forgets the held frame and the close ring.
+    /// The held flag is cleared. The close focus and the close seats are cleared. The live pan, shift, and zoom are not restored and not changed.
+    /// There is no returned value.
     pub fn drop_frame(&mut self) {
         self.frame_held = false;
         self.drop_cluster();
     }
 
+    /// The close ring is forgotten.
+    /// The close focus is cleared and the close seats are emptied.
+    /// The wide-picture seats, the pan, the shift, and the zoom stay. There is no returned value.
     pub fn drop_cluster(&mut self) {
         self.close_for = None;
         self.close.clear();
     }
 
     /// The seat the closer picture draws. Empty when the wide picture is open.
+    /// When no close focus is set, the result is none and `id` is not looked up.
+    /// Otherwise the close list is searched for `id`.
+    /// The picture is not changed. The stored layout seats stay.
+    /// Returns that close x and y, or none when `id` is not on the ring.
     pub fn close_xy(&self, id: &str) -> Option<(i32, i32)> {
         if self.close_for.is_none() {
             return None;
@@ -524,6 +642,14 @@ impl GraphPicture {
     }
 
     /// The opening ring. The same focus keeps the seats already written.
+    /// When the close focus is already `focus`, the close list stays and the function returns.
+    /// Otherwise the current close list is copied, then cleared, and `focus` becomes the close focus.
+    /// The layout place of `focus` in `seats` is the anchor. A prior close row for `focus` keeps its own x, y, and held flag. That focus row is written first.
+    /// Each meat word of the focus intent in `model` keeps a prior held place. A word that was not held is placed only when `model` shows it under `focus`, at the focus seat plus the word's layout offset from the anchor.
+    /// Other intents that `model` shows under `focus` are the doors. The radius starts at 96. Each shown meat word can raise it to the word's distance from the anchor plus 64. When more than one door is present, the chord that keeps 36 units between doors can raise it further.
+    /// Each door keeps a prior held place. A door that was not held is placed on that circle, starting at the top and stepping a full turn across the door count.
+    /// A prior held row whose id was not written again is put back, still held.
+    /// The layout `seats` and `model` are not changed. Zoom and pan stay. There is no returned value.
     pub fn place_close(&mut self, model: &GraphModel, seats: &[Seat], focus: &str) {
         if self.close_for.as_deref() == Some(focus) {
             return;
@@ -598,6 +724,10 @@ impl GraphPicture {
     }
 
     /// A drag in the closer picture. The stored layout seat stays.
+    /// When no close focus is set, the close list stays and the function returns.
+    /// When `id` is already on the ring, its x and y gain `dx` and `dy`, and the row is marked held.
+    /// Otherwise the layout place of `id` in `seats` is read, and a held row is added at that place plus `dx` and `dy`.
+    /// `seats` are not written. There is no returned value.
     pub fn shift_close(&mut self, seats: &[Seat], id: &str, dx: i32, dy: i32) {
         if self.close_for.is_none() {
             return;
@@ -612,7 +742,11 @@ impl GraphPicture {
         self.put_close(id, x + dx, y + dy, true);
     }
 
-    /// A layout choice on the closer picture. The focused intent stays at the anchor.
+    /// A layout choice on the closer picture.
+    /// When no close focus is set, the close list stays and the function returns.
+    /// Each seat in `placed` is written at that seat's x plus `dx` and y plus `dy`, and held is cleared. An id already on the ring is updated. A new id is appended.
+    /// A close row whose id is not in `placed` stays, so a focused intent the caller left out stays where it is.
+    /// The stored layout seats stay. The close focus stays. There is no returned value.
     pub fn seat_focus(&mut self, placed: &[Seat], dx: i32, dy: i32) {
         if self.close_for.is_none() {
             return;
@@ -636,6 +770,9 @@ impl GraphPicture {
         }
     }
 
+    /// One row appended to the close ring.
+    /// `id` is copied. `x`, `y`, and `held` are stored on the new row.
+    /// An older row with the same id is not removed. The close focus is not changed. There is no returned value.
     fn put_close(&mut self, id: &str, x: i32, y: i32, held: bool) {
         self.close.push(CloseNode {
             id: id.to_string(),
@@ -645,7 +782,12 @@ impl GraphPicture {
         });
     }
 
-    /// A shown node. The close ring wins. The stored seat is the wide picture.
+    /// The place a shown node is drawn. The close ring wins. The stored seat is the wide picture.
+    /// When `model` does not show `id` under the close focus, the result is none.
+    /// When the close ring has `id`, that row's x and y are returned.
+    /// Otherwise the first matching seat in `seats` is returned.
+    /// The picture, `model`, and `seats` are not changed.
+    /// Returns that place, or none.
     fn draw_at(&self, model: &GraphModel, seats: &[Seat], id: &str) -> Option<(f32, f32)> {
         if !model.shown(self.close_for.as_deref(), id) {
             return None;
@@ -656,7 +798,12 @@ impl GraphPicture {
         seat_of(seats, id)
     }
 
-    /// The intent under the pointer. The disk and the painted name. A meat word is not an intent.
+    /// The intent under the pointer. The disk and the painted name count. A meat word is not an intent.
+    /// `pos` is converted from `rect` into layout units with the geometry scale, the origin, the pan, and the shift.
+    /// When the posted hit list is the read for this thread, that list is searched for an intent only.
+    /// Otherwise each intent id in `model` that is shown is tested. A missing draw place is skipped. The glyph reach is half the posted diameter plus 5. The painted name is tested as well. The smallest glyph area that contains the point is kept.
+    /// `model` and `seats` are not changed. The picture is not changed.
+    /// Returns that intent id, or none.
     fn intent_at(
         &self,
         rect: egui::Rect,
@@ -667,7 +814,6 @@ impl GraphPicture {
         let scale = geom_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
-        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
         // The posted list names the intent. This thread does not walk the model.
         if self.posted_reads() {
             return self.posted_node(x, y, true);
@@ -694,6 +840,10 @@ impl GraphPicture {
         found.map(|(id, _)| id)
     }
 
+    /// A layout seat in picture space, before the zoom.
+    /// `seat_x` and `seat_y` are added to the origin, the pan, and the shift. Zoom is not read.
+    /// The picture is not changed.
+    /// Returns that x and y.
     pub fn spot(&self, seat_x: i32, seat_y: i32) -> (f32, f32) {
         (
             ORIGIN_X + self.pan_x as f32 + self.shift_x as f32 + seat_x as f32,
@@ -701,7 +851,10 @@ impl GraphPicture {
         )
     }
 
-    /// The node center in component pixels. The zoom basis divides the layout spot.
+    /// The node center in component pixels. The zoom basis divides the layout spot through the geometry scale.
+    /// `seat_x` and `seat_y` become a picture-space spot, then both axes are multiplied by the geometry scale of the current zoom.
+    /// The picture is not changed.
+    /// Returns those screen pixels, measured from the canvas origin.
     pub fn screen_spot(&self, seat_x: i32, seat_y: i32) -> (f32, f32) {
         let scale = geom_of(self.zoom);
         let (x, y) = self.spot(seat_x, seat_y);
@@ -709,9 +862,11 @@ impl GraphPicture {
     }
 
     /// The canvas is at least the viewport and at least the seats. It does not shrink below the grown size.
-    /// A seat above or left of the margin grows the shift, so the virtual space includes that drag.
-    /// A wide picture reads each seat once. The same inputs keep the canvas already fitted.
-    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
+    /// A stamp of `model`, `seats`, `view`, and the current pan, shift, zoom, and close ring is compared with the last fit. The same inputs keep the canvas already fitted, and the function returns.
+    /// When the close focus is unset and the close list is empty, the wide picture is read. Each seat is read once there, and the first row wins a repeated id. Any other close state reads the places the picture would draw.
+    /// A seat above or left of the 32-unit margin grows the shift, so the virtual space includes that drag. The shift is not reduced.
+    /// The needed width and height pass through the screen scale, with a floor of 1. The grown size advances only when the new size is larger. `view` that is not finite counts as 1. The canvas is the grown size or the view, whichever is larger.
+    /// `model` and `seats` are not changed. Zoom stays. The fit key is stored after the shift update. There is no returned value.
     pub fn fit_canvas(&mut self, model: &GraphModel, seats: &[Seat], view: egui::Vec2) {
         let key = self.fit_stamp(model, seats, view);
         if self.fit_key == Some(key) {
@@ -753,6 +908,10 @@ impl GraphPicture {
     }
 
     /// The wide picture draws every seat at its own coordinates. The first row wins a repeated id.
+    /// Intent ids in `model` are collected. The first x and the first y of each id in `seats` are kept.
+    /// Each seat then grows the bounds from that first place and from the known span of its id.
+    /// The picture, `model`, and `seats` are not changed. The bounds start at 0.
+    /// Returns the minimum left, the minimum top, the maximum right, and the maximum bottom.
     fn fit_wide(&self, model: &GraphModel, seats: &[Seat]) -> (i32, i32, i32, i32) {
         let intents: std::collections::HashSet<String> = model.intent_ids().into_iter().collect();
         let mut at: std::collections::HashMap<&str, i32> = std::collections::HashMap::with_capacity(seats.len());
@@ -778,6 +937,10 @@ impl GraphPicture {
         (min_left, min_top, max_right, max_bottom)
     }
 
+    /// The closer picture's bounds. A node the picture does not draw is left out.
+    /// Intent ids in `model` are collected. Each seat in `seats` is drawn at the close place or the layout place. A missing place is skipped. The known span grows the bounds.
+    /// The picture, `model`, and `seats` are not changed. The bounds start at 0.
+    /// Returns the minimum left, the minimum top, the maximum right, and the maximum bottom.
     fn fit_close(&self, model: &GraphModel, seats: &[Seat]) -> (i32, i32, i32, i32) {
         let intents: std::collections::HashSet<String> = model.intent_ids().into_iter().collect();
         let mut min_left = 0;
@@ -803,6 +966,11 @@ impl GraphPicture {
         (min_left, min_top, max_right, max_bottom)
     }
 
+    /// One seat grows the four fit bounds.
+    /// `name` is a character count. The name width is `name` times 12. The center is the origin plus the pan plus `x` and `y`.
+    /// The left and top sit half of `d` before that center. The right adds half of `d`, plus 8, plus the name width. The bottom adds half of `d`, plus 24.
+    /// `min_left`, `min_top`, `max_right`, and `max_bottom` move only when this seat is farther out.
+    /// The picture's pan is read and not written. There is no returned value.
     fn grow_bounds(
         &self,
         name: i32,
@@ -836,6 +1004,11 @@ impl GraphPicture {
     }
 
     /// A meat word stays 28. An intent uses the posted reach. The wide picture does not scan the model per seat.
+    /// When `id` is not in `intents`, the result is 28.
+    /// When the reach map holds `id`, the result is [`intent_diameter`] of that count.
+    /// On the UI thread a missing reach is [`intent_diameter`] of 0. Off the UI thread the count is gathered from `model` and `id`.
+    /// The picture is not changed.
+    /// Returns that diameter.
     fn span_known(&self, model: &GraphModel, intents: &std::collections::HashSet<String>, id: &str) -> i32 {
         if !intents.contains(id) {
             return 28;
@@ -849,6 +1022,11 @@ impl GraphPicture {
         intent_diameter(crate::graph::layout::gather(model, id))
     }
 
+    /// The inputs that decide whether the canvas is already fitted.
+    /// The hash mixes the edit stamp of `model` with the reach stamp, then the zoom, both pans, both shifts, the bits of `view` x and y, and the close focus.
+    /// Each close row mixes its id, x, and y. The held flag is not mixed. Each seat in `seats` mixes its id, x, and y.
+    /// The picture, `model`, and `seats` are not changed.
+    /// Returns that hash.
     fn fit_stamp(&self, model: &GraphModel, seats: &[Seat], view: egui::Vec2) -> u64 {
         let mut hash = mix(model.edited(), self.reach_stamp);
         hash = mix_i(hash, self.zoom);
@@ -873,9 +1051,15 @@ impl GraphPicture {
     }
 
     /// Keeps the dragged node inside the viewport.
-    /// A move that crosses the edge scrolls that axis.
-    /// A margin that grows keeps the same screen seat.
     /// `before` is the screen spot after the nudge and before this fit. `after` is the screen spot after the fit.
+    /// The scroll starts at `offset` plus the difference from `before` to `after`.
+    /// When `view` is under 1 on either axis, `offset` is returned and the canvas stays.
+    /// A 4-pixel edge is kept. On an axis whose viewport is wider than twice that edge, the scroll moves so the `after` spot stays inside the edge.
+    /// The canvas then grows to cover the scroll plus `view`, and a negative scroll is cleared.
+    /// The grown size advances to the ceiled width and height when those are larger. The canvas becomes the larger of itself and the grown size. It does not shrink.
+    /// The scroll is then clamped to the canvas minus `view`.
+    /// Zoom, pan, shift, and the seats stay.
+    /// Returns the scroll.
     pub fn reveal(
         &mut self,
         before: (f32, f32),
@@ -942,18 +1126,31 @@ impl GraphPicture {
         egui::vec2(vx, vy)
     }
 
-    /// Draws the field in screen pixels, then the node layer at [`geom_of`]. Letters stay on [`scale_of`].
+    /// Draws the field in screen pixels, then the node layer at the geometry scale. Letters stay on the letter scale.
     /// The orange frame is not this canvas. The desk paints it on the view.
+    /// `ui` allocates the canvas at the stored width and height, with click and drag. The ground fills that rectangle. The field fills it inset by 8, with the frame radius.
+    /// The field stamp is taken from `model`, `seats`, `picked`, the canvas rectangle, and the painter clip.
+    /// A quiet show has no drag id, has kept shapes, has the same stamp, and has the same canvas origin. It paints those kept shapes and does not walk the nodes.
+    /// When the field is deferred and this is the UI thread, a plate whose stamp matches, or a plate that differs only by the drag, is painted and shifted. A drag that leaves the gathered margin posts one view ask. A view move past the plate margin posts one view ask. A stamp miss paints the last keep and posts one content ask.
+    /// Any other show walks the nodes, counts that walk, and stores the new keep. The lost ring is painted after the keep is stored, so it stays off the plate.
+    /// A primary press inside the picture stops the coast and marks the press. Ctrl or command holds the canvas and clears the drag id. Any other press stores the hit under the pointer.
+    /// Travel after the press frame arms the drag once the pointer has moved more than 3 pixels. An armed canvas hold reports a pan of the pointer delta. An armed node reports a nudge of that delta in layout units, plus a coast step.
+    /// A release stops the coast. Keep is set when the drag was armed on a node and the canvas was not held. The drag id, the press, the hold, the travel, and the armed flag are then cleared.
+    /// A double or triple click on an intent focuses that intent, drops the nudge, the pan, and the keep, and stops the coast.
+    /// A secondary click on an intent opens the menu at the pointer. A meat word and empty ground do not open that menu.
+    /// A primary click that was not a drag and not a menu selects the hit. A focus click selects the focused intent instead.
+    /// A plain primary click also reports the layout place. A double-click, a drag, and a menu leave that place empty.
+    /// While the button is up, the hover tip is shown. A press returns the ground tip to idle unless it is already spent.
+    /// `model` and `seats` are not written.
+    /// Returns the stroke of select, modifier, focus, menu, nudge, pan, place, and keep.
     pub fn ui(&mut self, ui: &mut egui::Ui, model: &GraphModel, seats: &[Seat], picked: &[String]) -> Stroke {
         let wide = self.canvas_wide.max(1) as f32;
         let high = self.canvas_high.max(1) as f32;
         let (rect, response) = ui.allocate_exact_size(egui::vec2(wide, high), egui::Sense::click_and_drag());
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         // The egui thread paints the field. A plate image is not the field.
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, rgb(GROUND));
         painter.rect_filled(rect.shrink(8.0), FRAME_RADIUS, rgb(FIELD));
-        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
         // The quiet show paints the keep. A new stamp walks the field once.
         let clip = painter.clip_rect();
         let stamp = self.field_stamp(model, seats, picked, rect, clip);
@@ -969,11 +1166,8 @@ impl GraphPicture {
                 }
             }
         } else if self.defer_field && crate::lane::on_ui() {
-            // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
             // A stamp miss paints the last plate. The field lane walks. This thread emits.
-            // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
             // A view move shifts that plate. The lane walks when the field changes.
-            // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
             // A node drag shifts the marks it owns. The lane walks when the drag ends.
             let same = self.field_plate.as_ref().is_some_and(|plate| plate.stamp == stamp);
             let dragged = self.drag_plate(model, seats, picked, rect, clip);
@@ -1004,14 +1198,12 @@ impl GraphPicture {
             self.keep_at = rect.min;
             self.keep_shapes = Some(harvest_shapes(&painter, before));
         }
-        // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
         // The lost ring is read when the picture paints. It stays off the kept plate.
         self.paint_lost(&painter, rect, model, seats, picked);
         let mut nudge = None;
         let mut pan = None;
         let mut dragged = false;
         let mut keep = false;
-        // @aa-sdd L40 aetheris-plan-f-413.001.md FINESSE:f-413
         // Java keeps one listener on the picture. The canvas is that sensor.
         // A glyph is a painted disk. It is not its own drag widget.
         let active = response;
@@ -1024,7 +1216,6 @@ impl GraphPicture {
                 _ => false,
             }
         });
-        // @aa-sdd L40 aetheris-plan-f-412.001.md FINESSE:f-412
         // Java records the press hit and follows that node.
         // A widget that takes the drag is not that hit, so the picture reads the pointer.
         if !self.armed && primary_down && (primary_pressed || still_on_press) {
@@ -1074,7 +1265,6 @@ impl GraphPicture {
             let canvas = self.canvas_hold;
             dragged = self.armed;
             self.stop_coast();
-            // @aa-sdd L40 aetheris-plan-f-416.001.md FINESSE:f-416
             keep = dragged && node && !canvas;
             self.drag_id = None;
             self.press_seen = false;
@@ -1139,7 +1329,14 @@ impl GraphPicture {
     }
 
     /// Java arms the coast when the pointer leaves the viewport, then steps 16 pixels.
-    /// The first step waits one timer. A pointer inside the viewport stops the timer.
+    /// `ui` supplies the pointer and the clip. A missing pointer stops the coast and returns 0 and 0.
+    /// A pointer left of the clip sets a negative x step. A pointer at or past the right sets a positive x step. The y step uses the top and the bottom the same way. A clip axis of no size stays at 0.
+    /// A pointer inside the viewport stops the timer and returns 0 and 0.
+    /// Otherwise the coast direction, the coast count, and the drag id are stored, and a repaint is requested after 32 milliseconds.
+    /// The first step waits one timer. A coast time of 0 stores the current time and returns 0 and 0. A gap under 32 milliseconds also returns 0 and 0.
+    /// When the gap has elapsed, the coast time advances and the 16-pixel step is converted to layout units at the current zoom.
+    /// Seats are not written.
+    /// Returns that layout step, or 0 and 0 while the timer waits.
     fn coast_step(&mut self, ui: &egui::Ui) -> (i32, i32) {
         let Some(pos) = ui.input(|input| input.pointer.latest_pos()) else {
             self.stop_coast();
@@ -1187,6 +1384,9 @@ impl GraphPicture {
     }
 
     /// The pointer, as a layout place on this canvas. The origin and the pan leave the seat.
+    /// `pos` is measured from `rect`. The geometry scale, and at least 0.01, divides that offset. The origin, the pan, and the shift are then subtracted. Both axes are rounded.
+    /// The picture is not changed.
+    /// Returns that layout x and y.
     fn canvas_at(&self, rect: egui::Rect, pos: egui::Pos2) -> (i32, i32) {
         let scale = geom_of(self.zoom).max(0.01);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
@@ -1194,6 +1394,11 @@ impl GraphPicture {
         (x.round() as i32, y.round() as i32)
     }
 
+    /// The id a press lands on.
+    /// `rect`, `pos`, `model`, and `seats` are asked for a node tip first. A node that is found is returned.
+    /// Otherwise the same pointer is asked for the nearest painted edge, using `picked` for referent mates.
+    /// The picture, `model`, and `seats` are not changed.
+    /// Returns that id, or none when neither a node nor an edge is under the pointer.
     fn hit(
         &self,
         rect: egui::Rect,
@@ -1209,11 +1414,16 @@ impl GraphPicture {
     }
 
     /// The intent or the meat word under the pointer. A painted edge is not this tip.
+    /// `pos` is converted from `rect` into layout units with the geometry scale, the origin, the pan, and the shift.
+    /// When the posted hit list is the read for this thread, that list is searched for an intent and then a meat word.
+    /// Otherwise each shown intent is tested. The glyph reach is half the diameter plus 5. The painted name is tested as well. The smallest glyph area wins.
+    /// When no intent contains the point, each meat word is tested. The stone is 24 by 16 around its seat, and the letters have their own box. The first hit is kept.
+    /// The picture, `model`, and `seats` are not changed.
+    /// Returns that id, or none.
     fn node_tip(&self, rect: egui::Rect, pos: egui::Pos2, model: &GraphModel, seats: &[Seat]) -> Option<String> {
         let scale = geom_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
-        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
         // The posted list names the glyph. This thread does not walk the model.
         if self.posted_reads() {
             return self.posted_node(x, y, false);
@@ -1257,8 +1467,11 @@ impl GraphPicture {
     }
 
     /// A hover names the node. Empty ground shows the canvas hint, then the hint leaves.
-    /// A drag leaves the tip down.
-    /// An intent adds the row turns:. Each row stays on one line. The words do not wrap.
+    /// `ui` supplies the hover point. A missing point sets the ground tip back to idle and returns. The point is moved through the layer transform when this layer has one.
+    /// A point outside `rect`, or a point on a node, sets the ground tip back to idle. A point outside `rect` then returns. This function does not read the drag. A drag leaves the tip down because the canvas does not call this while the button is held.
+    /// Inside `rect`, a point with no node shows the empty-ground hint and returns.
+    /// A point on a node paints the hover label at the pointer. An intent adds the row turns:. Each row stays on one line. The words do not wrap.
+    /// `model` and `seats` are not changed. There is no returned value.
     fn tip_node(&mut self, ui: &mut egui::Ui, rect: egui::Rect, model: &GraphModel, seats: &[Seat]) {
         let Some(mut pos) = ui.input(|input| input.pointer.hover_pos()) else {
             self.ground_tip = GroundTip::Idle;
@@ -1283,7 +1496,12 @@ impl GraphPicture {
 
     /// Empty ground waits the same hover delay as a control, shows the hint, then closes.
     /// The hint stays down until the pointer leaves the empty ground.
-    /// @aa-sdd L40 aetheris-plan-f-421.001.md FINESSE:f-421
+    /// `ui` supplies the tooltip delay, the clock, and the time since the last move, scroll, and click. A delay that is not finite, or a delay of 30 seconds or more, sets the tip back to idle and returns.
+    /// The quiet time is the smallest of those three gaps.
+    /// A spent tip stays spent and paints nothing.
+    /// An open tip that has been up for the hold time becomes spent. A younger open tip asks for a repaint at the remaining hold and paints the canvas hint at `pos`.
+    /// An idle tip that is not yet quiet asks for a repaint at the remaining delay. A quiet idle tip opens at the current time, asks for a repaint after the hold, and paints the hint.
+    /// The model and the seats stay. There is no returned value.
     fn ground_hint(&mut self, ui: &mut egui::Ui, pos: egui::Pos2) {
         let delay = ui.style().interaction.tooltip_delay;
         if !(delay.is_finite() && delay < 30.0) {
@@ -1320,6 +1538,8 @@ impl GraphPicture {
     }
 
     /// One graph tip at the pointer. The words do not wrap.
+    /// `ui` opens an always-open tooltip on its layer, anchored at `pos`, with a gap of 12. `id` names that tooltip. The row spacing is 2. Each line of `text` is painted as one extend row.
+    /// The picture is not changed. There is no returned value.
     fn paint_tip(&self, ui: &egui::Ui, pos: egui::Pos2, id: egui::Id, text: &str) {
         egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), id, pos)
             .at_pointer()
@@ -1333,8 +1553,11 @@ impl GraphPicture {
     }
 
     /// The words under the pointer.
-    /// An intent names itself, then the row turns:.
+    /// The node at `rect` and `pos` is read from `model` and `seats`.
+    /// An intent names itself, then the row turns:. The turn list is appended when it is not empty.
     /// A meat word names itself. Empty ground names the canvas move.
+    /// The picture, `model`, and `seats` are not changed.
+    /// Returns that text.
     fn hover_label(&self, rect: egui::Rect, pos: egui::Pos2, model: &GraphModel, seats: &[Seat]) -> String {
         match self.node_tip(rect, pos, model, seats) {
             Some(name) if model.has_intent(&name) => {
@@ -1350,8 +1573,12 @@ impl GraphPicture {
         }
     }
 
-    /// A painted edge is a drawn pixel. The nearer node takes that press.
-    /// A pixel with no graph mark stays empty, and the picture pans.
+    /// The node a painted edge selects. The nearer end takes that press.
+    /// When the posted edge list is the read for this thread, that list is searched and the model is not walked.
+    /// Otherwise held edges whose from id is not an intent are measured, then each relation target, then each meat word's tether and word edges, then the referent mates of a node in `picked`.
+    /// A segment farther than 2 screen pixels is skipped. The closest segment keeps the end nearer to `pos`.
+    /// A pixel with no graph mark stays empty. This function does not pan. The picture, `model`, and `seats` are not changed.
+    /// Returns that end's id, or none.
     fn edge_hit(
         &self,
         rect: egui::Rect,
@@ -1360,7 +1587,6 @@ impl GraphPicture {
         seats: &[Seat],
         picked: &[String],
     ) -> Option<String> {
-        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
         // The posted edges name the press. This thread does not walk the model.
         if self.posted_reads() {
             return self.posted_edge(rect, pos);
@@ -1439,9 +1665,12 @@ impl GraphPicture {
         best.map(|(id, _)| id)
     }
 
-    /// The letters are drawn left-top at the seat, eight units right and eight up.
-    /// The face is twenty layout units. The box is the painted name.
-    /// A press there belongs to the intent.
+    /// Whether a layout point lands on the painted intent name.
+    /// The letters are drawn left-top at the seat, eight units right and eight up. The face is twenty layout units, widened by the geometry ratio. The box is the painted name.
+    /// `id` contributes its character count, and at least 1. The left is `sx` plus 8. The top is `sy` minus 8. The width is the face times the count. The height is the face plus 8.
+    /// `x` must sit in that width and `y` in that height. The right and bottom edges are outside the box.
+    /// Nothing is stored. A press there belongs to the intent.
+    /// Returns true when the point is inside.
     fn intent_name_hits(sx: f32, sy: f32, id: &str, x: f32, y: f32) -> bool {
         let size = face_layout(INTENT_LETTER);
         let letters = id.chars().count().max(1) as f32;
@@ -1452,8 +1681,12 @@ impl GraphPicture {
         x >= left && x < left + wide && y >= top && y < top + high
     }
 
-    /// The meat letters sit eighteen units right and four down from the stone.
-    /// The face is sixteen layout units. The box covers those letters, including one extra em.
+    /// Whether a layout point lands on the meat letters.
+    /// The meat letters sit eighteen units right and four down from the stone. The face is sixteen layout units, widened by the geometry ratio. The box covers those letters, including one extra em.
+    /// `word` contributes its character count, and at least 1. The left is `wx` plus 18. The top is `wy` plus 4. The width is the face times the count, plus one more face. The height is the face plus 8.
+    /// `x` must sit in that width and `y` in that height. The right and bottom edges are outside the box.
+    /// Nothing is stored.
+    /// Returns true when the point is inside.
     fn meat_letter_hits(wx: f32, wy: f32, word: &str, x: f32, y: f32) -> bool {
         let size = face_layout(MEAT_LETTER);
         let letters = word.chars().count().max(1) as f32;
@@ -1464,17 +1697,20 @@ impl GraphPicture {
         x >= left && x < left + wide && y >= top && y < top + high
     }
 
-    /// The stamp of one painted field. A later show with the same stamp paints the keep.
     /// The host allow-list for this frame. REICHENBACH reads it. WHOLE clears the lens.
+    /// `reichenbach` is stored on the picture. `allowed` replaces the id list.
+    /// The model, the seats, and the zoom stay. There is no returned value.
     pub(crate) fn seat_filter(&mut self, reichenbach: bool, allowed: Vec<String>) {
         self.reichenbach = reichenbach;
         self.allowed = allowed;
     }
 
     /// An orange oval three layout units outside a node the sink will not carry.
-    /// A selected node draws the electric blue stroke on that same oval.
-    /// The stroke stays one screen pixel. The model stays.
-    // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
+    /// When the Reichenbach lens is off, nothing is painted and the function returns.
+    /// Each intent id in `model` is stroked, then each of that intent's meat words.
+    /// A selected node draws the electric blue stroke on that same oval. The stroke stays one screen pixel. The model stays.
+    /// `painter` receives the strokes. `rect` and `seats` place them. `picked` names the selected ids.
+    /// The picture is not changed. There is no returned value.
     fn paint_lost(
         &self,
         painter: &egui::Painter,
@@ -1498,6 +1734,14 @@ impl GraphPicture {
         }
     }
 
+    /// The lost ring for one id.
+    /// When `id` is in the allow-list, nothing is painted.
+    /// When `lens` has no draw place for `id` in `model` and `seats`, nothing is painted.
+    /// An intent uses the lens diameter. Any other id uses 28. `scale` turns that into pixels.
+    /// The center comes from `lens` and `rect`. Excluded and disabled nodes stay fully opaque. A quiet node uses alpha 0.28. Any other node stays fully opaque.
+    /// An orange circle is stroked at half the pixel diameter plus 3 times `scale`, one pixel wide.
+    /// When `picked` contains `id`, the same oval is stroked again in the selection color, two pixels wide.
+    /// The model and the allow-list stay. There is no returned value.
     fn stroke_lost(
         &self,
         painter: &egui::Painter,
@@ -1540,13 +1784,15 @@ impl GraphPicture {
                 center,
                 radius,
                 // The ring stays two screen pixels. The circle is already smooth.
-                // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
-                // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
                 egui::Stroke::new(2.0, with_alpha(rgb(SELECT), alpha)),
             );
         }
     }
 
+    /// The stamp of one painted field. A later show with the same stamp paints the keep.
+    /// The close ring is copied. `model`, `seats`, `picked`, `rect`, and `clip` are mixed with the dragged coordinates left out.
+    /// The picture is not changed.
+    /// Returns that hash.
     fn field_stamp(
         &self,
         model: &GraphModel,
@@ -1560,6 +1806,12 @@ impl GraphPicture {
     }
 
     /// The field stamp. `omit` leaves out the coordinates of the dragged group.
+    /// The hash starts at the reach stamp, then mixes the edit stamp of `model`.
+    /// Each seat in `seats` mixes its id. Its x and y are mixed unless `omit` is set and that id is in the dragged group.
+    /// Zoom, pan, shift, and the close focus are mixed. Each row in `close` mixes its id, its x and y unless omitted the same way, and its held flag.
+    /// Each id in `picked` is mixed. The width and height of `rect` are mixed, then the width and height of `clip`. The screen origin is the scroll. The width and the height stay in the stamp.
+    /// The picture, `model`, and `seats` are not changed.
+    /// Returns that hash.
     fn field_stamp_at(
         &self,
         model: &GraphModel,
@@ -1570,12 +1822,8 @@ impl GraphPicture {
         clip: egui::Rect,
         omit: bool,
     ) -> u64 {
-        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
-        // @aa-sdd L40 aetheris-plan-f-413.001.md FINESSE:f-413
         // One pass reads the node. The quiet show does not walk mates per intent.
-        // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
         // The model portion is the generation. A quiet frame does not walk the nodes.
-        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         // A node drag leaves the moving coordinates out of the stamp.
         let mut hash = self.reach_stamp;
         hash = mix(hash, model.edited());
@@ -1608,6 +1856,10 @@ impl GraphPicture {
         mix_span(hash, clip)
     }
 
+    /// A copy of the close ring for a stamp or a plate.
+    /// Each close row is copied as an id, an x, a y, and a held flag.
+    /// The picture is not changed.
+    /// Returns that list, empty when the ring is empty.
     fn close_snaps(&self) -> Vec<CloseSnap> {
         self.close
             .iter()
@@ -1620,7 +1872,12 @@ impl GraphPicture {
             .collect()
     }
 
-    /// The dragged id, and its meat words when that id is an intent.
+    /// Whether `id` moves with the current drag. The dragged id, and its meat words when that id is an intent, count.
+    /// A picture with no drag id returns false.
+    /// `id` equal to the drag id returns true.
+    /// Otherwise `model` is asked whether the drag id is an intent whose meat words include `id`.
+    /// The picture and `model` are not changed.
+    /// Returns true when `id` is in that dragged group.
     fn drags(&self, model: &GraphModel, id: &str) -> bool {
         let Some(drag) = &self.drag_id else {
             return false;
@@ -1633,7 +1890,12 @@ impl GraphPicture {
             .is_some_and(|node| node.words.iter().any(|word| word.word == id))
     }
 
-    /// The plate and the live field differ only by the dragged coordinates.
+    /// Whether the plate and the live field differ only by the dragged coordinates.
+    /// A picture with no drag id returns false. A picture with no plate returns false. A plate with no seats and no close rows returns false.
+    /// The full stamp of the plate's seats and close rows, including the dragged coordinates, is compared with the plate stamp. The same inputs with those coordinates omitted are compared as well.
+    /// The live seats and the live close ring are stamped with the dragged coordinates omitted. That stamp must match the omitted plate stamp.
+    /// The picture, `model`, and `seats` are not changed. `picked`, `rect`, and `clip` are only mixed into the stamps.
+    /// Returns true when the plate stamp is the full stamp or the omitted stamp, and the omitted stamp matches the live field.
     fn drag_plate(
         &self,
         model: &GraphModel,
@@ -1658,6 +1920,11 @@ impl GraphPicture {
         (plate.stamp == full || plate.stamp == held) && held == live
     }
 
+    /// The place `id` has right now.
+    /// A close row with `id` wins, and its x and y are returned.
+    /// Otherwise the first seat in `seats` with that id is returned.
+    /// The picture and `seats` are not changed.
+    /// Returns that place, or none when neither list has `id`.
     fn live_place(&self, id: &str, seats: &[Seat]) -> Option<(i32, i32)> {
         if let Some(node) = self.close.iter().find(|node| node.id == id) {
             return Some((node.x, node.y));
@@ -1666,6 +1933,11 @@ impl GraphPicture {
     }
 
     /// Screen pixels from the gathered seat to the live seat. An unknown id stays put.
+    /// An empty `id` returns a zero vector. A picture with no plate returns a zero vector.
+    /// The gathered place is read from the plate. The live place is read from the close ring or from `seats`. A missing place returns a zero vector.
+    /// The difference is multiplied by the geometry scale of the current zoom.
+    /// The picture and `seats` are not changed.
+    /// Returns that screen delta.
     fn seat_delta(&self, id: &str, seats: &[Seat]) -> egui::Vec2 {
         if id.is_empty() {
             return egui::Vec2::ZERO;
@@ -1683,7 +1955,12 @@ impl GraphPicture {
         egui::vec2((live.0 - gathered.0) as f32 * scale, (live.1 - gathered.1) as f32 * scale)
     }
 
-    /// The dragged group is still inside the gathered clip plus one viewport.
+    /// Whether the dragged group is still inside the gathered clip plus one viewport.
+    /// A picture with no plate returns true. A picture with no drag id returns true.
+    /// The plate clip is expanded by its own width and height. The drag id is tested, and so is each meat word when `model` has that intent.
+    /// A live place is mapped through the plate rectangle into a 4-pixel mark. A mark that misses the margin returns false. An id with no live place is skipped.
+    /// The picture, `model`, and `seats` are not changed.
+    /// Returns true when every placed mark still meets the margin.
     fn moving_inside(&self, model: &GraphModel, seats: &[Seat]) -> bool {
         let Some(plate) = &self.field_plate else {
             return true;
@@ -1712,26 +1989,43 @@ impl GraphPicture {
     }
 
     /// The UI thread replays until this is set. A test leaves it off and walks here.
+    /// `on` is stored as the field-deferral flag. The plate, the ask, and the seats stay. Nothing is walked.
+    /// There is no returned value.
     pub(crate) fn arm_field(&mut self, on: bool) {
         self.defer_field = on;
     }
 
+    /// The outstanding field ask, removed from the picture.
+    /// The stored ask is taken, so the picture no longer holds it. The plate and the seats stay.
+    /// Returns that ask, or none when no ask was waiting.
     pub(crate) fn take_field_ask(&mut self) -> Option<FieldAsk> {
         self.field_ask.take()
     }
 
     /// The picture lane posted this list. The UI thread reads it and does not walk the model.
-    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+    /// `hits` replaces the glyph list. `edges` replaces the edge list. The hit post is marked ready, including when both lists are empty.
+    /// Seats and the model stay. There is no returned value.
     pub(crate) fn store_hits(&mut self, hits: Vec<HitMark>, edges: Vec<HitEdge>) {
         self.hits = hits;
         self.hit_edges = edges;
         self.hit_ready = true;
     }
 
+    /// Whether this thread should read the posted hit list instead of walking the model.
+    /// The picture is read for field deferral and a landed hit post, and the call must be on the UI thread.
+    /// The picture is not changed.
+    /// Returns true only when all three are set.
     fn posted_reads(&self) -> bool {
         self.defer_field && self.hit_ready && crate::lane::on_ui()
     }
 
+    /// The posted glyph under one layout point.
+    /// Intent marks are tested first. A meat mark is skipped in that pass. The glyph contains the point when `x` and `y` are within the mark's reach of its seat, and the painted name is tested as well. The smallest reach area wins.
+    /// When an intent wins, that id is returned.
+    /// When `intents_only` is set, meat marks are not tested and the result is none.
+    /// Otherwise the first meat mark whose stone is within 24 by 16, or whose letters contain the point, is returned.
+    /// The picture is not changed.
+    /// Returns that id, or none.
     fn posted_node(&self, x: f32, y: f32, intents_only: bool) -> Option<String> {
         let mut found: Option<(String, i32)> = None;
         for mark in &self.hits {
@@ -1766,6 +2060,11 @@ impl GraphPicture {
         None
     }
 
+    /// The posted edge under the pointer. The nearer end is the id.
+    /// Each posted edge is mapped through `rect` into screen points. A segment farther than 2 pixels from `pos` is skipped.
+    /// The closest segment keeps the end nearer to `pos`.
+    /// The picture is not changed.
+    /// Returns that end's id, or none.
     fn posted_edge(&self, rect: egui::Rect, pos: egui::Pos2) -> Option<String> {
         let mut best: Option<(String, f32)> = None;
         for edge in &self.hit_edges {
@@ -1786,6 +2085,11 @@ impl GraphPicture {
         best.map(|(id, _)| id)
     }
 
+    /// The lane's plate for one stamp.
+    /// `draws` is split. A view mark replaces the asked rectangle and clip and marks the plate as gathered. A held mark stores the seats and the close rows. Every other mark is kept in order. The asked rectangle and clip stay when `draws` has no view mark.
+    /// When a view ask is open and the new rectangle starts on the asked origin, within a hundredth of a pixel, the view ask is closed.
+    /// The plate then stores `stamp`, that rectangle, that clip, the paint marks, the gathered flag, and the held seats.
+    /// The model and the outstanding ask stay. There is no returned value.
     pub(crate) fn store_field(&mut self, stamp: u64, draws: Vec<FieldDraw>) {
         let (rect, clip, draws, gathered, seats, close) = split_view(draws, self.asked_rect, self.asked_clip);
         if self.view_open && (rect.min - self.asked_rect.min).length_sq() < 0.01 {
@@ -1803,6 +2107,10 @@ impl GraphPicture {
     }
 
     /// The field lane still owes this stamp. A view move does not spin the shell.
+    /// Field deferral must be on, a content ask must be open, and the asked stamp must not be 0.
+    /// The keep stamp must differ from that ask, and the plate stamp must differ from it as well.
+    /// The picture is not changed. A view ask leaves the content flag clear, so a view move does not make this true.
+    /// Returns true when the content stamp is still owed.
     pub(crate) fn field_waiting(&self) -> bool {
         self.defer_field
             && self.content_ask
@@ -1812,6 +2120,11 @@ impl GraphPicture {
     }
 
     /// The kept plate moves with the screen origin. A dragged seat moves its own marks.
+    /// When the plate is missing, or its stamp is not `stamp` and `dragged` is false, nothing is painted and the keep stays.
+    /// The origin shift is `rect` minus the plate rectangle. The plate's marks are emitted with that shift, clipped to `clip` only when the plate was gathered, and each seat id is moved by the live delta from `seats`.
+    /// When no drag is in progress, the origin shift is zero, and the keep stamp was not already `stamp`, the paint-walk count advances by one.
+    /// The keep stamp, the keep origin, and the shapes just painted are stored.
+    /// The model is not changed. No ask is posted. There is no returned value.
     fn paint_plate(
         &mut self,
         painter: &egui::Painter,
@@ -1840,6 +2153,11 @@ impl GraphPicture {
         self.keep_shapes = Some(harvest_shapes(painter, before));
     }
 
+    /// Whether `rect` still starts inside one viewport of the plate.
+    /// A picture with no plate returns false.
+    /// The absolute shift from the plate origin to `rect` is compared with the plate clip's width and height.
+    /// The picture is not changed.
+    /// Returns true when both axes are inside that clip size.
     fn within_plate_margin(&self, rect: egui::Rect) -> bool {
         let Some(plate) = &self.field_plate else {
             return false;
@@ -1847,10 +2165,20 @@ impl GraphPicture {
         within_margin(plate.rect, plate.clip, rect)
     }
 
+    /// Whether an open view ask already covers `rect`.
+    /// The view ask must be open. The shift from the asked origin to `rect` must sit inside the asked clip's width and height.
+    /// The picture is not changed.
+    /// Returns true when both are set.
     fn view_ask_covers(&self, rect: egui::Rect) -> bool {
         self.view_open && within_margin(self.asked_rect, self.asked_clip, rect)
     }
 
+    /// One ask for the picture lane.
+    /// A field ask is stored with `stamp`, a copy of the lens, `rect`, `clip`, a copy of `seats`, and a copy of `picked`.
+    /// The asked rectangle and clip are stored.
+    /// When `content` is set, the asked stamp and the content flag are stored, and the view ask is closed.
+    /// When `content` is clear, the view ask is opened. The content flag and the asked stamp are left as they were.
+    /// The model is not changed, and nothing is painted. There is no returned value.
     fn post_field_ask(
         &mut self,
         stamp: u64,
@@ -1879,6 +2207,10 @@ impl GraphPicture {
         }
     }
 
+    /// The view the field lane walks, copied off the picture.
+    /// Zoom, pan, shift, the reach map, the close focus, and the close rows are copied. The copy records whether this call is on the UI thread.
+    /// The picture is not changed.
+    /// Returns that lens.
     fn field_lens(&self) -> FieldLens {
         FieldLens {
             zoom: self.zoom,
@@ -1893,12 +2225,19 @@ impl GraphPicture {
         }
     }
 
+    /// One full walk of the node layer, emitted at once.
+    /// The lens, `rect`, the painter clip, `model`, `seats`, and `picked` are gathered into marks. Those marks are painted with no origin shift and no portal filter.
+    /// The picture, `model`, and `seats` are not changed. The keep is not stored here. There is no returned value.
     fn paint_nodes(&self, painter: &egui::Painter, rect: egui::Rect, model: &GraphModel, seats: &[Seat], picked: &[String]) {
         let draws = gather_field(&self.field_lens(), rect, painter.clip_rect(), model, seats, picked);
         emit_field(painter, &draws);
     }
 
-    /// The intent ring and its name. A miss on both leaves the glyph out of the walk.
+    /// The intent ring and its name, in screen pixels. A miss on both leaves the glyph out of the walk. This function only measures the union.
+    /// The center is `x` and `y` mapped through `rect`. The disk is `span` times the geometry scale, centered there.
+    /// The name sits at `x` plus 8 and `y` minus 8. Its width is the character count of `label` times the intent letter times the letter scale, and at least 1. Its height is that letter size, and at least 1.
+    /// Nothing is painted. The picture is not changed.
+    /// Returns the disk union the name box.
     fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect {
         let geom = geom_of(self.zoom);
         let face = scale_of(self.zoom);
@@ -1911,7 +2250,11 @@ impl GraphPicture {
         disk.union(name)
     }
 
-    /// The meat stone and its letters.
+    /// The meat stone and its letters, in screen pixels.
+    /// The stone is 28 times the geometry scale, centered on `x` and `y` mapped through `rect`.
+    /// The letters sit at `x` plus 18 and `y` plus 4. Their width is the character count of `label` times the meat letter times the letter scale, and at least 1. Their height is that letter size, and at least 1.
+    /// Nothing is painted. The picture is not changed.
+    /// Returns the stone union the letter box.
     fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect {
         let geom = geom_of(self.zoom);
         let face = scale_of(self.zoom);
@@ -1924,13 +2267,20 @@ impl GraphPicture {
         stone.union(text)
     }
 
-    /// The segment box. A stroke that misses the portal stays out of the walk.
+    /// The segment box. A stroke that misses the portal stays out of the walk. This function only measures the box.
+    /// `from` and `to` are mapped through `rect`. The rectangle of those two screen points is expanded by 4.
+    /// Nothing is painted. The picture is not changed.
+    /// Returns that box.
     fn segment_mark(&self, rect: egui::Rect, from: (f32, f32), to: (f32, f32)) -> egui::Rect {
         let start = self.map(rect, from.0, from.1);
         let end = self.map(rect, to.0, to.1);
         egui::Rect::from_two_pos(start, end).expand(4.0)
     }
 
+    /// A layout place mapped into the canvas.
+    /// The geometry scale multiplies the origin plus the pan plus the shift plus `x` and `y`. That vector is added to `rect`'s minimum.
+    /// The picture is not changed.
+    /// Returns that screen point.
     fn map(&self, rect: egui::Rect, x: f32, y: f32) -> egui::Pos2 {
         let scale = geom_of(self.zoom);
         rect.min
@@ -1943,6 +2293,10 @@ impl GraphPicture {
 }
 
 /// Distance from a point to a segment, when that distance is inside `limit`.
+/// The span from `start` to `end` is measured. A length squared below 1 returns none.
+/// The closest point clamps the projection of `point` onto that span. The distance from `point` to that closest point is kept only when it is within `limit`.
+/// The points are not changed.
+/// Returns that distance, or none.
 fn segment_near(point: egui::Pos2, start: egui::Pos2, end: egui::Pos2, limit: f32) -> Option<f32> {
     let span = end - start;
     let len2 = span.length_sq();
@@ -1959,6 +2313,10 @@ fn segment_near(point: egui::Pos2, start: egui::Pos2, end: egui::Pos2, limit: f3
     }
 }
 
+/// The first layout seat for one id, as floats.
+/// `seats` is searched for `id`. The first match keeps its x and y.
+/// `seats` is not changed. A later row with the same id is left unread.
+/// Returns that place, or none when `id` is missing.
 fn seat_of(seats: &[Seat], id: &str) -> Option<(f32, f32)> {
     seats
         .iter()
@@ -1966,6 +2324,10 @@ fn seat_of(seats: &[Seat], id: &str) -> Option<(f32, f32)> {
         .map(|seat| (seat.x as f32, seat.y as f32))
 }
 
+/// The first layout seat for one id. A missing id is the origin.
+/// `seats` is searched for `id`. The first match keeps its x and y. No match returns 0 and 0.
+/// `seats` is not changed.
+/// Returns that x and y.
 fn layout_xy(seats: &[Seat], id: &str) -> (i32, i32) {
     seats
         .iter()
@@ -1974,10 +2336,18 @@ fn layout_xy(seats: &[Seat], id: &str) -> (i32, i32) {
         .unwrap_or((0, 0))
 }
 
+/// One step of a stamp hash.
+/// `hash` is multiplied by 31, wrapping, and `value` is added, wrapping.
+/// Neither argument is stored beyond the result.
+/// Returns the new hash.
 fn mix(hash: u64, value: u64) -> u64 {
     hash.wrapping_mul(31).wrapping_add(value)
 }
 
+/// A string mixed into a stamp hash.
+/// The length of `text` is mixed first. Each byte of `text` is then mixed in order.
+/// `text` is not changed.
+/// Returns the new hash.
 fn mix_str(hash: u64, text: &str) -> u64 {
     let mut hash = mix(hash, text.len() as u64);
     for byte in text.bytes() {
@@ -1986,35 +2356,59 @@ fn mix_str(hash: u64, text: &str) -> u64 {
     hash
 }
 
+/// An integer mixed into a stamp hash.
+/// `value` is read as its unsigned 32-bit pattern and widened, then mixed into `hash`.
+/// `value` is not stored.
+/// Returns the new hash.
 fn mix_i(hash: u64, value: i32) -> u64 {
     mix(hash, value as u32 as u64)
 }
 
+/// A float mixed into a stamp hash by its bits.
+/// `value` is converted to its bit pattern and mixed into `hash`.
+/// `value` is not stored.
+/// Returns the new hash.
 fn mix_f(hash: u64, value: f32) -> u64 {
     mix(hash, value.to_bits() as u64)
 }
 
+/// The width and height of a rectangle mixed into a stamp. The origin is not mixed.
+/// The bit pattern of `rect`'s width is mixed into `hash`, then the bit pattern of its height.
+/// `rect` is not changed.
+/// Returns the new hash.
 fn mix_span(mut hash: u64, rect: egui::Rect) -> u64 {
     hash = mix_f(hash, rect.width());
     mix_f(hash, rect.height())
 }
 
-/// One viewport on each side. A zero clip keeps a zero margin.
+/// Whether `rect` starts within one viewport of `origin`. A zero clip keeps a zero margin.
+/// The absolute distance from `origin`'s minimum to `rect`'s minimum is compared with `clip`'s width and height.
+/// None of the rectangles is changed.
+/// Returns true when both axes are inside.
 fn within_margin(origin: egui::Rect, clip: egui::Rect, rect: egui::Rect) -> bool {
     let dx = (rect.min.x - origin.min.x).abs();
     let dy = (rect.min.y - origin.min.y).abs();
     dx <= clip.width() && dy <= clip.height()
 }
 
+/// The clip plus one viewport on every side.
+/// `clip` is expanded by its own width and its own height, so each edge moves out by one viewport.
+/// `clip` is not changed.
+/// Returns that larger rectangle.
 fn expand_clip(clip: egui::Rect) -> egui::Rect {
     clip.expand2(egui::vec2(clip.width(), clip.height()))
 }
 
 /// A glyph or a stroke that meets the portal is in the walk.
+/// `clip` is tested for an intersection with `mark`. Neither rectangle is changed.
+/// Returns true when they meet.
 fn portal_holds(clip: egui::Rect, mark: egui::Rect) -> bool {
     clip.intersects(mark)
 }
 
+/// How many shapes are already on the painter's layer.
+/// `painter` is asked for its layer. A missing layer counts as 0. The entries are not removed.
+/// Returns that count.
 fn paint_len(painter: &egui::Painter) -> usize {
     painter.ctx().graphics(|layers| {
         layers
@@ -2024,6 +2418,10 @@ fn paint_len(painter: &egui::Painter) -> usize {
     })
 }
 
+/// The shapes painted since a count.
+/// `painter`'s layer is read. Entries before `from` are skipped. Each later shape is cloned.
+/// A missing layer returns an empty list. The layer is not cleared.
+/// Returns those shapes.
 fn harvest_shapes(painter: &egui::Painter, from: usize) -> Vec<egui::Shape> {
     painter.ctx().graphics(|layers| {
         layers
@@ -2033,6 +2431,11 @@ fn harvest_shapes(painter: &egui::Painter, from: usize) -> Vec<egui::Shape> {
     })
 }
 
+/// The stroke color of one relation name.
+/// `relation` is matched in order. `supports` returns `3D DC 97`. `refines` returns `7A A2 FF`. `contains` returns `F0 A2 02`. `pulls against` returns `FF 5A 7A`. `sits` returns `5C E1 E6`. `heads` returns `C9 8A FF`. `founded` returns `E6 D3 5C`. `parent` returns `FF 8C 42`. `partner` returns `E6 7A C8`.
+/// Any other name, including an empty name, returns `6B 93 FF`.
+/// `relation` is not changed, and nothing is painted.
+/// Returns that red, green, and blue.
 fn relation_ink(relation: &str) -> [u8; 3] {
     match relation {
         "supports" => [0x3D, 0xDC, 0x97],
@@ -2049,7 +2452,11 @@ fn relation_ink(relation: &str) -> [u8; 3] {
 }
 
 /// The palette size from `casserole.graph.palette-size`.
-/// A missing size reads 100. A size below 1 reads 1. A size above 100 reads 100.
+/// `text` is parsed as YAML. A document that does not parse returns 100.
+/// The size is read from casserole, then graph, then palette-size, as an integer. A missing size reads 100.
+/// A size below 1 reads 1. A size above 100 reads 100. The value in between is kept.
+/// `text` is not changed, and no file is written.
+/// Returns that span.
 pub fn palette_span_of(text: &str) -> i32 {
     let Ok(value) = serde_yaml::from_str::<serde_yaml::Value>(text) else {
         return PALETTE_CAP;
@@ -2066,6 +2473,10 @@ pub fn palette_span_of(text: &str) -> i32 {
 }
 
 /// The bundled palette size. The first read wins for this process.
+/// It takes no parameters. The first call reads `application.yaml` beside the manifest, under the main resources directory.
+/// A file that reads is parsed as a palette span. A file that does not read returns 100.
+/// Later calls return the stored integer and do not read the file again.
+/// Returns that span.
 pub fn palette_span() -> i32 {
     static SPAN: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
     *SPAN.get_or_init(|| {
@@ -2078,6 +2489,10 @@ pub fn palette_span() -> i32 {
     })
 }
 
+/// A palette size forced into 1 through 100.
+/// `size` below 1 becomes 1. `size` above the palette cap becomes 100. Any other `size` is kept as a 32-bit integer.
+/// The cap stays. `size` is not stored.
+/// Returns that span.
 fn clamp_span(size: i64) -> i32 {
     if size < 1 {
         1
@@ -2089,6 +2504,10 @@ fn clamp_span(size: i64) -> i32 {
 }
 
 /// One palette color. The first six slots are the ring colors. A later slot rotates by hue.
+/// `span` is clamped into 1 through 100. `index` is wrapped into that size with a Euclidean remainder, so a negative index stays inside the palette.
+/// An index in the first six slots returns that ring color. A later index returns the generated hue for that slot.
+/// The ring table is not changed.
+/// Returns the hex string, with a leading hash.
 pub fn palette_hex(index: i32, span: i32) -> String {
     let size = clamp_span(i64::from(span));
     let at = index.rem_euclid(size);
@@ -2098,6 +2517,12 @@ pub fn palette_hex(index: i32, span: i32) -> String {
     hsv_hex(at)
 }
 
+/// One generated palette color from a slot index.
+/// `at` times 137 is wrapped into 360 degrees. Saturation is 72 and value is 96.
+/// Chroma, the matching secondary, and the sector offset are computed in integers. The sector picks which channel holds chroma and which holds the secondary.
+/// Red, green, and blue are scaled into 0 through 255 and written as two hex digits.
+/// `at` is not stored.
+/// Returns the hex string, with a leading hash.
 fn hsv_hex(at: i32) -> String {
     let hue = (at * 137).rem_euclid(360);
     let sat = 72;
@@ -2124,16 +2549,21 @@ fn hsv_hex(at: i32) -> String {
 }
 
 /// Stores the next palette color on each non-mood intent that has none.
+/// `model`, `last`, and `span` are passed on with an empty ink table, so every new color is generated.
 /// A mood aim stays uncolored. A stored color stays that color.
 /// `last` is the previous index, or -1 when none has been handed out.
-/// The return value is the last index after this pass.
+/// Returns the last index after this pass.
 pub fn seal_palette(model: &mut GraphModel, last: i32, span: i32) -> i32 {
     seal_palette_with(model, last, span, &[])
 }
 
 /// Stores the next palette color. A slot table supplies the color when it holds that index.
-/// An empty table uses the generated color. A changed slot keeps the color the chooser stored.
-// @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+/// `span` is clamped into 1 through 100. The cursor starts at `last`.
+/// Each intent id in `model` is visited in model order. A mood aim is skipped and stays uncolored. An intent that already stores a non-empty color is skipped, and that color stays.
+/// The next index is the cursor plus 1, wrapped into the span. When `inks` holds a non-empty string at that slot, that string is stored. An empty table uses the generated color. A hole in the table uses the generated color as well.
+/// The cursor becomes the wrapped slot. `inks` is not changed.
+/// A changed slot keeps the color the chooser stored, because a later pass skips a non-empty color.
+/// Returns the cursor after the last intent that received a color, or `last` when none did.
 pub fn seal_palette_with(model: &mut GraphModel, last: i32, span: i32, inks: &[String]) -> i32 {
     let size = clamp_span(i64::from(span));
     let mut cursor = last;
@@ -2159,8 +2589,13 @@ pub fn seal_palette_with(model: &mut GraphModel, last: i32, span: i32, inks: &[S
     cursor
 }
 
+/// The ink one node paints with.
+/// When `model` excludes `id` or disables `id`, the result is dark gray.
+/// When a mood is live and `id` is a mood aim, the result is the join color.
+/// Otherwise the stored color of `id` is parsed as hex. A missing or unreadable color is the default blue.
+/// `model` is not changed.
+/// Returns that red, green, and blue.
 fn ink_of(model: &GraphModel, id: &str) -> [u8; 3] {
-    // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
     if model.excluded(id) || model.disabled(id) {
         return [0x55, 0x55, 0x55];
     }
@@ -2170,6 +2605,11 @@ fn ink_of(model: &GraphModel, id: &str) -> [u8; 3] {
     model.color(id).and_then(parse_hex).unwrap_or([0x6B, 0x93, 0xFF])
 }
 
+/// A `#RRGGBB` string as three bytes.
+/// `text` is trimmed. One leading hash is removed. A remainder that is not six characters returns none.
+/// The first pair is red, the next pair is green, and the last pair is blue, all in base 16. A pair that is not hex returns none.
+/// `text` is not stored.
+/// Returns those three bytes, or none.
 fn parse_hex(text: &str) -> Option<[u8; 3]> {
     let text = text.trim().trim_start_matches('#');
     if text.len() != 6 {
@@ -2181,6 +2621,10 @@ fn parse_hex(text: &str) -> Option<[u8; 3]> {
     Some([red, green, blue])
 }
 
+/// A lighter copy of one ink.
+/// Each channel of `ink` moves toward 255 by `amount`. The sum is rounded and clamped into 0 through 255.
+/// `ink` is not written.
+/// Returns the new red, green, and blue.
 fn lift(ink: [u8; 3], amount: f32) -> [u8; 3] {
     ink.map(|channel| {
         (channel as f32 + (255.0 - channel as f32) * amount)
@@ -2189,10 +2633,21 @@ fn lift(ink: [u8; 3], amount: f32) -> [u8; 3] {
     })
 }
 
+/// A darker copy of one ink, scaled by a keep factor.
+/// Each channel of `ink` is multiplied by `keep`, rounded, and clamped into 0 through 255.
+/// `ink` is not written.
+/// Returns the new red, green, and blue.
 fn shade(ink: [u8; 3], keep: f32) -> [u8; 3] {
     ink.map(|channel| (channel as f32 * keep).round().clamp(0.0, 255.0) as u8)
 }
 
+/// One intent ring, with its shadow, its body, its lip, its hole, and its shine.
+/// `scale` below 0.01 is read as 0.01. The band and the hole come from the ring share of `d`, `pinned`, and `scale`.
+/// The oval is `d` minus the band, inset inside `left` and `top`. A shadow circle is stroked down and right by 3 and 4 times `scale`, in black. A chosen ring uses a stronger shadow.
+/// The body is 48 arcs. Chosen ink is lifted more and shaded less than an unchosen ink. Each arc blends from the light end toward the dark end by its place on the diagonal, then is stroked at `alpha`.
+/// A dark lip is stroked from 230 degrees for 120 degrees. A gloss lip is stroked from 70 degrees for 120 degrees. The hole is stroked from 70 degrees in black and from 230 degrees in white, each for 120 degrees and two times `scale` wide. A white shine is stroked from 112 degrees for 58 degrees.
+/// When `pinned` is set, a disk of the light ink is filled in the center.
+/// `painter` receives every stroke. The model is not changed. There is no returned value.
 fn paint_ring(
     painter: &egui::Painter,
     left: f32,
@@ -2277,6 +2732,10 @@ fn paint_ring(
     }
 }
 
+/// One meat stone and its gloss.
+/// `ink` is shaded, more when `chosen` is set, and `rect` is filled with the stone corner of its shorter side at `scale`.
+/// The top-left half of `rect` is filled again with a lifted `ink`. A chosen stone lifts more and keeps more alpha.
+/// `rect` and `ink` are not written. There is no returned value.
 fn paint_stone(painter: &egui::Painter, rect: egui::Rect, ink: [u8; 3], chosen: bool, scale: f32) {
     let kept = if chosen { 0.58 } else { 0.72 };
     let corner = stone_corner(rect.width().min(rect.height()), scale);
@@ -2288,6 +2747,11 @@ fn paint_stone(painter: &egui::Painter, rect: egui::Rect, ink: [u8; 3], chosen: 
     );
 }
 
+/// A circular arc as a polyline.
+/// The step count is the absolute value of `sweep` divided by 4, rounded up, and at least 2.
+/// Points are taken from `start` across `sweep` around `center` at `radius`, including both ends.
+/// `painter` adds one line of those points, stroked in `color` at `width`. The arc is not filled.
+/// The arguments are not stored. There is no returned value.
 fn paint_arc(
     painter: &egui::Painter,
     center: egui::Pos2,
@@ -2307,6 +2771,12 @@ fn paint_arc(
     painter.add(egui::Shape::line(points, egui::Stroke::new(width, color)));
 }
 
+/// The rejection slash across one glyph, and the shadow under it.
+/// `scale` below 0.01 is read as 0.01. The span is the smaller of `w` and `h`, divided by `scale` and rounded.
+/// The pad and the thickness come from that span, then return to screen pixels by `scale`.
+/// The slash runs from the inset top-left of the box around `center` to the inset bottom-right.
+/// A black shadow is drawn one `scale` down and right. The slash itself is drawn in the frame color at the same thickness.
+/// `center` is not changed. There is no returned value.
 fn paint_slash(painter: &egui::Painter, center: egui::Pos2, w: f32, h: f32, scale: f32) {
     let scale = scale.max(0.01);
     let span = (w.min(h) / scale).round() as i32;
@@ -2324,17 +2794,24 @@ fn paint_slash(painter: &egui::Painter, center: egui::Pos2, w: f32, h: f32, scal
     painter.line_segment([a, b], egui::Stroke::new(thick, rgb(FRAME)));
 }
 
+/// The same red, green, and blue with a new alpha.
+/// `alpha` is clamped into 0 through 1 and scaled to a byte. `color` keeps its three channels. The result is unmultiplied.
+/// `color` is not written.
+/// Returns that color.
 fn with_alpha(color: egui::Color32, alpha: f32) -> egui::Color32 {
     let byte = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
     egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), byte)
 }
 
+/// Three bytes as an opaque color.
+/// `c` supplies red, green, and blue, in that order. Alpha is left opaque.
+/// `c` is not written.
+/// Returns that color.
 pub fn rgb(c: [u8; 3]) -> egui::Color32 {
     egui::Color32::from_rgb(c[0], c[1], c[2])
 }
 
 /// One glyph the picture lane posted. The UI thread tests the pointer against this list.
-// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
 #[derive(Clone)]
 pub(crate) struct HitMark {
     pub id: String,
@@ -2437,6 +2914,13 @@ pub(crate) struct FieldAsk {
 }
 
 impl FieldLens {
+    /// The diameter one lens uses for an id. A meat word stays 28.
+    /// When `model` has no intent named `id`, the result is 28.
+    /// When the lens reach map holds `id`, the result is the intent diameter of that count.
+    /// A lens copied on the UI thread does not gather. A missing reach there is the intent diameter of 0.
+    /// A lens copied off the UI thread gathers the count from `model` and `id`.
+    /// The lens is not changed.
+    /// Returns that diameter.
     fn glyph_span(&self, model: &GraphModel, id: &str) -> i32 {
         if !model.has_intent(id) {
             return 28;
@@ -2450,6 +2934,12 @@ impl FieldLens {
         intent_diameter(crate::graph::layout::gather(model, id))
     }
 
+    /// The place a lens draws one id. The copied close ring wins.
+    /// When `model` does not show `id` under the lens focus, the result is none.
+    /// When the copied close ring has `id`, that row's x and y are returned.
+    /// Otherwise the first matching seat in `seats` is returned.
+    /// The lens, `model`, and `seats` are not changed.
+    /// Returns that place, or none.
     fn draw_at(&self, model: &GraphModel, seats: &[Seat], id: &str) -> Option<(f32, f32)> {
         if !model.shown(self.close_for.as_deref(), id) {
             return None;
@@ -2460,6 +2950,10 @@ impl FieldLens {
         seat_of(seats, id)
     }
 
+    /// A layout place mapped through this lens.
+    /// The lens geometry scale multiplies the origin plus the lens pan plus the lens shift plus `x` and `y`. That vector is added to `rect`'s minimum.
+    /// The lens is not changed.
+    /// Returns that screen point.
     fn map(&self, rect: egui::Rect, x: f32, y: f32) -> egui::Pos2 {
         let scale = geom_of(self.zoom);
         rect.min
@@ -2469,6 +2963,11 @@ impl FieldLens {
             )
     }
 
+    /// The intent ring and its name, measured through this lens.
+    /// The center is `x` and `y` mapped through `rect`. The disk is `span` times the lens geometry scale.
+    /// The name sits at `x` plus 8 and `y` minus 8. Its width is the character count of `label` times the intent letter times the lens letter scale, and at least 1. Its height is that letter size, and at least 1.
+    /// Nothing is painted. The lens is not changed.
+    /// Returns the disk union the name box.
     fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect {
         let geom = geom_of(self.zoom);
         let face = scale_of(self.zoom);
@@ -2481,6 +2980,11 @@ impl FieldLens {
         disk.union(name)
     }
 
+    /// The meat stone and its letters, measured through this lens.
+    /// The stone is 28 times the lens geometry scale, centered on `x` and `y` mapped through `rect`.
+    /// The letters sit at `x` plus 18 and `y` plus 4. Their width is the character count of `label` times the meat letter times the lens letter scale, and at least 1. Their height is that letter size, and at least 1.
+    /// Nothing is painted. The lens is not changed.
+    /// Returns the stone union the letter box.
     fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect {
         let geom = geom_of(self.zoom);
         let face = scale_of(self.zoom);
@@ -2493,6 +2997,10 @@ impl FieldLens {
         stone.union(text)
     }
 
+    /// The segment box, measured through this lens.
+    /// `from` and `to` are mapped through `rect`. The rectangle of those two screen points is expanded by 4.
+    /// Nothing is painted. The lens is not changed.
+    /// Returns that box.
     fn segment_mark(&self, rect: egui::Rect, from: (f32, f32), to: (f32, f32)) -> egui::Rect {
         let start = self.map(rect, from.0, from.1);
         let end = self.map(rect, to.0, to.1);
@@ -2500,6 +3008,9 @@ impl FieldLens {
     }
 }
 
+/// One posted edge appended to a hit list.
+/// `from` and `to` are copied. `a` is the from place and `b` is the to place, both in layout units.
+/// `edges` gains that row. `a` and `b` are not written. There is no returned value.
 fn push_edge(edges: &mut Vec<HitEdge>, from: &str, to: &str, a: (f32, f32), b: (f32, f32)) {
     edges.push(HitEdge {
         from: from.to_string(),
@@ -2512,7 +3023,11 @@ fn push_edge(edges: &mut Vec<HitEdge>, from: &str, to: &str, a: (f32, f32), b: (
 }
 
 /// The hit list for one field. The picture lane builds it. The UI thread reads it.
-// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+/// `lens` places each intent id in `model`. A hidden id is skipped. An intent mark stores the id, the place, a reach of half the diameter plus 5, and meat set false.
+/// Each meat word of each intent is placed the same way. A meat mark stores the word, the place, a reach of 16, and meat set true.
+/// Held edges whose from id is not an intent are posted when both ends place. Each relation target is posted the same way. Each meat word posts its tether and its word edges, once each. A node in `picked` posts an edge to each referent mate.
+/// `model`, `lens`, and `seats` are not changed. Nothing is painted.
+/// Returns the glyph list and the edge list.
 fn gather_hits(
     lens: &FieldLens,
     model: &GraphModel,
@@ -2609,6 +3124,13 @@ fn gather_hits(
     (hits, edges)
 }
 
+/// The paint marks for one field. A glyph outside the portal stays out.
+/// Held edges whose from id is not an intent are kept when both ends place and the segment box meets `clip`. An excluded or disabled end darkens the relation ink. The link is solid.
+/// Each intent then posts its relation targets the same way. Each meat word posts its tether and its word edges, darkened when the far end is excluded or disabled. A node in `picked` posts a dotted referent link in the referent ink.
+/// Each intent whose ring and name meet `clip` adds a ring, a selection oval when `picked` contains it, a slash when the model rejects it, and a label. Excluded ink stays opaque. Quiet ink uses alpha 0.28. Any other ink stays opaque.
+/// Each meat word whose stone and letters meet `clip` adds a stone and a label, in the parent intent's ink.
+/// No view mark and no held-seat mark are added. `model`, `lens`, and `seats` are not changed. Nothing is painted.
+/// Returns those marks, in that order.
 fn gather_field(
     lens: &FieldLens,
     rect: egui::Rect,
@@ -2736,8 +3258,6 @@ fn gather_field(
                     center,
                     radius: d_px / 2.0 + 3.0 * scale,
                     // The ring stays two screen pixels. The circle is already smooth.
-                    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
-                    // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
                     width: 2.0,
                     color: with_alpha(rgb(SELECT), alpha),
                     seat: node.clone(),
@@ -2788,6 +3308,13 @@ fn gather_field(
     draws
 }
 
+/// One edge trimmed to the glyph rims, appended as one or more line marks.
+/// `from` and `to` are mapped through `lens` and `rect`. A span shorter than 1 pixel appends nothing and returns.
+/// The line starts outside the from glyph and stops outside the to glyph. Each rim is half of that id's diameter, and at least 8, times the geometry scale.
+/// When `dotted` is set, the trimmed span is split into steps of about 14 pixels, and at least one step. Odd steps are left out. Each even step stores its own fraction along the span.
+/// When `dotted` is clear, one line is stored from the near rim to the far rim, with fractions 0 and 1.
+/// `ink` is copied. `from_id` and `to_id` are copied. `model` is only read for the diameters. Nothing is painted.
+/// There is no returned value.
 fn push_link(
     draws: &mut Vec<FieldDraw>,
     lens: &FieldLens,
@@ -2846,6 +3373,11 @@ fn push_link(
     });
 }
 
+/// A lane plate split into its view, its held seats, and the marks to paint.
+/// `draws` is walked in order. A view mark replaces the rectangle and the clip and marks the plate as gathered. A held mark replaces the seat list and the close list. Every other mark is kept.
+/// When no view mark is present, `fallback_rect` and `fallback_clip` stay, and the gathered flag stays false. When no held mark is present, the seat list and the close list stay empty.
+/// The fallback rectangles are not written.
+/// Returns the rectangle, the clip, the paint marks, the gathered flag, the seats, and the close rows.
 fn split_view(
     draws: Vec<FieldDraw>,
     fallback_rect: egui::Rect,
@@ -2874,6 +3406,11 @@ fn split_view(
     (rect, clip, out, gathered, seats, close)
 }
 
+/// The gathered place of one id. The close row wins.
+/// `close` is searched for `id`. A match returns that x and y.
+/// Otherwise `seats` is searched, and the first match is returned.
+/// Neither list is changed.
+/// Returns that place, or none when `id` is in neither list.
 fn held_place(id: &str, seats: &[Seat], close: &[CloseSnap]) -> Option<(i32, i32)> {
     if let Some(node) = close.iter().find(|node| node.id == id) {
         return Some((node.x, node.y));
@@ -2882,12 +3419,22 @@ fn held_place(id: &str, seats: &[Seat], close: &[CloseSnap]) -> Option<(i32, i32
 }
 
 /// The origin shift plus the seat shift. `t` is 0 on `from` and 1 on `to`.
+/// `seat_at` is called for `from`. It is called for `to` unless `to` is empty, in which case the far shift is zero.
+/// The result is `origin`, plus the from shift times 1 minus `t`, plus the to shift times `t`.
+/// `origin` is not written. Nothing is painted.
+/// Returns that screen shift.
 fn along<F: Fn(&str) -> egui::Vec2>(origin: egui::Vec2, from: &str, to: &str, t: f32, seat_at: &F) -> egui::Vec2 {
     let start = seat_at(from);
     let end = if to.is_empty() { egui::Vec2::ZERO } else { seat_at(to) };
     origin + start * (1.0 - t) + end * t
 }
 
+/// The screen box of one mark after the origin shift and the seat shift.
+/// A view mark and a held-seat mark return none.
+/// A line shifts each end by the fraction stored on that end, using `seat_at` for the from id and the to id, then expands the box by 2.
+/// A ring, a selection oval, a slash, a stone, and a label shift by the seat alone. An empty far id keeps the far shift at zero. The label width is its character count, and at least 1, times its size.
+/// `draw` is not changed. Nothing is painted.
+/// Returns that box, or none for a view or a held mark.
 fn draw_bounds<F: Fn(&str) -> egui::Vec2>(draw: &FieldDraw, origin: egui::Vec2, seat_at: &F) -> Option<egui::Rect> {
     match draw {
         FieldDraw::View { .. } | FieldDraw::Held { .. } => None,
@@ -2920,10 +3467,18 @@ fn draw_bounds<F: Fn(&str) -> egui::Vec2>(draw: &FieldDraw, origin: egui::Vec2, 
     }
 }
 
+/// The field marks painted where they were gathered.
+/// `draws` is emitted with a zero origin, an empty clip, no portal filter, and a zero seat shift. Every mark is visited.
+/// `draws` is not changed. There is no returned value.
 fn emit_field(painter: &egui::Painter, draws: &[FieldDraw]) {
     emit_moved(painter, draws, egui::Vec2::ZERO, egui::Rect::ZERO, false, &|_| egui::Vec2::ZERO);
 }
 
+/// The field marks painted with an origin shift and a per-seat shift.
+/// Each mark in `draws` is visited in order. When `filter` is set, a mark whose shifted box misses `clip` is left out. A view mark and a held mark have no box, so a filter skips them.
+/// A view mark and a held mark paint nothing. A line is stroked two pixels wide, with each end shifted by its fraction. A ring, a selection oval, a slash, a stone, and a label are painted at the seat shift. `seat_at` supplies that shift. An empty far id keeps the far shift at zero.
+/// `origin` is added to every shift. `painter` receives the shapes. `draws` is not changed.
+/// There is no returned value.
 fn emit_moved<F: Fn(&str) -> egui::Vec2>(
     painter: &egui::Painter,
     draws: &[FieldDraw],
@@ -3004,6 +3559,9 @@ pub(crate) struct PictureLane {
 }
 
 /// The picture thread gathers. The egui thread reads the posted map.
+/// A job channel and a note channel are created. A thread named aetheris-picture is started on the job receiver and the note sender. The join handle is dropped.
+/// Nothing is painted on this thread.
+/// Returns the job sender and the note receiver.
 pub(crate) fn spawn_picture() -> PictureLane {
     let (jobs_tx, jobs_rx) = std::sync::mpsc::channel();
     let (notes_tx, notes_rx) = std::sync::mpsc::channel();
@@ -3016,6 +3574,13 @@ pub(crate) fn spawn_picture() -> PictureLane {
     }
 }
 
+/// The picture thread. It gathers reach, field marks, and hit lists, then posts one note.
+/// `jobs` blocks for the next job. Every job already waiting is then drained, and only the newest is kept. An older job is not gathered.
+/// The reach map stores a gathered count for each intent id on that job's model.
+/// When the job carries a field ask, the field is gathered through the ask's lens, on the clip expanded by one viewport. The ask's seats and close rows are inserted as a held mark, and the ask's rectangle and clip are inserted as a view mark, both at the front. The pair keeps the ask's stamp.
+/// When the job carries a field ask, the hit list is gathered and marked ready. A job with no field ask posts empty hit lists and leaves the hit post clear.
+/// The note copies the job epoch and stamp, the reach map, the field pair, and the hit lists. A failed send is ignored. The loop waits for the next job.
+/// A closed job channel ends the thread. The UI is not touched. There is no returned value.
 fn picture_worker(
     jobs: std::sync::mpsc::Receiver<PictureJob>,
     notes: std::sync::mpsc::Sender<PictureNote>,
@@ -3084,10 +3649,20 @@ fn picture_worker(
 mod tests {
     use super::*;
 
+    /// The UI lane reads a posted diameter and does not gather. Off the UI lane, a missing reach gathers.
+    /// A guard is armed so a drop clears the UI flag. The UI flag is set. A model named span gains house and bird, and a support edge each way.
+    /// Before any reach is stored, the diameter of house is the intent diameter of 0.
+    /// A reach of 1 for house is stored with stamp 7. House then uses the intent diameter of 1. Bird, still missing from the map, stays at the intent diameter of 0. The reach stamp reads 7.
+    /// The UI flag is cleared. Bird's diameter is then the intent diameter of 1, which is the gather path.
+    /// The picture's zoom and seats are not the subject. The UI flag is left clear.
+    /// It takes no parameters. There is no returned value.
     #[test]
     fn the_ui_lane_reads_the_posted_span() {
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3111,10 +3686,19 @@ mod tests {
         assert_eq!(picture.diameter_of(&model, "bird"), intent_diameter(1));
     }
 
+    /// A hit reads the posted list. An empty post does not fall through to a walk while the UI lane is on.
+    /// A guard clears the UI flag on the way out. The UI flag is set. Field deferral is armed.
+    /// One intent mark named house is posted at 0, 0 with reach 20, and the edge list is empty. The model has no intents.
+    /// The pointer at 97.5, 60 on a canvas from the origin names house.
+    /// An empty hit list is then posted. A model that does contain house, seated at 0, 0, is asked at the same pointer. The tip is none, so the empty post is a real post and the model is not walked.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_hit_reads_the_posted_list() {
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3150,6 +3734,9 @@ mod tests {
     }
 
     /// The selection ring stays two screen pixels when the zoom grows.
+    /// A model gains the intent house, seated at 0, 0, and picked. A lens at zoom 400, with no pan, no shift, and no close ring, gathers the field on a wide rectangle.
+    /// The selection mark's width is 2. The letter scale at 400 is above 1, so the width did not grow with the zoom.
+    /// The model is not changed. It takes no parameters. There is no returned value.
     #[test]
     fn the_selection_ring_stays_two_screen_pixels() {
         let mut model = GraphModel::new("ring");
@@ -3181,6 +3768,13 @@ mod tests {
         assert!(scale_of(400) > 1.0);
     }
 
+    /// The palette size is read from the graph key, clamped, and then colors wrap.
+    /// A palette size of 40 is read as 40. A document with no palette size is read as 100. A size of 0 is read as 1. A size of 250 is read as 100. A document that does not parse is read as 100.
+    /// One hundred generated colors at span 100 are all distinct. Index 0 and index 100 are `#6B93FF`. Index 6 is not `#6B93FF` and is not `#73AEFF`.
+    /// Forty intents are colored from index -1 at span 100. The first is the first ring color. The seventh is the generated sixth slot. The mood aim warm stays uncolored. The cursor ends at 39.
+    /// A later model with one intent continues at that cursor and stores the color of slot 40. The cursor ends at 40.
+    /// A wrap from 99 colors the first intent with the first ring color and the second with the second slot. The cursor ends at 1.
+    /// The bundled file is not written. It takes no parameters. There is no returned value.
     #[test]
     fn the_palette_rotates_past_a_handful() {
         assert_eq!(palette_span_of("casserole:\n  graph:\n    palette-size: 40\n"), 40);
@@ -3224,6 +3818,9 @@ mod tests {
         assert_eq!(end, 1);
     }
 
+    /// Integer layout conversion drops the remainder.
+    /// A pixel of 150 at zoom 100 lays to 400. A pixel of 50 at zoom 200 lays to 66. A pixel of 3 at zoom 400 lays to 2.
+    /// No picture is stored. It takes no parameters. There is no returned value.
     #[test]
     fn pt16_laid_truncates() {
         assert_eq!(laid(150, 100), 400);
@@ -3231,6 +3828,9 @@ mod tests {
         assert_eq!(laid(3, 400), 2);
     }
 
+    /// Displayed 100 is the old letter fifty. The basis is 200.
+    /// The letter scale at 100 is a half. At 200 it is 1. At 50 it is a quarter.
+    /// No picture is stored. It takes no parameters. There is no returned value.
     #[test]
     fn displayed_hundred_is_the_old_fifty() {
         assert!((scale_of(100) - 0.5).abs() < 0.001);
@@ -3240,6 +3840,9 @@ mod tests {
 
     /// Stones, rings, and seats at displayed 100 match the size the dial used to call 75.
     /// Letters paint at half the prior hundred face.
+    /// The geometry scale at 100 matches the letter scale at 75, and it is 0.375. Doubling the zoom doubles the geometry scale.
+    /// A model with house and the meat word bird is gathered at zoom 100 on a wide rectangle. The stone width is 28 times that geometry scale. The ring diameter is the intent diameter of 0 times that scale. The house label is 10 points. The bird label is 8 points.
+    /// The model is not recolored. It takes no parameters. There is no returned value.
     #[test]
     fn the_hundred_view_paints_geometry_at_the_old_seventy_five() {
         assert!((geom_of(100) - scale_of(75)).abs() < 0.001);
@@ -3295,6 +3898,9 @@ mod tests {
         assert!((meat.expect("meat") - 8.0).abs() < 0.01);
     }
 
+    /// The slash pad and the slash thickness stay on their floors, then grow with the span.
+    /// A span of 12 pads to 6. A span of 60 pads to 10 and thickens to 7.
+    /// No glyph is painted. It takes no parameters. There is no returned value.
     #[test]
     fn pt15_slash_pad_and_shadow_rule() {
         assert_eq!(slash_pad(12), 6);
@@ -3302,6 +3908,10 @@ mod tests {
         assert_eq!(slash_thick(60), 7);
     }
 
+    /// A count of line segments in one shape that wear `ink`.
+    /// A line segment whose stroke color is `ink` adds one to `found`. A vector shape walks each child. Any other shape is left uncounted.
+    /// `shape` is not changed.
+    /// There is no returned value. `found` holds the count.
     fn count_lines(shape: &egui::Shape, ink: egui::Color32, found: &mut i32) {
         match shape {
             egui::Shape::LineSegment { stroke, .. } if stroke.color == ink => *found += 1,
@@ -3314,6 +3924,10 @@ mod tests {
         }
     }
 
+    /// A graph edge is one plain stroke. It does not grow a head.
+    /// The arrow query is false. A model with house and lane, and a supports edge, is fitted and shown once.
+    /// The support green is counted in the painted shapes. The count is 1.
+    /// The model is not recolored. It takes no parameters. There is no returned value.
     #[test]
     fn an_edge_is_a_plain_stroke() {
         assert!(!edge_wears_an_arrow());
@@ -3362,11 +3976,17 @@ mod tests {
 
     /// The egui thread paints the field. A plate image is not the field.
     /// The test opens no socket and calls no model.
+    /// A guard clears the UI flag on the way out. The UI flag is set and checked.
+    /// A model with house, lane, and a supports edge is fitted and shown on the UI thread. The thread is still the UI thread during the show.
+    /// The support green is counted once in the painted shapes.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn the_egui_thread_paints_the_field() {
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3421,11 +4041,17 @@ mod tests {
 
     /// The quiet show paints the keep. A changed seat walks once more.
     /// The test opens no socket and calls no model.
+    /// A guard clears the UI flag on the way out. The UI flag is set.
+    /// A model with house, lane, and a supports edge is fitted. The first show walks once and paints one support stroke. The second show, with the same seats, does not walk again and still paints that stroke.
+    /// Lane's x moves to 260 and the canvas is fitted again. The third show walks once more. The fourth show keeps that walk count.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn the_quiet_show_paints_the_keep() {
-        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3470,10 +4096,17 @@ mod tests {
 
     /// A stamp miss paints the last plate. The walk waits until a plate is stored.
     /// The test opens no socket and no window.
+    /// A guard clears the UI flag on the way out. The UI flag is set.
+    /// A model with house, lane, and a supports edge is shown once, and the walk count is 1. Field deferral is then armed. Lane moves to x 400 and the canvas is fitted.
+    /// The next show still has walk count 1 and still paints the old support stroke. The asked stamp is stored as one support-colored line. The show after that walks once more and paints one stroke of that ink.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_stamp_miss_paints_the_last_plate() {
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3530,11 +4163,18 @@ mod tests {
     /// A rect shift with the same field sets no field ask.
     /// Crossing the margin asks once. The next pixel inside that ask does not ask again.
     /// The test opens no socket and no window.
+    /// A guard clears the UI flag on the way out. The UI flag is set. A scrolled field is armed for deferral.
+    /// The first show asks. That ask is gathered, stored with its view, and the next show settles with no new ask. The walk count and the keep origin are remembered.
+    /// A 40-pixel scroll moves the keep origin up and posts no ask. The field is not waiting. The walk count stays.
+    /// A scroll past the clip height plus 80 posts one ask. Twelve pixels farther, still inside that ask, posts none. The field is not waiting.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_rect_shift_sets_no_field_ask() {
-        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3568,11 +4208,16 @@ mod tests {
 
     /// A seat change still sets a field ask.
     /// The test opens no socket and no window.
+    /// A guard clears the UI flag on the way out. The UI flag is set. A scrolled field is armed, shown, stored from its ask, and shown again with no ask waiting.
+    /// Lane's x moves to 480 and the canvas is fitted. The next show posts an ask, and the field is waiting.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_seat_change_still_asks() {
-        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3599,11 +4244,17 @@ mod tests {
     /// A glyph that sits in the margin is on the picture after the shift brings it into the portal.
     /// The shift does not ask the lane.
     /// The test opens no socket and no window.
+    /// A guard clears the UI flag on the way out. The UI flag is set. A scrolled field is armed and its first ask is taken.
+    /// A label barn is stored just below the asked clip. The unshifted show paints barn zero times and posts no ask.
+    /// A 48-pixel scroll paints barn once, posts no ask, and the field is not waiting.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_margin_glyph_enters_on_the_shift() {
-        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3637,6 +4288,11 @@ mod tests {
         crate::lane::set_ui(false);
     }
 
+    /// A fitted picture whose third seat sits far below the viewport.
+    /// The model gains house, lane, and south. House and lane sit on the first row. South sits at y 4000.
+    /// The picture is fitted to a view of 800 by 600.
+    /// The model is not recolored.
+    /// Returns that picture, that model, and those seats.
     fn scrolled_field() -> (GraphPicture, GraphModel, Vec<Seat>) {
         let mut model = GraphModel::new("talk");
         assert!(model.add_intent("house"));
@@ -3664,6 +4320,10 @@ mod tests {
         (picture, model, seats)
     }
 
+    /// One show of a picture inside a scroll area.
+    /// `picture`, `model`, and `seats` are shown in a central panel. The scroll area uses `offset`, does not auto-shrink, and scrolls both axes. The screen is 900 by 700.
+    /// The texture delta is cleared. `picture` may change, because the show runs the canvas.
+    /// Returns the painted shapes.
     fn show_scrolled(
         picture: &mut GraphPicture,
         model: &GraphModel,
@@ -3698,11 +4358,17 @@ mod tests {
     /// A node drag shifts the mark it owns. The lane is not asked.
     /// The release asks once. The shifted mark stays until that plate lands.
     /// The test opens no socket and no window.
+    /// A guard clears the UI flag on the way out. The UI flag is set. A meat field is armed, shown, and stored with labels for lane and barn on the gathered seats.
+    /// The settled show posts no ask. The drag id is set to lane. Lane and barn both move 40 layout units left. Both labels move by 40 times the geometry scale, and no ask is posted. The field is not waiting and no view ask is open.
+    /// The drag id is cleared. The shifted lane label stays. One ask is posted, the field is waiting, and the view ask stays closed.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_shifts_the_mark_it_owns() {
-        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3767,11 +4433,16 @@ mod tests {
 
     /// One end of an edge follows the drag. The other end stays.
     /// The test opens no socket and no window.
+    /// A guard clears the UI flag on the way out. The UI flag is set. A scrolled field is armed and stored with one line from lane to house.
+    /// The drag id is set to lane, and lane moves 40 layout units left. The from end moves by 40 times the geometry scale. The to end stays within the tolerance. No ask is posted, and the field is not waiting.
+    /// The model is not recolored. The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_shifts_one_end() {
-        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3821,11 +4492,17 @@ mod tests {
 
     /// A drag that leaves the gathered margin asks once. The next pixel does not ask again.
     /// The test opens no socket and no window.
+    /// A guard clears the UI flag on the way out. The UI flag is set. A scrolled field is armed, stored with its view and its held seats, and shown with no ask waiting.
+    /// The drag id is lane. Lane jumps 20000 layout units to the right. One ask is posted. The field is not waiting, and the view ask is open.
+    /// The drag id stays lane. Twelve more units post no ask, and the field is still not waiting.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_past_the_margin_asks_once() {
-        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -3862,6 +4539,11 @@ mod tests {
         crate::lane::set_ui(false);
     }
 
+    /// A fitted picture with one meat word on lane.
+    /// The model gains house and lane, and lane gains the word barn. Barn sits near lane.
+    /// The picture is fitted to a view of 800 by 600.
+    /// The model is not recolored.
+    /// Returns that picture, that model, and those seats.
     fn meat_field() -> (GraphPicture, GraphModel, Vec<Seat>) {
         let mut model = GraphModel::new("talk");
         assert!(model.add_intent("house"));
@@ -3889,11 +4571,23 @@ mod tests {
         (picture, model, seats)
     }
 
+    /// The mutable seat named `id`.
+    /// `seats` is searched for `id`. The first match is returned. A missing id fails the test with that name.
+    /// No other seat is written.
+    /// Returns that seat.
     fn seat_by<'a>(seats: &'a mut [Seat], id: &str) -> &'a mut Seat {
         seats.iter_mut().find(|seat| seat.id == id).expect(id)
     }
 
+    /// The screen position of the first painted `word`.
+    /// Each clipped shape is walked. The first text whose galley equals `word` keeps its position.
+    /// `shapes` is not changed.
+    /// Returns that position, or none.
     fn word_at(shapes: &[egui::epaint::ClippedShape], word: &str) -> Option<egui::Pos2> {
+        /// The first text in `shape` whose galley equals `word`.
+        /// A matching text returns its position. A vector shape walks its children and returns the first hit. Any other shape returns none.
+        /// `shape` is not changed.
+        /// Returns that position, or none.
         fn walk(shape: &egui::Shape, word: &str) -> Option<egui::Pos2> {
             match shape {
                 egui::Shape::Text(painted) if painted.galley.text() == word => Some(painted.pos),
@@ -3911,7 +4605,15 @@ mod tests {
         shapes.iter().find_map(|clipped| walk(&clipped.shape, word))
     }
 
+    /// The first painted segment of `ink`.
+    /// Each clipped shape is walked. The first line segment whose stroke color is `ink` keeps its two points.
+    /// `shapes` is not changed.
+    /// Returns those points, or none.
     fn ink_line(shapes: &[egui::epaint::ClippedShape], ink: egui::Color32) -> Option<[egui::Pos2; 2]> {
+        /// The first line segment in `shape` whose stroke color is `ink`.
+        /// A matching segment returns its two points. A vector shape walks its children and returns the first hit. Any other shape returns none.
+        /// `shape` is not changed.
+        /// Returns those points, or none.
         fn walk(shape: &egui::Shape, ink: egui::Color32) -> Option<[egui::Pos2; 2]> {
             match shape {
                 egui::Shape::LineSegment { points, stroke } if stroke.color == ink => Some(*points),
@@ -3931,6 +4633,9 @@ mod tests {
 
     /// A quiet picture keeps one sensor. A glyph is not its own drag widget.
     /// The test opens no socket and calls no model.
+    /// Thirty-six intents are added, each with one meat word, on a six-column grid. The picture is fitted to 900 by 700 and shown once.
+    /// The last pass has one interactive rectangle.
+    /// The model is not recolored. It takes no parameters. There is no returned value.
     #[test]
     fn a_large_picture_keeps_one_sensor() {
         let mut model = GraphModel::new("talk");
@@ -3980,6 +4685,9 @@ mod tests {
 
     /// A stored color misses the keep. The next quiet show paints that keep.
     /// The test opens no socket and calls no model.
+    /// House is fitted and shown twice. The walk count stays 1.
+    /// House is then colored `#112233`. The next show walks once more. The show after that keeps the new walk count.
+    /// The seat is not moved. It takes no parameters. There is no returned value.
     #[test]
     fn a_color_change_walks_the_field_again() {
         let mut model = GraphModel::new("talk");
@@ -4003,11 +4711,17 @@ mod tests {
 
     /// A glyph outside the portal stays out of the walk.
     /// The test opens no socket and calls no model.
+    /// A guard clears the UI flag on the way out. The UI flag is set.
+    /// House and its word door sit near the origin. Barn and its word loft sit at x 8000. The picture is fitted to 800 by 600 and shown once.
+    /// House and door are painted once each. Barn and loft are painted zero times.
+    /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_glyph_outside_the_portal_stays_out() {
-        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
         struct Guard;
         impl Drop for Guard {
+            /// The UI-lane guard on the way out.
+            /// `self` is the guard. The UI flag is set false.
+            /// No picture, model, or seat is touched. There is no returned value.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -4051,6 +4765,10 @@ mod tests {
         crate::lane::set_ui(false);
     }
 
+    /// One show of a picture in a central panel, with no scroll.
+    /// `picture`, `model`, and `seats` are shown on a screen of 900 by 700. The texture delta is cleared.
+    /// `picture` may change, because the show runs the canvas. `model` and `seats` are not written by this helper.
+    /// Returns the painted shapes.
     fn show_field(picture: &mut GraphPicture, model: &GraphModel, seats: &[Seat]) -> Vec<egui::epaint::ClippedShape> {
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(
@@ -4072,6 +4790,9 @@ mod tests {
         shapes
     }
 
+    /// How many line segments in `shapes` wear `ink`.
+    /// Each clipped shape is counted. `shapes` is not changed.
+    /// Returns that count.
     fn count_ink(shapes: &[egui::epaint::ClippedShape], ink: egui::Color32) -> i32 {
         let mut lines = 0;
         for clipped in shapes {
@@ -4080,6 +4801,9 @@ mod tests {
         lines
     }
 
+    /// How many times `word` is painted in `shapes`.
+    /// Each clipped shape is counted. `shapes` is not changed.
+    /// Returns that count.
     fn count_word(shapes: &[egui::epaint::ClippedShape], word: &str) -> i32 {
         let mut found = 0;
         for clipped in shapes {
@@ -4088,6 +4812,10 @@ mod tests {
         found
     }
 
+    /// A count of text in one shape whose galley equals `word`.
+    /// A matching text adds one to `found`. A vector shape walks each child. Any other shape is left uncounted.
+    /// `shape` is not changed.
+    /// There is no returned value. `found` holds the count.
     fn count_named(shape: &egui::Shape, word: &str, found: &mut i32) {
         match shape {
             egui::Shape::Text(painted) if painted.galley.text() == word => *found += 1,
@@ -4100,6 +4828,11 @@ mod tests {
         }
     }
 
+    /// A ring keeps its share of the glyph when the zoom is halved. A stone corner halves with the span. A slash pad scales with the zoom.
+    /// An unpinned ring of diameter 48 at scale 1 and a ring of diameter 24 at scale 0.5 keep the same band share and the same hole share. The same is true of 96 and 48.
+    /// A stone corner of span 28 at scale 1 is not the corner of span 14 at scale 0.5, and it is twice that smaller corner.
+    /// A span of 48 pads to 8 and thickens to 6. Half of that pad is 4, and half of that thickness is 3.
+    /// Nothing is painted. It takes no parameters. There is no returned value.
     #[test]
     fn a_node_glyph_keeps_its_share() {
         let (band, hole) = ring_share(48.0, false, 1.0);
@@ -4120,23 +4853,35 @@ mod tests {
         assert!((thick - 3.0).abs() < 0.001);
     }
 
+    /// A drag past Manhattan 3 is a drag.
+    /// A move of 1 and 2 is not a drag. A move of 2 and 2 is a drag.
+    /// Nothing is stored. It takes no parameters. There is no returned value.
     #[test]
     fn pt17_drag_threshold_is_3() {
         assert!(!is_drag(1, 2));
         assert!(is_drag(2, 2));
     }
 
+    /// Each channel divided by 3.
+    /// The ink 9, 6, 3 becomes 3, 2, 1. The input triple is not written.
+    /// It takes no parameters. There is no returned value.
     #[test]
     fn darker_divides_each_channel_by_3() {
         assert_eq!(darker([9, 6, 3]), [3, 2, 1]);
     }
 
+    /// The chip is 56 by 32. An intent grows by 8 for each reach.
+    /// A reach of 2 has diameter 64.
+    /// Nothing is stored. It takes no parameters. There is no returned value.
     #[test]
     fn chip_and_intent_sizes() {
         assert_eq!(chip_size(), (56, 32));
         assert_eq!(intent_diameter(2), 64);
     }
 
+    /// The painted name belongs to the intent, past the disk.
+    /// The name box of house at the origin contains 32, -4, and that point is outside a 24-unit radius. It also contains 100, 0 and 140, 0. It does not contain -40, 40 or 160, 0.
+    /// Nothing is painted. It takes no parameters. There is no returned value.
     #[test]
     fn the_painted_name_is_part_of_the_intent() {
         let outside = GraphPicture::intent_name_hits(0.0, 0.0, "house", 32.0, -4.0);
@@ -4148,6 +4893,9 @@ mod tests {
         assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", 160.0, 0.0));
     }
 
+    /// The meat-letter box matches the widened face, including one extra em.
+    /// The letters of bird at the origin contain 80, 10 and 120, 10. They do not contain 140, 10.
+    /// Nothing is painted. It takes no parameters. There is no returned value.
     #[test]
     fn the_meat_letters_match_the_doubled_face() {
         assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 80.0, 10.0));
@@ -4155,11 +4903,20 @@ mod tests {
         assert!(!GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 140.0, 10.0));
     }
 
+    /// The screen point of a seat, placed on `rect`.
+    /// `picture` maps `seat_x` and `seat_y` to component pixels. Those pixels are added to `rect`'s minimum.
+    /// `picture` is not changed.
+    /// Returns that screen point.
     fn tip_at(picture: &GraphPicture, rect: egui::Rect, seat_x: i32, seat_y: i32) -> egui::Pos2 {
         let (x, y) = picture.screen_spot(seat_x, seat_y);
         egui::pos2(rect.min.x + x, rect.min.y + y)
     }
 
+    /// A hover names the intent, including its painted name, and names the meat word. Empty ground names the canvas move. An edge is a hit and not a node tip.
+    /// House and the meat word bird are fitted. At zoom 100 the house seat and a point on the house name both tip house, and the label is house plus an empty turns row.
+    /// The bird seat tips bird. The midpoint is not a node tip, and it is still an edge hit. Its label is the canvas hint. A far point is not a node tip and uses the same hint.
+    /// At zoom 25 the house seat and the bird seat still tip those names, and a far point still uses the canvas hint.
+    /// The model is not recolored. It takes no parameters. There is no returned value.
     #[test]
     fn a_hover_names_the_intent_and_the_meat_word() {
         let mut model = GraphModel::new("talk");
@@ -4227,6 +4984,11 @@ mod tests {
         );
     }
 
+    /// One pass of the empty-ground hint at a chosen time.
+    /// `events` starts empty. When `moved` is set, a pointer-move to `at` is added. `time` is the input clock.
+    /// `picture` shows its tip on `rect` over an empty model. The tooltip delay is 0.55. The screen extends past the origin so a point outside the field can be used.
+    /// The texture delta is cleared. `picture` may change its ground tip.
+    /// Returns the painted shapes.
     fn paint_ground(
         picture: &mut GraphPicture,
         ctx: &egui::Context,
@@ -4259,6 +5021,11 @@ mod tests {
         shapes
     }
 
+    /// The empty canvas tip waits out the hover delay, stays up for the hold, then leaves. A later hover can open it again.
+    /// The context delay is 0.55. The picture and a field rectangle start idle. The pointer sits in the field.
+    /// A move at time 0 does not show the hint. Time 0.40 and time 0.55 do not show it either. At 0.55 the tip is open. Time 0.70 and time 2.00 show it. Time 2.10 does not, and the tip is spent. Time 3.00 stays quiet.
+    /// A move outside the field at 3.10 returns the tip to idle. A move back at 3.20 does not show it. Time 3.75 opens it again. Time 3.90 shows it.
+    /// It takes no parameters. There is no returned value.
     #[test]
     fn the_empty_canvas_tip_shows_and_leaves() {
         let ctx = egui::Context::default();
@@ -4286,7 +5053,14 @@ mod tests {
         assert!(shows(&paint_ground(&mut picture, &ctx, rect, at, 3.90, false)));
     }
 
+    /// The row count, the width, and the elided flag of the first painted `text`.
+    /// Each clipped shape is walked. A match keeps the galley row count, the galley width, and whether the galley is elided.
+    /// `shapes` is not changed. A later copy of the same text does not replace the first.
+    /// Returns that triple, or none.
     fn tip_rows(shapes: &[egui::epaint::ClippedShape], text: &str) -> Option<(usize, f32, bool)> {
+        /// The first text in `shape` whose galley equals `text`, written into `found`.
+        /// A matching text stores the row count, the galley width, and the elided flag. A vector shape walks each child. Any other shape is skipped.
+        /// `shape` is not changed. There is no returned value.
         fn walk(shape: &egui::Shape, text: &str, found: &mut Option<(usize, f32, bool)>) {
             match shape {
                 egui::Shape::Text(painted) if painted.galley.text() == text => {
@@ -4311,6 +5085,10 @@ mod tests {
         found
     }
 
+    /// A long graph tip stays one line. The words do not wrap and are not elided.
+    /// An intent whose name repeats a sentence twenty times is fitted. The hover label is that name plus an empty turns row.
+    /// Two shows move the pointer onto the seat and advance the clock by 0.05. The name paints as one row, wider than 500, and not elided. The turns row paints as one row, wider than 20, and not elided.
+    /// The model is not recolored. It takes no parameters. There is no returned value.
     #[test]
     fn the_graph_tip_stays_one_line() {
         let name = "The drop keeps the position. ".repeat(20);
@@ -4353,6 +5131,11 @@ mod tests {
         assert!(!turn_elided);
     }
 
+    /// The turns row names the canvas cards an intent cites, in canvas order, once each. An excluded intent uses the excluded rows.
+    /// House cites card 1, carries card 2, and cites card 3. Four turns are seated, two of them excluded. Bird is a meat word.
+    /// The house hover names Turn 1, Turn 2, and Turn 3. The bird hover names bird alone.
+    /// House is then excluded. The house hover names Turn 2 and Turn 4. The bird hover still names bird.
+    /// The seats are not moved. It takes no parameters. There is no returned value.
     #[test]
     fn the_turns_row_names_the_canvas() {
         let mut model = GraphModel::new("turns");
@@ -4417,7 +5200,14 @@ mod tests {
         );
     }
 
+    /// The painted font size of `word`.
+    /// Each clipped shape is walked. The first text whose galley equals `word` keeps the font size of its first section.
+    /// `shapes` is not changed. A missing word fails the test with that word.
+    /// Returns that size.
     fn letter_face(shapes: &[egui::epaint::ClippedShape], word: &str) -> f32 {
+        /// The font size of the first text in `shape` whose galley equals `word`.
+        /// A matching text stores the font size of its first section. A vector shape walks each child. Any other shape is skipped.
+        /// `shape` is not changed. There is no returned value. `found` holds the size.
         fn walk(shape: &egui::Shape, word: &str, found: &mut Option<f32>) {
             match shape {
                 egui::Shape::Text(text) if text.galley.text() == word => {
@@ -4439,6 +5229,10 @@ mod tests {
         found.expect(word)
     }
 
+    /// One show used to read letter sizes.
+    /// `picture`, `model`, and `seats` are shown on a screen of 900 by 700. The texture delta is cleared.
+    /// `picture` may change, because the show runs the canvas. `model` and `seats` are not written by this helper.
+    /// Returns the painted shapes.
     fn paint_letters(picture: &mut GraphPicture, model: &GraphModel, seats: &[Seat]) -> Vec<egui::epaint::ClippedShape> {
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(
@@ -4460,6 +5254,10 @@ mod tests {
         shapes
     }
 
+    /// Intent letters and meat letters at zoom 200 are twice the hundred view.
+    /// House and the meat word bird are fitted. The zoom is 100. House paints at 10 points and bird paints at 8.
+    /// The zoom is set to 200 and the canvas is fitted again. House and bird each paint at twice the hundred-view size.
+    /// The seats are not moved. It takes no parameters. There is no returned value.
     #[test]
     fn intent_and_meat_letters_are_twice_the_hundred_view() {
         let mut model = GraphModel::new("talk");
@@ -4494,6 +5292,11 @@ mod tests {
         assert!((meat_wide - meat * 2.0).abs() < 0.1, "zoom meat {meat_wide}");
     }
 
+    /// A drag above the frame grows the shift, and the canvas does not shrink.
+    /// House starts at 0, 0. The picture is fitted to 320 by 240, and the canvas height is remembered.
+    /// Sixteen steps move the seat up by 80 each time. The screen spot is taken before the fit and after the fit. Reveal keeps the screen spot inside the view and inside the canvas.
+    /// After the last step the shift is above 0, and the canvas is at least as tall as the remembered height.
+    /// The zoom stays. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_above_the_frame_grows_the_virtual_space() {
         let mut model = GraphModel::new("talk");
@@ -4531,6 +5334,10 @@ mod tests {
         assert!(picture.canvas_high >= floor);
     }
 
+    /// Four screen pixels at displayed 100 are eleven layout units. The drag threshold stays at Manhattan 3.
+    /// A pixel delta of 4 at zoom 100 converts to 11. A delta of 1.2 converts to 3.
+    /// A move of 1 and 2 is not a drag. A move of 2 and 2 is a drag.
+    /// Nothing is stored. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_past_three_pixels_is_eleven_layout_units() {
         assert_eq!(drag_units(4.0, 100), 11);
@@ -4539,6 +5346,9 @@ mod tests {
         assert!(super::is_drag(2, 2));
     }
 
+    /// An arc at 90 degrees moves up the screen.
+    /// The point at the origin, radius 10, and 90 degrees has an x near 0 and a y near -10.
+    /// Nothing is painted. It takes no parameters. There is no returned value.
     #[test]
     fn the_arc_at_90_degrees_moves_up() {
         let (x, y) = arc_point(0.0, 0.0, 10.0, 90.0);
@@ -4546,6 +5356,10 @@ mod tests {
         assert!((y + 10.0).abs() < 0.01);
     }
 
+    /// A mood aim that is seated on, then seated off, paints disabled rather than excluded.
+    /// A model gains house. The aim list is warm. Seating the mood on, then off, for the word warm disables warm and does not exclude it. The ink is dark gray.
+    /// Seating the mood on again clears the disable, and the ink is the join color.
+    /// The picture is not used. It takes no parameters. There is no returned value.
     #[test]
     fn a_quiet_switch_disables_a_painted_mood_intent() {
         let mut model = GraphModel::new("talk");
@@ -4560,6 +5374,10 @@ mod tests {
         assert_eq!(ink_of(&model, "warm"), JOIN);
     }
 
+    /// A quiet mood map excludes the aim and paints it dark gray. Seating the mood on clears that.
+    /// A model gains house. The aims are warm and hearth. Seating the mood off for the words warm hearth excludes warm, and the ink is dark gray.
+    /// Seating the mood on clears the exclusion, and the ink is the join color.
+    /// The picture is not used. It takes no parameters. There is no returned value.
     #[test]
     fn a_quiet_mood_map_aim_paints_dark_gray() {
         let mut model = GraphModel::new("talk");
@@ -4572,3 +5390,6 @@ mod tests {
         assert_eq!(ink_of(&model, "warm"), JOIN);
     }
 }
+/*****************************************************************************************
+ * End of Class: picture.rs 122026
+ ****************************************************************************************/

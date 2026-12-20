@@ -30,11 +30,26 @@ import org.aetheris.lcarsgraph.GraphPicture;
 import org.junit.jupiter.api.Test;
 
 /**
+ * The class checks {@link GraphPaletteDialog} bars, selection, and placement beside a shell.
  * The palette modal lists each worn slot as a bar and edits the selected bar.
  * The modal stays hidden. The window stayed closed.
  */
 class GraphPaletteDialogTest {
 
+    /**
+     * The method builds a model with intents {@code house} and {@code bird}, paints {@code bird} as {@code #ABCDEF}, and inks {@code house} so it wears the first palette slot.
+     * The method builds a {@link GraphPaletteDialog} on a null owner.
+     * The dialog is not visible. The title is {@code Palette}. The bar count is {@code 1}. A missing bar index returns null.
+     * The first bar and its parent prefer height {@code 28}. The bar text contains {@code #6B93FF}.
+     * The method sets the chooser to red {@code 0x11}, green {@code 0x22}, and blue {@code 0x33}.
+     * {@code house} and palette ink {@code 0} become {@code #112233}. {@code bird} stays {@code #ABCDEF}. The bar text contains {@code #112233}.
+     * Selecting bar {@code 1} leaves the chooser on {@code #112233} and leaves both model colors and palette ink {@code 0} unchanged.
+     * Palette ink {@code 1} is the picture hex for slot {@code 1}.
+     * The method disposes the dialog.
+     * The method does not show the dialog and does not open a frame.
+     *
+     * @return The method returns nothing.
+     */
     @Test
     void thePaletteDialogListsEveryBar() {
         GraphModel model = new GraphModel("palette-dialog");
@@ -74,10 +89,20 @@ class GraphPaletteDialogTest {
     }
 
     /**
+     * The method builds intents {@code kettle} and {@code harbor} in {@code #6B93FF} and {@code #6b93ff}, and {@code lamp} in {@code #ABCDEF}.
+     * The method builds a hidden {@link GraphPaletteDialog}.
      * A color bar selects every intent that wears that color.
-     * The electric blue stroke is the node-click stroke.
+     * The bar count is {@code 1}. Bar index {@code 2} is absent.
+     * Selecting bar {@code 0} picks {@code kettle} and {@code harbor}, leaves {@code lamp} unpicked, and selects {@code harbor}.
+     * Selecting bar {@code 2} leaves that pick unchanged.
      * A slot that no intent wears is absent.
+     * The method presses mouse button 1 on the bar face at {@code (8, 8)}.
+     * The electric blue stroke is the node-click stroke.
+     * The same two intents stay picked and {@code lamp} stays out.
      * The modal stays hidden.
+     * The method disposes the dialog and does not show it.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aColorBarSelectsTheNodesThatWearIt() {
@@ -117,9 +142,18 @@ class GraphPaletteDialogTest {
     }
 
     /**
+     * The method builds a pane for intent {@code house} and an owner frame at {@code (-2400, -2400)} sized {@code 2000} by {@code 1000}.
+     * The method builds a {@link GraphPaletteDialog} on that owner.
      * The palette parks on the right of the shell.
+     * The dialog x is the owner x plus the owner width, minus the dialog width, minus {@code 12}.
+     * The dialog y is the owner y plus {@code 24}.
      * The center of the canvas stays in sight.
+     * The dialog midpoint is to the right of the owner midpoint.
      * The modal stays hidden.
+     * The owner stays hidden.
+     * The method disposes the dialog and the owner.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void thePaletteSitsBesideTheCanvas() {
@@ -143,6 +177,15 @@ class GraphPaletteDialogTest {
         }
     }
 
+    /**
+     * The method returns the bar when the bar is already a label.
+     * Otherwise the method walks the bar's children and returns the first label.
+     * A bar with no label throws {@link AssertionError} with the text {@code bar face}.
+     * The method does not change the bar.
+     *
+     * @param bar The bar is the color-bar component.
+     * @return The method returns the label that receives the click.
+     */
     private static JLabel faceOf(Component bar) {
         if (bar instanceof JLabel) {
             return (JLabel) bar;
@@ -158,3 +201,6 @@ class GraphPaletteDialogTest {
         throw new AssertionError("bar face");
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPaletteDialogTest.java 122026
+ ****************************************************************************************/

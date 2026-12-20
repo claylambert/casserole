@@ -49,11 +49,11 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
-// @aa-sdd PK-1145 docs/specs/common/formal-plan.spec.md FINESSE:f-112
-// @aa-sdd PK-1134 docs/specs/common/formal-plan.spec.md FINESSE:f-125
-// @aa-sdd PK-1130 docs/specs/common/formal-plan.spec.md FINESSE:f-131
-// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md FINESSE:f-173
-// @aa-sdd PK-776 docs/specs/common/stages.spec.md FINESSE:f-229
+// @aa-sdd PK-1145 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1134 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1130 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-776 docs/specs/common/stages.spec.md
 /**
  * The {@code SshConnectionPanel} is the connection bar.
  * The bar holds the host, the port, the user, the password, and the session mode.
@@ -61,7 +61,6 @@ import javax.swing.event.DocumentListener;
  * The frame owns the panel.
  * The bottom pad is 4 pixels, which keeps the buttons clear of the joint.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
  *
  * @author clayl (2026-08-24)
  */
@@ -84,7 +83,6 @@ import javax.swing.event.DocumentListener;
 // @aa-sdd PK-776 docs/specs/common/stages.spec.md
 public class SshConnectionPanel extends JPanel {
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
     /**
      * The {@code Listener} receives the actions raised by the connection bar.
      * The owning frame implements this type.
@@ -155,10 +153,10 @@ public class SshConnectionPanel extends JPanel {
         /**
          * The method runs when Enable Graph changes.
          * On opens the graph tab. Off keeps the tab grey.
+         * This interface method has no body, and it does not write the store.
          *
          * @param on The flag is true when the graph tab is open.
          */
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         void graphEnabled(boolean on);
     }
 
@@ -249,7 +247,6 @@ public class SshConnectionPanel extends JPanel {
             passwordField.setText(properties.getPassword());
         }
         rememberPasswordCheck = new JCheckBox("Remember password", properties.isRememberPassword());
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         graphSwitch = new GraphSwitch(properties.isGraphEnabled());
         modeCombo = new JComboBox<SshSessionMode>(SshSessionMode.values());
         modeCombo.setSelectedItem(properties.getMode());
@@ -272,7 +269,7 @@ public class SshConnectionPanel extends JPanel {
          * The timer listener applies a typed font size when the wait ends.
          */
         fontTimer = new Timer(800, new ActionListener() {
-            // @aa-sdd PK-776 docs/specs/common/stages.spec.md FINESSE:f-229
+            // @aa-sdd PK-776 docs/specs/common/stages.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 applyTypedFont();
@@ -334,7 +331,6 @@ public class SshConnectionPanel extends JPanel {
      * An empty value means the link is down.
      * A null value is stored as empty.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-132
      *
      * @param user The user is the live username, or empty.
      */
@@ -496,10 +492,12 @@ public class SshConnectionPanel extends JPanel {
 
     /**
      * The method stores the host, the port, the username, the remember flag, and the password.
-     * The password is kept only when Remember password is selected.
-     * The account list is updated from those same fields.
-     * The username combo is reloaded without losing the typed name.
+     * It calls {@code setHost}, {@code setPort}, and {@code setUsername} from the fields.
+     * It calls {@code setPassword} with the field password and the Remember password flag.
+     * It calls {@code upsertAccount} with the username, the password, and that same flag.
+     * It then calls {@code refreshUsernameChoices}.
      * The store is not written.
+     * The graph flag and the product tab are not changed here.
      */
     public void stageConnectionFields() {
         properties.setHost(getHost());
@@ -643,8 +641,6 @@ public class SshConnectionPanel extends JPanel {
      * A sealed turn folds the newest turn into a graph that already holds rows.
      * An empty graph still waits for Load.
      */
-    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
-    // @aa-sdd L40 aetheris-plan-f-342.001.md FINESSE:f-342
     private static final String GRAPH_TIP =
             "Enable Graph on opens the graph tab. Off keeps the tab grey. "
                     + "A sealed turn folds the newest turn into a graph that already holds rows. "
@@ -719,7 +715,6 @@ public class SshConnectionPanel extends JPanel {
      * The method sets a tool tip on every control on the connection bar.
      * The font incrementor buttons and the size field each receive a tip.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-157
      */
     private void seatBarTips() {
         modeCombo.setToolTipText(MODE_TIP);
@@ -747,7 +742,6 @@ public class SshConnectionPanel extends JPanel {
      * The height follows the font and the insets.
      * A missing measurement becomes {@code 1}.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-157
      */
     private void seatSendFileWidth() {
         sendFileButton.setPreferredSize(null);
@@ -834,7 +828,6 @@ public class SshConnectionPanel extends JPanel {
         host.add(flowLabel("Password", PASSWORD_TIP));
         host.add(passwordField);
         host.add(rememberPasswordCheck);
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         JPanel graphSeat = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         graphSeat.setName("graph-enable");
         graphSeat.setOpaque(false);
@@ -865,7 +858,9 @@ public class SshConnectionPanel extends JPanel {
 
     /**
      * The method remembers the focused SSH pane spinner.
-     * The SSH tab is the only tab that shows it.
+     * It stores {@code cluster} in the SSH field, including null.
+     * It does not add the component to a parent.
+     * The render field is left as it is.
      *
      * @param cluster The spinner for the focused pane, or null.
      */
@@ -877,7 +872,7 @@ public class SshConnectionPanel extends JPanel {
      * The method remembers the canvas spinner seat.
      * The folded row may become its parent.
      *
-     * // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md FINESSE:f-180
+     * @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md
      *
      * @param cluster The seat is the open canvas spinner, or null.
      */
@@ -887,7 +882,9 @@ public class SshConnectionPanel extends JPanel {
 
     /**
      * The method remembers the rendering spinner.
-     * A null cluster clears that spinner.
+     * It stores {@code cluster} in the render field, including null.
+     * It does not add the component to a parent.
+     * The SSH field is left as it is.
      *
      * @param cluster The cluster is the rendering spinner, or null.
      */
@@ -905,8 +902,12 @@ public class SshConnectionPanel extends JPanel {
     /**
      * The method places one spinner on the lower button row.
      * A missing cluster or a missing button row returns.
-     * A cluster that is already on the button row returns.
-     * The cluster font is clamped from {@code 8} to {@code 36}.
+     * A cluster that is already on the button row returns without a font change.
+     * A cluster on another parent is removed from that parent.
+     * The cluster is then added to the button row.
+     * The cluster font is clamped from {@code 8} to {@code 36} and seated on the cluster.
+     * The button row is revalidated and repainted.
+     * The SSH field and the render field are not changed.
      *
      * @param cluster The cluster is the spinner to show, or null.
      */
@@ -939,7 +940,6 @@ public class SshConnectionPanel extends JPanel {
      * The rule is 2 pixels wide and 22 pixels tall.
      * The color is red {@code 138}, green {@code 138}, and blue {@code 138}.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-172
      *
      * @return The return value is that rule.
      */
@@ -985,7 +985,6 @@ public class SshConnectionPanel extends JPanel {
          * The connect worker writes the store.
          */
         connectButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
             @Override
             public void actionPerformed(ActionEvent e) {
                 stageConnectionFields();
@@ -996,7 +995,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener calls {@link Listener#disconnectRequested}.
          */
         disconnectButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 listener.disconnectRequested();
@@ -1006,7 +1004,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener saves the connection fields and calls {@link Listener#reconnectRequested}.
          */
         reconnectButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 persistConnectionFields();
@@ -1017,7 +1014,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener calls {@link Listener#clearTerminalRequested}.
          */
         clearButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 listener.clearTerminalRequested();
@@ -1027,7 +1023,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener calls {@link Listener#sendFileRequested}.
          */
         sendFileButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 listener.sendFileRequested();
@@ -1037,7 +1032,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener calls {@link Listener#newTermRequested}.
          */
         newTermButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 listener.newTermRequested();
@@ -1047,7 +1041,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener calls {@link Listener#closePaneRequested}.
          */
         closePaneButton.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 listener.closePaneRequested();
@@ -1059,7 +1052,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener saves the connection fields when focus leaves the host, the port, or the username editor.
          */
         FocusAdapter persistOnFocusLost = new FocusAdapter() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void focusLost(FocusEvent e) {
                 persistConnectionFields();
@@ -1072,7 +1064,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener saves the connection fields when Enter is pressed in the host field.
          */
         hostField.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 persistConnectionFields();
@@ -1082,7 +1073,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener saves the connection fields when Enter is pressed in the port field.
          */
         portField.addActionListener(new ActionListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void actionPerformed(ActionEvent e) {
                 persistConnectionFields();
@@ -1095,7 +1085,6 @@ public class SshConnectionPanel extends JPanel {
          * A name that is not the live user calls {@link Listener#usernameChosen}.
          */
         usernameCombo.addItemListener(new ItemListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void itemStateChanged(ItemEvent e) {
                 if (ignoreUserEvent || e.getStateChange() != ItemEvent.SELECTED) {
@@ -1120,7 +1109,6 @@ public class SshConnectionPanel extends JPanel {
          * The listener saves the connection fields when Remember password changes.
          */
         rememberPasswordCheck.addItemListener(new ItemListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void itemStateChanged(ItemEvent e) {
                 persistConnectionFields();
@@ -1135,7 +1123,6 @@ public class SshConnectionPanel extends JPanel {
          * A programmatic change is ignored.
          */
         modeCombo.addItemListener(new ItemListener() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#SshConnectionPanel
             @Override
             public void itemStateChanged(ItemEvent e) {
                 if (ignoreModeEvent) {
@@ -1152,7 +1139,7 @@ public class SshConnectionPanel extends JPanel {
          * The minus listener subtracts one from the font size at once.
          */
         fontMinus.addActionListener(new ActionListener() {
-            // @aa-sdd PK-776 docs/specs/common/stages.spec.md FINESSE:f-229
+            // @aa-sdd PK-776 docs/specs/common/stages.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 applyFontNow(fontSize - 1);
@@ -1162,7 +1149,7 @@ public class SshConnectionPanel extends JPanel {
          * The plus listener adds one to the font size at once.
          */
         fontPlus.addActionListener(new ActionListener() {
-            // @aa-sdd PK-776 docs/specs/common/stages.spec.md FINESSE:f-229
+            // @aa-sdd PK-776 docs/specs/common/stages.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 applyFontNow(fontSize + 1);
@@ -1172,7 +1159,7 @@ public class SshConnectionPanel extends JPanel {
          * The document listener restarts the 800 millisecond wait after each edit.
          */
         fontField.getDocument().addDocumentListener(new DocumentListener() {
-            // @aa-sdd PK-776 docs/specs/common/stages.spec.md FINESSE:f-229
+            // @aa-sdd PK-776 docs/specs/common/stages.spec.md
             @Override
             public void insertUpdate(DocumentEvent e) {
                 scheduleFont();
@@ -1297,7 +1284,7 @@ public class SshConnectionPanel extends JPanel {
         listener.modeChangeRequested(selected);
     }
 
-    // @aa-sdd PK-1145 docs/specs/common/formal-plan.spec.md FINESSE:f-112
+    // @aa-sdd PK-1145 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code FlowRow} is one wrapping row.
      * The height follows the width the bar actually has.
@@ -1424,11 +1411,20 @@ public class SshConnectionPanel extends JPanel {
      * A disabled knob is grey.
      * The click stores the flag in memory and does not write the client file.
      */
-    // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
     private final class GraphSwitch extends JComponent {
 
         private boolean on;
 
+        /**
+         * The constructor stores the start position and arms the click.
+         * It stores {@code start} in the on flag.
+         * It names the component {@code graph-enable-switch}.
+         * It sets a hand cursor, clears the opaque flag, and sets the tooltip to {@code GRAPH_TIP}.
+         * It adds the click listener.
+         * It does not write the properties file, and it does not call the connection listener.
+         *
+         * @param start The start flag is true when the knob begins on.
+         */
         private GraphSwitch(boolean start) {
             on = start;
             setName("graph-enable-switch");
@@ -1436,6 +1432,18 @@ public class SshConnectionPanel extends JPanel {
             setOpaque(false);
             setToolTipText(GRAPH_TIP);
             addMouseListener(new MouseAdapter() {
+                /**
+                 * The {@code mouseClicked} method flips the knob when the switch is enabled.
+                 * A disabled switch returns without a change.
+                 * An enabled switch flips the on flag and repaints.
+                 * It stores that flag with {@link SshClientProperties#setGraphEnabled}.
+                 * A listener that is present receives {@link Listener#graphEnabled}.
+                 * A missing listener is not called.
+                 * The click point is not read.
+                 * The properties file is not written.
+                 *
+                 * @param event The event is the click. The point is not read.
+                 */
                 @Override
                 public void mouseClicked(MouseEvent event) {
                     if (!isEnabled()) {
@@ -1451,6 +1459,16 @@ public class SshConnectionPanel extends JPanel {
             });
         }
 
+        /**
+         * The {@code setEnabled} method stores the enabled flag and the cursor.
+         * It passes the flag to the superclass.
+         * An enabled switch uses the hand cursor.
+         * A disabled switch uses the default cursor.
+         * It then repaints the switch.
+         * The on flag is left as it is, and the properties file is not written.
+         *
+         * @param enabled The flag is true when the switch accepts a click.
+         */
         @Override
         public void setEnabled(boolean enabled) {
             super.setEnabled(enabled);
@@ -1459,21 +1477,56 @@ public class SshConnectionPanel extends JPanel {
             repaint();
         }
 
+        /**
+         * The {@code getPreferredSize} method returns the track size.
+         * The width is 36 and the height is 22.
+         * The on flag, the enabled flag, and the properties file are left as they are.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(36, 22);
         }
 
+        /**
+         * The {@code getMinimumSize} method returns the preferred track size.
+         * It calls {@link #getPreferredSize}.
+         * The on flag and the properties file are left as they are.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getMinimumSize() {
             return getPreferredSize();
         }
 
+        /**
+         * The {@code getMaximumSize} method returns the preferred track size.
+         * It calls {@link #getPreferredSize}.
+         * The on flag and the properties file are left as they are.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getMaximumSize() {
             return getPreferredSize();
         }
 
+        /**
+         * The {@code paintComponent} method paints the track and the knob.
+         * It copies the graphics, turns antialiasing on, and reads the current width and height.
+         * A width below 4 or a height below 4 returns before any fill.
+         * The copy is still disposed.
+         * It fills a white track at 70 alpha, inset 2 pixels from the top, with round corners of the full height.
+         * The knob diameter is the height minus 6.
+         * An on knob sits on the right. An off knob sits on the left.
+         * A disabled knob is grey. An enabled on knob is green. An enabled off knob is red.
+         * It fills that oval and then disposes the copy.
+         * The on flag and the enabled flag are not changed.
+         *
+         * @param g The graphics context for this paint. The original is not disposed.
+         */
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();

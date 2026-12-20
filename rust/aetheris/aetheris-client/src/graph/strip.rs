@@ -1,4 +1,6 @@
-//! The two-row bar. Faces are custom. ZOOM IN and ZOOM OUT are not on the bar.
+//! The two-row graph bar. The faces are painted here.
+//! Row A carries the filter, the load, the palette, and the layout names. Row B carries the reset, the zoom marks, and the six acts. A folded parent leaves only the unfold line. ZOOM IN and ZOOM OUT are not on the bar.
+//! This module does not place the picture.
 
 pub const BB1_REST: [u8; 3] = [0x7A, 0x44, 0x7A];
 pub const BB2_REST: [u8; 3] = [0x7A, 0x44, 0x44];
@@ -36,26 +38,37 @@ pub const ROW_B: &[&str] = &[
     "DEMOTE",
 ];
 
-/// Pages 10 through 13 show the layout buttons.
+/// The `layout_visible` function reports whether `page` shows the layout buttons.
+/// Pages 10 through 13 return true. Any other `page` returns false.
+/// It does not paint. It returns that flag.
 pub fn layout_visible(page: i32) -> bool {
     (10..=13).contains(&page)
 }
 
-/// The six acts show on pages 1 through 8 and on pages 10 through 13.
+/// The `act_visible` function reports whether `page` shows the six acts.
+/// The six acts show on pages 1 through 8 and on pages 10 through 13. Any other `page` returns false.
+/// It does not paint. It returns that flag.
 pub fn act_visible(page: i32) -> bool {
     (1..=8).contains(&page) || layout_visible(page)
 }
 
-/// The bridge stays hidden. A page is never both a closer page and a layout page.
+/// The `bridge_visible` function reports whether `page` would show the bridge.
+/// It is true only when `page` is a layout page and also a page from 1 through 8. The bridge stays hidden. A page is never both a closer page and a layout page, so the result is false.
+/// It does not paint. It returns that flag.
 pub fn bridge_visible(page: i32) -> bool {
     layout_visible(page) && (1..=8).contains(&page)
 }
 
-/// An unstored Fast flag reads on.
+/// The `fast_reads_on` function reads the Fast flag.
+/// An unstored Fast flag reads on. `stored` of `None` returns true. `Some` returns the stored bool.
+/// It does not write the flag. It returns that flag.
 pub fn fast_reads_on(stored: Option<bool>) -> bool {
     stored.unwrap_or(true)
 }
 
+/// The `zoom_step` function adds `delta` to `percent` and clamps the result.
+/// The sum is clamped to 25 through 400. A sum below 25 becomes 25. A sum above 400 becomes 400.
+/// It does not change `percent`. It returns the clamped percent.
 pub fn zoom_step(percent: i32, delta: i32) -> i32 {
     (percent + delta).clamp(25, 400)
 }
@@ -80,6 +93,9 @@ pub struct GraphStrip {
 }
 
 impl Default for GraphStrip {
+    /// The `default` method returns a strip on the force page with the bars open.
+    /// `page` is 12. `fast` is unset. `zoom` is 100. `bars_open` is true. `tools_open` is false. The four rectangles are empty. `pressed` is empty. `layout_quiet` is false.
+    /// It does not paint. It returns that strip.
     fn default() -> Self {
         Self {
             page: 12,
@@ -98,7 +114,9 @@ impl Default for GraphStrip {
 }
 
 impl GraphStrip {
-    /// The north panel keeps the full width. BB1 is the first row. BB2 is the row under it.
+    /// The `ui` method paints the north bar. The north panel keeps the full width. BB1 is the first row. BB2 is the row under it.
+    /// While the bars are folded, a primary click inside `parent_rect` opens the bars for this pass and remembers that the open came from that click. The four rectangles and `pressed` are then cleared. The frame uses the full available width, no inner margin, item spacing of 4, and button padding of 10 by 4. Open bars paint BB1 through `paint_bb1` with `filter`, and paint BB2 when `tools_open` is set. Folded bars paint the unfold line.
+    /// It does not place the picture. It returns nothing.
     pub fn ui(&mut self, ui: &mut egui::Ui, filter: &str) {
         // The folded mark is the previous frame's parent. Its click opens the
         // rows in this pass. The folded branch would otherwise leave BB2 out
@@ -147,6 +165,9 @@ impl GraphStrip {
             });
     }
 
+    /// The `paint_bb1` method paints the first row.
+    /// The leading `v` is stored as `parent_rect`. A click on it folds the bars unless `opened_now` is true. A rail follows. Each name in `ROW_A` is visited in order. `PALETTE` paints the Fast control first. `LAYERED`, `FORCE`, and `RADIAL` are skipped when `layout_visible` of `page` is false. A layout name is selected when `layout_quiet` is false and the name matches the page: `FORCE` on 12, `LAYERED` on 11, `RADIAL` on 13. `WHOLE` is selected when `filter` is `WHOLE`. `REICHENBACH` is selected when `filter` is `REICHENBACH`. Those two names also receive their hover sentences. A click stores the name in `pressed`. A rail follows the names. The trailing mark is `^` when the tools are open and `v` when they are not. A click on that mark toggles `tools_open`, and its rectangle is stored.
+    /// It does not change `page` or `filter`. It returns nothing.
     fn paint_bb1(&mut self, ui: &mut egui::Ui, opened_now: bool, filter: &str) {
         let parent = face(ui, "v", true, false);
         self.parent_rect = Some(parent.rect);
@@ -168,7 +189,6 @@ impl GraphStrip {
                 && (*name == "FORCE" && self.page == 12
                     || *name == "LAYERED" && self.page == 11
                     || *name == "RADIAL" && self.page == 13);
-            // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
             // WHOLE and REICHENBACH wear the selected face. The click leaves the page.
             let filter_on = (*name == "WHOLE" && filter == "WHOLE")
                 || (*name == "REICHENBACH" && filter == "REICHENBACH");
@@ -193,6 +213,9 @@ impl GraphStrip {
         }
     }
 
+    /// The `paint_bb2` method paints the second row.
+    /// A click on `RESET LAYOUT` stores that name in `pressed`. A click on the minus mark steps `zoom` by -25. The percent is labeled in white. A click on the plus mark steps `zoom` by 25. A rail follows. Each later name in `ROW_B` is painted only while `act_visible` of `page` is true, and a click stores that name in `pressed`.
+    /// It does not change `page`. It returns nothing.
     fn paint_bb2(&mut self, ui: &mut egui::Ui) {
         if face(ui, "RESET LAYOUT", false, false).clicked() {
             self.pressed = Some("RESET LAYOUT".to_string());
@@ -217,6 +240,9 @@ impl GraphStrip {
         }
     }
 
+    /// The `paint_fast` method paints the Fast control and the Fast or Deep word.
+    /// It reads `fast` through `fast_reads_on` and allocates a 36 by 22 click target. When that rectangle is visible it fills a track and a knob. The knob sits on the right in green when the flag is on, and on the left in red when it is off. A click stores the opposite flag. The label then reads `fast` again, so it shows `Fast` or `Deep` after that click.
+    /// It does not change `page`. It returns nothing.
     fn paint_fast(&mut self, ui: &mut egui::Ui) {
         let on = fast_reads_on(self.fast);
         let (rect, response) = ui.allocate_exact_size(egui::vec2(36.0, 22.0), egui::Sense::click());
@@ -247,6 +273,9 @@ impl GraphStrip {
         ui.label(egui::RichText::new(word).color(egui::Color32::from_rgb(0xFF, 0xF8, 0xE8)));
     }
 
+    /// The `paint_fold_line` method paints the folded unfold mark and the line beside it.
+    /// The `^` face is stored as `parent_rect`. A click on it sets `bars_open`. The line is `width` minus 48, and at least 8, long. It is drawn through the vertical center in gray.
+    /// It does not paint BB1 or BB2. It returns nothing.
     fn paint_fold_line(&mut self, ui: &mut egui::Ui, width: f32) {
         ui.horizontal(|ui| {
             let unfold = face(ui, "^", true, false);
@@ -267,6 +296,9 @@ impl GraphStrip {
     }
 }
 
+/// The `full_row` function paints one horizontal row at `width` and returns its rectangle.
+/// It sets the minimum width, opens a horizontal layout, sets that width again, and calls `add`.
+/// It does not choose the faces. It returns the layout rectangle.
 fn full_row(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) -> egui::Rect {
     ui.set_min_width(width);
     ui.horizontal(|ui| {
@@ -277,6 +309,9 @@ fn full_row(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) -> e
     .rect
 }
 
+/// The `rail` function paints one vertical separator.
+/// It allocates an 8 by 18 hover rectangle and draws a 2-pixel gray line through its horizontal center.
+/// It does not take a click. It returns nothing.
 fn rail(ui: &mut egui::Ui) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 18.0), egui::Sense::hover());
     let x = rect.center().x;
@@ -286,6 +321,9 @@ fn rail(ui: &mut egui::Ui) {
     );
 }
 
+/// The `face` function paints one bar button and returns its response.
+/// `selected` true fills with `SELECTED`. Otherwise `bb1` true fills with `BB1_REST` and false fills with `BB2_REST`. The edge is `EDGE_BB2` when the button is selected and `label` is `WHOLE` or `REICHENBACH`. Otherwise `bb1` true uses `EDGE_BB1` and false uses `EDGE_BB2`. The button text is white, the corner is `CORNER`, and the stroke is painted inside the laid-out rectangle when that rectangle is visible.
+/// It does not store `pressed`. It returns the button response.
 fn face(ui: &mut egui::Ui, label: &str, bb1: bool, selected: bool) -> egui::Response {
     let fill = if selected {
         SELECTED
@@ -322,6 +360,9 @@ fn face(ui: &mut egui::Ui, label: &str, bb1: bool, selected: bool) -> egui::Resp
 mod tests {
     use super::*;
 
+    /// The `pt9_rests_are_the_deepened_fills` test checks the rest colors.
+    /// `BB1_REST` is `0x7A`, `0x44`, `0x7A`. `BB2_REST` is `0x7A`, `0x44`, `0x44`. `GROUND` is `0x44`, `0x5E`, `0x7C`.
+    /// It does not paint a bar. It returns nothing.
     #[test]
     fn pt9_rests_are_the_deepened_fills() {
         assert_eq!(BB1_REST, [0x7A, 0x44, 0x7A]);
@@ -329,6 +370,9 @@ mod tests {
         assert_eq!(GROUND, [0x44, 0x5E, 0x7C]);
     }
 
+    /// The `acts_show_on_closer_and_layout_pages_and_the_bridge_stays_hidden` test checks page visibility.
+    /// `act_visible` is true for 1 and for 12, and false for 9. `bridge_visible` is false for 12 and for 1.
+    /// It does not paint a bar. It returns nothing.
     #[test]
     fn acts_show_on_closer_and_layout_pages_and_the_bridge_stays_hidden() {
         assert!(act_visible(1));
@@ -338,12 +382,18 @@ mod tests {
         assert!(!bridge_visible(1));
     }
 
+    /// The `an_unstored_fast_flag_reads_on` test checks an unset Fast flag and a stored off flag.
+    /// `fast_reads_on` of `None` is true. `fast_reads_on` of `Some(false)` is false.
+    /// It does not paint the control. It returns nothing.
     #[test]
     fn an_unstored_fast_flag_reads_on() {
         assert!(fast_reads_on(None));
         assert!(!fast_reads_on(Some(false)));
     }
 
+    /// The `zoom_clamps` test checks the zoom floor, the zoom ceiling, and one step up.
+    /// `zoom_step` of 25 and -25 returns 25. `zoom_step` of 400 and 25 returns 400. `zoom_step` of 100 and 25 returns 125.
+    /// It does not paint the percent. It returns nothing.
     #[test]
     fn zoom_clamps() {
         assert_eq!(zoom_step(25, -25), 25);
@@ -351,6 +401,9 @@ mod tests {
         assert_eq!(zoom_step(100, 25), 125);
     }
 
+    /// The `paint_bar` function paints a default strip with the tools open and returns the shapes.
+    /// It builds a context, opens `tools_open`, and runs `ui` with `filter` in a 1400 by 400 central panel. It takes the shapes and clears the texture delta.
+    /// It does not change `filter`. It returns those shapes.
     fn paint_bar(filter: &str) -> Vec<egui::epaint::ClippedShape> {
         let ctx = egui::Context::default();
         let mut strip = GraphStrip::default();
@@ -372,6 +425,9 @@ mod tests {
         shapes
     }
 
+    /// The `walk_shapes` function visits `shape` and then any nested shapes.
+    /// `visit` receives `shape` first. A vector shape then walks each child. Any other shape stops after that visit.
+    /// It does not change `shape`. It returns nothing.
     fn walk_shapes(shape: &egui::Shape, visit: &mut dyn FnMut(&egui::Shape)) {
         visit(shape);
         if let egui::Shape::Vec(list) = shape {
@@ -381,7 +437,9 @@ mod tests {
         }
     }
 
-    /// The fill behind one word, and the size of that word.
+    /// The `face_of` function returns the fill behind `word` and the rectangle of that word.
+    /// It walks `shapes` for a text shape whose galley equals `word` and for filled rectangles. The word rectangle starts at the text position and uses the galley size. The fill is the smallest filled rectangle that contains the center of that word.
+    /// It does not change `shapes`. It returns that fill and that word rectangle. A missing word or a missing fill stops the test.
     fn face_of(shapes: &[egui::epaint::ClippedShape], word: &str) -> (egui::epaint::RectShape, egui::Rect) {
         let mut text = None;
         let mut fills = Vec::new();
@@ -408,6 +466,9 @@ mod tests {
         (fill, text)
     }
 
+    /// The `reichenbach_wears_the_selected_face` test checks which filter name wears `SELECTED`.
+    /// A bar filtered by `WHOLE` paints `WHOLE` in `SELECTED` and `REICHENBACH` in `BB1_REST`. A bar filtered by `REICHENBACH` paints `WHOLE` in `BB1_REST` and `REICHENBACH` in `SELECTED`.
+    /// It does not change the filter constants. It returns nothing.
     #[test]
     fn reichenbach_wears_the_selected_face() {
         let whole = paint_bar("WHOLE");
@@ -434,6 +495,9 @@ mod tests {
         );
     }
 
+    /// The `a_graph_button_wears_the_canvas_corner` test checks the button corner and the LOAD pad.
+    /// `CORNER` is 6. A bar filtered by `WHOLE` paints `LOAD`, `v`, `RESET LAYOUT`, and `+` with that corner on every corner. Each of those fills is taller and wider than twice the corner plus one. `LOAD` keeps about 10 pixels beside the word and about 4 pixels above and below it.
+    /// It does not change `CORNER`. It returns nothing.
     #[test]
     fn a_graph_button_wears_the_canvas_corner() {
         assert_eq!(CORNER, 6);
@@ -459,3 +523,6 @@ mod tests {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: strip.rs 122026
+ ****************************************************************************************/

@@ -11,10 +11,6 @@ pub enum Family
 The [`Family`](enum.Family.md) enum is the provider family of the dialog.
 `Ollama` is the local catalog. `Grok` is the Grok table. `Pool` is the Heavy pool. `Llama` is the llama-openapi catalog.
 
-| | |
-| --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
-
 ## Enum Constant Summary
 
 | Modifier and Type | Member | Description |

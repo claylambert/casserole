@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
 /**
+ * The class checks {@link GraphModelSeat} parse, keep, and yaml round trips for engine words and stored options.
  * The seat proof stays off the home directory.
  * The test does not open a socket.
  *
@@ -34,8 +35,15 @@ class GraphModelSeatTest {
 
     /**
      * The method reads a stored engine word.
+     * The method calls {@link GraphModelSeat#parse} with {@code grok/grok-4.7}.
+     * The engine is {@code grok/grok-4.7}.
      * The options are not kept.
+     * {@link GraphModelSeat#callOptions} with thinking on returns null.
      * The DSL call options stay absent.
+     * {@link GraphModelSeat#yamlValue} is the same engine word.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aLegacyWordKeepsTheEngineOnly() {
@@ -48,8 +56,19 @@ class GraphModelSeatTest {
 
     /**
      * The method stores the Grok options and reads them back from yaml.
+     * The method keeps Grok, Ollama, pool, and llama options on an engine word {@code grok/grok-4.7}.
+     * The method dumps that seat to yaml and parses the loaded node.
+     * The loaded seat is kept and the engine word is unchanged.
+     * Effort is {@code low}, send-effort is on, the stored stream is off, burner is on, temperature is {@code 0.25}, and the cap is {@code 2222}.
+     * Grok, Ollama, and pool stay on. The Ollama level is {@code medium}.
+     * Llama temperature {@code 0.4} and cap {@code 512} are present.
      * The call uses the stored effort, the cap, and the temperature.
+     * Thinking off leaves the think stream off.
      * Thinking on forces the stream on.
+     * A pool seat's thinking call uses effort {@code high}.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aKeptGraphModelReturnsTheSameOptions() {
@@ -91,7 +110,14 @@ class GraphModelSeatTest {
 
     /**
      * The method reads a map that names only the engine.
+     * The map holds {@code engine} equal to {@code pool} and no option keys.
+     * The method calls {@link GraphModelSeat#parse} on that map.
+     * The engine is {@code pool}.
      * The options stay unkept.
+     * {@link GraphModelSeat#yamlValue} is the word {@code pool}.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void anEngineMapWithoutOptionsStaysAWord() {
@@ -105,8 +131,14 @@ class GraphModelSeatTest {
 
     /**
      * The method keeps a pool check and then asks for the file node.
+     * The method calls {@link GraphModelSeat#keepPool} with true on a new seat and does not arm an engine.
+     * The seat is kept and the engine word is empty.
      * A kept seat with an empty engine is omitted.
+     * {@link GraphModelSeat#yamlValue} returns null.
      * That omission is why a Thinking check failed to return.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void anEmptyEngineOmitsTheKeptSeat() {
@@ -119,8 +151,17 @@ class GraphModelSeatTest {
 
     /**
      * The method arms the pool engine and stores every option.
-     * The think file returns the same check, the same effort, and the same cap.
+     * The method arms {@code pool}, keeps pool, Ollama, llama, and Grok options, then arms {@code grok}.
      * A second arm leaves the pool engine in place.
+     * The method dumps the seat and parses it back.
+     * The think file returns the same check, the same effort, and the same cap.
+     * The loaded seat is kept, the engine is {@code pool}, and pool and Ollama stay on with level {@code medium}.
+     * Llama temperature {@code 0.4} and cap {@code 512} stay present.
+     * Effort is {@code low}, send-effort is on, the stored stream is off, burner is on, temperature is {@code 0.5}, the cap is {@code 1000}, and Grok stays on.
+     * A thinking call keeps effort {@code low} and leaves the think stream off.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aPoolThinkFlagSurvivesWhenTheEngineIsArmed() {
@@ -151,7 +192,6 @@ class GraphModelSeatTest {
         assertEquals(0.5d, again.temperature(), 0.0001d);
         assertEquals(1000, again.maxTokens());
         assertTrue(again.grokOn());
-        // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
         GrokCallOptions poolCall = again.callOptions(true);
         assertEquals("low", poolCall.reasoningEffort);
         assertFalse(poolCall.thinkStream);
@@ -159,8 +199,15 @@ class GraphModelSeatTest {
 
     /**
      * The method copies a legacy graph-cell check onto a pool seat.
+     * The method arms {@code pool} and calls {@link GraphModelSeat#absorbThink} with pool on, Ollama off, an empty Ollama level, and Grok on.
+     * The method dumps the seat and parses it back.
      * The file returns the pool check and the Grok check.
+     * The loaded seat is kept.
      * The engine stays pool.
+     * Ollama stays off and the Ollama level stays empty.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aLegacyThinkFlagBecomesAKeptSeat() {
@@ -179,11 +226,17 @@ class GraphModelSeatTest {
 
     /**
      * The method stores Fast on a word seat without keeping the other options.
+     * The method parses {@code grok/grok-4.7}, which reads Fast and does not hold the flag, and whose yaml value stays that word.
+     * The method then calls {@link GraphModelSeat#keepFast} with true, dumps the node, and parses it back.
+     * The loaded seat is not a kept-options seat. The engine stays {@code grok/grok-4.7}. Fast is on and held. Call options stay absent.
      * A kept seat gains the flag and keeps the pool check.
+     * That seat is armed as {@code pool}, keeps pool on, and stores Fast off. The round trip stays kept, pool stays on, Fast is off, and Fast is held.
      * A legacy word that never stored the flag stays a word and reads Fast.
+     * A thinking call on the kept pool seat uses effort {@code high} and leaves the think stream off.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-344.001.md FINESSE:f-344
     @Test
     void aFastFlagStaysOffTheKeptOptions() {
         GraphModelSeat word = GraphModelSeat.parse("grok/grok-4.7");
@@ -211,19 +264,25 @@ class GraphModelSeatTest {
         assertTrue(back.poolOn());
         assertFalse(back.fast());
         assertTrue(back.fastHeld());
-        // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
         GrokCallOptions poolCall = back.callOptions(true);
         assertEquals("high", poolCall.reasoningEffort);
         assertFalse(poolCall.thinkStream);
     }
 
     /**
+     * The method builds a word seat, a yaml seat whose {@code graph_fast} value is null, and a kept pool seat.
      * An absent Fast flag reads on.
      * A null Fast flag reads on and is not stored.
+     * Both of those seats leave Fast unheld, and the null seat's yaml value is the engine word.
+     * The kept pool seat reads Fast, does not hold it, and the dump does not contain {@code graph_fast}.
+     * The method then stores Fast false and parses the dump.
      * A stored false stays off.
      * The default is not written until the operator stores it.
+     * The loaded seat holds Fast, leaves it off, and keeps the pool check.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-344.001.md FINESSE:f-344
     @Test
     void aNullFastFlagReadsOn() {
         GraphModelSeat word = GraphModelSeat.parse("grok/grok-4.7");
@@ -246,9 +305,18 @@ class GraphModelSeatTest {
     }
 
     /**
+     * The method parses Ada's word {@code grok/grok-4.7} and Bob's word {@code pool}.
      * The last palette index stays with that user.
+     * Ada starts at index {@code -1} with the index unheld, and the yaml value stays the engine word.
      * A null index is unstored.
+     * A yaml {@code graph_palette} with no value stays at {@code -1} and unheld.
+     * The method stores index {@code 7}, dumps the map, and parses it back.
+     * The loaded index is {@code 7}, the index is held, the engine stays {@code grok/grok-4.7}, and the seat is not a kept-options seat.
      * Another user keeps a separate index.
+     * Bob starts at {@code -1}. Storing {@code -1} or {@code 100} leaves Bob's index unheld.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void thePaletteIndexStaysWithTheUser() {
@@ -278,11 +346,22 @@ class GraphModelSeatTest {
 
     /**
      * The method stores one user's divider share.
+     * Alice starts from the word {@code pool}, with the share unheld and the divider at {@code -1}.
+     * The method stores {@code 400}. The seat is not a kept-options seat. The divider is {@code 400}. The yaml node is a map.
+     * The loaded seat keeps engine {@code pool}, stays unkept, holds the share, and reads {@code 400}.
      * Another user's seat stays a word.
+     * Joe's fresh {@code pool} seat is unheld and its yaml value is the word {@code pool}.
      * A missing share stays unset.
+     * A blank {@code graph_divider} stays unheld at {@code -1}.
      * A share outside 0 through 1000 stays unset.
+     * A stored {@code 1500} stays unheld.
+     * A kept pool seat that stores {@code 250} stays kept, stays pool-on, and reads {@code 250}.
+     * Storing {@code 1400} clamps the divider to {@code 1000}.
+     * Storing {@code -3} clamps the divider to {@code 0}.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     @Test
     void aDividerShareStaysWithThatUser() {
         GraphModelSeat alice = GraphModelSeat.parse("pool");
@@ -321,11 +400,18 @@ class GraphModelSeatTest {
 
     /**
      * The method checks a Grok cap stays off the llama options.
-     * A stored llama temperature and cap are the llama options.
+     * The method seats engine {@code llama-openapi/Falcon3-3B} and keeps Grok options that name that model, effort {@code high}, and cap {@code 128000}.
+     * {@link GraphModelSeat#llamaOptions} stays null.
      * A llama engine has an empty Grok id.
+     * {@link AetherisStage2#grokId} of {@code llama-openapi/Falcon3-3B} is empty.
      * A grok engine keeps the slash tail.
+     * {@code grok/grok-4.7} yields {@code grok-4.7}. A bare {@code grok} yields an empty id.
+     * The method then keeps llama temperature {@code 0.4} and cap {@code 512}.
+     * A stored llama temperature and cap are the llama options.
+     * The method does not open a socket and does not read the home directory.
+     *
+     * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     @Test
     void aLlamaSeatKeepsTheLlamaCapOffTheGrokNumbers() {
         GraphModelSeat seat = new GraphModelSeat();
@@ -341,6 +427,13 @@ class GraphModelSeatTest {
         assertEquals(512, options.maxTokens.intValue());
     }
 
+    /**
+     * The method builds a seat whose engine is {@code pool} and whose pool check is on.
+     * The method does not store Fast, a divider, or a palette index.
+     * The method does not open a socket.
+     *
+     * @return The method returns that kept pool seat.
+     */
     private static GraphModelSeat poolSeat() {
         GraphModelSeat seat = new GraphModelSeat();
         seat.engine("pool");
@@ -348,3 +441,6 @@ class GraphModelSeatTest {
         return seat;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphModelSeatTest.java 122026
+ ****************************************************************************************/

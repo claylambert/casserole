@@ -62,6 +62,7 @@ class AppleScrollBarTest {
      * A width of {@code -3} is stored as {@code 1}.
      * The prior live width is restored when the method ends.
      * The prior UI manager value is restored when the method ends.
+     * No window is opened.
      *
      * @return The method returns nothing.
      */
@@ -84,3 +85,6 @@ class AppleScrollBarTest {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: AppleScrollBarTest.java 122026
+ ****************************************************************************************/

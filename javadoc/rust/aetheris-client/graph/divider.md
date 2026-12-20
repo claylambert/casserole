@@ -5,7 +5,8 @@
 **Source** `rust/aetheris/aetheris-client/src/graph/divider.rs`
 
 The divider between the picture and the inspector.
-It is the same bar the canvas inspector uses: eleven pixels, two arrow buttons, a drag on the body.
+The bar is eleven pixels wide. Two arrow buttons sit on the body, and a drag on the body moves the share. The upper arrow hides the picture. The lower arrow hides the inspector.
+It does not paint the picture and it does not paint the inspector list.
 
 ## Type Summary
 
@@ -34,11 +35,11 @@ It is the same bar the canvas inspector uses: eleven pixels, two arrow buttons, 
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`arrow_share`](#function-arrow_share) |  |
-| fn | [`per_mille`](#function-per_mille) |  |
-| fn | [`restore_share`](#function-restore_share) |  |
-| fn | [`arrow_zones`](#function-arrow_zones) |  |
-| fn | [`paint_arrow`](#function-paint_arrow) |  |
+| fn | [`arrow_share`](#function-arrow_share) | The `arrow_share` function returns the next share and the parked share for one arrow. |
+| fn | [`per_mille`](#function-per_mille) | The `per_mille` function returns `share` as parts per thousand. |
+| fn | [`restore_share`](#function-restore_share) | The `restore_share` function returns the share to bring back from `parked`. |
+| fn | [`arrow_zones`](#function-arrow_zones) | The `arrow_zones` function returns the picture arrow and the inspector arrow on `bar`. |
+| fn | [`paint_arrow`](#function-paint_arrow) | The `paint_arrow` function paints one arrow button. |
 
 ## Constant Detail
 
@@ -148,6 +149,10 @@ const ARROW_ICON: egui::Color32 = egui::Color32::from_rgb(0xDC, 0xDC, 0xDC);
 fn arrow_share(share: f32, parked: Option<f32>, hide_picture: bool) -> (f32, Option<f32>)
 ```
 
+The `arrow_share` function returns the next share and the parked share for one arrow.
+`share` is clamped to 0 through 1. `hide_picture` true hides the picture: a share already at 1 restores `parked` and clears it, a share already at 0 stays 0 and keeps `parked`, and any other share becomes 0 and parks the current share. False hides the inspector: a share already at 0 restores `parked` and clears it, a share already at 1 stays 1 and keeps `parked`, and any other share becomes 1 and parks the current share.
+It does not change the inputs. It returns that pair.
+
 ### per_mille
 
 <a id="function-per_mille"></a>
@@ -155,6 +160,10 @@ fn arrow_share(share: f32, parked: Option<f32>, hide_picture: bool) -> (f32, Opt
 ```rust
 pub fn per_mille(share: f32) -> u16
 ```
+
+The `per_mille` function returns `share` as parts per thousand.
+`share` is clamped to 0 through 1, multiplied by 1000, rounded, and clamped to 0 through 1000.
+It does not change `share`. It returns that whole number.
 
 ### restore_share
 
@@ -164,6 +173,10 @@ pub fn per_mille(share: f32) -> u16
 fn restore_share(parked: Option<f32>) -> f32
 ```
 
+The `restore_share` function returns the share to bring back from `parked`.
+A parked value above 0 and below 1 is returned. Any other `parked`, including none, returns `DEFAULT_SHARE`.
+It does not change `parked`. It returns that share.
+
 ### arrow_zones
 
 <a id="function-arrow_zones"></a>
@@ -172,6 +185,10 @@ fn restore_share(parked: Option<f32>) -> f32
 fn arrow_zones(bar: egui::Rect) -> (egui::Rect, egui::Rect)
 ```
 
+The `arrow_zones` function returns the picture arrow and the inspector arrow on `bar`.
+Both arrows are `ARROW_H` tall and as wide as `BREADTH` or the bar, whichever is smaller. They are centered on the bar. The picture arrow's center sits above the bar center by half the sum of `ARROW_H` and `ARROW_GAP`. The inspector arrow's center sits the same distance below.
+It does not paint. It returns the picture rectangle and then the inspector rectangle.
+
 ### paint_arrow
 
 <a id="function-paint_arrow"></a>
@@ -179,6 +196,10 @@ fn arrow_zones(bar: egui::Rect) -> (egui::Rect, egui::Rect)
 ```rust
 fn paint_arrow(painter: &egui::Painter, rect: egui::Rect, points_left: bool, hot: bool)
 ```
+
+The `paint_arrow` function paints one arrow button.
+`hot` true fills `rect` with the hot color. False fills it with the rest color. The fill is rounded by `ARROW_ROUND` and stroked inside. The triangle is inset by `ARROW_INSET`. `points_left` true points the triangle left. False points it right.
+It does not change `rect`. It returns nothing.
 
 ---
 

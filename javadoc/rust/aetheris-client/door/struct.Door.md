@@ -15,7 +15,7 @@ It holds the host text, the port, the user name, the password, the remember flag
 
 | | |
 | --- | --- |
-| **Specification** | PK-1150 docs/specs/common/formal-plan.spec.md FINESSE:f-107 |
+| **Specification** | PK-1150 docs/specs/common/formal-plan.spec.md |
 
 ## Field Summary
 
@@ -57,10 +57,10 @@ It holds the host text, the port, the user name, the password, the remember flag
 | fn | [`product_tab`](#method-product_tab) | The `product_tab` method returns the stored product word. |
 | fn | [`product_tab_is_aetheris`](#method-product_tab_is_aetheris) | The `product_tab_is_aetheris` method reports the stored product tab. |
 | fn | [`save_product_tab`](#method-save_product_tab) | The `save_product_tab` method stores `ssh`, `graph`, or `aetheris`. |
-| fn | [`graph_view`](#method-graph_view) | The saved picture viewport. The keys are `ui.graph.view.x` and `ui.graph.view.y`. |
-| fn | [`save_graph_view`](#method-save_graph_view) | Writes the picture viewport. A negative coordinate is stored as `0`. |
-| fn | [`graph_layout`](#method-graph_layout) | The open graph layout. The key is `ui.graph.layout`. A missing or unknown word is `FORCE`. |
-| fn | [`save_graph_layout`](#method-save_graph_layout) | Writes the open graph layout. The same word does not rewrite the file. Other keys stay. |
+| fn | [`graph_view`](#method-graph_view) | The `graph_view` method returns the saved picture viewport. |
+| fn | [`save_graph_view`](#method-save_graph_view) | The `save_graph_view` method writes the picture viewport. |
+| fn | [`graph_layout`](#method-graph_layout) | The `graph_layout` method returns the open graph layout. |
+| fn | [`save_graph_layout`](#method-save_graph_layout) | The `save_graph_layout` method writes the open graph layout. |
 | fn | [`pin_bar_open`](#method-pin_bar_open) | The `pin_bar_open` method reports whether the pin bar is showing. |
 | fn | [`save_pin_bar_open`](#method-save_pin_bar_open) | The `save_pin_bar_open` method stores `true` or `false`. |
 | fn | [`chooser_bounds`](#method-chooser_bounds) | The `chooser_bounds` method returns the saved dialog rectangle. |
@@ -83,12 +83,12 @@ It holds the host text, the port, the user name, the password, the remember flag
 | fn | [`set_username`](#method-set_username) | The `set_username` method stores the user name. |
 | fn | [`set_password`](#method-set_password) | The `set_password` method stores the password. |
 | fn | [`set_remember`](#method-set_remember) | The `set_remember` method stores the remember flag. |
-| fn | [`graph_enabled`](#method-graph_enabled) | Missing `ui.graph.enabled` reads off. Only the word `true` is on. |
-| fn | [`set_graph_enabled`](#method-set_graph_enabled) | Stores the flag. Other keys stay. The file is not written until `save`. |
-| fn | [`graph_divider`](#method-graph_divider) | The saved graph inspector share. The key is `ui.graph.divider`. |
-| fn | [`save_graph_divider`](#method-save_graph_divider) | Writes one per-mille for the graph inspector divider. |
-| fn | [`graph_model`](#method-graph_model) | The stored graph model seat. The key is `ui.graph.model`. An absent key returns `None`. |
-| fn | [`save_graph_model`](#method-save_graph_model) | Writes the graph model seat. The same text does not rewrite the file. Other keys stay. |
+| fn | [`graph_enabled`](#method-graph_enabled) | The `graph_enabled` method reads whether the graph flag is on. |
+| fn | [`set_graph_enabled`](#method-set_graph_enabled) | The `set_graph_enabled` method stores the graph flag on the map. |
+| fn | [`graph_divider`](#method-graph_divider) | The `graph_divider` method returns the saved graph inspector share. |
+| fn | [`save_graph_divider`](#method-save_graph_divider) | The `save_graph_divider` method writes one per-mille for the graph inspector divider. |
+| fn | [`graph_model`](#method-graph_model) | The `graph_model` method returns the stored graph model seat. |
+| fn | [`save_graph_model`](#method-save_graph_model) | The `save_graph_model` method writes the graph model seat. |
 | fn | [`can_save`](#method-can_save) | The `can_save` method reports whether `save` can write a file. |
 | fn | [`write_warning`](#method-write_warning) | The `write_warning` method returns the warning from a failed import write. |
 | fn | [`account_names`](#method-account_names) | The `account_names` method returns the stored user names. |
@@ -213,7 +213,8 @@ pub(crate) fn yaml_path(&self) -> Option<PathBuf>
 ```
 
 The `yaml_path` method returns the settings file path.
-A door held only in memory returns none. The connect worker opens this path on its own thread.
+It copies `self.path`. A door held only in memory returns none. The connect worker opens this path on its own thread.
+The map and the file stay. `Some` is that path. `None` means no path is stored.
 
 ### load_home
 
@@ -393,9 +394,11 @@ pub fn product_tab(&self) -> &'static str
 ```
 
 The `product_tab` method returns the stored product word.
+It reads `ui.product.tab` through `text_of` and trims that text.
 The word `aetheris` is returned only when that exact word is stored after trim.
 The word `graph` is returned only when that exact word is stored after trim.
 Every other value returns `ssh`. A missing key returns `ssh`.
+The map and the file stay. The return is one of those three words.
 
 ### product_tab_is_aetheris
 
@@ -417,9 +420,12 @@ pub fn save_product_tab(&mut self, word: &str) -> Result<(), DoorError>
 ```
 
 The `save_product_tab` method stores `ssh`, `graph`, or `aetheris`.
-Only the exact word `aetheris` after trim is stored as `aetheris`.
+`word` is trimmed. Only the exact word `aetheris` after trim is stored as `aetheris`.
 Only the exact word `graph` after trim is stored as `graph`.
 Every other value is stored as `ssh`. The same stored text does not rewrite the file. Other keys stay. No path returns [`DoorError::Write`](enum.DoorError.md#member-write).
+A door that is not writable returns [`DoorError::Write`](enum.DoorError.md#member-write) before the map changes.
+Otherwise `ui.product.tab` is stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+`Ok` is the write or the skipped rewrite. A failed dump, directory, or replace is [`DoorError::Write`](enum.DoorError.md#member-write).
 
 ### graph_view
 
@@ -429,8 +435,11 @@ Every other value is stored as `ssh`. The same stored text does not rewrite the 
 pub fn graph_view(&self) -> (i32, i32)
 ```
 
-The saved picture viewport. The keys are `ui.graph.view.x` and `ui.graph.view.y`.
+The `graph_view` method returns the saved picture viewport.
+The keys are `ui.graph.view.x` and `ui.graph.view.y`.
+Each key is read with `text_of` and passed to `graph_view_px`.
 A missing key is `0`. A value that is not an integer is `0`. A negative value is `0`. Zoom is not read.
+The map and the file stay. The return is that pair.
 
 ### save_graph_view
 
@@ -440,8 +449,13 @@ A missing key is `0`. A value that is not an integer is `0`. A negative value is
 pub fn save_graph_view(&mut self, x: i32, y: i32) -> Result<(), DoorError>
 ```
 
-Writes the picture viewport. A negative coordinate is stored as `0`.
+The `save_graph_view` method writes the picture viewport.
+`x` and `y` are clamped with `max(0)` before the compare. A negative coordinate is stored as `0`.
 The same pair does not rewrite the file. Other keys stay. Zoom is not written.
+That skip also requires both view keys to already be present.
+A missing path returns [`DoorError::Write`](enum.DoorError.md#member-write) before the map changes. A door that is not writable does the same.
+Otherwise both keys are stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+`Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`](enum.DoorError.md#member-write).
 
 ### graph_layout
 
@@ -451,7 +465,10 @@ The same pair does not rewrite the file. Other keys stay. Zoom is not written.
 pub fn graph_layout(&self) -> &'static str
 ```
 
-The open graph layout. The key is `ui.graph.layout`. A missing or unknown word is `FORCE`.
+The `graph_layout` method returns the open graph layout.
+The key is `ui.graph.layout`. The stored text is trimmed and made ASCII uppercase.
+`LAYERED` and `RADIAL` are returned as those words. A missing or unknown word is `FORCE`.
+The map and the file stay. The return is one of those three words.
 
 ### save_graph_layout
 
@@ -461,7 +478,12 @@ The open graph layout. The key is `ui.graph.layout`. A missing or unknown word i
 pub fn save_graph_layout(&mut self, word: &str) -> Result<(), DoorError>
 ```
 
-Writes the open graph layout. The same word does not rewrite the file. Other keys stay.
+The `save_graph_layout` method writes the open graph layout.
+`word` is trimmed and made ASCII uppercase. `LAYERED` and `RADIAL` stay those words. Any other text is stored as `FORCE`.
+The same word does not rewrite the file. Other keys stay.
+A missing path returns [`DoorError::Write`](enum.DoorError.md#member-write) before the map changes. A door that is not writable does the same.
+Otherwise `ui.graph.layout` is stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+`Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`](enum.DoorError.md#member-write).
 
 ### pin_bar_open
 
@@ -725,7 +747,10 @@ The file is not written until `save`.
 pub fn graph_enabled(&self) -> bool
 ```
 
+The `graph_enabled` method reads whether the graph flag is on.
+It reads `ui.graph.enabled` through `text_of`. The text is trimmed and compared without ASCII case.
 Missing `ui.graph.enabled` reads off. Only the word `true` is on.
+The map and the file stay. The return is that flag.
 
 ### set_graph_enabled
 
@@ -735,7 +760,10 @@ Missing `ui.graph.enabled` reads off. Only the word `true` is on.
 pub fn set_graph_enabled(&mut self, on: bool)
 ```
 
+The `set_graph_enabled` method stores the graph flag on the map.
+`on` true stores the text `true`. `on` false stores the text `false`. The key is `ui.graph.enabled`.
 Stores the flag. Other keys stay. The file is not written until `save`.
+Host, port, user, password, and the account rows stay. It returns nothing.
 
 ### graph_divider
 
@@ -745,8 +773,11 @@ Stores the flag. Other keys stay. The file is not written until `save`.
 pub fn graph_divider(&self) -> Option<u16>
 ```
 
-The saved graph inspector share. The key is `ui.graph.divider`.
+The `graph_divider` method returns the saved graph inspector share.
+The key is `ui.graph.divider`. The text is parsed as an `i32` with no trim.
+Text that is not an integer returns `None`.
 The number is a per-mille from 0 through 1000. An absent key returns `None`. A negative number returns `None`. A number above 1000 returns 1000.
+A value from 0 through 1000 is returned as that `u16`. The map and the file stay.
 
 ### save_graph_divider
 
@@ -756,8 +787,12 @@ The number is a per-mille from 0 through 1000. An absent key returns `None`. A n
 pub fn save_graph_divider(&mut self, per_mille: u16) -> Result<(), DoorError>
 ```
 
-Writes one per-mille for the graph inspector divider.
-A value above 1000 is stored as 1000. The same value does not rewrite the file. Other keys stay.
+The `save_graph_divider` method writes one per-mille for the graph inspector divider.
+`per_mille` above 1000 is reduced to 1000. A value above 1000 is stored as 1000. The same value does not rewrite the file. Other keys stay.
+That skip is `graph_divider` already returning that clamped value.
+A missing path returns [`DoorError::Write`](enum.DoorError.md#member-write) before the map changes. A door that is not writable does the same.
+Otherwise `ui.graph.divider` is stored, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+`Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`](enum.DoorError.md#member-write).
 
 ### graph_model
 
@@ -767,7 +802,10 @@ A value above 1000 is stored as 1000. The same value does not rewrite the file. 
 pub fn graph_model(&self) -> Option<String>
 ```
 
-The stored graph model seat. The key is `ui.graph.model`. An absent key returns `None`.
+The `graph_model` method returns the stored graph model seat.
+The key is `ui.graph.model`. The text is read with `text_of`. An absent key returns `None`.
+Text that is empty after trim returns `None`. Any other text is returned as stored, including surrounding spaces.
+The map and the file stay.
 
 ### save_graph_model
 
@@ -777,7 +815,12 @@ The stored graph model seat. The key is `ui.graph.model`. An absent key returns 
 pub fn save_graph_model(&mut self, wire: &str) -> Result<(), DoorError>
 ```
 
-Writes the graph model seat. The same text does not rewrite the file. Other keys stay.
+The `save_graph_model` method writes the graph model seat.
+`wire` is compared with `graph_model`. The same text does not rewrite the file. Other keys stay.
+A blank stored value is not that text, so an empty `wire` still continues.
+A missing path returns [`DoorError::Write`](enum.DoorError.md#member-write) before the map changes. A door that is not writable does the same.
+Otherwise `ui.graph.model` stores `wire` as given, the map is dumped, the parent directory is created, and `replace_file` writes the bytes.
+`Ok` is the write or the skip. A failed dump, directory, or replace is [`DoorError::Write`](enum.DoorError.md#member-write).
 
 ### can_save
 

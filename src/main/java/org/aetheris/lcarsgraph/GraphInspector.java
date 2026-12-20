@@ -31,8 +31,9 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 /**
- * The inspector lists intents.
- * It does not send.
+ * The inspector lists the intents on the graph.
+ * It paints one row for each listed intent. A primary click asks the pane to center that intent.
+ * It does not send and it does not edit the model.
  *
  * @author clayl (2026-11-24)
  */
@@ -50,15 +51,32 @@ public final class GraphInspector extends JComponent implements Scrollable {
     /** Rows the last paint drew. A clip keeps this inside the clip. */
     private int rowsDrawn;
 
+    /**
+     * The constructor seats the list on one pane.
+     * The component is opaque and the background is the pane color.
+     * The tooltip says the inspector reads the intents on this graph.
+     * A primary press listens for a row. The point size starts at 20. The model is not edited.
+     *
+     * @param pane The pane supplies the model, the filter, and the center request.
+     */
     public GraphInspector(GraphPane pane) {
         this.pane = pane;
         setOpaque(true);
         setBackground(PANE);
         setToolTipText("Inspector. Read the intents on this graph.");
         addMouseListener(new MouseAdapter() {
+            /**
+             * The method centers the intent under a primary press.
+             * A button that is not the primary button returns.
+             * The row at the press is named. A miss returns and the pane is not asked.
+             * Control down asks the pane to center that intent with the extra flag set.
+             * Any other primary press asks the pane to center that intent.
+             * The model is not edited here.
+             *
+             * @param event The event is the press.
+             */
             @Override
             public void mousePressed(MouseEvent event) {
-                // @aa-sdd L40 aetheris-plan-f-339.001.md FINESSE:f-339
                 if (!SwingUtilities.isLeftMouseButton(event)) {
                     return;
                 }
@@ -67,7 +85,6 @@ public final class GraphInspector extends JComponent implements Scrollable {
                     return;
                 }
                 if (event.isControlDown()) {
-                    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
                     pane.centerIntent(id, true);
                 } else {
                     pane.centerIntent(id);
@@ -78,11 +95,14 @@ public final class GraphInspector extends JComponent implements Scrollable {
 
     /**
      * The method names the intent on one inspector row.
-     * A click above the list names nothing.
-     * A click below the list names nothing.
+     * The shown names are read. An empty list returns null. A y below 4 returns null.
+     * The index is y minus 4, divided by the line step.
+     * An index below 0 or at or past the list returns null.
+     * Any other index returns that name. A click above the list names nothing.
+     * A click below the list names nothing. The selection is not changed and the model is not edited.
      *
      * @param y The y is the click in this component.
-     * @return The return value is the intent on that row.
+     * @return The return value is the intent on that row, or null when the point misses.
      */
     String intentAt(int y) {
         List<String> shown = names();
@@ -96,10 +116,24 @@ public final class GraphInspector extends JComponent implements Scrollable {
         return shown.get(index);
     }
 
+    /**
+     * The method returns the height of one row.
+     * The height is the seated point size plus 6. The list is not walked and nothing is painted.
+     *
+     * @return The return value is that height in pixels.
+     */
     private int lineStep() {
         return typePoints + 6;
     }
 
+    /**
+     * The method lists the intent ids the inspector shows.
+     * The model order is read first. A filter other than Reichenbach returns that list.
+     * A Reichenbach filter keeps each id the pane allows, in that same order, in a new list.
+     * The model is not edited.
+     *
+     * @return The return value is those ids.
+     */
     public List<String> names() {
         List<String> ids = pane.model().intentIds();
         if (!"REICHENBACH".equals(pane.filter())) {
@@ -116,6 +150,8 @@ public final class GraphInspector extends JComponent implements Scrollable {
 
     /**
      * The method seats one point size on the inspector lines.
+     * The size is stored as given, including a size below 1. It is not clamped here.
+     * The list then revalidates and repaints. The model is not edited.
      *
      * @param size The size is the seated point size.
      */
@@ -127,6 +163,7 @@ public final class GraphInspector extends JComponent implements Scrollable {
 
     /**
      * The method reports the seated point size.
+     * The stored size is returned. Nothing is painted and the model is not read.
      *
      * @return The return value is that size.
      */
@@ -136,18 +173,26 @@ public final class GraphInspector extends JComponent implements Scrollable {
 
     /**
      * The method reports the electric blue of a selected inspector line.
-     * The stroke matches the orange active stroke.
+     * It returns the select color and does not paint.
+     * The stroke matches the orange active stroke. The pane is not read.
      *
      * @return The return value is that color.
      */
-    // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
     static Color selectInk() {
         return SELECT;
     }
 
+    /**
+     * The method returns the preferred size of the list.
+     * The line count is the model's intent count, and a count below 1 is read as 1.
+     * The names are not walked. The width is the larger of 180 and 12 times the point size.
+     * The height is the larger of 240 and 8 plus the line count times the line step.
+     * The model is not edited.
+     *
+     * @return The return value is that size.
+     */
     @Override
     public Dimension getPreferredSize() {
-        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // The height is the intent count the model lane already stored.
         // This call does not walk the names.
         int lines = Math.max(1, pane.model().intentCount());
@@ -158,21 +203,35 @@ public final class GraphInspector extends JComponent implements Scrollable {
     }
 
     /**
-     * The method counts the rows the last paint drew.
+     * The method returns the row count the last paint stored.
+     * It does not count again and it does not paint.
      * A clip keeps the count inside the clip.
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     int rowsDrawn() {
         return rowsDrawn;
     }
 
+    /**
+     * The method paints the rows inside the clip.
+     * The list height is seated first. The pane color fills the component, at least one pixel on each axis.
+     * The font is the sans serif face at the seated point size. A line step below 1 stores a drawn count of 0 and returns.
+     * A clip measures the first and last row from the clip top and bottom, after the 4 pixel lead.
+     * A clip that ends at or above that lead, or whose last row is above the first, stores 0 and returns.
+     * No clip paints from row 0 with no last row.
+     * Each intent is visited in model order until the row index passes the last row.
+     * An intent the list does not show is skipped and does not take a row.
+     * A shown intent before the first row takes a number and is not drawn.
+     * A shown intent inside the clip is counted, and a picked name draws a round electric-blue outline.
+     * A disabled intent is drawn in dark gray. A mood aim is drawn in sapphire. Any other intent is drawn in the list ink.
+     * The drawn count is stored. The key set is not copied and the model is not edited.
+     *
+     * @param graphics The graphics Swing passed for this list.
+     */
     @Override
     protected void paintComponent(Graphics graphics) {
-        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // The paint draws the rows inside the clip. It does not copy the key set.
-        // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
         seatSpan();
         graphics.setColor(PANE);
         graphics.fillRect(0, 0, Math.max(1, getWidth()), Math.max(1, getHeight()));
@@ -208,6 +267,20 @@ public final class GraphInspector extends JComponent implements Scrollable {
         int firstRow = first;
         int lastRow = last;
         pane.model().eachIntentUntil(new Predicate<String>() {
+            /**
+             * The method draws one intent when the row is inside the clip.
+             * A row index already past the last row returns false and stops the walk.
+             * An intent the list does not show returns true and does not take a number.
+             * A shown intent takes the next row number.
+             * A number past the last row returns false. A number before the first row returns true and is not drawn.
+             * A number inside the clip counts as drawn. A picked name draws a round electric-blue outline.
+             * A disabled name is drawn in dark gray. A mood aim is drawn in sapphire. Any other name is drawn in the list ink.
+             * The walk continues while the number is still below the last row.
+             * The model is not edited.
+             *
+             * @param name The name is the intent being visited.
+             * @return The return value is true when the walk should continue.
+             */
             @Override
             public boolean test(String name) {
                 if (row[0] > lastRow) {
@@ -226,15 +299,12 @@ public final class GraphInspector extends JComponent implements Scrollable {
                 }
                 drawn[0] = drawn[0] + 1;
                 if (pane.picked(name)) {
-                    // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
-                    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
                     graphics.setColor(SELECT);
                     int rowTop = 4 + index * step;
                     int rowHigh = step - 1;
                     graphics.drawRoundRect(2, rowTop, Math.max(1, wide - 5), Math.max(1, rowHigh - 1), 8, 8);
                 }
                 if (pane.model().disabled(name)) {
-                    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
                     graphics.setColor(Color.DARK_GRAY);
                 } else if (pane.model().moodAim(name)) {
                     graphics.setColor(SAPPHIRE);
@@ -250,12 +320,13 @@ public final class GraphInspector extends JComponent implements Scrollable {
 
     /**
      * The method reports whether one intent is a row in this list.
-     * A Reichenbach picture keeps an allowed intent.
+     * A Reichenbach filter returns false when the pane does not allow the id.
+     * A Reichenbach filter returns true when the pane allows the id.
+     * Any other filter returns true. The method does not add or remove a row.
      *
      * @param id The id is one intent.
      * @return The return value is true when the row is listed.
      */
-    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private boolean listed(String id) {
         if ("REICHENBACH".equals(pane.filter()) && !pane.allowed(id)) {
             return false;
@@ -269,7 +340,6 @@ public final class GraphInspector extends JComponent implements Scrollable {
      * A list shorter than the viewport stays the height of that viewport.
      * A height that already fits returns without a layout.
      */
-    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     private void seatSpan() {
         int want = getPreferredSize().height;
         int high = getHeight();
@@ -297,7 +367,6 @@ public final class GraphInspector extends JComponent implements Scrollable {
      *
      * @return The return value is that size.
      */
-    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     @Override
     public Dimension getPreferredScrollableViewportSize() {
         Dimension full = getPreferredSize();
@@ -318,7 +387,6 @@ public final class GraphInspector extends JComponent implements Scrollable {
      * @param direction The direction is the sign Swing asked about, and it is ignored.
      * @return The return value is the step in pixels.
      */
-    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     @Override
     public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
         if (orientation == SwingConstants.HORIZONTAL || orientation == JScrollBar.HORIZONTAL) {
@@ -341,7 +409,6 @@ public final class GraphInspector extends JComponent implements Scrollable {
      * @param direction The direction is the sign Swing asked about.
      * @return The return value is the block step in pixels.
      */
-    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     @Override
     public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
         if (visible == null) {
@@ -361,7 +428,6 @@ public final class GraphInspector extends JComponent implements Scrollable {
      *
      * @return The return value is true.
      */
-    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     @Override
     public boolean getScrollableTracksViewportWidth() {
         return true;
@@ -373,9 +439,11 @@ public final class GraphInspector extends JComponent implements Scrollable {
      *
      * @return The return value is false.
      */
-    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     @Override
     public boolean getScrollableTracksViewportHeight() {
         return false;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphInspector.java 122026
+ ****************************************************************************************/

@@ -18,7 +18,7 @@ A span waits on a queue until undo or redo asks for the stack. The stack remembe
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
 | struct | [`Span`](edit/struct.Span.md) | The `Span` struct is one queued insert or remove. |
-| enum | [`Step`](edit/enum.Step.md) | The `Step` enum is one entry on the undo stack. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md |
+| enum | [`Step`](edit/enum.Step.md) | The `Step` enum is one entry on the undo stack. |
 | struct | [`EditMemory`](edit/struct.EditMemory.md) | The [`EditMemory`] struct is the undo stack for one editor. |
 | struct | [`EditDesk`](edit/struct.EditDesk.md) | The [`EditDesk`] struct keeps one [`EditMemory`] for each canvas cell. |
 
@@ -26,7 +26,7 @@ A span waits on a queue until undo or redo asks for the stack. The stack remembe
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| const | [`LIMIT`](#constant-limit) | `LIMIT` is the longest undo stack. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md |
+| const | [`LIMIT`](#constant-limit) | `LIMIT` is the longest undo stack. |
 
 ## Function Summary
 
@@ -48,7 +48,7 @@ A span waits on a queue until undo or redo asks for the stack. The stack remembe
 pub(crate) const LIMIT: usize = 100;
 ```
 
-`LIMIT` is the longest undo stack. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
+`LIMIT` is the longest undo stack.
 Oldest edits leave once the stack is longer than 100 steps.
 
 ## Function Detail

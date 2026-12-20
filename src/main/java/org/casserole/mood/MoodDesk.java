@@ -19,7 +19,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 
-// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md FINESSE:f-185
+// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md
 /**
  * The {@code MoodDesk} type is the shared {@link MoodDoor} implementation.
  * The canvas, group, and pipe pushes ask this type for the system lines.
@@ -30,7 +30,6 @@ import org.springframework.ai.chat.messages.UserMessage;
  * The SSH checkbox only makes the shell available.
  * The footer switch, when off, clears a checked SSH shell.
  * The constructed mood sits between {@link #OPENER} and {@link #CLOSER}.
- * // @aa-sdd L40 aa-sdd-source-prose.md#MoodDesk
  *
  * @author clayl (2026-11-03)
  */
@@ -110,7 +109,7 @@ public final class MoodDesk implements MoodDoor {
         if (!on || trimmed == null) {
             return systems;
         }
-        // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
+        // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
         systems.add(OPENER);
         systems.add(trimmed);
         systems.add(CLOSER);
@@ -151,7 +150,7 @@ public final class MoodDesk implements MoodDoor {
         if (!armed || !on) {
             return null;
         }
-        // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
+        // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
         return normalize(line);
     }
 
@@ -311,7 +310,7 @@ public final class MoodDesk implements MoodDoor {
             out.add(host);
         }
         if (next != null) {
-            // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
+            // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
             out.add(new SystemMessage(OPENER));
             out.add(new SystemMessage(next));
             out.add(new SystemMessage(CLOSER));
@@ -354,7 +353,7 @@ public final class MoodDesk implements MoodDoor {
                 return beside;
             }
         }
-        // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md FINESSE:f-196
+        // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
         for (int i = 0; i < stored.size(); i++) {
             Message message = stored.get(i);
             if (message instanceof UserMessage) {
@@ -403,7 +402,7 @@ public final class MoodDesk implements MoodDoor {
                 return beside;
             }
         }
-        // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md FINESSE:f-196
+        // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
         return rulesFromTurn(messages);
     }
 
@@ -414,7 +413,7 @@ public final class MoodDesk implements MoodDoor {
      * The {@link #unspliceTurn} method removes a stored head first, including a head in the older order.
      * The method returns that stripped turn when {@link #normalize} of {@code line} is null.
      * The method returns the invitation plus that stripped turn otherwise.
-     * // @aa-sdd PK-1083 docs/specs/common/formal-plan.spec.md FINESSE:f-198
+     * @aa-sdd PK-1083 docs/specs/common/formal-plan.spec.md
      *
      * @param turn The turn text. The method treats a null turn as an empty string after the head is removed.
      * @param line The mood line, or null when the splice should clear.
@@ -613,7 +612,7 @@ public final class MoodDesk implements MoodDoor {
             }
             String line = lineAtTurnHead(message.getText());
             if (line != null) {
-                // @aa-sdd PK-1083 docs/specs/common/formal-plan.spec.md FINESSE:f-198
+                // @aa-sdd PK-1083 docs/specs/common/formal-plan.spec.md
                 String head = inviteHead(line);
                 return head.substring(0, head.length() - 1);
             }
@@ -852,3 +851,6 @@ public final class MoodDesk implements MoodDoor {
         return lines.contains(line);
     }
 }
+/*****************************************************************************************
+ * End of Class: MoodDesk.java 122026
+ ****************************************************************************************/

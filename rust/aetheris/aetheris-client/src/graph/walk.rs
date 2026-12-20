@@ -1,4 +1,5 @@
 //! One graph load. The brief is the Java intent ask. A cold load sends the deep grammar ahead of that ask. A passing reply fills the model.
+//! The walk builds that ask, holds the DSL window, and reads a reply into the model. It does not paint the canvas, open the pool, or write the grammar files.
 
 use std::sync::OnceLock;
 
@@ -17,19 +18,27 @@ const DEEP_PREAMBLE: &str = include_str!("deep_preamble.txt");
 /// Java `GraphGrokDoor.preamble`. One trailing newline is already gone.
 const FAST_PREAMBLE: &str = include_str!("fast_preamble.txt");
 
-/// The deep grammar. Fast sends [`fast_preamble`].
+/// The `deep_preamble` function returns the deep grammar with the aim counts filled in.
+/// The first call renders the deep template through `render_grammar` and stores that string.
+/// A later call returns the stored string. The template and the fast grammar stay as they are.
+/// Fast sends [`fast_preamble`].
 pub fn deep_preamble() -> &'static str {
     static RENDERED: OnceLock<String> = OnceLock::new();
     RENDERED.get_or_init(|| render_grammar(DEEP_PREAMBLE)).as_str()
 }
 
-/// The fast grammar. The whole grammar. Deep sends [`deep_preamble`].
+/// The `fast_preamble` function returns the fast grammar with the aim counts filled in.
+/// The first call renders the fast template through `render_grammar` and stores that string.
+/// A later call returns the stored string. The template and the deep grammar stay as they are.
+/// Deep sends [`deep_preamble`]. The return is the whole grammar.
 pub fn fast_preamble() -> &'static str {
     static RENDERED: OnceLock<String> = OnceLock::new();
     RENDERED.get_or_init(|| render_grammar(FAST_PREAMBLE)).as_str()
 }
 
-/// The preamble for the walk flag. True is the fast preamble. False is the deep preamble.
+/// The `grammar_for` function returns the preamble for `fast`.
+/// True calls [`fast_preamble`]. False calls [`deep_preamble`].
+/// The session, the model, and both templates stay as they are. The return is that preamble.
 pub fn grammar_for(fast: bool) -> &'static str {
     if fast {
         fast_preamble()
@@ -38,7 +47,11 @@ pub fn grammar_for(fast: bool) -> &'static str {
     }
 }
 
+/// The `render_grammar` function fills the aim-count tokens in `template`.
+/// It reads the preferred count and the cap from `aim_limits`.
+/// It replaces `{{aim-words-max}}` with the cap, then `{{aim-words}}` with the preferred count.
 /// The preferred count is `casserole.graph.aim-words`. The cap is `casserole.graph.aim-words-max`.
+/// `template` stays as it is. The return is the filled copy.
 fn render_grammar(template: &str) -> String {
     let (preferred, max) = aim_limits();
     template
@@ -46,7 +59,14 @@ fn render_grammar(template: &str) -> String {
         .replace("{{aim-words}}", &preferred.to_string())
 }
 
-/// A missing preferred count reads 3. A missing cap reads 4. A cap below 1 reads 1. A cap above 8 reads 8.
+/// The `aim_limits_of` function reads the aim counts from `text`.
+/// The preferred count starts at 3 and the cap starts at 4.
+/// An integer at `casserole.graph.aim-words` replaces the preferred count.
+/// An integer at `casserole.graph.aim-words-max` replaces the cap.
+/// A missing key, a value that is not an integer, or text that is not YAML leaves that start.
+/// A cap below 1 becomes 1. A cap above 8 becomes 8.
+/// A preferred count below 1 becomes 1. A preferred count above the cap becomes the cap.
+/// `text` stays as it is. The return is the preferred count, then the cap.
 pub fn aim_limits_of(text: &str) -> (i32, i32) {
     let mut preferred = 3i32;
     let mut max = 4i32;
@@ -83,6 +103,11 @@ pub fn aim_limits_of(text: &str) -> (i32, i32) {
     (preferred, max)
 }
 
+/// The `aim_limits` function returns the aim counts from the application file.
+/// The first call joins the crate directory with `../../../src/main/resources/application.yaml` and reads that file.
+/// A read that succeeds passes the text to `aim_limits_of`. A read that fails uses 3 and 4.
+/// The pair is stored, and a later call returns the stored pair. The file stays as it is.
+/// The return is the preferred count, then the cap.
 fn aim_limits() -> (i32, i32) {
     static HELD: OnceLock<(i32, i32)> = OnceLock::new();
     *HELD.get_or_init(|| {
@@ -95,11 +120,16 @@ fn aim_limits() -> (i32, i32) {
     })
 }
 
+/// The `aim_words_max` function returns the aim-word cap as a length.
+/// It takes the second number from `aim_limits` and casts that number to `usize`.
+/// The preferred count stays as it is. The return is that cap.
 fn aim_words_max() -> usize {
     aim_limits().1 as usize
 }
 
-/// The pool boot for the walk flag. True keeps `dsl`. False keeps `dsl-deep`.
+/// The `boot_for` function returns the pool boot name for `fast`.
+/// True returns `dsl`. False returns `dsl-deep`.
+/// The function does not open a pool and does not change a session.
 pub fn boot_for(fast: bool) -> &'static str {
     if fast {
         "dsl"
@@ -123,6 +153,11 @@ pub struct DslSession {
 }
 
 impl Default for DslSession {
+    /// The `default` method returns a cold [`DslSession`].
+    /// The hold, the pending ask, and the sent text are empty.
+    /// The session is not warm and no ask is in flight.
+    /// The grammar is already chosen, and that choice is the deep grammar.
+    /// Nothing is read and nothing is sent.
     fn default() -> Self {
         Self {
             held: String::new(),
@@ -137,7 +172,10 @@ impl Default for DslSession {
 }
 
 impl DslSession {
-    /// The next ask sends the preamble. The window this session holds is cleared.
+    /// The `begin` method clears the window this session holds.
+    /// It clears the hold, the pending ask, and the sent text.
+    /// It marks the session cold and marks no ask in flight.
+    /// The grammar choice stays. The next ask sends the preamble. The method does not send that ask.
     pub fn begin(&mut self) {
         self.held.clear();
         self.pending.clear();
@@ -146,9 +184,11 @@ impl DslSession {
         self.flying = false;
     }
 
-    /// The grammar this session already chose.
+    /// The `use_grammar` method stores `fast` as the grammar this session uses.
+    /// When a grammar is already chosen and `fast` differs from that choice, it calls `begin` first.
     /// The first Fast after Deep opens a new session. Deep after Fast does the same.
     /// The same grammar leaves the hold.
+    /// It then stores `fast` and marks the grammar chosen. It does not compose an ask.
     pub fn use_grammar(&mut self, fast: bool) {
         if self.grammar_set && self.fast_grammar != fast {
             self.begin();
@@ -157,14 +197,16 @@ impl DslSession {
         self.grammar_set = true;
     }
 
-    /// A cold session is the preamble, a newline, and the ask.
-    /// A warm session is the held text and the ask.
-    /// That text is the window while the ask is in flight.
+    /// The `compose` method builds the text for one ask and marks that ask in flight.
+    /// It stores `ask` as the pending ask.
+    /// When the session is warm and `ask` does not carry a mood block, it replaces the hold with that hold after `drop_quiet_mood`.
     /// A quiet ask leaves a stored mood block off that text.
+    /// A cold session is `preamble`, a newline, and `ask`. A warm session is the held text and `ask`.
+    /// That text is stored as the sent window, and it is the window while the ask is in flight.
+    /// The grammar choice and the warm mark stay. The model stays. The return is the sent text.
     pub fn compose(&mut self, preamble: &str, ask: &str) -> String {
         self.pending = ask.to_string();
         if self.warm && !ask_carries_mood(ask) {
-            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
             self.held = drop_quiet_mood(&self.held);
         }
         let sent = if !self.warm {
@@ -184,8 +226,10 @@ impl DslSession {
         sent
     }
 
-    /// The DSL window. An ask in flight is the text that ask sent.
-    /// A quiet session is the hold. A new session is empty.
+    /// The `context` method returns the DSL window.
+    /// An ask in flight returns a copy of the text that ask sent.
+    /// A quiet session returns a copy of the hold. A new session returns an empty string.
+    /// The session fields stay as they are.
     pub fn context(&self) -> String {
         if self.flying {
             self.sent.clone()
@@ -194,9 +238,16 @@ impl DslSession {
         }
     }
 
-    /// A finished ask stays. The window labels stay. The words on those lines leave.
-    /// A thrown ask does not call this method.
+    /// The `land` method keeps a finished ask in the hold.
+    /// An empty `reply` adds no assistant block. Any other `reply` adds `assistant`, that reply, and a blank line.
+    /// The pending ask is copied. `held_ask` keeps the labels of that ask, and the words on those window lines leave.
+    /// When `sent` ends with the ask and the ask is not empty, the prefix is `sent` without that suffix.
+    /// Otherwise the prefix is a copy of `sent`.
+    /// When the ask does not carry a mood block, `drop_quiet_mood` runs on the prefix and on the kept ask.
     /// A quiet ask leaves a stored mood block off the hold.
+    /// The hold becomes the prefix, the kept ask, and the assistant block.
+    /// The session becomes warm, the in-flight mark clears, and the sent text clears.
+    /// The pending ask and the grammar choice stay. The model stays. A thrown ask does not call this method.
     pub fn land(&mut self, sent: &str, reply: &str) {
         let block = if reply.is_empty() {
             String::new()
@@ -211,7 +262,6 @@ impl DslSession {
             sent.to_string()
         };
         if !ask_carries_mood(&ask) {
-            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
             prefix = drop_quiet_mood(&prefix);
             kept = drop_quiet_mood(&kept);
         }
@@ -227,6 +277,12 @@ struct ReadLine<'a> {
     next: usize,
 }
 
+/// The `read_line` function returns one line of `text` starting at `at`.
+/// An `at` at or past the end returns `None`.
+/// The line runs to the next newline, or to the end when no newline remains.
+/// A carriage return at the end of that line is left off the text.
+/// The next index is one past the newline, or the end when the line had no newline.
+/// `text` stays as it is. The return is that line and the next index.
 fn read_line(text: &str, at: usize) -> Option<ReadLine<'_>> {
     if at >= text.len() {
         return None;
@@ -241,7 +297,11 @@ fn read_line(text: &str, at: usize) -> Option<ReadLine<'_>> {
     Some(ReadLine { text: line, next })
 }
 
+/// The `ask_carries_mood` function reports whether `ask` holds a mood block.
+/// It reads lines from the start. A line whose text is exactly `mood:` returns true.
 /// A line that is exactly `mood:` is the block this walk writes while the mood is live.
+/// A line whose next index does not advance stops the walk. Any other line continues.
+/// No such line returns false. `ask` stays as it is.
 fn ask_carries_mood(ask: &str) -> bool {
     let mut at = 0;
     while let Some(line) = read_line(ask, at) {
@@ -256,8 +316,14 @@ fn ask_carries_mood(ask: &str) -> bool {
     false
 }
 
-/// The index just after the mood block. The shape is the block `step_ask` writes.
-/// A line that is not that shape returns none, and the caller keeps the line.
+/// The `mood_block_end` function returns the index just after the mood block that starts at `at`.
+/// It reads lines while they start with `- `. A dash line whose next index does not advance returns `None`.
+/// The next line must be the mood opener. A different line returns `None`.
+/// It then skips the mood line and requires the closer. A missing line or a different closer returns `None`.
+/// A following line that contains the mood-group sentence is skipped too.
+/// The shape is the block `step_ask` writes.
+/// A line that is not that shape returns `None`, and the caller keeps the line.
+/// `text` stays as it is. The return is the index after the block.
 fn mood_block_end(text: &str, mut at: usize) -> Option<usize> {
     loop {
         let line = read_line(text, at)?;
@@ -289,6 +355,9 @@ fn mood_block_end(text: &str, mut at: usize) -> Option<usize> {
     Some(at)
 }
 
+/// The `push_line` function copies one slice of `text` onto `out`.
+/// It appends `text` from `at` up to `end`. When `nl` is true it appends a newline.
+/// `text` stays as it is. The function returns nothing.
 fn push_line(out: &mut String, text: &str, at: usize, end: usize, nl: bool) {
     out.push_str(&text[at..end]);
     if nl {
@@ -296,8 +365,15 @@ fn push_line(out: &mut String, text: &str, at: usize, end: usize, nl: bool) {
     }
 }
 
-/// A quiet ask drops the mood block and a stored mapping check.
-/// The assistant reply stays. A line outside that block stays.
+/// The `drop_quiet_mood` function returns `text` without a quiet mood block or a stored mapping check.
+/// A `text` that contains neither `mood:` nor the mapping-check sentence returns a copy, and the walk does not run.
+/// Otherwise it reads each line. Inside an assistant reply it copies every line until `intent-ask: 1`, and that label ends the reply.
+/// A line that is exactly `assistant` starts that reply and is copied.
+/// A line that is exactly `mood:` is dropped when `mood_block_end` recognizes the block, and the walk continues after that block.
+/// A line that starts with the mapping-check sentence is dropped. Every other line is copied.
+/// A line whose next index does not advance stops the walk.
+/// A walk that dropped nothing returns a fresh copy of `text`. A walk that dropped a block returns the copy it built.
+/// The assistant reply stays. A line outside that block stays. `text` stays as it is.
 fn drop_quiet_mood(text: &str) -> String {
     if !text.contains("mood:") && !text.contains(MAP_CHECK) {
         return text.to_string();
@@ -356,7 +432,13 @@ fn drop_quiet_mood(text: &str) -> String {
     }
 }
 
-/// A later round keeps the turn label and drops the words after it.
+/// The `held_ask` function returns `ask` with the window words removed.
+/// An empty `ask` returns an empty string. It reads each line.
+/// A line that is exactly `window:` starts the window and is copied whole.
+/// A later line that starts with `- ` keeps the label and drops the words after the first space.
+/// A dash line with no space is copied whole. Any other line ends the window and is copied whole.
+/// A newline on the source line is copied. The last line stops the walk.
+/// A later round keeps the turn label and drops the words after it. `ask` stays as it is.
 pub fn held_ask(ask: &str) -> String {
     if ask.is_empty() {
         return String::new();
@@ -415,7 +497,12 @@ pub enum SealAsk {
     Newest,
 }
 
-/// Choose the seal. The caller still gates Enable Graph, the vault user, and a walk already in flight.
+/// The `seal_ask` function chooses the seal for `model` and `turns`.
+/// An empty `turns` list returns [`SealAsk::Quiet`]. A phrase graph returns [`SealAsk::Quiet`].
+/// An empty graph, or a graph that holds only mood seeds, returns [`SealAsk::Fresh`].
+/// A graph that already holds an aim returns [`SealAsk::Newest`].
+/// The caller still gates Enable Graph, the vault user, and a walk already in flight.
+/// `model` and `turns` stay as they are.
 pub fn seal_ask(model: &GraphModel, turns: &[GraphTurn]) -> SealAsk {
     if turns.is_empty() || phrase_graph(model) {
         return SealAsk::Quiet;
@@ -427,7 +514,11 @@ pub fn seal_ask(model: &GraphModel, turns: &[GraphTurn]) -> SealAsk {
     }
 }
 
-/// The window for an opening of `turn`. Carried earlier turns, then the sealed turn.
+/// The `opening_window` function returns the window for an opening of `turn` at `newest`.
+/// It copies each earlier turn in `turns` whose carried mark is set, and it stops before `newest`.
+/// It then copies the turn at `newest` when that index exists, whether or not that turn is carried.
+/// Turns after `newest` stay out. An index past the end adds no sealed turn.
+/// `turns` stays as it is. The return is that window.
 pub fn opening_window(turns: &[GraphTurn], newest: usize) -> Vec<GraphTurn> {
     let mut window = Vec::new();
     for (index, turn) in turns.iter().enumerate() {
@@ -444,9 +535,12 @@ pub fn opening_window(turns: &[GraphTurn], newest: usize) -> Vec<GraphTurn> {
     window
 }
 
-/// The window for one ask. A new mood intent hears every turn through this one.
-/// A carried mark does not drop an earlier turn in that case.
-/// Opening fresh with no new mood hears only the turn at index zero.
+/// The `step_window` function returns the window for one ask.
+/// An `at` past the end of `turns` returns an empty list.
+/// When `mood_new` is true it returns every turn from the start through `at`.
+/// A new mood intent hears every turn through this one. A carried mark does not drop an earlier turn in that case.
+/// When `at` is zero and the mood is not new, opening fresh hears only the turn at index zero.
+/// Any other index returns `opening_window` of `turns` and `at`. `turns` stays as it is.
 pub fn step_window(mood_new: bool, turns: &[GraphTurn], at: usize) -> Vec<GraphTurn> {
     if at >= turns.len() {
         return Vec::new();
@@ -461,20 +555,30 @@ pub fn step_window(mood_new: bool, turns: &[GraphTurn], at: usize) -> Vec<GraphT
     }
 }
 
-/// Every turn from the start through `newest`, including a turn that is not carried.
+/// The `turns_through` function returns every turn from the start through `newest`.
+/// The end is one past `newest`, or the length of `turns` when `newest` is past the end.
+/// The copy includes a turn that is not carried. Turns after that end stay out. `turns` stays as it is.
 pub fn turns_through(turns: &[GraphTurn], newest: usize) -> Vec<GraphTurn> {
     let end = (newest + 1).min(turns.len());
     turns[..end].to_vec()
 }
 
-/// A mood aim that is still a bare intent.
-/// Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
+/// The `bare_aim` function reports whether `id` is still a bare mood intent on `model`.
+/// It returns `model.bare_aim` for `id`.
+/// Meat, an edge, evidence, a carry, or a referent means the ask has already related it, and that aim returns false.
+/// A missing intent returns false. `model` stays as it is.
 fn bare_aim(model: &GraphModel, id: &str) -> bool {
     model.bare_aim(id)
 }
 
-/// An unborn aim is open. A bare mood intent on a graph that already holds another aim is open.
-/// A quiet switch is closed. A mood aim that already carries meat, an edge, evidence, a carry, or a referent is closed.
+/// The `mood_open` function reports whether `model` still has an open mood aim.
+/// An unborn aim is open, and a model whose mood is new returns true.
+/// A quiet switch is closed, and a model whose mood is not live returns false.
+/// Otherwise it walks the intent ids. A bare mood aim sets the bare mark.
+/// An aim that is not a mood aim and is not a spent mood aim sets the other mark.
+/// A bare mood intent on a graph that already holds another aim is open.
+/// A mood aim that already carries meat, an edge, evidence, a carry, or a referent does not set the bare mark.
+/// The return is true only when both marks are set. `model` stays as it is.
 pub fn mood_open(model: &GraphModel) -> bool {
     if model.mood_new() {
         return true;
@@ -496,9 +600,10 @@ pub fn mood_open(model: &GraphModel) -> bool {
     bare && other
 }
 
-/// Bare mood intents already on the graph. An unborn aim stays off this list.
-/// A quiet switch returns an empty list.
-// @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
+/// The `seated_bare_mood` function returns the bare mood intents already on `model`.
+/// A model that is neither live nor new returns an empty list. A quiet switch returns an empty list.
+/// Otherwise it keeps each mood aim that the model already holds and that `bare_aim` accepts, in mood-aim order.
+/// An unborn aim stays off this list. `model` stays as it is.
 pub fn seated_bare_mood(model: &GraphModel) -> Vec<String> {
     if !model.mood_live() && !model.mood_new() {
         return Vec::new();
@@ -511,8 +616,14 @@ pub fn seated_bare_mood(model: &GraphModel) -> Vec<String> {
         .collect()
 }
 
-/// The turns this ask hears. A reactivated mood aim hears every turn through the one being asked.
+/// The `mood_span` function returns the turns this ask hears.
+/// A mapping check, a closed mood, an empty `all`, or an empty `window` returns a copy of `window`.
 /// A mapping check keeps the window the caller built.
+/// Otherwise it finds the last turn in `all` whose label and card match the last turn of `window`.
+/// A miss on that pair tries the last turn whose label matches. A miss on both returns a copy of `window`.
+/// A hit returns every turn through that index, or a copy of `window` when that span is empty.
+/// A reactivated mood aim hears every turn through the one being asked.
+/// `model`, `all`, `window`, and `opening` stay as they are.
 fn mood_span(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], opening: &str) -> Vec<GraphTurn> {
     if opening == "map" || !mood_open(model) || all.is_empty() || window.is_empty() {
         return window.to_vec();
@@ -533,7 +644,9 @@ fn mood_span(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], openin
     }
 }
 
-/// Turns still sitting after the ask at `index`. The last ask hears zero.
+/// The `turns_left` function returns how many turns sit after `index` in a list of `count` turns.
+/// An `index` at or past `count` returns zero. The last ask hears zero.
+/// Any earlier index returns `count` minus `index` minus one. The arguments stay as they are.
 pub fn turns_left(count: usize, index: usize) -> i32 {
     if index >= count {
         0
@@ -542,8 +655,10 @@ pub fn turns_left(count: usize, index: usize) -> i32 {
     }
 }
 
-/// One id for each turn. A card id wins. An empty card uses the label.
-/// A blank id is left out. A repeated id is left out.
+/// The `turn_ids` function returns one id for each turn in `turns`.
+/// A card id wins. An empty card uses the label.
+/// A blank id is left out. A repeated id is left out. The first copy stays, in walk order.
+/// `turns` stays as it is.
 pub fn turn_ids(turns: &[GraphTurn]) -> Vec<String> {
     let mut ids = Vec::new();
     for turn in turns {
@@ -559,7 +674,9 @@ pub fn turn_ids(turns: &[GraphTurn]) -> Vec<String> {
     ids
 }
 
-/// Armed turns that are not in the live walk.
+/// The `pending_count` function counts armed turns that are not in the live walk.
+/// It counts each id in `armed` that `walking` does not hold.
+/// `armed` and `walking` stay as they are. The return is that count.
 pub fn pending_count(armed: &[String], walking: &[String]) -> i32 {
     armed
         .iter()
@@ -567,7 +684,10 @@ pub fn pending_count(armed: &[String], walking: &[String]) -> i32 {
         .count() as i32
 }
 
-/// The foot count. A positive load count wins. A zero load count shows the waiting cards.
+/// The `shown_pending` function returns the foot count for `load_left` and `waiting`.
+/// A `load_left` above zero returns `load_left`. A positive load count wins.
+/// A zero or negative `load_left` returns `waiting`. A zero load count shows the waiting cards.
+/// The arguments stay as they are.
 pub fn shown_pending(load_left: i32, waiting: i32) -> i32 {
     if load_left > 0 {
         load_left
@@ -576,7 +696,13 @@ pub fn shown_pending(load_left: i32, waiting: i32) -> i32 {
     }
 }
 
-/// The ask Java sends for one window. An empty list is an empty string.
+/// The `brief` function returns the ask Java sends for `turns`.
+/// An empty list returns an empty string. One turn uses opening `fresh`.
+/// More than one turn uses opening `import` and adds `step: 1 of 1`.
+/// The body is `intent-ask: 1`, that opening, the last turn's label, and a window line for every turn.
+/// Each window line is the label and `one_line` of the words.
+/// The body then names already-read, graph, quiet, and constraint as `none`.
+/// It does not read a model and it does not write a mood block. `turns` stays as it is.
 pub fn brief(turns: &[GraphTurn]) -> String {
     if turns.is_empty() {
         return String::new();
@@ -608,14 +734,28 @@ pub fn brief(turns: &[GraphTurn]) -> String {
     body
 }
 
-/// One step of a load. The first window uses `fresh`. A later window uses `turn`.
-/// Opening `turn` omits already-read. An empty already-read group is omitted.
-/// The graph list is the aims already accepted. The second word is the stored mark.
+/// The `step_ask` function returns one step of a load for `model`, `all`, `window`, and `opening`.
+/// An empty `window` returns an empty string. The caller passes `opening`. The first window uses `fresh`. A later window uses `turn`.
+/// It takes the span from `mood_span`. The body starts with `intent-ask: 1` and that opening.
+/// The turn label is the last span turn. Each window line is a span label and `one_line` of the words.
+/// Opening `turn` omits already-read. Opening `map` omits already-read.
+/// Any other opening lists turns in `all` that sit before the first span label and whose label is not already in the span.
+/// An empty already-read group is omitted.
+/// The graph list is each intent that is not quiet. The second word is `inferred` when that is the stored mark, and `stated` otherwise.
+/// The aim is passed through `bracket`. No such aim writes `- none`.
+/// The quiet list is each quiet intent id, unbracketed, or `- none`.
+/// The constraint list writes `pin`, `exclude`, and `reject` for each intent that holds that mark, or `- none`.
+/// A live mood writes `mood:`, each mood aim through `bracket`, the opener, `one_line` of the mood line, and the closer.
+/// A new mood then says each new aim is inserted and resolved through this ask.
+/// An open mood that is not new says to resolve each mood aim and not to retire or drop it.
+/// Any other live mood says the aims are already intents, not to retire or drop them, and to relate another aim when the cell sits with that mood.
+/// Each of those three lines ends with the mood-group sentence.
+/// Opening `map` then says this is an intent mapping check, the graph stays, relations may change, and an unsure birth is omitted.
+/// `model`, `all`, and `window` stay as they are. The return is that ask.
 pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], opening: &str) -> String {
     if window.is_empty() {
         return String::new();
     }
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     let span = mood_span(model, all, window, opening);
     let mut body = String::from("intent-ask: 1\n");
     body.push_str("opening: ");
@@ -725,14 +865,12 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
         body.push('\n');
         body.push_str(MOOD_CLOSER);
         body.push('\n');
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if model.mood_new() {
             body.push_str("An aim that is not on the graph yet is a new intent node. ");
             body.push_str("Insert each new aim through this ask. ");
             body.push_str("Resolve each new aim against the turns up to this point. ");
             body.push_str("Do not write a mood group in the reply.\n");
         } else if mood_open(model) {
-            // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
             body.push_str("Resolve each mood aim against the turns up to this point. ");
             body.push_str("Do not retire them. Do not drop them. ");
             body.push_str("Do not write a mood group in the reply.\n");
@@ -756,7 +894,11 @@ pub struct MoodToken {
     pub ask: bool,
 }
 
-/// A quiet switch does not ask. The same words do not ask.
+/// The `mood_token_check` function returns the next mood token for `seen`, `prior`, `next`, and `live`.
+/// A false `seen` returns a token that is seen and does not ask. The first seat records the words and does not ask.
+/// Otherwise a length mismatch, or a pair that differs under ASCII case, is a change.
+/// The return is seen, and it asks only when `live` is true and the words changed.
+/// A quiet switch does not ask. The same words do not ask. `prior` and `next` stay as they are.
 pub fn mood_token_check(seen: bool, prior: &[String], next: &[String], live: bool) -> MoodToken {
     if !seen {
         return MoodToken { seen: true, ask: false };
@@ -772,7 +914,9 @@ pub fn mood_token_check(seen: bool, prior: &[String], next: &[String], live: boo
     }
 }
 
-/// The turns that still sit in the context window. A turn that is not carried stays out.
+/// The `map_window` function returns the turns in `turns` that still sit in the context window.
+/// It copies each turn whose carried mark is set, in the same order.
+/// A turn that is not carried stays out. `turns` stays as it is.
 pub fn map_window(turns: &[GraphTurn]) -> Vec<GraphTurn> {
     turns
         .iter()
@@ -781,6 +925,9 @@ pub fn map_window(turns: &[GraphTurn]) -> Vec<GraphTurn> {
         .collect()
 }
 
+/// The `bracket` function returns `name` wrapped when the name has more than one word.
+/// More than one whitespace word returns the name inside brackets.
+/// One word, or none, returns a copy of `name`. `name` stays as it is.
 fn bracket(name: &str) -> String {
     if name.split_whitespace().count() > 1 {
         format!("[{name}]")
@@ -796,9 +943,11 @@ pub enum Settle {
     Miss,
 }
 
-/// The reply, or the thought, or one repair. A second miss leaves the step.
-/// The wire reply is landed by the caller either way. This function does not land it.
-/// The fast grammar is the grammar this function reads.
+/// The `settle` function returns what one reply does to the step on the fast grammar.
+/// It calls `settle_grammar` with `model`, `known`, `window`, `opening`, `reply`, `thought`, `ask`, `repaired`, and true.
+/// The reply, or the thought, or one repair, is the return. A repair is the next ask. A miss leaves the model.
+/// A second miss leaves the step. The wire reply is landed by the caller either way. This function does not land it.
+/// The fast grammar is the grammar this function reads. The model stays as it is.
 pub fn settle(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -814,10 +963,14 @@ pub fn settle(
     )
 }
 
-/// The reply, or the thought, or one repair, on the grammar the walk sent.
-/// Fast reads supports, refines, contains, and pulls against.
+/// The `settle_grammar` function returns what one reply does to the step on the grammar `fast` selects.
+/// A `reply` that `fault_grammar` accepts returns [`Settle::Apply`] of that reply.
+/// Otherwise a non-empty `thought` that `fault_grammar` accepts returns [`Settle::Apply`] of that thought.
+/// A `repaired` ask then returns [`Settle::Miss`]. A second miss leaves the step.
+/// Any other reply returns [`Settle::Repair`] of `repair` for the fault, or for `missing block` when that call returns none.
+/// The reply, or the thought, or one repair, is the return. Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
-// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+/// The model stays as it is. The wire reply is not landed here.
 pub fn settle_grammar(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -843,12 +996,18 @@ pub fn settle_grammar(
     Settle::Repair(repair(problem, ask))
 }
 
-/// The one repair. The original ask follows the rule. The first reply's talk stays out.
+/// The `repair` function returns the one repair for `problem` and `ask`.
+/// The text is `intent-repair: 1`, the fault, the rule from `rule_for`, and then `ask`.
+/// The original ask follows the rule. The first reply's talk stays out.
+/// `problem` and `ask` stay as they are.
 pub fn repair(problem: &str, ask: &str) -> String {
     format!("intent-repair: 1\nfault: {problem}\nrule: {}\n{ask}", rule_for(problem))
 }
 
-/// A null return is a passing block. The fast grammar is the grammar this function reads.
+/// The `fault` function returns the fault in `reply` on the fast grammar.
+/// It calls `fault_grammar` with `model`, `known`, `window`, `opening`, `reply`, and true.
+/// A `None` return is a passing block. The fast grammar is the grammar this function reads.
+/// The model stays as it is.
 pub fn fault(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -859,10 +1018,15 @@ pub fn fault(
     fault_grammar(model, known, window, opening, reply, true)
 }
 
-/// A null return is a passing block on the grammar the walk sent.
+/// The `fault_grammar` function returns the fault in `reply` on the grammar `fast` selects.
+/// `read` parses `reply`. A missing block returns `missing block`.
+/// It records a mood hold, a pinned drop, and a forbidden aim that `legal_write` does not accept.
+/// `prepare` then edits that parsed block with `model`, `known`, and `opening`. `window` is not read.
+/// `fault_ready` returns the fault, or `None` when the block passes.
+/// A `None` return is a passing block on the grammar the walk sent.
 /// Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
-// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+/// The model stays as it is.
 pub fn fault_grammar(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -874,7 +1038,6 @@ pub fn fault_grammar(
     let Some(mut pass) = read(reply, fast) else {
         return Some("missing block");
     };
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     let held = mood_held(model, &pass);
     let pinned = pinned_drop(model, &pass);
     let name_only = forbidden_aim(&pass) && !legal_write(&pass);
@@ -882,17 +1045,22 @@ pub fn fault_grammar(
     fault_ready(model, &pass, held, pinned, name_only)
 }
 
+/// The `apply_pass` function writes a parsed `reply` onto `model` with the fast grammar.
+/// It calls `apply_grammar` with `model`, `reply`, `known`, `window`, and true.
 /// A parsed block writes the model. Births run before relations. A missing block writes nothing.
 /// The caller runs [`fault`] first. This function still applies a block that would have faulted.
 /// The fast grammar is the grammar this function reads.
+/// `reply`, `known`, and `window` stay as they are.
 pub fn apply_pass(model: &mut GraphModel, reply: &str, known: &[GraphTurn], window: &[GraphTurn]) {
     apply_grammar(model, reply, known, window, true);
 }
 
-/// A parsed block writes the model on the grammar the walk sent.
+/// The `apply_grammar` function writes a parsed `reply` onto `model` on the grammar `fast` selects.
+/// It calls `apply_opened` with `model`, `reply`, `known`, `window`, `fast`, and opening `turn`.
+/// A parsed block writes the model. A missing block writes nothing.
 /// Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
-// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
+/// `reply`, `known`, and `window` stay as they are.
 pub fn apply_grammar(
     model: &mut GraphModel,
     reply: &str,
@@ -903,8 +1071,11 @@ pub fn apply_grammar(
     apply_opened(model, reply, known, window, fast, "turn");
 }
 
-/// A parsed block writes the passing lines. Opening fresh keeps a birth.
-// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+/// The `apply_opened` function writes the passing lines of `reply` onto `model`.
+/// `read` parses `reply` with `fast`. A missing block returns and leaves `model` as it is.
+/// `prepare` then edits that block for `model`, `known`, and `opening`. Opening fresh keeps a birth.
+/// `apply_parsed` writes the block using `known` and `window`. The function does not stop for a fault.
+/// `reply`, `known`, and `window` stay as they are.
 pub fn apply_opened(
     model: &mut GraphModel,
     reply: &str,
@@ -939,6 +1110,15 @@ struct Pass {
     quiet: Vec<String>,
 }
 
+/// The `read` function parses `reply` into a pass on the grammar `fast` selects.
+/// Lines before the first `intent-pass:` line are skipped. A fence line is skipped. A blank line ends the block.
+/// A bullet is given to `take_bullet` under the current group. A line with no colon is skipped.
+/// An unknown key is skipped. A `color` key is skipped, and the color flag stays false.
+/// An `intent-pass` value other than `1` returns `None`. The value `1` marks the block seen and clears the group.
+/// A value of `none` marks an act or a shift as seen and clears the group.
+/// Any other known key marks an act or a shift as seen and stores that key as the group.
+/// The bad-shift flag and the bad-line flag stay false. No `intent-pass` line returns `None`.
+/// `reply` stays as it is. The return is the pass.
 fn read(reply: &str, fast: bool) -> Option<Pass> {
     let mut pass = Pass {
         saw_act: false,
@@ -977,7 +1157,6 @@ fn read(reply: &str, fast: bool) -> Option<Pass> {
             break;
         }
         if let Some(item) = trimmed.strip_prefix("- ") {
-            // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
             take_bullet(&mut pass, &group, item.trim(), fast);
             continue;
         }
@@ -1024,6 +1203,9 @@ fn read(reply: &str, fast: bool) -> Option<Pass> {
     Some(pass)
 }
 
+/// The `known_key` function reports whether `key` is a pass label.
+/// The labels are intent-pass, turn, mention, referent, meat, relation, evidence, constraint-kept, quiet, cell, act, shift, and color.
+/// Any other key returns false. `key` stays as it is.
 fn known_key(key: &str) -> bool {
     matches!(
         key,
@@ -1043,6 +1225,11 @@ fn known_key(key: &str) -> bool {
     )
 }
 
+/// The `take_bullet` function stores one bullet of `line` on `pass`.
+/// It splits `line`. When the first word is a group word, it tries `take_list` under that word and the rest from `strip_first`.
+/// A hit returns. It then tries `take_list` under `group` and the whole `line`. A hit returns.
+/// When `group` is not `relation`, it tries the line once more as a relation.
+/// `fast` is the grammar those tries read. A miss leaves `pass` as it is. The function returns nothing.
 fn take_bullet(pass: &mut Pass, group: &str, line: &str, fast: bool) {
     let parts = split_line(line);
     if let Some(head) = parts.first() {
@@ -1060,6 +1247,10 @@ fn take_bullet(pass: &mut Pass, group: &str, line: &str, fast: bool) {
     }
 }
 
+/// The `group_word` function reports whether `token` names a bullet group.
+/// The match is ASCII case-insensitive.
+/// The names are act, shift, meat, relation, evidence, cell, referent, mention, constraint-kept, and quiet.
+/// Any other token returns false. `token` stays as it is.
 fn group_word(token: &str) -> bool {
     matches!(
         token.to_ascii_lowercase().as_str(),
@@ -1075,6 +1266,11 @@ fn group_word(token: &str) -> bool {
     )
 }
 
+/// The `strip_first` function returns `line` after its first token.
+/// Leading spaces and tabs are skipped.
+/// A bracketed token runs through its closing bracket, and a missing closer drops the rest of the line.
+/// Any other token runs to the next space or tab. Spaces and tabs after that token are skipped.
+/// The return is the remainder. `line` stays as it is.
 fn strip_first(line: &str) -> String {
     let chars: Vec<char> = line.chars().collect();
     let mut index = 0;
@@ -1098,6 +1294,9 @@ fn strip_first(line: &str) -> String {
     chars[index..].iter().collect()
 }
 
+/// The `proof_and_turn` function splits a turn label off the end of `rest`.
+/// Two or more parts whose last part is a turn label return the earlier parts joined by spaces, and that label.
+/// Any other `rest` returns every part joined by spaces and no label. `rest` stays as it is.
 fn proof_and_turn(rest: &[String]) -> (String, Option<String>) {
     if rest.len() >= 2 && turn_label(rest.last().unwrap()) {
         let proof = rest[..rest.len() - 1].join(" ");
@@ -1106,6 +1305,10 @@ fn proof_and_turn(rest: &[String]) -> (String, Option<String>) {
     (rest.join(" "), None)
 }
 
+/// The `turn_label` function reports whether `token` is a turn id.
+/// The match is ASCII case-insensitive.
+/// The token must start with `turn-` and the rest must be one or more ASCII digits.
+/// Any other token returns false. `token` stays as it is.
 fn turn_label(token: &str) -> bool {
     let lower = token.to_ascii_lowercase();
     let Some(rest) = lower.strip_prefix("turn-") else {
@@ -1114,6 +1317,9 @@ fn turn_label(token: &str) -> bool {
     !rest.is_empty() && rest.chars().all(|ch| ch.is_ascii_digit())
 }
 
+/// The `has_write` function reports whether `pass` holds a graph write.
+/// An act, a relation, a meat line, a cell, evidence, a referent, a mention, a dropped word, or a quiet aim counts.
+/// A shift and a constraint-kept row do not count. An empty pass returns false. `pass` stays as it is.
 fn has_write(pass: &Pass) -> bool {
     !pass.acts.is_empty()
         || !pass.relations.is_empty()
@@ -1126,8 +1332,11 @@ fn has_write(pass: &Pass) -> bool {
         || !pass.quiet.is_empty()
 }
 
-/// A line whose aim is not a forbidden name. A block of only forbidden names is not a write.
-// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+/// The `legal_write` function reports whether `pass` holds a line whose aim is not a forbidden name.
+/// An act, a shift, a meat line, a cell, evidence, a mention, a dropped word, or a quiet aim counts when its aim is not forbidden.
+/// A relation counts when the source and every target are not forbidden.
+/// A referent counts when both names are not forbidden.
+/// A block of only forbidden names is not a write. `pass` stays as it is.
 fn legal_write(pass: &Pass) -> bool {
     pass.acts.iter().any(|(aim, _, _)| !forbidden(aim))
         || pass.shifts.iter().any(|(_, aim, _)| !forbidden(aim))
@@ -1147,12 +1356,33 @@ fn legal_write(pass: &Pass) -> bool {
         || pass.quiet.iter().any(|aim| !forbidden(aim))
 }
 
+/// The `pinned_drop` function reports whether `pass` drops a pinned intent on `model`.
+/// A shift whose kind is `intent`, whose verb is `dropped`, and whose aim `model` has pinned returns true.
+/// Any other pass returns false. `model` and `pass` stay as they are.
 fn pinned_drop(model: &GraphModel, pass: &Pass) -> bool {
     pass.shifts
         .iter()
         .any(|(kind, aim, verb)| kind == "intent" && verb == "dropped" && model.pinned(aim))
 }
 
+/// The `prepare` function drops pass rows that `opening` will not apply.
+/// Opening `fresh` keeps only acts whose verb is `born`, drops shift verbs `dropped` and `changed`, and clears dropped words.
+/// Other openings leave those rows.
+/// Cell rows whose label `card_of` cannot find in `known` are dropped.
+/// Evidence whose turn label `card_of` cannot find is dropped, and evidence with no turn stays.
+/// A retired act whose aim `held_back` accepts is dropped.
+/// An intent shift that drops an aim `held_back` accepts is dropped.
+/// An intent shift whose aim is longer than 64 characters is dropped. A shift whose kind is not `intent` stays.
+/// An added intent shift with no born act for that aim is dropped.
+/// A changed intent shift with no revised act is dropped.
+/// A dropped intent shift with no retired act is dropped.
+/// A dropped intent shift whose aim is not on `model` and has no born act is dropped.
+/// An act whose aim is longer than 64 characters is dropped.
+/// A reinforced act whose aim is not on `model` is dropped.
+/// A reinforced act that also has an added, dropped, or changed intent shift is dropped.
+/// When `has_write` is true, forbidden aims are removed from acts, shifts, meats, cells, and evidence.
+/// Relations, referents, mentions, dropped words, and quiet rows are not stripped there.
+/// `model` and `known` stay as they are. `pass` is the block that changes.
 fn prepare(model: &GraphModel, known: &[GraphTurn], opening: &str, pass: &mut Pass) {
     if opening == "fresh" {
         pass.acts.retain(|(_, act, _)| act == "born");
@@ -1218,10 +1448,30 @@ fn prepare(model: &GraphModel, known: &[GraphTurn], opening: &str, pass: &mut Pa
     }
 }
 
+/// The `held_back` function reports whether `aim` cannot leave `model`.
+/// A pinned aim returns true. A live mood aim returns true.
+/// Any other aim returns false. `model` stays as it is.
 fn held_back(model: &GraphModel, aim: &str) -> bool {
     model.pinned(aim) || (model.mood_live() && model.mood_aim(aim))
 }
 
+/// The `take_list` function stores one `line` of `group` on `pass` and returns whether the line was taken.
+/// A line that is `none`, ignoring ASCII case, returns true and stores nothing. The line is split.
+/// An `act` line needs an act verb that is not the first word and that leaves at most one word after it.
+/// The aim is the words before the verb. A bad aim returns false.
+/// The mark is the lowercased word after the verb, or empty when the verb is last. The row stores the aim, the lowercased verb, and the mark.
+/// A `shift` line that drops a word on an aim stores that pair, marks a shift seen, and returns true.
+/// Any other shift needs a shift verb as the last word and not the first. The row is an intent shift of that aim and the lowercased verb.
+/// A `meat` line needs `on` as the second word and a first word with no space. The row is that word and the aim after `on`.
+/// A `cell` line needs at least two words. The row is the first word and the aim after it.
+/// An `evidence` line with `sees` stores the aim, the proof, and a turn label when the last proof word is one.
+/// Two words with no `sees` store the aim, the second word, and no turn. Any other evidence line returns false.
+/// A `relation` line stores the row `relation` parses with `fast`, or returns false.
+/// A `referent` line needs `same` with an aim on each side.
+/// A `mention` line of three words whose middle word is `sees` stores the first and third words.
+/// A `constraint-kept` line stores the first word in lowercase and the aim after it.
+/// A `quiet` line stores the joined aim. An aim that `aim_ok` rejects returns false, except a mention line, which is not checked.
+/// Any other group returns false. A false return leaves `pass` as it is. `line`, `group`, and `fast` stay as they are.
 fn take_list(pass: &mut Pass, group: &str, line: &str, fast: bool) -> bool {
     if line.eq_ignore_ascii_case("none") {
         return true;
@@ -1365,6 +1615,10 @@ fn take_list(pass: &mut Pass, group: &str, line: &str, fast: bool) -> bool {
     false
 }
 
+/// The `one_word_relation` function reports whether `word` is a one-word relation for `fast`.
+/// The match is ASCII case-insensitive. Supports, refines, and contains return true.
+/// Sits, heads, founded, parent, and partner return true only when `fast` is false.
+/// Any other word returns false. `word` stays as it is.
 fn one_word_relation(word: &str, fast: bool) -> bool {
     match word.to_ascii_lowercase().as_str() {
         "supports" | "refines" | "contains" => true,
@@ -1373,6 +1627,14 @@ fn one_word_relation(word: &str, fast: bool) -> bool {
     }
 }
 
+/// The `relation` function parses one relation from `parts` on the grammar `fast` selects.
+/// Fewer than three words returns `None`.
+/// It scans from the second word through the word before the last.
+/// The first `pulls against` pair wins, and the name is `pulls against`.
+/// Otherwise the first one-word relation from `one_word_relation` wins, and the name is that word in lowercase.
+/// No verb returns `None`. The source is the words before the verb. The target is the words after it.
+/// A source or a target that `aim_ok` rejects returns `None`.
+/// The return is the source, the name, and that one target. `parts` stays as it is.
 fn relation(parts: &[String], fast: bool) -> Option<(String, String, Vec<String>)> {
     if parts.len() < 3 {
         return None;
@@ -1404,7 +1666,6 @@ fn relation(parts: &[String], fast: bool) -> Option<(String, String, Vec<String>
     if !aim_ok(&from) {
         return None;
     }
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     let target = parts[at + width..].join(" ");
     if !aim_ok(&target) {
         return None;
@@ -1412,6 +1673,14 @@ fn relation(parts: &[String], fast: bool) -> Option<(String, String, Vec<String>
     Some((from, name, vec![target]))
 }
 
+/// The `fault_ready` function returns the fault for a pass that `prepare` has already edited.
+/// A pass that `has_write` accepts returns `None`.
+/// A `name_only` pass, or a pass that `forbidden_aim` accepts, returns `name`.
+/// A `held` pass returns `mood held`. A pass that never saw an act returns `missing act`.
+/// A pass that never saw a shift returns `missing shift`.
+/// `echo` of `model` and `pass` may return `missing echo` or `pinned drop`.
+/// A `pinned` pass then returns `pinned drop`. Any other pass returns `None`.
+/// `model` and `pass` stay as they are.
 fn fault_ready(
     model: &GraphModel,
     pass: &Pass,
@@ -1443,6 +1712,23 @@ fn fault_ready(
     None
 }
 
+/// The `apply_parsed` function writes `pass` onto `model`.
+/// A born act is skipped when the aim is longer than 64 characters, the model already holds it, the name is forbidden, `already_held` accepts it, or the model already has that node.
+/// Any other born act is added. A mark other than `stated` is stored as `inferred`.
+/// A revised act on an aim the model holds stores `stated` or `inferred` when that is the mark.
+/// A retired act on an aim the model holds marks that aim quiet.
+/// A referent whose right name is not tethered is skipped. The referent id is the one already stored for the right name, or a new id from the intent and that name.
+/// The right name is written, then the left name, on that intent.
+/// A meat word that is glue, an aim longer than 64 characters, or an aim the model does not hold is skipped.
+/// A meat word already tethered to a different aim is linked from that aim to the new one, and the word is written as a referent.
+/// A mention of `it`, `that`, or `this` is skipped. Any other mention is added on the intent tethered to the meat, and a missing tether is skipped.
+/// Each relation target is added as an edge.
+/// Evidence uses the card `card_of` finds for its turn when that card is not empty, and otherwise uses the card of the last turn in `window`.
+/// An aim the model holds receives that evidence. Each quiet aim is marked quiet. Each dropped word is removed from its aim.
+/// A cell whose label `card_of` cannot find in `known` is skipped. An aim the model holds carries the card that was found.
+/// When the last window card is not empty, a born aim the model holds and that `cites_window` does not cite carries that card.
+/// `settle_mood_new` then clears a new mood whose aims are all intents.
+/// Shift rows and constraint-kept rows are not written. `known`, `window`, and `pass` stay as they are.
 fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn], pass: &Pass) {
     for (aim, act, mark) in &pass.acts {
         if act != "born" {
@@ -1533,7 +1819,6 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
             model.carry(aim, &id);
         }
     }
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     if !card.is_empty() {
         for (aim, act, _) in &pass.acts {
             if act == "born" && model.has_intent(aim) && !cites_window(pass, aim, window) {
@@ -1544,6 +1829,10 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
     model.settle_mood_new();
 }
 
+/// The `already_held` function reports whether every meat word of `intent` in `pass` is already a referent on `model`.
+/// Glue words are skipped. A meat word for a different aim is skipped.
+/// No remaining meat word returns false. A remaining word with no referent returns false.
+/// Every remaining word having a referent returns true. `model` and `pass` stay as they are.
 fn already_held(model: &GraphModel, pass: &Pass, intent: &str) -> bool {
     let mut any = false;
     for (word, aim) in &pass.meats {
@@ -1558,6 +1847,11 @@ fn already_held(model: &GraphModel, pass: &Pass, intent: &str) -> bool {
     any
 }
 
+/// The `mood_held` function reports whether `pass` retires or drops a live mood aim on `model`.
+/// A model whose mood is not live returns false.
+/// A retired act whose aim is a mood aim returns true.
+/// An intent shift that drops a mood aim returns true.
+/// Any other pass returns false. `model` and `pass` stay as they are.
 fn mood_held(model: &GraphModel, pass: &Pass) -> bool {
     if !model.mood_live() {
         return false;
@@ -1575,6 +1869,15 @@ fn mood_held(model: &GraphModel, pass: &Pass) -> bool {
     false
 }
 
+/// The `pairs` function returns the first act and shift mismatch in `pass` against `model`.
+/// An act whose aim is longer than 64 characters returns `length`.
+/// A reinforced act whose aim is not on `model` returns `reinforced`.
+/// A reinforced act that also has an added, dropped, or changed intent shift returns `reinforced`.
+/// An intent shift whose aim is longer than 64 characters returns `length`. A shift whose kind is not `intent` is skipped.
+/// An added shift with no born act returns `added`. A changed shift with no revised act returns `changed`.
+/// A dropped shift with no retired act returns `dropped`.
+/// A dropped shift whose aim is not on `model` returns `dropped unknown`.
+/// No mismatch returns `None`. `model` and `pass` stay as they are.
 fn pairs(model: &GraphModel, pass: &Pass) -> Option<&'static str> {
     for (aim, act, _) in &pass.acts {
         if aim.len() > 64 {
@@ -1619,6 +1922,11 @@ fn pairs(model: &GraphModel, pass: &Pass) -> Option<&'static str> {
     None
 }
 
+/// The `cites` function returns the first card fault in `pass`.
+/// A cell whose label `card_of` cannot find in `known` returns `unknown card`.
+/// Evidence whose turn label `card_of` cannot find returns `unknown card`. Evidence with no turn is not that fault.
+/// A born act that `cites_window` does not place in `window` returns `birth card`.
+/// No such row returns `None`. `pass`, `known`, and `window` stay as they are.
 fn cites(pass: &Pass, known: &[GraphTurn], window: &[GraphTurn]) -> Option<&'static str> {
     for (label, _) in &pass.cells {
         if card_of(known, label).is_none() {
@@ -1640,6 +1948,11 @@ fn cites(pass: &Pass, known: &[GraphTurn], window: &[GraphTurn]) -> Option<&'sta
     None
 }
 
+/// The `cites_window` function reports whether `intent` cites a card inside `window`.
+/// An empty `window` returns false.
+/// A cell of `pass` whose aim is `intent` and whose label is in `window` returns true.
+/// Evidence for `intent` with no turn returns true. Evidence for `intent` whose turn is in `window` returns true.
+/// Any other pass returns false. `pass` and `window` stay as they are.
 fn cites_window(pass: &Pass, intent: &str, window: &[GraphTurn]) -> bool {
     if window.is_empty() {
         return false;
@@ -1660,6 +1973,12 @@ fn cites_window(pass: &Pass, intent: &str, window: &[GraphTurn]) -> bool {
     false
 }
 
+/// The `echo` function returns the first missing user-act echo in `pass` for `model`.
+/// A pinned intent with no `pin` row in the kept list returns `missing echo`.
+/// An excluded intent with no `exclude` row returns `missing echo`, unless the aim is a mood aim or a spent mood aim.
+/// A rejected intent with no `reject` row returns `missing echo`.
+/// A pinned intent with a dropped intent shift returns `pinned drop`.
+/// No such intent returns `None`. `model` and `pass` stay as they are.
 fn echo(model: &GraphModel, pass: &Pass) -> Option<&'static str> {
     for id in model.intent_ids() {
         if model.pinned(&id) && !kept(pass, "pin", &id) {
@@ -1680,22 +1999,38 @@ fn echo(model: &GraphModel, pass: &Pass) -> Option<&'static str> {
     None
 }
 
+/// The `kept` function reports whether `pass` echoes `act` for `id`.
+/// A kept row whose act is `act` and whose aim is `id` returns true.
+/// Any other pass returns false. `pass` stays as it is.
 fn kept(pass: &Pass, act: &str, id: &str) -> bool {
     pass.kept.iter().any(|(held, aim)| held == act && aim == id)
 }
 
+/// The `has_act` function reports whether `pass` has `act` for `intent`.
+/// An act row whose aim is `intent` and whose verb is `act` returns true.
+/// Any other pass returns false. `pass` stays as it is.
 fn has_act(pass: &Pass, intent: &str, act: &str) -> bool {
     pass.acts.iter().any(|(aim, verb, _)| aim == intent && verb == act)
 }
 
+/// The `has_intent_shift` function reports whether `pass` has an intent shift of `kind` for `intent`.
+/// A shift whose kind is `intent`, whose aim is `intent`, and whose verb is `kind` returns true.
+/// Any other pass returns false. `pass` stays as it is.
 fn has_intent_shift(pass: &Pass, intent: &str, kind: &str) -> bool {
     pass.shifts.iter().any(|(row, aim, verb)| row == "intent" && aim == intent && verb == kind)
 }
 
+/// The `has_shift` function reports whether `pass` has an intent shift of `kind`.
+/// A shift whose kind is `intent` and whose verb is `kind` returns true. The aim is not compared.
+/// Any other pass returns false. `pass` stays as it is.
 fn has_shift(pass: &Pass, kind: &str) -> bool {
     pass.shifts.iter().any(|(row, _, verb)| row == "intent" && verb == kind)
 }
 
+/// The `forbidden_aim` function reports whether `pass` names a forbidden aim.
+/// An act, a shift, a meat line, a cell, or evidence whose aim is forbidden returns true.
+/// Relations, referents, mentions, dropped words, and quiet rows are not checked.
+/// Any other pass returns false. `pass` stays as it is.
 fn forbidden_aim(pass: &Pass) -> bool {
     pass.acts.iter().any(|(aim, _, _)| forbidden(aim))
         || pass.shifts.iter().any(|(_, aim, _)| forbidden(aim))
@@ -1704,7 +2039,11 @@ fn forbidden_aim(pass: &Pass) -> bool {
         || pass.evidence.iter().any(|(aim, _, _)| forbidden(aim))
 }
 
-/// Every real aim is a forbidden name. Mood seeds do not count. An empty graph is not this case.
+/// The `phrase_graph` function reports whether every real aim on `model` is a forbidden name.
+/// An empty graph returns false. An empty graph is not this case.
+/// Mood aims and spent mood aims do not count. Mood seeds do not count.
+/// A remaining aim that is not forbidden returns false.
+/// At least one forbidden aim that is not a mood aim returns true. `model` stays as it is.
 fn phrase_graph(model: &GraphModel) -> bool {
     if model.intent_count() == 0 {
         return false;
@@ -1722,6 +2061,9 @@ fn phrase_graph(model: &GraphModel) -> bool {
     phrase
 }
 
+/// The `forbidden` function reports whether `id` is a reserved aim name.
+/// `flat_name` of `id` must be `conversation map`, `intent pass`, `intent ask`, or `intent repair`.
+/// Any other name returns false. `id` stays as it is.
 fn forbidden(id: &str) -> bool {
     matches!(
         flat_name(id).as_str(),
@@ -1729,6 +2071,9 @@ fn forbidden(id: &str) -> bool {
     )
 }
 
+/// The `flat_name` function returns `id` in lowercase with separators folded to single spaces.
+/// A hyphen or a space becomes one space, and a separator at the start or after another separator adds no extra space.
+/// A trailing separator adds no space. Every other character is copied in lowercase. `id` stays as it is.
 fn flat_name(id: &str) -> String {
     let mut out = String::new();
     let mut gap = false;
@@ -1746,6 +2091,23 @@ fn flat_name(id: &str) -> String {
     out
 }
 
+/// The `rule_for` function returns the repair sentence for `problem`.
+/// `missing act` returns `name one act line or the line act none`.
+/// `missing shift` returns `name one shift line or the line shift none`.
+/// `color` returns `a color line is a fault`.
+/// `dropped on fresh` returns `a fresh canvas has no dropped line`.
+/// `changed on fresh` returns `a fresh canvas has no changed line`.
+/// `pinned drop` returns `a pinned intent stays on the graph`.
+/// `unknown card` returns `name a card the conversation already holds`.
+/// `birth card` returns `a birth cites a card inside the window`.
+/// `missing echo` returns `echo every stored user act`.
+/// `length` returns `a name stays within 64 characters`.
+/// `line` returns the meat-line rule: one word, the word `on`, and one aim, with the configured cap and brackets for two or more words.
+/// `reinforced` returns that a new intent is born and added, and that reinforced names an intent the graph already holds.
+/// `name` returns the cap rule, and that conversation-map is not an aim.
+/// `dropped unknown` returns `a node the walk has not accepted cannot be dropped`.
+/// `mood held` returns that a mood intent stays, that it is not retired or dropped, and that another aim is related when the cell sits with that mood.
+/// Any other `problem` returns `pair each act with its shift`. `problem` stays as it is.
 fn rule_for(problem: &str) -> &'static str {
     match problem {
         "missing act" => "name one act line or the line act none",
@@ -1767,18 +2129,29 @@ fn rule_for(problem: &str) -> &'static str {
     }
 }
 
+/// The `verb_at` function returns the first index in `parts` whose word is in `verbs`.
+/// The match is ASCII case-insensitive. No match returns `None`. `parts` and `verbs` stay as they are.
 fn verb_at(parts: &[String], verbs: &[&str]) -> Option<usize> {
     parts.iter().position(|part| verbs.iter().any(|verb| part.eq_ignore_ascii_case(verb)))
 }
 
+/// The `card_of` function returns the card id of `label` in `known`.
+/// The first turn whose label or card equals `label` supplies the card.
+/// A match whose card is empty still returns that empty card. No match returns `None`. `known` stays as it is.
 fn card_of(known: &[GraphTurn], label: &str) -> Option<String> {
     known.iter().find(|turn| turn.label == label || turn.card == label).map(|turn| turn.card.clone())
 }
 
+/// The `in_labels` function reports whether `token` is a label or a card in `window`.
+/// A turn whose label or card equals `token` returns true.
+/// Any other window returns false. `window` stays as it is.
 fn in_labels(window: &[GraphTurn], token: &str) -> bool {
     window.iter().any(|turn| turn.label == token || turn.card == token)
 }
 
+/// The `aim_ok` function reports whether `aim` can be stored.
+/// The check trims `aim`. An empty trim returns false. A bracket character returns false.
+/// More words than `aim_words_max` returns false. Any other aim returns true. `aim` stays as it is.
 fn aim_ok(aim: &str) -> bool {
     let text = aim.trim();
     !text.is_empty()
@@ -1787,10 +2160,18 @@ fn aim_ok(aim: &str) -> bool {
         && text.split_whitespace().count() <= aim_words_max()
 }
 
+/// The `is_glue` function reports whether `word` is a glue word.
+/// The words are `and`, `a`, `the`, and `then`, matched exactly.
+/// Any other word returns false. `word` stays as it is.
 fn is_glue(word: &str) -> bool {
     matches!(word, "and" | "a" | "the" | "then")
 }
 
+/// The `split_line` function splits `line` into words.
+/// Spaces and tabs are skipped.
+/// A bracketed word runs to the closing bracket, and `collapse_gap` stores the inside without the brackets.
+/// A missing closer stores the remainder trimmed and stops.
+/// Any other word runs to the next space or tab. `line` stays as it is. The return is those words.
 fn split_line(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     let chars: Vec<char> = line.chars().collect();
@@ -1819,10 +2200,16 @@ fn split_line(line: &str) -> Vec<String> {
     out
 }
 
+/// The `collapse_gap` function returns `text` with the gaps folded to single spaces.
+/// Whitespace runs split the text, and the pieces are joined by one space.
+/// A text with no words returns an empty string. `text` stays as it is.
 fn collapse_gap(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The `one_line` function returns `text` as one line.
+/// Newlines and carriage returns become spaces. Whitespace runs then fold to single spaces.
+/// A text with no words returns an empty string. `text` stays as it is.
 fn one_line(text: &str) -> String {
     text.replace(['\n', '\r'], " ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -1831,6 +2218,10 @@ fn one_line(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// The `a_dsl_context_is_the_window_in_flight` test checks the DSL window while an ask is in flight.
+    /// A new session context is empty. `compose` of a preamble and an ask returns that text from `context`, including the porch word.
+    /// `land` of a short pass keeps the preamble, the assistant block, and the turn label, and drops the porch word.
+    /// `begin` clears the context. The grammar files and the pool stay closed.
     #[test]
     fn a_dsl_context_is_the_window_in_flight() {
         let mut session = DslSession::default();
@@ -1849,8 +2240,17 @@ mod tests {
         assert_eq!(session.context(), "");
     }
 
+    /// The `a_quiet_mood_leaves_the_dsl_conversation` test checks a quiet ask against a stored mood block.
+    /// A cold compose of a mood ask that maps and is not a new birth keeps the mood line and the opener.
+    /// `land` of a pass that echoes the mood keeps the mood line, the mapping check, the echo, and the turn label, and drops the porch word.
+    /// A later quiet ask keeps one opener, the echo, the graph roster, the quiet row, and the turn label.
+    /// It drops the mood line, the retire sentence, and the mapping check. It ends with the quiet ask and still starts with the preamble.
+    /// Landing that quiet ask keeps the echo and drops the mood line and the mapping check.
+    /// A second session that lands the same mood and then composes an ask that carries the block keeps both mood lines, the echo, and the mapping check.
+    /// The opener appears three times, and the ask ends with the second mood ask.
+    /// A third session that lands a new-birth mood ask and then composes the quiet ask drops the new-aim sentence and the mood line, and keeps the harbor roster.
     /// A quiet ask leaves the mood block off the hold. An ask that carries the block leaves it.
-    /// The assistant reply stays. The window label stays. The graph roster stays.
+    /// The assistant reply stays. The window label stays. The graph roster stays. The grammar files and the pool stay closed.
     #[test]
     fn a_quiet_mood_leaves_the_dsl_conversation() {
         let reply = format!(
@@ -1908,6 +2308,11 @@ mod tests {
         assert!(left.contains("- harbor stated"));
     }
 
+    /// The `mood_ask` function returns one mood ask for `line`, `map`, and `born`.
+    /// The body is a fresh intent ask, a porch window, a harbor graph, a quiet harbor, no constraint, and a harbor mood aim.
+    /// It then writes the opener, `line`, the closer, and the mood-group sentence.
+    /// When `born` is true the new-aim sentences are used. Otherwise the already-intent sentences are used.
+    /// When `map` is true it appends the mapping-check sentences. The grammar files stay as they are. The return is that ask.
     fn mood_ask(line: &str, map: bool, born: bool) -> String {
         let mut ask = String::from(
             "intent-ask: 1\nopening: fresh\nturn: turn-1\nwindow:\n- turn-1 porch\ngraph:\n- harbor stated\nquiet:\n- harbor\nconstraint:\n- none\nmood:\n- [harbor]\n",
@@ -1936,6 +2341,15 @@ mod tests {
         ask
     }
 
+    /// The `a_fresh_turn_asks_and_a_pass_seats_the_intent` test checks a fresh ask, a pass, and a later turn.
+    /// `brief` of one turn starts with `intent-ask: 1`, uses opening fresh, and names the house words.
+    /// A cold `compose` with `deep_preamble` starts with that preamble and ends with the ask.
+    /// `apply_pass` seats house as stated, roof as meat, and a supports edge to bird.
+    /// `land` keeps the turn label and drops the house words.
+    /// `opening_window` of a later uncarried turn keeps only that later turn.
+    /// `step_ask` with opening turn omits already-read and names house as stated.
+    /// A second compose still contains the deep preamble once and ends with the later ask.
+    /// `turns_left` is 2, then 0, then 0 for the three calls. The grammar files and the pool stay closed.
     #[test]
     fn a_fresh_turn_asks_and_a_pass_seats_the_intent() {
         let turns = vec![GraphTurn {
@@ -1996,8 +2410,14 @@ mod tests {
         assert_eq!(turns_left(1, 0), 0);
     }
 
-    /// Fast is the Java whole grammar. Deep stays the deep grammar.
-    /// A change of the flag opens a new session. The same flag keeps the hold.
+    /// The `fast_grammar_matches_the_java_whole_grammar` test checks the fast preamble, the deep preamble, and a grammar change.
+    /// Fast is the Java whole grammar. It does not end with a newline or a carriage return, and the aim tokens are filled.
+    /// The preferred count and the cap appear as 3 and 4. It names the four relations and refuses the deep-only lines.
+    /// Deep stays the deep grammar. It names a person as an aim and names sits, heads, founded, parent, and partner.
+    /// `grammar_for` and `boot_for` follow the flag.
+    /// A fast session that lands and asks again keeps one whole-grammar line and the assistant block. The same flag keeps the hold.
+    /// A change of the flag opens a new session. Switching to deep starts on the deep preamble and drops the assistant block.
+    /// The pool stays closed.
     #[test]
     fn fast_grammar_matches_the_java_whole_grammar() {
         let fast = fast_preamble();
@@ -2051,9 +2471,13 @@ mod tests {
         assert!(switched.contains("turn-3 kettle"));
     }
 
-    /// A load shows the turns still after the ask in flight.
-    /// The last turn hides that row. A card id wins. An empty card uses the label.
-    /// A waiting card shows only when the load count is zero.
+    /// The `the_foot_counts_the_turns_still_ahead` test checks the foot counts.
+    /// `turn_ids` prefers a card id, uses the label when the card is empty, drops a repeated id, and drops a blank id.
+    /// A card id wins. An empty card uses the label.
+    /// `shown_pending` shows the turns still after the ask. A load shows the turns still after the ask in flight.
+    /// The last turn hides that row. A zero load count shows the waiting cards. A waiting card shows only when the load count is zero.
+    /// `pending_count` counts an armed id that the walk does not hold, and a zero load count then shows that count.
+    /// The model stays empty. The grammar files stay as they are.
     #[test]
     fn the_foot_counts_the_turns_still_ahead() {
         let turns = vec![
@@ -2088,6 +2512,8 @@ mod tests {
         assert_eq!(shown_pending(0, pending_count(&armed, &walking)), 1);
     }
 
+    /// The `turn` function returns one carried [`GraphTurn`] for `label`, `words`, and `card`.
+    /// Those three strings are copied onto the turn. The carried mark is set. The return is that turn.
     fn turn(label: &str, words: &str, card: &str) -> GraphTurn {
         GraphTurn {
             label: label.to_string(),
@@ -2097,6 +2523,9 @@ mod tests {
         }
     }
 
+    /// The `a_turn_line_still_seats_the_edge` test checks a fresh pass that cites the turn.
+    /// `fault` of the shelter and lane reply returns none.
+    /// `apply_pass` seats a supports edge from shelter to lane. The grammar files stay as they are.
     #[test]
     fn a_turn_line_still_seats_the_edge() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2118,6 +2547,10 @@ cell:\n\
         assert_eq!(seated.targets("shelter", "supports"), vec!["lane".to_string()]);
     }
 
+    /// The `a_person_sits_an_organization` test checks deep relations.
+    /// `fault_grammar` with `fast` false accepts the reply.
+    /// `apply_grammar` with `fast` false seats sits from nathan rothschild to bank england and parent from mayer rothschild to nathan rothschild.
+    /// The fast grammar is not applied. The grammar files stay as they are.
     #[test]
     fn a_person_sits_an_organization() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2145,10 +2578,16 @@ cell:\n\
         );
     }
 
+    /// The `a_fast_path_keeps_the_four_relations` test checks which relations each grammar reads.
     /// Fast reads supports, refines, contains, and pulls against.
-    /// A sits line is a line fault on that grammar.
+    /// `fault` and `fault_grammar` with fast true accept the person reply. A sits line is not seated on that grammar.
+    /// `apply_opened` with fast true and opening fresh seats the births and leaves the sits targets empty.
+    /// Deep still reads sits and parent, and `fault_grammar` with fast false accepts the same reply.
+    /// `settle_grammar` with fast true applies the reply and the text contains born.
+    /// `settle_grammar` with fast false applies the reply and the text contains sits.
     /// The word parent stays in the aim when supports is the relation.
-    /// Deep still reads sits and parent.
+    /// That supports line seats supports from the parent to child and does not seat a parent edge from the.
+    /// The grammar files stay as they are.
     #[test]
     fn a_fast_path_keeps_the_four_relations() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2221,6 +2660,9 @@ cell:\n\
         assert!(seated.targets("the", "parent").is_empty());
     }
 
+    /// The `a_relation_written_above_its_birth_still_seats` test checks a relation that is written before its births.
+    /// `fault` accepts the reply. `apply_pass` seats supports from shelter to lane.
+    /// The grammar files stay as they are.
     #[test]
     fn a_relation_written_above_its_birth_still_seats() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2240,6 +2682,9 @@ cell:\n\
         assert_eq!(model.targets("shelter", "supports"), vec!["lane".to_string()]);
     }
 
+    /// The `mention_and_constraint_kept_do_not_end_the_block` test checks that mention and constraint-kept do not end the pass.
+    /// `fault` accepts a reply that holds those groups and a supports edge.
+    /// `apply_pass` seats supports from shelter to lane. The grammar files stay as they are.
     #[test]
     fn mention_and_constraint_kept_do_not_end_the_block() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2263,6 +2708,10 @@ cell:\n\
         assert_eq!(model.targets("shelter", "supports"), vec!["lane".to_string()]);
     }
 
+    /// The `a_relation_bullet_under_meat_still_seats` test checks a relation bullet written under meat.
+    /// `fault` accepts the reply.
+    /// `apply_opened` with fast true and opening fresh seats supports from shelter to lane.
+    /// The grammar files stay as they are.
     #[test]
     fn a_relation_bullet_under_meat_still_seats() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2282,8 +2731,11 @@ cell:\n\
         assert_eq!(model.targets("shelter", "supports"), vec!["lane".to_string()]);
     }
 
-    /// A bad line drops. The birth beside it lands. A later turn may firm the dropped line.
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
+    /// The `a_passing_line_lands_beside_a_bad_line` test checks that a bad line drops and the birth beside it lands.
+    /// `fault_grammar` with fast false accepts the reply.
+    /// `apply_opened` with fast false and opening fresh seats kettle, leaves the five-word aim off the model, and seats supports and sits from kettle.
+    /// `aim_limits_of` reads 3 and 4 from a cap of 4, clamps 9 and 20 to 8 and 8, and reads 3 and 4 from text that is not the graph block.
+    /// The grammar files stay as they are.
     #[test]
     fn a_passing_line_lands_beside_a_bad_line() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2317,6 +2769,10 @@ cell:\n\
         assert_eq!(aim_limits_of("nope"), (3, 4));
     }
 
+    /// The `one_repair_follows_a_missing_act_and_a_second_miss_stays` test checks one repair and a second miss.
+    /// `settle` of a reply with no act returns a repair that starts with the missing-act fault, omits the talk before the pass, and ends with the ask.
+    /// `settle` of a second miss, with `repaired` true, returns [`Settle::Miss`].
+    /// The model stays as it is. The grammar files stay as they are.
     #[test]
     fn one_repair_follows_a_missing_act_and_a_second_miss_stays() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2338,6 +2794,9 @@ cell:\n\
         ));
     }
 
+    /// The `a_passing_thought_applies_when_the_reply_misses` test checks a thought that passes when the reply does not.
+    /// `settle` of an empty act reply and a thought that births shelter returns [`Settle::Apply`] of that thought.
+    /// The model stays as it is. The grammar files stay as they are.
     #[test]
     fn a_passing_thought_applies_when_the_reply_misses() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2355,6 +2814,10 @@ cell:\n\
         }
     }
 
+    /// The `a_live_mood_names_itself_and_stays` test checks a live mood that is already an intent.
+    /// `step_ask` names jazzy, the opener, the mood line, the closer, and the already-intent sentence.
+    /// `fault` of a reply that retires jazzy returns `mood held`. The reply is not applied, so the seated mood stays.
+    /// The grammar files stay as they are.
     #[test]
     fn a_live_mood_names_itself_and_stays() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2370,6 +2833,13 @@ cell:\n\
         assert_eq!(fault(&model, &turns, &turns, "turn", reply), Some("mood held"));
     }
 
+    /// The `the_next_turn_births_a_new_mood_intent` test checks a new mood aim on the next turn.
+    /// House is added, the mood turn is armed, and warm and hearth are seated as a new mood.
+    /// Clearing the graph leaves warm and house off it, and house is added again. Warm and hearth are still not intents.
+    /// `opening_window` drops the uncarried earlier turn. `step_window` with the new mood keeps both turns.
+    /// `step_ask` uses opening turn, names both turns and both mood aims, and uses the new-aim sentences. It does not name warm as stated.
+    /// `fault` accepts the births. `apply_pass` seats warm, hearth, and house, and the new-mood mark clears.
+    /// A later `step_ask` uses the already-intent sentence and names warm as stated. The grammar files stay as they are.
     #[test]
     fn the_next_turn_births_a_new_mood_intent() {
         let mut model = GraphModel::new("talk");
@@ -2431,9 +2901,12 @@ cell:\n\
         assert!(!later.contains("An aim that is not on the graph yet is a new intent node."));
     }
 
-    /// Mood was off. The graph already holds an aim. Turning mood on seats the word.
-    /// The ask the caller built is the carried window. The brief still hears the earlier turn.
-    /// A birth that cites that turn passes. The mood intent stays.
+    /// The `a_reactivated_mood_intent_hears_the_conversation` test checks a mood aim that is already seated.
+    /// The model starts with the mood off. The graph already holds house. Turning mood on seats warm.
+    /// The ask the caller built is the carried window from `opening_window`, which drops the uncarried earlier turn.
+    /// `step_ask` still hears that earlier turn, uses the resolve sentence, and does not use the new-aim sentence.
+    /// A birth that cites that turn passes. `apply_pass` seats porch and keeps warm and house. The mood intent stays.
+    /// The grammar files stay as they are.
     #[test]
     fn a_reactivated_mood_intent_hears_the_conversation() {
         let mut model = GraphModel::new("talk");
@@ -2469,6 +2942,10 @@ cell:\n\
         assert!(model.has_intent("house"));
     }
 
+    /// The `a_sealed_turn_asks_once_when_the_graph_holds_an_aim` test checks one ask for the newest turn.
+    /// `seal_ask` returns [`SealAsk::Newest`]. `opening_window` is passed to `step_ask` with opening turn.
+    /// The ask names turn-2, includes the earlier turn's words, omits already-read, and names house as stated.
+    /// The grammar files stay as they are.
     #[test]
     fn a_sealed_turn_asks_once_when_the_graph_holds_an_aim() {
         let mut model = GraphModel::new("talk");
@@ -2488,6 +2965,11 @@ cell:\n\
         assert!(ask.contains("- house stated\n"));
     }
 
+    /// The `an_empty_seal_walks_fresh_from_the_first_turn` test checks an empty graph and a mood-only graph.
+    /// `seal_ask` of two turns returns [`SealAsk::Fresh`]. An empty turn list returns [`SealAsk::Quiet`].
+    /// `step_ask` of the first turn uses opening fresh and names turn-1.
+    /// A model that holds only the jazzy mood seed is mood-only and also returns [`SealAsk::Fresh`].
+    /// The grammar files stay as they are.
     #[test]
     fn an_empty_seal_walks_fresh_from_the_first_turn() {
         let model = GraphModel::new("talk");
@@ -2507,6 +2989,9 @@ cell:\n\
         assert_eq!(seal_ask(&mood, &turns), SealAsk::Fresh);
     }
 
+    /// The `a_phrase_graph_does_not_ask` test checks a graph whose only aim is a forbidden name.
+    /// `seal_ask` of conversation-map returns [`SealAsk::Quiet`]. Adding house returns [`SealAsk::Newest`].
+    /// The grammar files stay as they are.
     #[test]
     fn a_phrase_graph_does_not_ask() {
         let mut model = GraphModel::new("talk");
@@ -2517,6 +3002,10 @@ cell:\n\
         assert_eq!(seal_ask(&model, &turns), SealAsk::Newest);
     }
 
+    /// The `a_mood_map_token_change_asks_once` test checks `mood_token_check`.
+    /// The first seat is seen and does not ask. The same word in a different ASCII case does not ask.
+    /// A changed word asks while the mood is live. The same change with the mood off does not ask.
+    /// No model is written.
     #[test]
     fn a_mood_map_token_change_asks_once() {
         let first = mood_token_check(false, &[], &["warm".to_string()], true);
@@ -2530,6 +3019,12 @@ cell:\n\
         assert!(!quiet.ask);
     }
 
+    /// The `a_mood_map_ask_reads_the_carried_window` test checks a mapping ask.
+    /// `map_window` drops the uncarried turn and keeps turn-1.
+    /// `step_ask` with opening map names the mapping check, both mood aims, and the carried words.
+    /// It omits fresh, already-read, and the parked turn.
+    /// `fault` accepts a supports edge. `apply_pass` keeps lane and seats supports from warm to hearth.
+    /// The grammar files stay as they are.
     #[test]
     fn a_mood_map_ask_reads_the_carried_window() {
         let mut parked = turn("turn-0", "old", "card-0");
@@ -2556,3 +3051,6 @@ cell:\n\
         assert_eq!(model.targets("warm", "supports"), vec!["hearth".to_string()]);
     }
 }
+/*****************************************************************************************
+ * End of Class: walk.rs 122026
+ ****************************************************************************************/

@@ -35,12 +35,18 @@ final class DslTrafficLog { // @aa-sdd PK-1479 docs/specs/java/org/aetheris/lcar
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static File directory;
 
+    /**
+     * The constructor blocks instances.
+     * The directory and the log stay as they are.
+     */
     private DslTrafficLog() {
     }
 
     /**
      * The method keeps the directory a test writes.
+     * The directory field is replaced under the lock.
      * A null directory returns the log to {@code logs} under the working directory.
+     * The log file is not written here.
      *
      * @param dir The directory receives {@code dsl.log}. The value may be null.
      */
@@ -54,11 +60,13 @@ final class DslTrafficLog { // @aa-sdd PK-1479 docs/specs/java/org/aetheris/lcar
      * The method writes one request block and flushes it.
      * The user name sits on the fence.
      * An empty user is written as {@code -}.
+     * The block kind is request.
+     * The method does not throw.
+     * The session stays.
      *
      * @param user The user is the open SSH name. The value may be empty.
      * @param text The text is every character sent for this ask.
      */
-    // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
     static void request(String user, String text) {
         write(user, "request", text);
     }
@@ -67,15 +75,36 @@ final class DslTrafficLog { // @aa-sdd PK-1479 docs/specs/java/org/aetheris/lcar
      * The method writes one response block and flushes it.
      * The user name sits on the fence.
      * An empty user is written as {@code -}.
+     * The block kind is response.
+     * The method does not throw.
+     * The session stays.
      *
      * @param user The user is the open SSH name. The value may be empty.
      * @param text The text is the reply that came back. The value may be empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
     static void response(String user, String text) {
         write(user, "response", text);
     }
 
+    /**
+     * The method appends one block to {@code dsl.log} and flushes it.
+     * A null or empty user is written as {@code -}.
+     * A null body is written as empty.
+     * The fence is the user, the kind, and the local time.
+     * A block that does not end in a newline gains one.
+     * The bytes are UTF-8.
+     * A null directory uses {@code logs} under the working directory.
+     * A directory that cannot be created returns without a write.
+     * The file is opened for append, written, flushed, and synced.
+     * A write failure is ignored.
+     * The stream is closed. A close failure is ignored.
+     * The directory field stays.
+     * The method does not throw.
+     *
+     * @param user The user is the open SSH name. The value may be empty.
+     * @param kind The kind is request or response.
+     * @param text The text is the block body. The value may be empty.
+     */
     private static void write(String user, String kind, String text) {
         String name = user == null || user.length() == 0 ? "-" : user;
         String body = text == null ? "" : text;
@@ -112,3 +141,6 @@ final class DslTrafficLog { // @aa-sdd PK-1479 docs/specs/java/org/aetheris/lcar
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: DslTrafficLog.java 122026
+ ****************************************************************************************/

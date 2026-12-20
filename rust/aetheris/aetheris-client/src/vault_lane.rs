@@ -114,7 +114,9 @@ pub(crate) struct VaultLane {
     pub done: Receiver<()>,
 }
 
-/// The worker thread creates its own current-thread runtime.
+/// The `spawn` function starts the vault worker and returns its lane.
+/// It opens a job channel, a note channel, and a done channel. It spawns a thread named `aetheris-vault` that runs `worker`. The worker thread creates its own current-thread runtime. A spawn failure is ignored.
+/// The caller does not open a file. It returns a `VaultLane` holding the job sender, the note receiver, and the done receiver.
 pub(crate) fn spawn() -> VaultLane {
     let (jobs_tx, jobs_rx) = mpsc::channel();
     let (notes_tx, notes_rx) = mpsc::channel();
@@ -155,12 +157,18 @@ enum Retry {
 }
 
 impl Retry {
+    /// The `at` method returns the instant when this retry is due.
+    /// An open, a pour, and a touch each return the `at` stored on that retry.
+    /// It does not change `self`. It returns that instant.
     fn at(&self) -> Instant {
         match self {
             Self::Open { at, .. } | Self::Pour { at, .. } | Self::Touch { at, .. } => *at,
         }
     }
 
+    /// The `next` method turns this retry back into the job it will run.
+    /// An open retry returns `Open` with its epoch, user, and path. A pour retry returns `Pour` with its epoch, generation, user, and canvas. A touch retry returns `Touch` with its user and path. The delay and the instant are dropped.
+    /// It consumes `self`. It returns that job.
     fn next(self) -> VaultJob {
         match self {
             Self::Open { epoch, user, path, .. } => VaultJob::Open { epoch, user, path },
@@ -181,6 +189,9 @@ impl Retry {
     }
 }
 
+/// The `worker` function owns the open vaults and runs each job on its runtime.
+/// It builds a current-thread runtime with every driver enabled. A failed build sends `done` and returns. The open map starts empty and the retry starts empty. `next_job` waits for `rx` or for a due retry. A closed channel ends the loop. `Shutdown` clears the open map, sends `done`, and breaks. `Open` clears the retry, opens `path` for `user`, and loads or creates canvases. The first canvas sends `Opened`. Later canvases are not sent. No canvas sends `OpenEmpty`. A failed open or load arms an open retry. `Touch` of a user already open clears the retry and waits for the next job. Any other touch opens `path` and stores the vault, or arms a touch retry. `Pour` of an open user loads the graph. Success clears the retry and sends `Poured`. A failed load arms a pour retry unless an open or touch retry is already waiting. A pour for a user that is not open leaves the retry and sends nothing. `SaveGraph` for a missing user sends `GraphSaved` with ok false. A successful save sends `GraphSaved` with ok true. A failed save reloads the graph and sends `Recalled`, or sends `GraphSaved` with ok false when the reload also fails. `Sync` calls `sync_deck` when the user is open and sends `Synced` with `stamp` and that result. `Search` sends `Searched` with the hits, or with an error when the user is missing or the search fails. `Clear` sends `Cleared` with the result of `clear_graph`, or with ok false when the user is missing.
+/// It does not run on the paint thread. It returns nothing.
 fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
     let rt = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -364,11 +375,17 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
     }
 }
 
+/// The `arm_delay` function returns the next wait and the instant that wait ends.
+/// A missing `prior` waits 40 milliseconds. A stored `prior` waits twice that many milliseconds, and not more than 500. The instant is now plus that wait.
+/// It does not sleep. It returns the millisecond count and that instant.
 fn arm_delay(prior: Option<u64>) -> (u64, Instant) {
     let delay = prior.map(|ms| (ms * 2).min(500)).unwrap_or(40);
     (delay, Instant::now() + Duration::from_millis(delay))
 }
 
+/// The `arm_open` function builds an open retry from `prior`.
+/// `arm_delay` chooses the wait. The retry keeps `epoch`, `user`, `path`, that wait, and the instant.
+/// It does not open `path`. It returns the retry.
 fn arm_open(prior: Option<u64>, epoch: u64, user: String, path: PathBuf) -> Retry {
     let (delay_ms, at) = arm_delay(prior);
     Retry::Open {
@@ -380,6 +397,9 @@ fn arm_open(prior: Option<u64>, epoch: u64, user: String, path: PathBuf) -> Retr
     }
 }
 
+/// The `arm_pour` function builds a pour retry from `prior`.
+/// `arm_delay` chooses the wait. The retry keeps `epoch`, `generation`, `user`, `canvas`, that wait, and the instant.
+/// It does not load the graph. It returns the retry.
 fn arm_pour(
     prior: Option<u64>,
     epoch: u64,
@@ -398,6 +418,9 @@ fn arm_pour(
     }
 }
 
+/// The `arm_touch` function builds a touch retry from `prior`.
+/// `arm_delay` chooses the wait. The retry keeps `user`, `path`, that wait, and the instant.
+/// It does not open `path`. It returns the retry.
 fn arm_touch(prior: Option<u64>, user: String, path: PathBuf) -> Retry {
     let (delay_ms, at) = arm_delay(prior);
     Retry::Touch {
@@ -408,6 +431,9 @@ fn arm_touch(prior: Option<u64>, user: String, path: PathBuf) -> Retry {
     }
 }
 
+/// The `open_delay` function returns the wait stored on an open retry.
+/// An open retry returns its millisecond count. Any other `retry`, including none, returns nothing.
+/// It does not change `retry`. It returns that count or nothing.
 fn open_delay(retry: &Option<Retry>) -> Option<u64> {
     match retry {
         Some(Retry::Open { delay_ms, .. }) => Some(*delay_ms),
@@ -415,6 +441,9 @@ fn open_delay(retry: &Option<Retry>) -> Option<u64> {
     }
 }
 
+/// The `pour_delay` function returns the wait stored on a pour retry.
+/// A pour retry returns its millisecond count. Any other `retry`, including none, returns nothing.
+/// It does not change `retry`. It returns that count or nothing.
 fn pour_delay(retry: &Option<Retry>) -> Option<u64> {
     match retry {
         Some(Retry::Pour { delay_ms, .. }) => Some(*delay_ms),
@@ -422,6 +451,9 @@ fn pour_delay(retry: &Option<Retry>) -> Option<u64> {
     }
 }
 
+/// The `touch_delay` function returns the wait stored on a touch retry.
+/// A touch retry returns its millisecond count. Any other `retry`, including none, returns nothing.
+/// It does not change `retry`. It returns that count or nothing.
 fn touch_delay(retry: &Option<Retry>) -> Option<u64> {
     match retry {
         Some(Retry::Touch { delay_ms, .. }) => Some(*delay_ms),
@@ -429,6 +461,9 @@ fn touch_delay(retry: &Option<Retry>) -> Option<u64> {
     }
 }
 
+/// The `next_job` function returns the next job, or nothing when `rx` is closed.
+/// An empty `retry` waits on `rx`. A job is returned. A closed channel returns nothing. A pending retry that is already due clears `retry` and returns that retry's job. A pending retry that is not due waits on `rx` until the instant. A job that arrives first is returned and `retry` stays. A timeout clears `retry` and returns the retry's job. A closed channel returns nothing and leaves `retry`.
+/// It does not run the job. It returns that job or nothing.
 fn next_job(rx: &Receiver<VaultJob>, retry: &mut Option<Retry>) -> Option<VaultJob> {
     let Some(pending) = retry.clone() else {
         return match rx.recv() {
@@ -455,6 +490,9 @@ fn next_job(rx: &Receiver<VaultJob>, retry: &mut Option<Retry>) -> Option<VaultJ
 mod tests {
     use super::*;
 
+    /// The `a_posted_open_lands_on_the_worker` test posts an open and reads the note.
+    /// It spawns a lane and sends `Open` for user `ada` at epoch 1 on an in-memory path. The note is `Opened` for `ada`, with a canvas id and at least one cell. It then sends `Shutdown` and waits on `done`.
+    /// It does not pour a graph. It returns nothing.
     #[test]
     fn a_posted_open_lands_on_the_worker() {
         let lane = spawn();
@@ -478,7 +516,9 @@ mod tests {
         let _ = lane.done.recv_timeout(Duration::from_secs(2));
     }
 
-    /// A second save of the same picture writes seats. A length fault does not recall.
+    /// The `a_kept_seat_returns_on_the_next_pour` test saves seats and reads them back. A second save of the same picture writes seats. A length fault does not recall.
+    /// It opens an in-memory vault for `ada` and keeps the canvas id. It saves a layered seat for house at 1, 2, a force seat pair, and a force save that repeats house and includes an empty name. The later house force seat at 91, 36 is the one poured back, with the layered house seat and the bird force seat still present. A save whose first name is 65 characters long still pours the earlier house force seat, and every poured name is at most 64 characters. Pinning house and saving again pours that pin and still pours the layered house seat. It then shuts the lane down.
+    /// It does not search the deck. It returns nothing.
     #[test]
     fn a_kept_seat_returns_on_the_next_pour() {
         let lane = spawn();
@@ -617,3 +657,6 @@ mod tests {
         let _ = lane.done.recv_timeout(Duration::from_secs(2));
     }
 }
+/*****************************************************************************************
+ * End of Class: vault_lane.rs 122026
+ ****************************************************************************************/

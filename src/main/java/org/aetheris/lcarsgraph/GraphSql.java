@@ -180,6 +180,14 @@ public final class GraphSql {
     public static final String SELECT_SEAT_ALL =
             "SELECT layout, node_name, x, y FROM graph_seat WHERE canvas_id=?";
 
+    /**
+     * The constructor blocks an instance.
+     * The statements stay on the static fields.
+     * No connection is opened and no table is created.
+     */
     private GraphSql() {
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphSql.java 122026
+ ****************************************************************************************/

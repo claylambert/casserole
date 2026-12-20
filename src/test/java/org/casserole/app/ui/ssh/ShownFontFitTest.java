@@ -43,18 +43,30 @@ import org.junit.jupiter.api.Test;
 class ShownFontFitTest {
 
     /**
+     * The method builds a folding panel, seats File, Tools, Transfer Conversation, and Help, and shows a frame at {@code 1600} by {@code 900}.
      * The open window measures the bar and the menu at the stored size.
      * Connect, Disconnect, Reconnect, Clear Terminal, Load File, New Term, and Close Pane keep their words.
      * File, Tools, Transfer Conversation, and Help keep their titles.
+     * The method applies bar and menu fonts at {@code 14}, {@code 20}, and {@code 32} and validates the frame after each size.
      * The same measure at 14, 20, and 32 keeps those words.
      * The frame minimum covers the menu and the frame insets.
+     * The method disposes the frame.
+     * The method does not leave the frame open.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-411.001.md FINESSE:f-411
     @Test
     void aShownWindowKeepsTheFullWord() throws Exception {
         final JFrame[] held = new JFrame[1];
         try {
             SwingUtilities.invokeAndWait(new Runnable() {
+                /**
+                 * The method builds the folding panel, the menu, and the frame, then shows the frame.
+                 * The method does not apply the later font sizes.
+                 *
+                 * @return The method returns nothing.
+                 */
                 @Override
                 public void run() {
                     SshClientProperties properties = new SshClientProperties();
@@ -81,6 +93,12 @@ class ShownFontFitTest {
                 }
             });
             SwingUtilities.invokeAndWait(new Runnable() {
+                /**
+                 * The method applies the three font sizes and checks the painted words and the frame minimum.
+                 * The method does not dispose the frame.
+                 *
+                 * @return The method returns nothing.
+                 */
                 @Override
                 public void run() {
                     JFrame frame = held[0];
@@ -107,6 +125,12 @@ class ShownFontFitTest {
             });
         } finally {
             SwingUtilities.invokeAndWait(new Runnable() {
+                /**
+                 * The method disposes the frame when one was stored.
+                 * A null frame is left alone.
+                 *
+                 * @return The method returns nothing.
+                 */
                 @Override
                 public void run() {
                     if (held[0] != null) {
@@ -119,6 +143,10 @@ class ShownFontFitTest {
 
     /**
      * The method finds the connection bar under the frame.
+     * The method returns {@code node} when it is a connection panel.
+     * Otherwise the method walks the children and returns the first panel it finds.
+     * A tree with no connection panel returns null.
+     * The method does not change the tree.
      *
      * @param node The node is the folding panel.
      * @return The return value is the connection bar.
@@ -141,6 +169,9 @@ class ShownFontFitTest {
 
     /**
      * The method adds the preferred width of each menu title.
+     * The method finds the menu bar and adds each child's preferred width when that width is above {@code 0}.
+     * A missing menu bar returns {@code 0}.
+     * The method does not change the fonts.
      *
      * @param frame The frame is the open window.
      * @return The return value is that sum.
@@ -164,6 +195,10 @@ class ShownFontFitTest {
 
     /**
      * The method finds the menu bar.
+     * The method returns {@code node} when it is a menu bar.
+     * Otherwise the method walks the children and returns the first menu bar it finds.
+     * A tree with no menu bar returns null.
+     * The method does not change the tree.
      *
      * @param node The node is a container in the frame.
      * @return The return value is the menu bar, or null.
@@ -186,12 +221,15 @@ class ShownFontFitTest {
 
     /**
      * The method checks every button word in the window.
+     * When {@code node} is a button with text, the painted word is the full text.
      * A button with no text is skipped.
-     * The painted word is the full text.
      * The preferred width covers the text and the insets.
+     * When {@code node} is a container, the method checks each child the same way.
+     * The method does not change the font.
      *
      * @param node The node is the frame.
      * @param size The size is the point size just applied.
+     * @return The method returns nothing.
      */
     private static void assertWords(Component node, int size) {
         if (node instanceof AbstractButton) {
@@ -221,7 +259,10 @@ class ShownFontFitTest {
 
     /**
      * The method lays the button word out in the button's own box.
+     * A width or height below {@code 1} uses the preferred size.
+     * The view rectangle is the box inside the insets.
      * The result is the string the button would paint.
+     * The method calls {@link SwingUtilities#layoutCompoundLabel} and does not change the button text.
      *
      * @param button The button is one bar button or one menu title.
      * @return The return value is that string.
@@ -269,59 +310,150 @@ class ShownFontFitTest {
                 button.getIconTextGap());
     }
 
+    /**
+     * The method returns a listener whose callbacks do nothing.
+     * The method does not open a socket.
+     *
+     * @return The method returns that listener.
+     */
     private static SshConnectionPanel.Listener quiet() {
         return new SshConnectionPanel.Listener() {
+            /**
+             * The method ignores a connect request.
+             * The method does not open a socket.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void connectRequested() {
             }
 
+            /**
+             * The method ignores a disconnect request.
+             * The method does not close a socket.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void disconnectRequested() {
             }
 
+            /**
+             * The method ignores a reconnect request.
+             * The method does not open a socket.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void reconnectRequested() {
             }
 
+            /**
+             * The method ignores the font size.
+             * The method does not change a font.
+             *
+             * @param fontSize The font size is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void fontSizeChanged(int fontSize) {
             }
 
+            /**
+             * The method ignores the session mode.
+             * The method does not change the mode.
+             *
+             * @param mode The mode is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void modeChangeRequested(SshSessionMode mode) {
             }
 
+            /**
+             * The method ignores a clear request.
+             * The method does not clear a terminal.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void clearTerminalRequested() {
             }
 
+            /**
+             * The method ignores a send-file request.
+             * The method does not open a file.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void sendFileRequested() {
             }
 
+            /**
+             * The method ignores a new-term request.
+             * The method does not open a terminal.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void newTermRequested() {
             }
 
+            /**
+             * The method ignores a close-pane request.
+             * The method does not close a pane.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void closePaneRequested() {
             }
 
+            /**
+             * The method ignores a username choice.
+             * The method does not change the user.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void usernameChosen() {
             }
 
+            /**
+             * The method ignores the graph flag.
+             * The method does not open a graph.
+             *
+             * @param on The flag is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void graphEnabled(boolean on) {
             }
         };
     }
 
+    /**
+     * The method returns a bar pick whose press does nothing.
+     * The method does not show a window.
+     *
+     * @return The method returns that pick.
+     */
     private static FoldingPanel.BarPick quietPick() {
         return new FoldingPanel.BarPick() {
+            /**
+             * The method ignores the pressed index.
+             * The method does not change a tab.
+             *
+             * @param index The index is unused.
+             * @return The method returns nothing.
+             */
             @Override
             public void pressed(int index) {
             }
         };
     }
 }
+/*****************************************************************************************
+ * End of Class: ShownFontFitTest.java 122026
+ ****************************************************************************************/

@@ -12,7 +12,6 @@
 //!
 //! The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crate. The token ring reads `casserole.grok.context-windows`, `casserole.pool.context-window`, `spring.ai.llama-openapi.chat.options.num-ctx`, and `spring.ai.llama-openapi.alias` from `application.yaml`. The Grok windows and the pool window stay in that read. This crate does not open a socket to Ollama. This crate does not call the Grok API. On startup the binary writes `.aetheris.yaml` in the home directory when that file is absent. An existing file is left as it stands.
 //!
-//! @aa-sdd L37 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-23)
 
 #![forbid(unsafe_code)]
@@ -104,3 +103,6 @@ fn main() {
     ensure_home_yaml();
     chrome::run();
 }
+/*****************************************************************************************
+ * End of Class: main.rs 122026
+ ****************************************************************************************/

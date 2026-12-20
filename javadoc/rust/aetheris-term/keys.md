@@ -16,7 +16,7 @@ The window maps the event. The library writes the bytes. The table is library se
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| enum | [`Key`](keys/enum.Key.md) | The [`Key`] enum is one key the window has already classified. // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md |
+| enum | [`Key`](keys/enum.Key.md) | The [`Key`] enum is one key the window has already classified. |
 
 ## Constant Summary
 

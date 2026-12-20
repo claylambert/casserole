@@ -35,6 +35,17 @@ import org.junit.jupiter.api.Test;
  */
 class GraphClusterCenterTest {
 
+    /**
+     * Page 12 seats house, bird, lane, and the meat word home far from the origin, then opens the picture off the screen.
+     * At zoom 125 the cluster center starts more than 200 pixels off the port center on each axis.
+     * Force centers that cluster and leaves the four seats, the zoom, page 12, and an empty focus in place.
+     * Parking the view at the origin and showing page 12 again leaves the view at 0,0 and leaves house seated.
+     * A second force centers again and still leaves the house seat and the zoom.
+     * Layered moves the house seat, centers the cluster, and lands on page 11 with the zoom and an empty focus.
+     * Radial centers the cluster on page 13 and leaves the zoom.
+     * Reset returns the view origin to 0,0, does not shrink the picture width, and leaves the zoom and an empty focus.
+     * The frame is closed at the end.
+     */
     @Test
     void aLayoutClickCentersTheCluster() throws Exception {
         GraphModel model = new GraphModel("cluster");
@@ -124,6 +135,14 @@ class GraphClusterCenterTest {
         }
     }
 
+    /**
+     * Page 11 seats a near cluster around house and seats lane and barn far away, then opens the picture off the screen.
+     * Focusing house hides barn and lane and keeps the open layout layered.
+     * Force centers the shown cluster, stays on the house focus, moves the page to 12, and leaves the open layout and every stored seat.
+     * The zoom stays 100.
+     * Everything keeps the view origin at 0,0 while it is watched, then clears the focus, returns the layout name and the page to layered page 11, and leaves the house seat, the barn seat, and the zoom.
+     * The frame is closed at the end.
+     */
     @Test
     void aFocusedLayoutCentersTheShownCluster() throws Exception {
         GraphModel model = new GraphModel("focus-cluster");
@@ -190,6 +209,16 @@ class GraphClusterCenterTest {
         }
     }
 
+    /**
+     * The method opens a frame off the screen, adds the canvas scroll, and stores the frame.
+     * The frame is placed at -2400, -2400 and sized 640 by 480.
+     * The view is set to the origin after the picture reports its preferred size.
+     * The method does not dispose the frame.
+     *
+     * @param pane The pane supplies the canvas scroll.
+     * @param held The held slot receives the frame.
+     * @throws Exception The event thread failed.
+     */
     private static void show(final GraphPane pane, final JFrame[] held) throws Exception {
         onEdt(new Runnable() {
             @Override
@@ -208,6 +237,13 @@ class GraphClusterCenterTest {
         });
     }
 
+    /**
+     * The method hides and disposes the frame on the event thread.
+     * A null slot returns without a call to the event thread.
+     *
+     * @param held The held slot is the frame to close.
+     * @throws Exception The event thread failed.
+     */
     private static void close(final JFrame[] held) throws Exception {
         if (held[0] == null) {
             return;
@@ -221,6 +257,14 @@ class GraphClusterCenterTest {
         });
     }
 
+    /**
+     * The method presses the named strip control on the event thread.
+     * It does not wait for the layout to finish.
+     *
+     * @param pane The pane owns the strip.
+     * @param name The name is the control label.
+     * @throws Exception The event thread failed.
+     */
     private static void press(final GraphPane pane, final String name) throws Exception {
         onEdt(new Runnable() {
             @Override
@@ -230,10 +274,25 @@ class GraphClusterCenterTest {
         });
     }
 
+    /**
+     * The method runs the work on the event thread and waits until it returns.
+     * It does not catch a failure inside the work.
+     *
+     * @param work The work is the runnable to run.
+     * @throws Exception The event thread failed.
+     */
     private static void onEdt(Runnable work) throws Exception {
         SwingUtilities.invokeAndWait(work);
     }
 
+    /**
+     * The method polls the center gap for up to two seconds, until both offsets are zero.
+     * It then checks that both offsets are zero.
+     * It does not move the layout seats.
+     *
+     * @param pane The pane is the graph being centered.
+     * @throws Exception The wait was interrupted.
+     */
     private static void waitCentered(GraphPane pane) throws Exception {
         long start = System.currentTimeMillis();
         int[] gap = gap(pane);
@@ -248,6 +307,16 @@ class GraphClusterCenterTest {
         assertEquals(0, gap[1], "y view " + gap[3]);
     }
 
+    /**
+     * The method polls for up to two seconds until the layout name matches and the house seat is no longer the old x.
+     * It then checks that name and that the house x changed.
+     * It does not press a control.
+     *
+     * @param pane The pane is the graph being laid out.
+     * @param name The name is the layout name to wait for.
+     * @param away The away value is the house x that must change.
+     * @throws Exception The wait was interrupted.
+     */
     private static void waitMoved(GraphPane pane, String name, int away) throws Exception {
         long start = System.currentTimeMillis();
         while (!name.equals(pane.layoutName()) || pane.layoutX("house") == away) {
@@ -260,6 +329,15 @@ class GraphClusterCenterTest {
         assertTrue(pane.layoutX("house") != away);
     }
 
+    /**
+     * The method polls for up to two seconds until the layout name matches.
+     * It then checks that name.
+     * It does not check a seat.
+     *
+     * @param pane The pane is the graph being laid out.
+     * @param name The name is the layout name to wait for.
+     * @throws Exception The wait was interrupted.
+     */
     private static void waitName(GraphPane pane, String name) throws Exception {
         long start = System.currentTimeMillis();
         while (!name.equals(pane.layoutName())) {
@@ -271,6 +349,14 @@ class GraphClusterCenterTest {
         assertEquals(name, pane.layoutName());
     }
 
+    /**
+     * The method polls for up to two seconds until the view origin is 0,0.
+     * It then checks both view coordinates.
+     * It does not check the center gap.
+     *
+     * @param pane The pane is the graph being reset.
+     * @throws Exception The wait was interrupted.
+     */
     private static void waitOrigin(GraphPane pane) throws Exception {
         long start = System.currentTimeMillis();
         int[] gap = gap(pane);
@@ -285,6 +371,16 @@ class GraphClusterCenterTest {
         assertEquals(0, gap[3]);
     }
 
+    /**
+     * The method reads the shown-cluster midpoint on the event thread and compares it with the port center.
+     * The first two numbers are the x and y offsets from that center.
+     * The last two numbers are the view x and view y.
+     * The method does not move the view.
+     *
+     * @param pane The pane is the graph to measure.
+     * @return The offsets and the view origin.
+     * @throws Exception The event thread failed.
+     */
     private static int[] gap(final GraphPane pane) throws Exception {
         final int[] held = new int[4];
         onEdt(new Runnable() {
@@ -305,6 +401,16 @@ class GraphClusterCenterTest {
         return held;
     }
 
+    /**
+     * The method walks shown intents and their shown meat words and returns the center of that box.
+     * A node the pane does not show is skipped.
+     * When nothing is shown, both numbers stay 0.
+     * The method does not move a seat.
+     *
+     * @param pane The pane says which ids are shown.
+     * @param picture The picture supplies the spot of each shown id.
+     * @return The midpoint x and y.
+     */
     private static int[] mid(GraphPane pane, GraphPicture picture) {
         GraphModel model = pane.model();
         boolean any = false;
@@ -356,3 +462,6 @@ class GraphClusterCenterTest {
         return new int[] {(minX + maxX) / 2, (minY + maxY) / 2};
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphClusterCenterTest.java 122026
+ ****************************************************************************************/

@@ -13,7 +13,7 @@ An ephemeral cell stores the row and writes both text payloads as null. `state` 
 
 | | |
 | --- | --- |
-| **Specification** | PK-1181 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md FINESSE:f-222 |
+| **Specification** | PK-1181 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md |
 
 ## Field Summary
 

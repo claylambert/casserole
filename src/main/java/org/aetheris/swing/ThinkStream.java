@@ -51,7 +51,6 @@ public final class ThinkStream {
         String word = model == null ? "" : model;
         String cell = cellId == null ? "" : cellId;
         boolean fresh;
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         synchronized (live) {
             Block block = live.get(pane);
             fresh = block == null || !block.live || !cell.equals(block.cell) || !word.equals(block.word);
@@ -72,10 +71,13 @@ public final class ThinkStream {
 
     /**
      * The method writes one chunk on {@code pane} and leaves the log alone.
-     * A null pane returns without writing.
-     * A null or empty chunk returns without writing.
-     * A new block calls {@link ThinkStrip#beginLive}.
+     * A null pane, a null chunk, or an empty chunk returns without writing.
+     * A null model is read as empty. A null cell id is read as empty.
+     * Under the live lock, the block is fresh when it is missing, not live, or carrying another cell or word.
+     * A fresh block is stored for that pane with the cell, the word, and the live flag.
+     * A fresh block then calls {@link ThinkStrip#beginLive} and returns.
      * An open block on that pane calls {@link ThinkStrip#appendLive}.
+     * Other panes stay in the map.
      * The host is not asked to lay the picture out.
      * The host is not asked to store the log.
      *
@@ -85,14 +87,12 @@ public final class ThinkStream {
      * @param text the chunk
      */
     void offerLive(ThinkStrip pane, String cellId, String model, String text) {
-        // @aa-sdd L40 aetheris-plan-f-327.001.md FINESSE:f-327
         if (pane == null || text == null || text.length() == 0) {
             return;
         }
         String word = model == null ? "" : model;
         String cell = cellId == null ? "" : cellId;
         boolean fresh;
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         synchronized (live) {
             Block block = live.get(pane);
             fresh = block == null || !block.live || !cell.equals(block.cell) || !word.equals(block.word);
@@ -123,7 +123,6 @@ public final class ThinkStream {
         if (pane == null) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         synchronized (live) {
             Block block = live.get(pane);
             if (block != null) {
@@ -161,3 +160,6 @@ public final class ThinkStream {
         private boolean live;
     }
 }
+/*****************************************************************************************
+ * End of Class: ThinkStream.java 122026
+ ****************************************************************************************/

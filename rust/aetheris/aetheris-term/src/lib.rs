@@ -26,3 +26,6 @@ mod keys;
 pub use connector::Connector;
 pub use grid::{Cell, Color, Grid, DEFAULT_COLS, DEFAULT_ROWS, SCROLLBACK_CAP};
 pub use keys::{bracket_paste, encode, Key, PASTE_CAP};
+/*****************************************************************************************
+ * End of Class: lib.rs 122026
+ ****************************************************************************************/

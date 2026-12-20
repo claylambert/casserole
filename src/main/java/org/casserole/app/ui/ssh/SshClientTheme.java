@@ -73,17 +73,17 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
-// @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md FINESSE:f-105
-// @aa-sdd PK-1149 docs/specs/common/formal-plan.spec.md FINESSE:f-108
-// @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md FINESSE:f-115
-// @aa-sdd PK-1093 docs/specs/common/formal-plan.spec.md FINESSE:f-186
-// @aa-sdd PK-1013 docs/specs/common/formal-plan.spec.md FINESSE:f-82
-// @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
-// @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md FINESSE:f-91
-// @aa-sdd PK-1003 docs/specs/common/formal-plan.spec.md FINESSE:f-92
-// @aa-sdd PK-1002 docs/specs/common/formal-plan.spec.md FINESSE:f-93
-// @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
-// @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md FINESSE:f-96
+// @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1149 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1093 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1013 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1003 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1002 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md
 /**
  * The {@code SshClientTheme} is the dark Metal look for the SSH window and the Aetheris window.
  * Metal is the Swing look and feel this class customizes.
@@ -91,7 +91,6 @@ import javax.swing.border.LineBorder;
  * A menu hover paints a grey tab.
  * A canvas scroll pane uses the quiet bevel.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#SshClientTheme
  *
  * @author clayl (2026-08-24)
  */
@@ -311,7 +310,6 @@ public class SshClientTheme {
         UIManager.put("OptionPane.messageForeground", panelForeground);
         UIManager.put("OptionPane.foreground", panelForeground);
         // Modal buttons take the panel foreground.
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-144
         UIManager.put("OptionPane.buttonForeground", panelForeground);
         UIManager.put("PopupMenu.background", panelBackground);
         UIManager.put("PopupMenu.foreground", menuForeground);
@@ -364,8 +362,8 @@ public class SshClientTheme {
          * The saved ink key is cleared on exit.
          */
         Toolkit.getDefaultToolkit().addAWTEventListener(new AWTEventListener() {
-            // @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md FINESSE:f-105
-            // @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md FINESSE:f-96
+            // @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md
+            // @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md
             @Override
             public void eventDispatched(AWTEvent event) {
                 if (!(event instanceof MouseEvent)) {
@@ -410,7 +408,7 @@ public class SshClientTheme {
          * The face is applied later on the Swing event thread.
          */
         Toolkit.getDefaultToolkit().addAWTEventListener(new AWTEventListener() {
-            // @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md FINESSE:f-115
+            // @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md
             @Override
             public void eventDispatched(AWTEvent event) {
                 if (!(event instanceof ContainerEvent)) {
@@ -429,7 +427,7 @@ public class SshClientTheme {
                  * {@link #seatPlateFace} receives the button that was added.
                  */
                 SwingUtilities.invokeLater(new Runnable() {
-                    // @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md FINESSE:f-115
+                    // @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md
                     @Override
                     public void run() {
                         seatPlateFace(button);
@@ -869,8 +867,6 @@ public class SshClientTheme {
      * The dark edge is the bevel shadow.
      * The viewport border is removed.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-138
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-139
      *
      * @param pane The scroll pane under the canvas tab.
      */
@@ -919,7 +915,6 @@ public class SshClientTheme {
      * {@link #seatMenuHover} installs the grey hover tab on each menu item.
      * A child that is not a menu item is skipped.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-130
      *
      * @param bar The menu bar.
      */
@@ -979,7 +974,6 @@ public class SshClientTheme {
      * The arrow is a triangle in the hover green.
      * The field colors are left unchanged.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-154
      *
      * @param comboBox The combo box whose arrow is replaced.
      */
@@ -1000,7 +994,7 @@ public class SshClientTheme {
              * The graphics copy is disposed.
              */
             button.setComboIcon(new Icon() {
-                // @aa-sdd PK-1115 docs/specs/common/formal-plan.spec.md FINESSE:f-154
+                // @aa-sdd PK-1115 docs/specs/common/formal-plan.spec.md
                 @Override
                 public void paintIcon(Component c, Graphics g, int x, int y) {
                     Graphics2D pen = (Graphics2D) g.create();
@@ -1103,7 +1097,7 @@ public class SshClientTheme {
         }
     }
 
-    // @aa-sdd PK-1114 docs/specs/common/formal-plan.spec.md FINESSE:f-155
+    // @aa-sdd PK-1114 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code DarkSplitUi} builds the dark divider.
      * The bar fill comes from the theme, or from the SSH divider color.
@@ -1145,13 +1139,12 @@ public class SshClientTheme {
      * The {@code SSH_DIVIDER} color is the SSH terminal split bar.
      * The red, green, and blue values are 58, 58, and 58.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-155
      */
     private static final Color SSH_DIVIDER = new Color(0x3a, 0x3a, 0x3a);
 
-    // @aa-sdd PK-1149 docs/specs/common/formal-plan.spec.md FINESSE:f-108
-    // @aa-sdd PK-1114 docs/specs/common/formal-plan.spec.md FINESSE:f-155
-    // @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md FINESSE:f-91
+    // @aa-sdd PK-1149 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1114 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1004 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code DarkDivider} paints the grab bar.
      * An SSH terminal split uses {@link SshClientTheme} divider color {@code 0x3a3a3a}.
@@ -1210,7 +1203,7 @@ public class SshClientTheme {
         }
     }
 
-    // @aa-sdd PK-1002 docs/specs/common/formal-plan.spec.md FINESSE:f-93
+    // @aa-sdd PK-1002 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code QuietOcean} theme keeps Metal and replaces the light edges.
      * The secondary colors and the white color become the bevel highlight.
@@ -1342,7 +1335,7 @@ public class SshClientTheme {
      */
     private static final Color PLATE_PRESS = new Color(0x4a, 0x4a, 0x4a);
 
-    // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
+    // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code PlateTabUi} paints the product tabs.
      * A selected tab uses the sapphire fill.
@@ -1356,14 +1349,14 @@ public class SshClientTheme {
     private static final class PlateTabUi extends BasicTabbedPaneUI {
 
         /**
-         * The {@code installUI} method installs the plate painter and then builds one rectangle per tab.
-         * A fresh painter starts with an empty rectangle list.
-         * The mouse hit test reads that list before the next layout.
-         * Building the rectangles here keeps that hit on an empty rectangle.
+         * The {@code installUI} method installs this painter and builds the tab rectangles.
+         * It calls the superclass install first.
+         * When the tab pane is present, it calls {@code assureRectsCreated} with the tab count.
+         * A missing tab pane skips that call.
+         * The tab titles are not changed.
          *
          * @param component The tab strip.
          */
-        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
         @Override
         public void installUI(JComponent component) {
             super.installUI(component);
@@ -1390,17 +1383,16 @@ public class SshClientTheme {
 
         /**
          * The {@code tabForCoordinate} method names the tab under one point.
-         * A pane with no tabs returns {@code -1}.
-         * A rectangle list shorter than the tab count returns {@code -1}.
-         * That short list is the state just after this painter is installed.
-         * The stock hit test runs only when every tab has a rectangle.
+         * A null pane is treated as a tab count of zero.
+         * A count of zero, a null rectangle list, or a list shorter than the tab count returns {@code -1}.
+         * Otherwise the superclass hit test runs and that index is returned.
+         * The rectangle list is not changed.
          *
          * @param pane The tab strip.
          * @param x The x coordinate in the strip.
          * @param y The y coordinate in the strip.
          * @return The tab index, or {@code -1} when the point misses.
          */
-        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
         @Override
         public int tabForCoordinate(JTabbedPane pane, int x, int y) {
             int count = 0;
@@ -1600,8 +1592,8 @@ public class SshClientTheme {
         }
     }
 
-    // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
-    // @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md FINESSE:f-96
+    // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code PlateButtonUi} paints a folded product button.
      * The fills match {@link PlateTabUi}.
@@ -1703,8 +1695,8 @@ public class SshClientTheme {
         }
     }
 
-    // @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md FINESSE:f-115
-    // @aa-sdd PK-1093 docs/specs/common/formal-plan.spec.md FINESSE:f-186
+    // @aa-sdd PK-1142 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1093 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code PlateFaceUi} paints a command button.
      * The idle fill is the grey plate.
@@ -1841,7 +1833,7 @@ public class SshClientTheme {
         }
     }
 
-    // @aa-sdd PK-1131 docs/specs/common/formal-plan.spec.md FINESSE:f-130
+    // @aa-sdd PK-1131 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code HoverMenuUi} paints a menu title on the bar.
      * A hover paints the grey tab.
@@ -1863,7 +1855,7 @@ public class SshClientTheme {
         }
     }
 
-    // @aa-sdd PK-1131 docs/specs/common/formal-plan.spec.md FINESSE:f-130
+    // @aa-sdd PK-1131 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code HoverMenuItemUi} paints a row inside a menu.
      * The same grey tab is used on hover.
@@ -1929,7 +1921,6 @@ public class SshClientTheme {
      * The mark is the emerald color.
      * The icon is fourteen pixels on each side.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-136
      */
     private static final class SapphireCheck implements Icon {
         private static final int EDGE = 14;

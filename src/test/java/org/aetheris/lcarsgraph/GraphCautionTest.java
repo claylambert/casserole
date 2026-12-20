@@ -33,6 +33,12 @@ import org.junit.jupiter.api.Test;
  */
 class GraphCautionTest {
 
+    /**
+     * A model that holds only porch blocks demote.
+     * The test selects porch and runs demote.
+     * The line says porch is the only intent.
+     * Porch stays an intent.
+     */
     @Test
     void aLoneIntentNamesTheReason() throws Exception {
         GraphModel model = new GraphModel("caution-lone");
@@ -42,6 +48,12 @@ class GraphCautionTest {
         assertTrue(model.hasIntent("porch"));
     }
 
+    /**
+     * Shelter and porch sit in one model with no relation between them.
+     * The test selects porch and runs demote.
+     * The line says porch does not join another intent.
+     * Porch stays an intent.
+     */
     @Test
     void anUnjoinedIntentNamesTheReason() throws Exception {
         GraphModel model = new GraphModel("caution-unjoined");
@@ -54,6 +66,12 @@ class GraphCautionTest {
         assertTrue(model.hasIntent("porch"));
     }
 
+    /**
+     * Shelter contains porch, and porch is pinned.
+     * The test selects porch and runs demote.
+     * The line says porch is pinned.
+     * Porch stays an intent and stays pinned.
+     */
     @Test
     void aPinnedIntentNamesTheReason() throws Exception {
         GraphModel model = new GraphModel("caution-pin");
@@ -67,6 +85,12 @@ class GraphCautionTest {
         assertTrue(model.pinned("porch"));
     }
 
+    /**
+     * Calm is seated as a live mood aim, and shelter supports it.
+     * The test selects calm and runs demote.
+     * The line says calm is a mood aim.
+     * Calm stays an intent.
+     */
     @Test
     void aMoodAimNamesTheReason() throws Exception {
         GraphModel model = new GraphModel("caution-mood");
@@ -78,6 +102,12 @@ class GraphCautionTest {
         assertTrue(model.hasIntent("calm"));
     }
 
+    /**
+     * Shelter is pinned and carries the meat word porch.
+     * The test selects porch and runs promote.
+     * The line says shelter is pinned.
+     * Porch stays off the intent list and stays a meat word of shelter.
+     */
     @Test
     void aPinnedHomeBlocksPromote() throws Exception {
         GraphModel model = new GraphModel("caution-home");
@@ -90,6 +120,12 @@ class GraphCautionTest {
         assertTrue(model.meatWords("shelter").contains("porch"));
     }
 
+    /**
+     * Porch is an intent and it is pinned.
+     * The test selects porch and runs promote.
+     * The line says porch is pinned.
+     * Porch stays an intent.
+     */
     @Test
     void aPinnedIntentBlocksPromote() throws Exception {
         GraphModel model = new GraphModel("caution-promote-pin");
@@ -100,6 +136,12 @@ class GraphCautionTest {
         assertTrue(model.hasIntent("porch"));
     }
 
+    /**
+     * Porch is already an intent, and it is not pinned.
+     * The test selects porch and runs promote.
+     * The line says porch is already an intent.
+     * The test does not add a meat word and does not pin porch.
+     */
     @Test
     void anIntentBlocksPromote() throws Exception {
         GraphModel model = new GraphModel("caution-promote-intent");
@@ -108,6 +150,13 @@ class GraphCautionTest {
         assertEquals("Promote is not possible. porch is already an intent.", press(model, "PROMOTE", "porch"));
     }
 
+    /**
+     * The model holds porch, and the test runs each act with no selection.
+     * Promote says it acts on a meat word, and demote says it acts on an intent.
+     * Pin and reject say they act on an intent.
+     * Split says it acts on a meat word, and merge says it acts on two meat words.
+     * Porch is not picked.
+     */
     @Test
     void aMissingSelectionBlocksTheActs() throws Exception {
         GraphModel model = new GraphModel("caution-empty");
@@ -121,6 +170,12 @@ class GraphCautionTest {
         assertEquals("Merge is not possible. Merge acts on two meat words.", press(model, "MERGE"));
     }
 
+    /**
+     * Shelter carries the meat word porch, and porch has no referent.
+     * The test selects porch and runs split.
+     * The line says porch is not a shared referent.
+     * The referent of porch stays empty.
+     */
     @Test
     void aPlainMeatWordBlocksSplit() throws Exception {
         GraphModel model = new GraphModel("caution-split");
@@ -133,6 +188,12 @@ class GraphCautionTest {
         assertNull(model.referentOf("porch"));
     }
 
+    /**
+     * Shelter carries only the meat word porch.
+     * The test selects that one word and runs merge.
+     * The line says merge acts on two meat words.
+     * The test does not select a second word.
+     */
     @Test
     void oneMeatWordBlocksMerge() throws Exception {
         GraphModel model = new GraphModel("caution-merge");
@@ -144,6 +205,12 @@ class GraphCautionTest {
                 press(model, "MERGE", "porch"));
     }
 
+    /**
+     * Shelter carries the meat word porch.
+     * The test selects porch and runs pin, then selects porch and runs reject.
+     * Both lines say the act works on an intent.
+     * Porch stays unpinned and unrejected.
+     */
     @Test
     void aMeatWordBlocksPinAndReject() throws Exception {
         GraphModel model = new GraphModel("caution-meat-pin");
@@ -156,6 +223,13 @@ class GraphCautionTest {
         assertFalse(model.rejected("porch"));
     }
 
+    /**
+     * Shelter contains porch, and lone joins nothing.
+     * The test selects porch, adds lone, and runs demote.
+     * The line names lone as the intent that does not join another intent.
+     * Porch becomes meat on shelter.
+     * Lone stays an intent.
+     */
     @Test
     void aMixedDemoteNamesTheBlockedIntent() throws Exception {
         GraphModel model = new GraphModel("caution-mixed");
@@ -172,6 +246,12 @@ class GraphCautionTest {
         assertTrue(model.meatWords("shelter").contains("porch"));
     }
 
+    /**
+     * Shelter contains porch and carries the meat word lane.
+     * A demote with the missing name lone shows the line that demote acts on an intent.
+     * A promote of lane then clears that line, and lane becomes an intent.
+     * The caution line does not stay up after the promote.
+     */
     @Test
     void aClearActHidesTheLine() throws Exception {
         GraphModel model = new GraphModel("caution-clear");
@@ -194,6 +274,12 @@ class GraphCautionTest {
         });
     }
 
+    /**
+     * Porch is selected and no palette color is stored.
+     * Color shows the line that a palette color must be chosen first, and the ink is the yellow caution.
+     * The color of porch stays empty.
+     * Storing the intent color #112233 and running color again clears the line and sets that color on porch.
+     */
     @Test
     void aMissingPaletteBlocksColor() throws Exception {
         GraphModel model = new GraphModel("caution-color");
@@ -215,6 +301,11 @@ class GraphCautionTest {
         });
     }
 
+    /**
+     * Shelter carries the meat word porch, and porch is selected.
+     * Exclude shows the line that exclude acts on an intent, and the ink is the yellow caution.
+     * The test does not select shelter.
+     */
     @Test
     void aMissingIntentBlocksExclude() throws Exception {
         GraphModel model = new GraphModel("caution-exclude");
@@ -232,6 +323,19 @@ class GraphCautionTest {
         });
     }
 
+    /**
+     * The method builds a pane, picks each id, and runs the act.
+     * The first id replaces the selection and each later id adds to it.
+     * When a caution line is present, the method checks that the ink is the yellow caution and that the line is still set.
+     * The method returns that line, or null when the act left no line.
+     * It does not clear a line that the act left up, and it does not open a window.
+     *
+     * @param model The model is the graph under the act.
+     * @param act The act is the control name.
+     * @param ids The ids are the nodes to pick, and none leaves the selection empty.
+     * @return The caution line, or null when the act left no line.
+     * @throws Exception The event thread failed.
+     */
     private static String press(final GraphModel model, final String act, final String... ids) throws Exception {
         final GraphPane pane = pane(model);
         final String[] line = new String[1];
@@ -252,6 +356,14 @@ class GraphCautionTest {
         return line[0];
     }
 
+    /**
+     * The method builds one graph pane on the event thread and waits for that build.
+     * The method does not open a window and does not seat the desk.
+     *
+     * @param model The model is the graph the pane shows.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -263,3 +375,6 @@ class GraphCautionTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphCautionTest.java 122026
+ ****************************************************************************************/

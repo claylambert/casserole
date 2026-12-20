@@ -10,7 +10,6 @@ Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The
 
 | | |
 | --- | --- |
-| **Specification** | G-12 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-27) |
 
 ## Type Summary
@@ -57,11 +56,11 @@ Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The
 | --- | --- | --- |
 | fn | [`sanitize_user`](#function-sanitize_user) | The `sanitize_user` function returns a path-safe folder name. |
 | fn | [`vault_file`](#function-vault_file) | The `vault_file` function returns `home/.aetheris/{user}/aetheris.db`. |
-| fn | [`same_picture`](#function-same_picture) | The nodes, words, edges, pins, and referents still match. |
-| fn | [`intent_holds`](#function-intent_holds) | One intent still holds the same picture. Color is paint. Row order is storage. |
-| fn | [`same_words`](#function-same_words) | Speech order and the SQL order are the same words. |
-| fn | [`same_pairs`](#function-same_pairs) | Speech order and the SQL order are the same pairs. |
-| fn | [`seat_still_shown`](#function-seat_still_shown) | A stored seat stays when the node is still painted. An intent and a meat word both count. |
+| fn | [`same_picture`](#function-same_picture) | The `same_picture` function reports whether `stored` and `live` are the same picture. |
+| fn | [`intent_holds`](#function-intent_holds) | The `intent_holds` function reports whether `stored` and `live` still hold the same picture. |
+| fn | [`same_words`](#function-same_words) | The `same_words` function reports whether `left` and `right` are the same words. |
+| fn | [`same_pairs`](#function-same_pairs) | The `same_pairs` function reports whether `left` and `right` are the same pairs. |
+| fn | [`seat_still_shown`](#function-seat_still_shown) | The `seat_still_shown` function reports whether `name` is still painted on `model`. |
 | fn | [`cell_from_row`](#function-cell_from_row) | The `cell_from_row` function builds a [`CellRow`] from one query row. |
 | fn | [`known_token`](#function-known_token) | The `known_token` function reports whether a context word is recognized. |
 | fn | [`from_token`](#function-from_token) | The `from_token` function maps a stored context word to the word this crate keeps. |
@@ -359,9 +358,14 @@ The user folder is `sanitize_user` of `username`. The Java H2 file stays in `vau
 fn same_picture(stored: &crate::graph::model::GraphModel, live: &crate::graph::model::GraphModel) -> bool
 ```
 
+The `same_picture` function reports whether `stored` and `live` are the same picture.
 The nodes, words, edges, pins, and referents still match.
 A painted color is the same picture. Word order and edge order are the same picture.
 Mood fields stay out of this compare.
+Intent ids are sorted and compared. A mismatch returns false. A missing intent on either side returns false.
+Each shared id must pass `intent_holds`. Carry rows are sorted and compared. A mismatch returns false.
+Referent surface lists are sorted, then the referent rows are sorted and compared.
+The models are not changed. The return is that last compare, or false from an earlier miss.
 
 ### intent_holds
 
@@ -371,7 +375,11 @@ Mood fields stay out of this compare.
 fn intent_holds(stored: &crate::graph::model::IntentNode, live: &crate::graph::model::IntentNode) -> bool
 ```
 
+The `intent_holds` function reports whether `stored` and `live` still hold the same picture.
 One intent still holds the same picture. Color is paint. Row order is storage.
+Mark, quiet, excluded, disabled, rejected, and pinned must be equal.
+Words must pass `same_words`. Edges and evidence must pass `same_pairs`.
+The nodes are not changed. The return is that combined flag.
 
 ### same_words
 
@@ -381,7 +389,10 @@ One intent still holds the same picture. Color is paint. Row order is storage.
 fn same_words(left: &[crate::graph::model::MeatWord], right: &[crate::graph::model::MeatWord]) -> bool
 ```
 
+The `same_words` function reports whether `left` and `right` are the same words.
+Each meat word is copied as its word and its referent. Both lists are sorted, then compared.
 Speech order and the SQL order are the same words.
+The slices are not changed. The return is that compare.
 
 ### same_pairs
 
@@ -391,7 +402,10 @@ Speech order and the SQL order are the same words.
 fn same_pairs(left: &[(String, String)], right: &[(String, String)]) -> bool
 ```
 
+The `same_pairs` function reports whether `left` and `right` are the same pairs.
+Both slices are copied, sorted, and compared.
 Speech order and the SQL order are the same pairs.
+The caller's slices stay. The return is that compare.
 
 ### seat_still_shown
 
@@ -401,7 +415,11 @@ Speech order and the SQL order are the same pairs.
 fn seat_still_shown(model: &crate::graph::model::GraphModel, name: &str) -> bool
 ```
 
+The `seat_still_shown` function reports whether `name` is still painted on `model`.
+An empty `name` returns false. An intent of that name returns true.
+Otherwise any meat word equal to `name` returns true. No such word returns false.
 A stored seat stays when the node is still painted. An intent and a meat word both count.
+The model is not changed.
 
 ### cell_from_row
 

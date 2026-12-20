@@ -46,6 +46,15 @@ import org.junit.jupiter.api.Test;
  */
 class GraphInspectorTest {
 
+    /**
+     * Near sits at the origin and far sits at five thousand by four thousand.
+     * The zoom is one hundred fifty. The frame sits off the screen.
+     * The far row and the near row name those intents. A point above the first row and a point past the list name nothing.
+     * A press on the far row selects far, paints the electric blue stroke, and centers far.
+     * A press past the list leaves that selection and that stroke.
+     * A press on the near row selects near, paints near, and centers near. The far row loses the stroke.
+     * The zoom stays. The focus id stays empty. The frame is disposed.
+     */
     @Test
     void aClickCentersTheNamedIntent() throws Exception {
         GraphModel model = new GraphModel("inspector-click");
@@ -110,6 +119,12 @@ class GraphInspectorTest {
         }
     }
 
+    /**
+     * Home is selected at the origin with the zoom at one hundred.
+     * The picture is painted at six hundred forty by four hundred eighty.
+     * The top of the home node wears the electric blue stroke.
+     * The test does not open a window.
+     */
     @Test
     void aSelectedNodeWearsTheBlueStroke() throws Exception {
         GraphModel model = new GraphModel("select-stroke");
@@ -140,7 +155,6 @@ class GraphInspectorTest {
      * A zero count hides the row.
      * Scrolling the list leaves the row at the bottom.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     @Test
     void aPendingRowStaysUnderTheInspector() throws Exception {
         GraphModel model = new GraphModel("pending-row");
@@ -218,6 +232,13 @@ class GraphInspectorTest {
         });
     }
 
+    /**
+     * The method reports whether two colors stay within twelve counts on each channel.
+     *
+     * @param rgb The painted color.
+     * @param want The expected color.
+     * @return True when red, green, and blue each differ by at most twelve.
+     */
     private static boolean near(int rgb, int want) {
         int red = ((rgb >> 16) & 0xFF) - ((want >> 16) & 0xFF);
         int green = ((rgb >> 8) & 0xFF) - ((want >> 8) & 0xFF);
@@ -225,6 +246,13 @@ class GraphInspectorTest {
         return Math.abs(red) <= 12 && Math.abs(green) <= 12 && Math.abs(blue) <= 12;
     }
 
+    /**
+     * The pending row and the inspector scroll share one parent.
+     * The row sits on the bottom of that parent.
+     * The scroll ends at or above the row.
+     *
+     * @param pane The pane is the graph under test.
+     */
     private static void assertSameParentFoot(GraphPane pane) {
         java.awt.Component row = pane.pendingRow();
         java.awt.Component parent = row.getParent();
@@ -239,7 +267,6 @@ class GraphInspectorTest {
      * A disabled intent name paints grey.
      * The selected row still wears the electric blue stroke.
      */
-    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
     @Test
     void aDisabledIntentNameIsGrey() throws Exception {
         GraphModel model = new GraphModel("inspector-grey");
@@ -304,6 +331,16 @@ class GraphInspectorTest {
         });
     }
 
+    /**
+     * The method scans a rectangle for ice ink.
+     *
+     * @param image The painted inspector.
+     * @param x0 The left of the rectangle.
+     * @param x1 The right of the rectangle.
+     * @param y0 The top of the rectangle.
+     * @param y1 The bottom of the rectangle.
+     * @return True when a pixel has red above one hundred eighty and blue above two hundred.
+     */
     private static boolean brightInk(BufferedImage image, int x0, int x1, int y0, int y1) {
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
@@ -318,6 +355,16 @@ class GraphInspectorTest {
         return false;
     }
 
+    /**
+     * The method scans a rectangle for sapphire ink.
+     *
+     * @param image The painted inspector.
+     * @param x0 The left of the rectangle.
+     * @param x1 The right of the rectangle.
+     * @param y0 The top of the rectangle.
+     * @param y1 The bottom of the rectangle.
+     * @return True when a pixel has red under one hundred forty, green above ninety and under one hundred eighty, and blue above two hundred and above green.
+     */
     private static boolean sapphireInk(BufferedImage image, int x0, int x1, int y0, int y1) {
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
@@ -333,6 +380,17 @@ class GraphInspectorTest {
         return false;
     }
 
+    /**
+     * The method scans a rectangle for grey ink.
+     * The ground color 0x2A1B42 is skipped.
+     *
+     * @param image The painted inspector.
+     * @param x0 The left of the rectangle.
+     * @param x1 The right of the rectangle.
+     * @param y0 The top of the rectangle.
+     * @param y1 The bottom of the rectangle.
+     * @return True when red sits from forty-nine through one hundred forty-three and the channel gaps sum to less than eighty.
+     */
     private static boolean greyInk(BufferedImage image, int x0, int x1, int y0, int y1) {
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
@@ -352,6 +410,14 @@ class GraphInspectorTest {
         return false;
     }
 
+    /**
+     * The method paints the inspector and reads the middle of the named row.
+     * The inspector is sized at least two hundred twenty wide and eighty high.
+     *
+     * @param inspector The inspector under test.
+     * @param id The intent name on the row.
+     * @return The row color without the alpha byte.
+     */
     private static int rowInk(GraphInspector inspector, String id) {
         inspector.setSize(Math.max(220, inspector.getWidth()), Math.max(80, inspector.getHeight()));
         BufferedImage image = new BufferedImage(
@@ -366,6 +432,15 @@ class GraphInspectorTest {
         return image.getRGB(x, y) & 0xFFFFFF;
     }
 
+    /**
+     * The method looks two pixels each way from the point.
+     * A pixel outside the image is skipped.
+     *
+     * @param image The painted picture.
+     * @param x The center across.
+     * @param y The center down.
+     * @return True when a nearby pixel has red under forty, green above eighty, blue above green, and green more than sixty above red.
+     */
     private static boolean wearsBlue(BufferedImage image, int x, int y) {
         for (int dy = -2; dy <= 2; dy++) {
             for (int dx = -2; dx <= 2; dx++) {
@@ -386,6 +461,13 @@ class GraphInspectorTest {
         return false;
     }
 
+    /**
+     * The method posts a left press at x twelve and the given row.
+     * No modifier keys are held.
+     *
+     * @param inspector The inspector that receives the press.
+     * @param y The row coordinate.
+     */
     private static void press(GraphInspector inspector, int y) {
         inspector.dispatchEvent(new MouseEvent(
                 inspector,
@@ -399,6 +481,13 @@ class GraphInspectorTest {
                 MouseEvent.BUTTON1));
     }
 
+    /**
+     * The method checks that the named node sits at the center of the viewport.
+     * The viewport must already be wider and taller than one pixel.
+     *
+     * @param pane The pane is the graph under test.
+     * @param id The intent that should sit at the center.
+     */
     private static void assertCentered(GraphPane pane, String id) {
         JViewport port = (JViewport) pane.picture().getParent();
         assertTrue(port.getWidth() > 1 && port.getHeight() > 1);
@@ -414,7 +503,6 @@ class GraphInspectorTest {
      * The pending row stays under the scroll pane.
      * The frame sits off the screen and is disposed.
      */
-    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     @Test
     void theInspectorListScrollsOnTheAppleBar() throws Exception {
         GraphModel model = new GraphModel("inspector-scroll");
@@ -500,3 +588,6 @@ class GraphInspectorTest {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphInspectorTest.java 122026
+ ****************************************************************************************/

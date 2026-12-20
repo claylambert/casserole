@@ -25,6 +25,8 @@ public class MessageRewindCommand implements Command {
 
     /**
      * The {@code getName} method returns the canonical name {@code message rewind}.
+     * The method returns that text.
+     * The session stays.
      *
      * @return The text {@code message rewind}.
      */
@@ -35,6 +37,8 @@ public class MessageRewindCommand implements Command {
 
     /**
      * The {@code getAliases} method returns no alternate names.
+     * The method returns a new empty array.
+     * The session stays.
      *
      * @return An empty array.
      */
@@ -45,6 +49,8 @@ public class MessageRewindCommand implements Command {
 
     /**
      * The {@code getHelp} method returns the one-line summary for {@code help}.
+     * The text says the command moves the head origin, or clears it.
+     * The session stays.
      *
      * @return The one-line help text.
      */
@@ -55,7 +61,9 @@ public class MessageRewindCommand implements Command {
 
     /**
      * The {@code getDescription} method returns the longer help text.
+     * The text says the next prompt floor is set to one sequence, or cleared.
      * The example in the text is {@code message rewind 4}.
+     * The session stays.
      *
      * @return The longer description.
      */
@@ -66,10 +74,15 @@ public class MessageRewindCommand implements Command {
 
     /**
      * The {@code execute} method moves or clears the head origin.
+     * A null remainder is treated as blank.
      * A blank remainder clears the origin.
+     * A null error from that clear returns.
      * A non-decimal remainder throws {@code Usage: message rewind <seq>}.
+     * The remainder is parsed as one base-10 sequence.
      * A missing sequence throws {@code No message seq } plus the number.
      * A sequence in the leading system run throws {@code seq is in the leading system run}.
+     * A null error from that set returns.
+     * The command name stays.
      *
      * @param ctx The shell resources for this connection.
      * @param args The remainder of the line after the command name.

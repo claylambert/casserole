@@ -20,7 +20,6 @@ package org.casserole.app.ui.ssh;
  * The line does not print the word {@code AMWP}, the name of the Aetheris frame protocol.
  * The line does not print the word {@code raw}.
  * The two words stay on the Aetheris strip, the status strip of the canvas tab.
- * // @aa-sdd L40 aa-sdd-source-prose.md#Vt100StatusLine
  *
  * @author clayl (2026-10-31)
  */
@@ -215,8 +214,8 @@ public final class Vt100StatusLine { // @aa-sdd PK-1484 docs/specs/java/org/aeth
     /**
      * The graphStrip method builds the Graph tab's thin status line.
      * The method returns {@link #join} of the link, the mood gate, and the facts.
-     * The line does not append the token estimate.
-     * The heatbar paints {@code est. tokens} and the count.
+     * It does not read a token count, so the line does not append the estimate.
+     * The three arguments are not changed.
      *
      * @param link The link word from {@link #west}. The value may be null.
      * @param moodGate The SSH mood gate. The gate is on when the flag is true.
@@ -245,16 +244,17 @@ public final class Vt100StatusLine { // @aa-sdd PK-1484 docs/specs/java/org/aeth
     /**
      * The plateEngine method picks the model word for the thin status line.
      * Tab {@code 2} is the Graph tab.
-     * That tab returns the graph model.
-     * A blank graph model returns {@code pool}.
-     * Every other tab returns the SSH pane model.
+     * A null graph model on that tab returns {@code pool}.
+     * A graph model that trims to empty returns {@code pool}.
+     * Any other graph model returns the trimmed word.
+     * Every other tab returns {@code sshEngine} unchanged, including null.
+     * The arguments are not changed.
      *
      * @param tab The selected product tab. The value {@code 2} is Graph.
      * @param sshEngine The focused SSH pane's model. The value may be null.
      * @param graphEngine The graph model's word. The value may be null.
      * @return The return value is the model word for that tab.
      */
-    // @aa-sdd L40 aetheris-plan-f-354.001.md FINESSE:f-354
     public static String plateEngine(int tab, String sshEngine, String graphEngine) {
         if (tab == 2) {
             if (graphEngine == null) {
@@ -375,3 +375,6 @@ public final class Vt100StatusLine { // @aa-sdd PK-1484 docs/specs/java/org/aeth
         return "";
     }
 }
+/*****************************************************************************************
+ * End of Class: Vt100StatusLine.java 122026
+ ****************************************************************************************/

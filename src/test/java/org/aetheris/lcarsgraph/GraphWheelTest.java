@@ -43,7 +43,14 @@ import org.junit.jupiter.api.Test;
  */
 class GraphWheelTest {
 
-    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+    /**
+     * One wheel notch writes the vertical bar once, by the unit step.
+     * The seat is a wide canvas in a small view.
+     * A rotation of one moves the bar and the view by that step, and the horizontal position stays at zero.
+     * A rotation of minus one writes once back by the same step.
+     * The horizontal bar stays at zero.
+     * The test does not open a window.
+     */
     @Test
     void aWheelWritesTheBarTheWayADragDoes() {
         Seat seat = seat();
@@ -64,7 +71,13 @@ class GraphWheelTest {
         assertEquals(0, seat.scroll.getHorizontalScrollBar().getValue());
     }
 
-    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+    /**
+     * A shift wheel writes the horizontal bar once and leaves the vertical bar.
+     * The event is sent to the scroll pane with the shift mask and unit scroll.
+     * The write count is one. The bar and the view move by the unit step.
+     * The vertical bar stays at zero.
+     * The test does not open a window.
+     */
     @Test
     void aShiftWheelWritesTheHorizontalBar() {
         Seat seat = seat();
@@ -80,7 +93,12 @@ class GraphWheelTest {
         assertEquals(0, vertical.getValue());
     }
 
-    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+    /**
+     * A block wheel writes one visible span on the vertical bar.
+     * The visible amount is above 16.
+     * One block rotation writes the bar once, and the value and the view match that amount.
+     * The test does not read the horizontal bar and does not open a window.
+     */
     @Test
     void aBlockWheelWritesOnePortal() {
         Seat seat = seat();
@@ -94,7 +112,14 @@ class GraphWheelTest {
         assertEquals(portal, seat.port.getViewPosition().y);
     }
 
-    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
+    /**
+     * A wheel moves the bar and does not ask the plate. A later repaint still asks.
+     * The plate is painted and posted. The ask count and the paint count are recorded.
+     * A listener on the vertical model repaints the picture when the value changes.
+     * One unit rotation moves the bar. The ask count and the paint count stay.
+     * A repaint after that adds one ask.
+     * The listener is left on the bar. The test does not open a window.
+     */
     @Test
     void aWheelLeavesThePlate() {
         Seat seat = seat();
@@ -117,6 +142,15 @@ class GraphWheelTest {
         assertEquals(asks + 1, seat.picture.plateAsks(), "a repaint still asks");
     }
 
+    /**
+     * The method counts value changes while the move runs.
+     * A change that keeps the same value is not a jump.
+     * The listener is removed after the move, including when the move fails.
+     *
+     * @param bar The bar whose model is watched.
+     * @param move The move that should write the bar.
+     * @return The number of value changes.
+     */
     private static int countJumps(JScrollBar bar, Runnable move) {
         int[] jumps = new int[1];
         int[] held = new int[] {bar.getValue()};
@@ -139,6 +173,15 @@ class GraphWheelTest {
         return jumps[0];
     }
 
+    /**
+     * The method returns one eighth of the visible span.
+     * The step is at least 16, and at least 1.
+     * When the visible span is positive, the step is not larger than that span.
+     * The bar is not changed.
+     *
+     * @param bar The bar whose visible amount is read.
+     * @return The step.
+     */
     private static int unitStep(JScrollBar bar) {
         int visible = bar.getVisibleAmount();
         int span = visible / 8;
@@ -154,11 +197,31 @@ class GraphWheelTest {
         return span;
     }
 
+    /**
+     * The method builds a wheel event and does not dispatch it.
+     * The point is 30, 30. The scroll amount is 3. The event is not a popup trigger.
+     *
+     * @param source The component is the event source.
+     * @param rotation The rotation is the wheel notches.
+     * @param modifiers The modifiers are the input mask.
+     * @param scrollType The scroll type is unit or block.
+     * @return The event.
+     */
     private static MouseWheelEvent wheel(Component source, int rotation, int modifiers, int scrollType) {
         return new MouseWheelEvent(source, MouseWheelEvent.MOUSE_WHEEL, System.currentTimeMillis(), modifiers,
                 30, 30, 0, false, scrollType, 3, rotation);
     }
 
+    /**
+     * The method builds a wide picture in a small scroll and checks the seat.
+     * The model holds house. The scroll is 420 by 300. The view size is 1600 by 1200.
+     * Both bars are visible. The scroll mode is simple. Wheel scrolling is off.
+     * The picture matches the view size. The port is at least 128 on each side.
+     * Each bar's maximum clears the port by more than 16. The view starts at the origin.
+     * The plate is not painted. The test does not open a window.
+     *
+     * @return The seat.
+     */
     private static Seat seat() {
         GraphModel model = new GraphModel("wheel");
         model.addIntent("house");
@@ -188,6 +251,14 @@ class GraphWheelTest {
         private final GraphPicture picture;
         private final JViewport port;
 
+        /**
+         * The constructor stores the scroll, the picture, and the viewport.
+         * It does not move the view.
+         *
+         * @param scroll The scroll that holds the picture.
+         * @param picture The picture is the canvas.
+         * @param port The port is the viewport.
+         */
         private Seat(JScrollPane scroll, GraphPicture picture, JViewport port) {
             this.scroll = scroll;
             this.picture = picture;
@@ -195,3 +266,6 @@ class GraphWheelTest {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphWheelTest.java 122026
+ ****************************************************************************************/

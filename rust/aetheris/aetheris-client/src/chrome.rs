@@ -82,7 +82,6 @@
 //!
 //! Collapse All keeps the one-line card on the deck. Expand All keeps the one-line card on the deck. The per-cell fold keeps the one-line card on the deck. Those three controls do not add an id to the conceal set. The conceal set is the set of card ids that Hide Collapsed stores. Hide Collapsed is the only path that adds an id. A later version of this window must not pass the fold bit into `shown_slots`. The function `shown_slots` chooses which cards stay on the canvas.
 //!
-//! @aa-sdd L37 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-23)
 
 use std::collections::VecDeque;
@@ -182,7 +181,7 @@ const EXPANDED_YAML_FILE: &str = "aetheris-expanded.yaml";
 /// Hide Collapsed for this window. Missing means Show. Not a vault column.
 const HIDE_YAML_FILE: &str = "aetheris-hide.yaml";
 /// Global switches for this window. Missing means the quiet plate. Not a vault column.
-/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md FINESSE:f-182
+/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md
 const SETTINGS_YAML_FILE: &str = "aetheris-settings.yaml";
 /// Default open-cell rows. A missing door key is this count. The footer count replaces it.
 const CELL_VIEW_ROWS: usize = 4;
@@ -563,7 +562,6 @@ const CONTROL_FOLD_TIP: &str = "Fold the connection bar. The fields leave the wi
 /// Connect and Disconnect sit on the row below. Connect folds the bar. A resize while connected folds the bar. Disconnect opens the bar.
 /// The window does not store that choice.
 const CONTROL_SHOW_TIP: &str = "Show the connection bar. Host, port, user, and password sit on the first row. Connect and Disconnect sit on the row below. Connect folds the bar. A resize while connected folds it. Disconnect opens it. The choice is not saved.";
-/// @aa-sdd F-157
 /// `HOST_TIP` is the hover text on the host field of the connection bar. The field names the machine the SSH session dials. The label beside the field uses the same hover text.
 const HOST_TIP: &str = "Host the SSH session dials.";
 /// `PORT_TIP` is the hover text on the port field of the connection bar. The field is the port the SSH session dials. The label beside the field uses the same hover text.
@@ -1041,7 +1039,6 @@ const THINK_TAG_CAP: usize = 80;
 /// The arrow is a triangle. The triangle uses the same emerald green as a hovered button word. That green is `#00FF66`.
 /// The triangle is centered in `rect`. The triangle width is seven tenths of `rect`. The triangle height is forty-five hundredths of `rect`.
 /// `ui` is the `egui` surface that receives the triangle. `_visuals` is not read. `_open` is not read.
-/// @aa-sdd F-154
 fn emerald_combo_arrow(
     ui: &egui::Ui,
     rect: egui::Rect,
@@ -1059,7 +1056,6 @@ fn emerald_combo_arrow(
     ));
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ThinkBlock` is one thought in the session log.
 /// The field `tag` is the model line. The field `body` is the thought text. The body is painted in the lighter sapphire blue.
 #[derive(Clone)]
@@ -1068,7 +1064,6 @@ struct ThinkBlock {
     body: String,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ThinkLog` is the session thought log.
 /// The log is not stored on a turn. The field `blocks` holds each [`ThinkBlock`]. The field `cell` is the 16-byte id of the thought that is open. The field `live` is true while a block is still receiving text.
 // @aa-sdd PK-589 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -1188,7 +1183,7 @@ const THINK_GRIP: f32 = 18.0;
 /// Folded canvas control line. The bottoms sit this far above the outer top of BB1.
 const FOLDED_LINE_LIFT: f32 = 4.0;
 /// Free points around a button border. The clip and the next shape stay outside it.
-/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183
+/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md
 const BUTTON_CLEAR_PX: f32 = 2.0;
 /// Grip line. Swing paints `0x8a8a8a`.
 const THINK_GRIP_INK: egui::Color32 = egui::Color32::from_rgb(0x8a, 0x8a, 0x8a);
@@ -1272,7 +1267,6 @@ const VT_GRIP_TIP: &str = "Drag the south edge to set the height of the thinking
 /// The SSH console starts this far under the Clear button while the strip is open.
 const VT_BELOW_CLEAR: f32 = 3.0;
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ThinkChrome` is the fold, the close, and the dragged height of a thought pane.
 /// The log text stays on [`ThinkLog`]. This struct does not hold that text.
 #[derive(Clone, Copy)]
@@ -1387,7 +1381,9 @@ impl ThinkPaneManager {
 
     /// The function `graph_key` joins a user and a graph engine.
     /// `user` is the sanitized user. `engine` is the DSL engine word.
+    /// The body calls [`graph_think_scope`] with `engine` and formats `user`, U+0001, and that scope.
     /// The separator is U+0001. The scope is [`graph_think_scope`].
+    /// The function returns that joined string. `user` and `engine` are not written. Other seats stay.
     fn graph_key(user: &str, engine: &str) -> String {
         format!("{user}\u{1}{}", graph_think_scope(engine))
     }
@@ -1425,7 +1421,10 @@ impl ThinkPaneManager {
     }
 
     /// The function `plant` stores `log` and `chrome` at `key`.
+    /// `key` is the seat key. `log` is the thought log. `chrome` is the pane.
+    /// The body inserts that pair into the seat map, replacing a seat that was already there.
     /// A key that already has a seat takes the new log and the new chrome.
+    /// Other keys stay. The call returns nothing.
     fn plant(&mut self, key: &str, log: ThinkLog, chrome: ThinkChrome) {
         self.seats.insert(key.to_string(), ThinkSeat { log, chrome });
     }
@@ -1685,7 +1684,6 @@ impl ThinkPaneManager {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ThinkStrip` is the result of painting one thought strip.
 /// `rect` is the strip rectangle. `clear` is true when Clear was clicked. `closed` is true when Close was clicked and the pane is already hidden. `kept_height` is the height in pixels when the drag ended on a height the file keeps.
 struct ThinkStrip {
@@ -1797,8 +1795,9 @@ fn seat_vt_chrome(open: bool, slide: f32, folded: bool, height: f32) -> ThinkChr
 }
 
 /// The function `graph_think_scope` returns the scope token for one graph walk.
-/// `engine` is the DSL engine word. An empty word uses `grok/grok-4.7`.
+/// `engine` is the DSL engine word. The word is trimmed. An empty word uses `grok/grok-4.7`.
 /// The token is `d:` plus that word.
+/// The function returns that token. `engine` is not written.
 fn graph_think_scope(engine: &str) -> String {
     let word = engine.trim();
     let word = if word.is_empty() {
@@ -1843,21 +1842,26 @@ fn seat_graph_think(
 }
 
 /// The function `close_graph_think` hides the graph thinking pane and stores the close.
-/// `chrome` is the pane. The log is not an argument, so the log stays.
+/// `chrome` is the pane. The body calls `close_think` and then sets `shut`.
+/// The log is not an argument, so the log stays. The call returns nothing.
 fn close_graph_think(chrome: &mut ThinkChrome) {
     close_think(chrome);
     chrome.shut = true;
 }
 
 /// The function `open_graph_think` opens the graph thinking pane for a new thought.
-/// `chrome` is the pane. The close mark clears. A fold stays folded.
+/// `chrome` is the pane. The body calls `reveal_think` and then clears `shut`.
+/// The close mark clears. A fold stays folded. The log is not an argument, so the log stays.
+/// The call returns nothing.
 fn open_graph_think(chrome: &mut ThinkChrome) {
     reveal_think(chrome);
     chrome.shut = false;
 }
 
 /// The function `show_graph_think` opens the graph thinking pane from Show Thinking.
-/// `chrome` is the pane. The close mark stays. A fold opens. The log stays.
+/// `chrome` is the pane. The body calls `show_thinking` with the open flag and the slide.
+/// Those three results are stored on `open`, `slide`, and `folded`.
+/// The close mark stays. A fold opens. The log stays. The call returns nothing.
 fn show_graph_think(chrome: &mut ThinkChrome) {
     let (open, slide, folded) = show_thinking(chrome.open, chrome.slide);
     chrome.open = open;
@@ -2091,8 +2095,9 @@ fn user_file_version(value: Option<&serde_yaml::Value>) -> bool {
 }
 
 /// The function `yaml_bool` reads one yaml flag.
-/// `value` is that field. A boolean true is true. The words `true` and `yes`, and the digit `1`, are true.
-/// A missing field is false. Any other value is false.
+/// `value` is that field. A boolean is that boolean. A string is trimmed and compared without case to `true` and `yes`, and to the digit `1`.
+/// A number is true only when it is the integer 1. A missing field is false. Any other value is false.
+/// The function returns that flag. `value` is not written.
 fn yaml_bool(value: Option<&serde_yaml::Value>) -> bool {
     match value {
         Some(serde_yaml::Value::Bool(on)) => *on,
@@ -2189,7 +2194,6 @@ fn bind_ssh_think_key(stored: &mut String, raw_user: &str, surface_id: &str) { /
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ThinkYaml` is version 1 of the shared think file `aetheris-think.yaml`.
 /// `blocked` is true when the file is not a version 1 map, and the bytes stay unwritten. `closed` is the closed mark. `height` is a kept height already inside 48 through 2000. `cells` is the `cells` block, including its key line, and it stays the text that was read. `extras` holds the other top-level blocks in the order they were read.
 struct ThinkYaml {
@@ -2457,9 +2461,12 @@ fn write_think_yaml(path: &std::path::Path, yaml: &ThinkYaml) -> bool {
 }
 
 /// The function `split_top_blocks` splits think-file extras into top-level blocks.
-/// `text` is that extras text. A top-level line does not start with a space or a tab.
+/// `text` is that extras text. Empty text returns no blocks.
+/// The body walks the bytes. A line end splits the line. A carriage return at the end of a line is ignored for the top test.
+/// A top-level line is not empty and does not start with a space or a tab.
+/// The second top-level line closes the previous block at that line start. The last span is pushed when any text remains.
 /// Each block keeps the characters that were read, including a trailing newline.
-/// Empty text returns no blocks.
+/// The function returns those blocks. `text` is not written.
 fn split_top_blocks(text: &str) -> Vec<String> {
     if text.is_empty() {
         return Vec::new();
@@ -2505,7 +2512,9 @@ fn split_top_blocks(text: &str) -> Vec<String> {
 }
 
 /// The function `block_key` reads the first key in one top-level block.
-/// `block` is that text. Blank lines are skipped. A line that is not a key returns nothing.
+/// `block` is that text. Each line drops a trailing carriage return. A blank trimmed line is skipped.
+/// The first remaining line is passed to `split_yaml_key`. That key is returned. A line that is not a key returns nothing.
+/// A block with no key line returns nothing. `block` is not written.
 fn block_key(block: &str) -> Option<&str> {
     for line in block.lines() {
         let line = line.strip_suffix('\r').unwrap_or(line);
@@ -2518,9 +2527,10 @@ fn block_key(block: &str) -> Option<&str> {
 }
 
 /// The function `stored_fast_value` reads one stored Fast flag.
-/// `raw` is the `graph_fast` field. Null is unstored. An empty string is unstored.
-/// A boolean is that boolean. The words `true` and `yes`, and the digit `1`, are on.
-/// Any other stored value is off.
+/// `raw` is the `graph_fast` field. Null returns nothing. A boolean returns that boolean.
+/// A string is trimmed. An empty string returns nothing. Any other string returns `think_flag` of that word.
+/// A number returns true only when it is the integer 1. Any other stored value returns false.
+/// The function returns that choice. `raw` is not written.
 fn stored_fast_value(raw: &serde_yaml::Value) -> Option<bool> {
     match raw {
         serde_yaml::Value::Null => None,
@@ -2539,8 +2549,10 @@ fn stored_fast_value(raw: &serde_yaml::Value) -> Option<bool> {
 }
 
 /// The function `graph_models_users` reads the `graph_models` map from one block.
-/// `block` is that top-level block. Empty text is an empty map.
-/// A value that is not a user map returns nothing, so the block is left alone.
+/// `block` is that top-level block. Trimmed empty text returns an empty map.
+/// The body parses the block. A value that is not a mapping returns nothing.
+/// A missing `graph_models` key, or a null key, returns an empty map. A mapping is cloned and returned.
+/// A value that is not a user map returns nothing, so the block is left alone. `block` is not written.
 fn graph_models_users(block: &str) -> Option<serde_yaml::Mapping> {
     if block.trim().is_empty() {
         return Some(serde_yaml::Mapping::new());
@@ -2557,7 +2569,9 @@ fn graph_models_users(block: &str) -> Option<serde_yaml::Mapping> {
 }
 
 /// The function `render_models_block` writes one `graph_models` block.
-/// `users` is that map. The text ends with a newline. A failed write returns nothing.
+/// `users` is that map. The body wraps a clone of `users` under the key `graph_models` and renders that mapping.
+/// A leading `---` line is stripped. A missing trailing newline is added.
+/// The text ends with a newline. A failed write returns nothing. `users` is not written.
 fn render_models_block(users: &serde_yaml::Mapping) -> Option<String> {
     let mut root = serde_yaml::Mapping::new();
     root.insert(
@@ -2577,8 +2591,10 @@ fn render_models_block(users: &serde_yaml::Mapping) -> Option<String> {
 }
 
 /// The function `seat_from_model_value` turns one user entry into a seat map.
-/// `entry` is that value. A map stays a map. A word becomes a map whose engine is that word.
-/// Null becomes an empty map. The Fast flag is not added here.
+/// `entry` is that value. A map is cloned and returned. A map stays a map.
+/// A word is trimmed. A non-empty word becomes a map whose engine is that word. An empty word becomes an empty map.
+/// Null becomes an empty map. Any other value uses `yaml_owned`. A non-empty word that is not `~` becomes the engine.
+/// The Fast flag is not added here. `entry` is not written. The function returns the new map.
 fn seat_from_model_value(entry: &serde_yaml::Value) -> serde_yaml::Mapping {
     match entry {
         serde_yaml::Value::Mapping(seat) => seat.clone(),
@@ -2609,7 +2625,8 @@ fn seat_from_model_value(entry: &serde_yaml::Value) -> serde_yaml::Mapping {
 }
 
 /// The function `arm_empty_engine` stores `pool` when a seat has no engine word.
-/// `seat` is that map. A seat that already names an engine keeps that word.
+/// `seat` is that map. A missing engine, a null engine, or a blank engine inserts the word `pool`.
+/// A seat that already names an engine keeps that word. Other keys stay. The call returns nothing.
 fn arm_empty_engine(seat: &mut serde_yaml::Mapping) {
     let key = serde_yaml::Value::String("engine".to_string());
     let empty = match seat.get(&key) {
@@ -2626,6 +2643,8 @@ fn arm_empty_engine(seat: &mut serde_yaml::Mapping) {
 /// `yaml` is that record. `user` is the login. An empty login is unstored. A blocked file is unstored.
 /// A missing user is unstored. A missing key is unstored. A null key is unstored.
 /// A stored flag is that user's choice.
+/// The blocks are split, the `graph_models` block is read, and `stored_fast_value` reads the `graph_fast` key.
+/// The record is not written. The function returns that flag, or nothing when the flag is unstored.
 fn graph_fast_of(yaml: &ThinkYaml, user: &str) -> Option<bool> {
     if user.is_empty() || yaml.blocked {
         return None;
@@ -2645,6 +2664,9 @@ fn graph_fast_of(yaml: &ThinkYaml, user: &str) -> Option<bool> {
 /// `yaml` is that record. `user` is the login. An empty login is unstored. A blocked file is unstored.
 /// A missing user is unstored. A missing key is unstored. A null key is unstored.
 /// A stored index is from 0 through 99.
+/// The blocks are split, the `graph_models` block is read, and the `graph_palette` number is read.
+/// A number outside 0 through 99 returns nothing. A value that is not a number returns nothing.
+/// The record is not written. The function returns that index, or nothing when the index is unstored.
 fn graph_palette_of(yaml: &ThinkYaml, user: &str) -> Option<i32> {
     if user.is_empty() || yaml.blocked {
         return None;
@@ -2800,7 +2822,6 @@ fn nil_cell(cell: &[u8; 16]) -> bool {
     *cell == [0u8; 16]
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `VtThinkYaml` is version 1 of `aetheris-vt100-think.yaml`.
 /// The thought text is not in this file. `blocked` is true when the file is not a version 1 map, and the bytes stay unwritten. `closed` is the closed mark. `height` is a kept height already inside 48 through 2000.
 struct VtThinkYaml {
@@ -3017,7 +3038,6 @@ fn seat_think_home(log: &ThinkLog, chrome: &mut ThinkChrome, yaml: &ThinkYaml) {
     chrome.open = !log.blocks.is_empty() && !yaml.closed;
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ThinkCellBlock` is one cell inside the `cells` block of the think yaml.
 /// `key` is the cell id. `lines` is the key line and the field lines under it.
 struct ThinkCellBlock {
@@ -3646,7 +3666,7 @@ fn seated_mood_line(
     bank: &[(String, MoodYaml)],
     ssh_users: &[(String, bool)],
 ) -> Option<String> {
-    // @aa-sdd PK-1071 docs/specs/common/formal-plan.spec.md FINESSE:f-220
+    // @aa-sdd PK-1071 docs/specs/common/formal-plan.spec.md
     let name = if asking.is_empty() {
         String::new()
     } else {
@@ -3663,7 +3683,7 @@ fn seated_mood_line(
     ssh_mood_seat(ssh_user_on(ssh_users, &name), mood)
 }
 
-/// @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-200
+/// @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// Version 1 of the shared mood yaml. Width and height stay for the glass.
 #[derive(Clone)]
 struct MoodYaml {
@@ -3749,7 +3769,7 @@ fn ssh_mood_line(checked: bool, mood: &MoodYaml) -> Option<String> {
 /// `checked` is the footer checkbox. `mood` is the [`MoodYaml`] record. The checkbox makes the line available. The mood switch turns that line on through `mood_sends`.
 /// Either one off returns `None`. That `None` clears a pane that already holds a line. The function calls `ssh_mood_line`.
 fn ssh_mood_seat(checked: bool, mood: &MoodYaml) -> Option<String> {
-    // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md FINESSE:f-195
+    // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md
     ssh_mood_line(checked, mood)
 }
 
@@ -4487,7 +4507,7 @@ fn mood_inspector_head(mood: &MoodYaml) -> String {
         return format!("mood: off {}\n", preview_chars(&mood.line, 80));
     }
     // The yellow card is the mood string. Debug Mood paints the invitation.
-    // @aa-sdd PK-1081 docs/specs/common/formal-plan.spec.md FINESSE:f-202
+    // @aa-sdd PK-1081 docs/specs/common/formal-plan.spec.md
     String::new()
 }
 
@@ -4533,7 +4553,7 @@ fn mood_target(card: &TurnCard) -> String {
 /// The function `mood_focus_card` returns the canvas cell the mood glass uses.
 /// `cards` is the deck. `focus` is the focused index. The Java client calls this read `moodCard`. An empty deck returns `None`.
 /// An index inside the deck returns that index. An index past the deck returns the last cell.
-/// // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+/// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn mood_focus_card(cards: &[TurnCard], focus: usize) -> Option<usize> {
     if cards.is_empty() {
         return None;
@@ -4548,7 +4568,7 @@ fn mood_focus_card(cards: &[TurnCard], focus: usize) -> Option<usize> {
 /// The function `mood_glass_target` returns the model the mood glass sends.
 /// `card` is the selected cell. `entry` is that cell's Grok settings, when the document has one. `pool_boot` is the boot id from `mint_pool_boot`. The Java client calls this `moodTarget`.
 /// The result is the `target` from [`crate::model::mood_tune`]. A pool card sends the word `pool`. A Grok card with no model id takes the model stored on `entry`.
-/// // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+/// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn mood_glass_target(
     card: &TurnCard,
     entry: Option<&crate::model::GrokEntry>,
@@ -4560,7 +4580,7 @@ fn mood_glass_target(
 /// The function `mood_glass_title` builds the title bar of the mood glass.
 /// `target` is the model word the glass will send. The short name comes from `short_model_name`. A blank short name keeps the word `Mood`.
 /// Any other short name returns `Mood`, a middle dot U+00B7, and that name.
-/// // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+/// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn mood_glass_title(target: &str) -> String {
     let word = short_model_name(target);
     if word.is_empty() {
@@ -4686,7 +4706,6 @@ fn mood_fit(screen: egui::Rect, width: f32, height: f32) -> (egui::Pos2, egui::V
     (mood_origin(screen, fit_w, fit_h), egui::vec2(fit_w, fit_h))
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `MoodSlots` holds the pixel heights inside the mood glass.
 /// `glass` is the transcript height, and that region scrolls. `draft` is the rising mood field above the buttons. `buttons` is the button row, and that row stays.
 /// The draft stops at half the window. One gap is used when the draft is hidden. Two gaps are used when the draft shows.
@@ -4955,7 +4974,6 @@ fn mood_spin_clock(elapsed_ms: u64) -> String {
     think_clock(elapsed_ms)
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `MoodTurn` is one line of the mood-glass chat.
 /// `role` is `user` or `assistant`, or any other role the frame carried. `text` is that turn's body.
 struct MoodTurn {
@@ -4963,7 +4981,6 @@ struct MoodTurn {
     text: String,
 }
 
-/// @aa-sdd L40 aa-sdd-source-prose.md#MoodDesk
 /// The struct `MoodDesk` is the mood glass for one selected card.
 /// `open` is true while the dialog is showing. `card_index` is that card's place in the deck. `card_cell` is the card's sixteen-byte id. `turns` is the chat. `line` is the typed send. `draft` is the mood-string field.
 /// `tries` counts replies that did not carry a mood line. `busy` is true while a reply is in flight. `current` is the wire id of that send. `wires` keeps every mood wire id. Those ids stay after the dialog closes so a late frame stays off the cell.
@@ -5063,7 +5080,6 @@ impl MoodDesk {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `ClearChoice` is the result of the clear-mood question.
 /// `Stay` means the question is still open. `Yes` is the only path that drops the saved string. `No` leaves the mood. `Escape` leaves the mood. `Close` is the window close, and it leaves the mood.
 #[derive(Clone, Copy)]
@@ -5142,8 +5158,8 @@ fn paint_menu_ink(style: &mut egui::Style) {
     style.visuals.widgets.open.fg_stroke.color = MENU_INK;
 }
 
-/// @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md FINESSE:f-105
-/// @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md FINESSE:f-96
+/// @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md
 /// The struct `ButtonHoverInk` is the button theme that paints emerald words on hover.
 /// An ordinary button takes that emerald while the pointer is on it or while the button is active. A tab keeps its own word color. A menu title keeps its own word color. The I, E, P, and O marks take that emerald while the pointer is on them, even though those marks are selectable.
 // @aa-sdd PK-860 docs/specs/common/stages.spec.md
@@ -5348,7 +5364,6 @@ fn take_mood_line(desk: &mut MoodDesk) -> bool {
     true
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `MoodBegin` is the gate in front of the mood glass.
 /// `NoCell` means the focused index is not a card. `Burner` means a cloud run is denied for that card. `NoMux` means the multiplexed channel has not answered. `Open` means the glass may open.
 enum MoodBegin {
@@ -5414,7 +5429,7 @@ fn mood_shape_tuned(
     let mut owned: Vec<(&str, &str)> = Vec::with_capacity(turns.len() + 3);
     owned.push(("system", MOOD_SHAPE_SYSTEM));
     if !field.is_empty() {
-        // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md FINESSE:f-195
+        // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md
         owned.push(("system", MOOD_OPENER));
         owned.push(("system", field));
         owned.push(("system", MOOD_CLOSER));
@@ -5657,7 +5672,6 @@ fn mood_mark_word(role: &str) -> &str {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `MoodPaintRow` is one painted line of the mood-glass chat.
 /// `mark` is the side label, such as `you` or `assistant`. `text` is that physical line. `hot` is true when the line is an assistant mood key and should paint in the hot color.
 struct MoodPaintRow {
@@ -5685,7 +5699,6 @@ fn mood_paint_rows(turns: &[MoodTurn]) -> Vec<MoodPaintRow> {
     rows
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `MoodIntake` is what the mood glass does with one incoming frame.
 /// `Pass` means the frame is not a mood frame. `Quiet` means the glass consumed the frame and the cell path should not see it. `Slide` carries a notice body, a hard-failure flag, and a flag that closes the glass. `Resend` means the glass should ask again for a mood line.
 enum MoodIntake {
@@ -5797,7 +5810,7 @@ fn intake_mood(desk: &mut MoodDesk, piece: &ScopePiece) -> MoodIntake {
 /// `log` is the [`ThinkLog`]. `cell` is the sixteen-byte id. `model` is the model word used for the header. `text` is the new thought text. Empty text returns without writing.
 /// The header is `think_tag_line` of `think_tag_word` for that model. The same open cell and the same header keep the open block. A different cell or a different model pushes a new block, stores the cell, and marks the log open.
 /// The text is appended to the last block's body.
-/// // @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-210
+/// @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md
 fn accept_thought(log: &mut ThinkLog, cell: [u8; 16], model: &str, text: &str) {
     if text.is_empty() {
         return;
@@ -6083,14 +6096,14 @@ fn seat_vt_console(ui: &mut egui::Ui, origin: egui::Pos2, right: f32, clear_bott
 
 /// The function `think_tail_pin` reports whether the thinking scroll should jump to the tail.
 /// `seen` is the buffer length from the previous paint. `now` is the length this paint. A longer buffer returns true, and the scroll pins the tail. The same length returns false, and a manual scroll is left alone.
-/// @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md FINESSE:f-219
+/// @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md
 fn think_tail_pin(seen: usize, now: usize) -> bool {
     now > seen
 }
 
 /// The function `think_buffer_len` counts the bytes in the thinking log.
 /// `blocks` is the list of [`ThinkBlock`] values. Each block adds the length of its tag and the length of its body. A stream that appends to the open block still grows this count.
-/// @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md FINESSE:f-219
+/// @aa-sdd PK-1073 docs/specs/common/formal-plan.spec.md
 fn think_buffer_len(blocks: &[ThinkBlock]) -> usize {
     let mut n = 0usize;
     for block in blocks {
@@ -6100,9 +6113,15 @@ fn think_buffer_len(blocks: &[ThinkBlock]) -> usize {
     n
 }
 
-/// The bytes of thought text one open strip lays out.
-/// `width` and `height` are the scroll. A short strip still keeps two thousand bytes.
+/// The function `think_paint_budget` is the bytes of thought text one open strip lays out.
+/// `ui` is the surface. `width` and `height` are the scroll.
+/// The row height is the monospace text height, and a row shorter than 1 becomes 1.
+/// The line count is `height` divided by that row, rounded up, times 8, and then kept from 24 through 120.
+/// The column count is `width` divided by 8, rounded up, and then kept from 40 through 240.
+/// The function returns the line count times the column count, kept from 2048 through 24000.
+/// A short strip still keeps two thousand bytes.
 /// A wide strip stops at twenty-four thousand, so a long log does not lay its head out.
+/// `ui`, `width`, and `height` are not written.
 fn think_paint_budget(ui: &egui::Ui, width: f32, height: f32) -> usize {
     let row = ui.text_style_height(&egui::TextStyle::Monospace).max(1.0);
     let lines = ((height / row).ceil() as usize).saturating_mul(8).clamp(24, 120);
@@ -6110,11 +6129,16 @@ fn think_paint_budget(ui: &egui::Ui, width: f32, height: f32) -> usize {
     lines.saturating_mul(cols).clamp(2_048, 24_000)
 }
 
-/// Where the painted tail starts.
+/// The function `think_paint_span` is where the painted tail starts.
 /// `blocks` is the log. `budget` is the byte cap from `think_paint_budget`.
+/// An empty log, or a budget of 0, returns the block count and byte 0.
+/// The body walks backward. Each block costs its tag length, one byte, and its body length.
+/// A block that fits is kept whole and the remaining budget shrinks. A budget that reaches 0 stops.
+/// A block that does not fit returns that index and `think_body_cut` of the body for the bytes left after the tag.
 /// The result is the first block index and the byte where that block's body starts.
 /// A log that fits returns `(0, 0)`. The latest block is kept whole when it fits.
 /// A body cut starts on a character boundary, and on a following newline when one sits within four hundred bytes.
+/// `blocks` is not written.
 fn think_paint_span(blocks: &[ThinkBlock], budget: usize) -> (usize, usize) {
     if blocks.is_empty() || budget == 0 {
         return (blocks.len(), 0);
@@ -6137,11 +6161,14 @@ fn think_paint_span(blocks: &[ThinkBlock], budget: usize) -> (usize, usize) {
     (index, 0)
 }
 
-/// The first byte of a body tail.
+/// The function `think_body_cut` is the first byte of a body tail.
 /// `body` is the block text. `budget` is how many trailing bytes the strip can lay out.
-/// A body that fits returns 0. A cut moves to a character boundary before it looks for a newline.
-/// A newline within four hundred bytes of that boundary starts the tail on the next line.
-/// @aa-sdd L40 aetheris-plan-f-441.001.md FINESSE:f-441
+/// A budget at least as long as `body` returns 0. A body that fits returns 0.
+/// The cut starts at the length minus `budget`. While that index is inside `body` and is not a character boundary, the cut moves forward one byte.
+/// A cut moves to a character boundary before it looks for a newline.
+/// A newline within four hundred bytes of that boundary, with a byte still after it, starts the tail on the next line.
+/// A newline farther away leaves the cut on that boundary. The function returns that byte index.
+/// `body` is not written. The stored body stays whole.
 fn think_body_cut(body: &str, budget: usize) -> usize {
     if budget >= body.len() {
         return 0;
@@ -6167,7 +6194,6 @@ fn think_body_cut(body: &str, budget: usize) -> usize {
 /// Folded chrome paints no text. Open chrome paints a scroll whose height is `think_scroll_height`, cut to `cap`, when that height is at least 1. The field is the dark `THINK_FIELD`. The scroll sticks to the bottom. A longer buffer, from `think_tail_pin`, also jumps to the tail with no animation.
 /// Each block paints its tag in cyan and, when the body is not empty, the body in the lighter sapphire. A blank monospace row separates blocks. The notebook strip adds one more blank row so the latest line stays above the footer. The VT100 strip does not add that row. The function returns whether Close was clicked.
 /// A log longer than the strip paints the latest rows. The head stays in the log and is not laid out.
-/// @aa-sdd L40 aetheris-plan-f-438.001.md FINESSE:f-438
 fn paint_think_row(
     ui: &mut egui::Ui,
     blocks: &[ThinkBlock],
@@ -6294,7 +6320,7 @@ fn paint_think_row(
 /// The function `button_outer_height` returns the painted height of a stock button.
 /// `ui` is the column. The column font is the override. [`egui::TextStyle::Button`] ignores that override, so a lane sized from that style is short and the clip cuts the border.
 /// The height is the measured letter M plus the button padding above and below. The stroke is taken from that pad, so it does not add height. The result is at least the style's interact height.
-/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183
+/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md
 fn button_outer_height(ui: &egui::Ui) -> f32 {
     let font = egui::FontSelection::default().resolve(ui.style());
     let galley = ui
@@ -6314,7 +6340,7 @@ fn button_lane_height(ui: &egui::Ui) -> f32 {
 /// `lane` is the button's rectangle. `parent` is the clip it must stay inside. The button keeps its own rectangle. The clip starts as the parent.
 /// The left edge moves to 2 pixels left of the lane when the parent starts further left. The right edge moves to 2 pixels right of the lane when the parent ends further right. The rounded border is therefore not the clip edge. That right limit keeps an overflowing master button off the combo on the right.
 /// A clip whose right edge would pass its left edge sets the right edge equal to the left.
-/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183
+/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md
 fn button_lane_clip(lane: egui::Rect, parent: egui::Rect) -> egui::Rect {
     let mut clip = parent;
     clip.min.x = clip.min.x.max(lane.left() - BUTTON_CLEAR_PX);
@@ -6328,8 +6354,7 @@ fn button_lane_clip(lane: egui::Rect, parent: egui::Rect) -> egui::Rect {
 /// The function `folded_control_height` returns the height of one folded thinking row.
 /// `ui` is the column. The height is the Close button plus its clearance, from `button_lane_height`. It is also at least the 18-pixel grip plus 2 pixels of clearance above and below.
 /// A row sized from [`egui::TextStyle::Button`] ignores the column font and clips Close. This height does not use that style.
-/// @aa-sdd F-159
-/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183
+/// @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md
 /// @aa-sdd PK-1286 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn folded_control_height(ui: &egui::Ui) -> f32 { // @aa-sdd PK-1443 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md // @aa-sdd PK-1444 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     button_lane_height(ui).max(THINK_GRIP + BUTTON_CLEAR_PX * 2.0)
@@ -6498,7 +6523,6 @@ fn paint_think_strip(
     let (mut shown, mut full) = notebook_strip_shown(ui, chrome, panel_h);
     if chrome.folded {
         // Canvas only. The VT100 branch returned above.
-        // @aa-sdd F-159
         shown = folded_control_height(ui);
         full = shown;
     }
@@ -6703,7 +6727,6 @@ pub const WINDOW_CAPTION: &str = "Aetheris Rust";
 /// Title-bar and taskbar icon edge. The art is the Java Eye of Horus jpeg.
 const WINDOW_ICON_PX: u32 = 64;
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Keyboard focus for the console. The host still owns the line.
 ///
 /// [`ConsoleFocus::at_open`] arms the first paint. [`ConsoleFocus::session_opened`]
@@ -6760,7 +6783,6 @@ fn console_event_filter() -> egui::EventFilter {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `Plate` names which frame fills the window under the tab strip.
 /// `Ssh` is the terminal frame. `Aetheris` is the canvas frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -6770,7 +6792,6 @@ enum Plate {
     Graph,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `PlatePick` is one choice of the frame under the tab strip.
 /// `plate` is [`Plate::Ssh`] or [`Plate::Aetheris`]. `arm_console` is true when this choice should give the keyboard to the console.
 struct PlatePick {
@@ -6778,7 +6799,7 @@ struct PlatePick {
     arm_console: bool,
 }
 
-/// @aa-sdd PK-1174 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-222
+/// @aa-sdd PK-1174 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The struct `CanvasFacts` holds the words from one init body.
 /// `air_gap` is the air-gap word. `num_ctx` is the context size. `managed_tokens` is the managed-token count. `head_count` is the head count.
 /// A missing `managed-tokens` line is zero. A missing `head-count` line is zero. The Aetheris plate is reachable only after the mux answers. Leaving that plate arms the console once. A quiet SSH plate does not arm again.
@@ -6886,7 +6907,6 @@ fn accept_scope(facts: &mut Option<CanvasFacts>, text: &mut String, piece: &Scop
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// One letter on a card. A new card starts Included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mark {
@@ -6896,7 +6916,7 @@ enum Mark {
     Output,
 }
 
-/// @aa-sdd PK-1175 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-222
+/// @aa-sdd PK-1175 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// One in-memory card. The cell id lasts for the connect.
 /// `group` 0 is an ordinary card. A merge is `group != 0` and `column == 0`.
 /// A member is `group != 0` and `column > 0`.
@@ -6955,6 +6975,10 @@ fn turn_label(index: usize) -> String {
     format!("Turn {}", index + 1)
 }
 
+/// The function `graph_line` flattens one card's text onto one line.
+/// `text` is that text. A newline is replaced with a space. A carriage return is replaced with a space.
+/// The result is split on whitespace and joined with one space.
+/// The function returns that line. `text` is not written.
 fn graph_line(text: &str) -> String {
     text.replace(['\n', '\r'], " ")
         .split_whitespace()
@@ -7033,7 +7057,7 @@ fn is_member(group: u64, column: u32) -> bool {
 ///
 /// The scan uses the shortest of the three slices. A row is kept when its group matches the merge and its column is not zero. `short_model_name` supplies the name. An empty name is skipped.
 /// The separator is ` | `. The names stay in index order. The merge card is omitted because its column is zero.
-/// // @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-211
+/// @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md
 fn merge_input_models(
     groups: &[u64],
     columns: &[u32],
@@ -7084,7 +7108,6 @@ fn member_pane_height(content_h: f32, content_w: f32, pane_w: f32, bar_h: f32) -
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `GatherSlot` is one paint slot on the canvas.
 /// `Card` is one ordinary card. The number inside is the index in the card list. `Block` is one whole group.
 ///
@@ -7263,7 +7286,9 @@ fn footer_clock(cards: &[TurnCard], now: Instant) -> Option<u64> {
 }
 
 /// The function `spin_elapsed` returns the milliseconds from `start` to `now`.
-/// A `now` that is earlier than `start` returns zero.
+/// `start` is the earlier clock. `now` is the clock this call reads.
+/// The body subtracts `start` from `now`. A `now` that is earlier than `start` returns zero.
+/// Any other pair returns that duration in milliseconds. `start` and `now` are not written.
 fn spin_elapsed(start: Instant, now: Instant) -> u64 {
     now.saturating_duration_since(start).as_millis() as u64
 }
@@ -7514,7 +7539,6 @@ fn inspector_shown(body: &str, columns: u32, soft: bool) -> String {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `TypedWrap` is the result of reading a typed column count.
 /// `Keep` restores the field. `Apply` carries the `u32` count to store.
 enum TypedWrap {
@@ -7680,7 +7704,7 @@ fn reply_ink(mark: Mark, reply: &str) -> egui::Color32 {
     }
 }
 
-/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md FINESSE:f-182
+/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md
 /// The enum `PaneFace` names which canvas text pane wears the optional frame.
 /// `Input` is the prompt pane. `Reply` is a reply pane that has text. `EmptyReply` is a reply pane whose text is blank.
 // @aa-sdd PK-985 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -7694,7 +7718,7 @@ enum PaneFace {
 /// The flag `on` is the frame switch. The face `face` is the [`PaneFace`]. A reply face follows trimmed text, the same test Java uses for `hasResponse`. This function does not read the reply text.
 ///
 /// A switch that is off returns `None`. The pane then keeps the quiet plate. A switch that is on returns a color. [`PaneFace::Input`] uses [`EDGE_MATCH`]. [`PaneFace::Reply`] uses [`EDGE_ARMED`]. [`PaneFace::EmptyReply`] uses [`RESPONSE_GRAY`].
-/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md FINESSE:f-182
+/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md
 /// @aa-sdd PK-1287 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn pane_edge(on: bool, face: PaneFace) -> Option<egui::Color32> {
     if !on {
@@ -7707,7 +7731,6 @@ fn pane_edge(on: bool, face: PaneFace) -> Option<egui::Color32> {
     })
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `RunAsk` is the decision for one Run press.
 /// `Busy` means a card is already running, or the focused index is missing, or `working_blocks` returns nothing. `Excluded` means the focused card would send no rows, or a group produced no member frame. `TooLarge` means the frame does not fit.
 /// `Send` carries the bytes of one card. `Group` carries one frame for each member that would be sent.
@@ -7761,7 +7784,6 @@ fn push_kept(block: &mut Vec<(&'static str, String)>, mark: Mark, prompt: &str, 
 /// The string `target` is the stored model word. A llama-openapi target shows the alias when the id is a path. `short_model_name` is tried for every other family. A non-empty short name is returned.
 ///
 /// An empty llama id returns `llama-openapi`. An empty short name falls back to `target` trimmed. An empty trimmed target returns `ollama`. Any other trimmed target is returned as it is.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-168
 fn join_word(target: &str) -> String {
     if provider_id(target) == "llama-openapi" {
         let id = model_after_slash(target);
@@ -7791,7 +7813,6 @@ fn join_word(target: &str) -> String {
 /// The string `line` is that line. A banner is `JOIN` plus one model token. The legacy literal and a legacy full target are that shape.
 ///
 /// The literal [`JOIN_BANNER`], which is `JOIN ollama`, returns true. A line that starts with `JOIN ` returns true when the rest is non-empty and contains no whitespace. A line without that prefix returns false. An empty token returns false. A token that contains whitespace returns false.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-168
 fn join_banner_line(line: &str) -> bool {
     if line == JOIN_BANNER {
         return true;
@@ -8144,7 +8165,6 @@ fn estimate_tokens(text: &str) -> usize {
 ///
 /// A present integer stays the base. An empty unsent line adds nothing. A non-empty unsent line adds `estimate_tokens` of that line, as an `i32`.
 /// When nothing is held, an empty unsent line counts `memory` alone. An unsent line that `memory` already ends with is also counted from `memory` alone. The screen estimate then already includes the echoed line. Any other unsent line is concatenated after `memory`, and that joined text is counted.
-/// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-177
 fn ssh_live_count(held: Option<i32>, memory: &str, live: &str) -> i32 {
     if let Some(base) = held {
         if live.is_empty() {
@@ -8163,13 +8183,13 @@ fn ssh_live_count(held: Option<i32>, memory: &str, live: &str) -> i32 {
 
 /// One heatbar beat. The queue keeps the newest pending beat only.
 /// The field `seq` is the sequence number of this beat. The field `kind` is [`HeatKind::Canvas`] or [`HeatKind::Vt`].
-/// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 struct HeatBeat {
     seq: u64,
     kind: HeatKind,
 }
 
-/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The enum `HeatKind` names which pane a heatbar beat describes.
 /// `Canvas` carries a [`CanvasHeat`]. `Vt` carries a [`VtHeat`].
 enum HeatKind {
@@ -8177,8 +8197,8 @@ enum HeatKind {
     Vt(VtHeat),
 }
 
-/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
-/// @aa-sdd PK-1176 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-222
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
+/// @aa-sdd PK-1176 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The struct `CanvasHeat` is one canvas beat for the heatbar worker.
 /// The vectors `prompts`, `replies`, `marks`, `groups`, and `columns` are the card rows. The index `focus` is the focused card. The record `mood` is the [`MoodYaml`] copied onto the beat.
 ///
@@ -8199,7 +8219,7 @@ struct CanvasHeat {
     managed: i32,
 }
 
-/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The struct `VtHeat` is one terminal beat for the heatbar worker.
 /// The option `held` is the stored integer for the focused pane. The string `memory` is the pane text. The string `live` is the unsent line.
 struct VtHeat {
@@ -8218,7 +8238,7 @@ struct VtHeat {
     llama_key: String,
 }
 
-/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The struct `HeatPaint` is the result of one heatbar beat.
 /// The number `seq` is the beat sequence number. The flag `canvas` is true for a canvas beat and false for a terminal beat. The integer `estimate` is the token count. The integer `chars` is the character count. The integer `blocks` is the block count. The string `body` is the inspector text. A terminal beat leaves `body` empty.
 struct HeatPaint {
@@ -8234,7 +8254,7 @@ struct HeatPaint {
     llama_count: Option<i32>,
 }
 
-/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The struct `HeatSlot` is the shared state of the heatbar worker.
 /// The option `pending` is the beat waiting to run. The number `current` is the sequence number of the newest beat. The option `ready` is a finished [`HeatPaint`]. The flag `busy` is true while a beat is being counted. The flag `stop` asks the worker to exit.
 struct HeatSlot {
@@ -8259,7 +8279,7 @@ impl HeatSlot {
     }
 }
 
-/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The struct `HeatInner` is the lock and the wait signal shared with the heatbar worker.
 /// The field `slot` is a mutex around a [`HeatSlot`]. A poisoned mutex still yields the inner value. The field `cv` is the condition variable the worker and the window thread signal.
 struct HeatInner {
@@ -8271,7 +8291,7 @@ struct HeatInner {
 /// The slot `slot` is the shared [`HeatSlot`]. The beat `beat` is the edit just posted. The newest pending edit is the one that runs.
 ///
 /// `current` becomes `beat.seq`. `pending` becomes this beat. A ready result whose sequence number is not `current` is cleared. A ready result that still matches `current` is left in place.
-/// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn keep_pending(slot: &mut HeatSlot, beat: HeatBeat) {
     slot.current = beat.seq;
     slot.pending = Some(beat);
@@ -8284,7 +8304,7 @@ fn keep_pending(slot: &mut HeatSlot, beat: HeatBeat) {
 /// The slot `slot` is the shared [`HeatSlot`]. The paint `paint` is the result just counted.
 ///
 /// The paint is stored when its sequence number equals `current` and `pending` is empty. Any other paint is not stored. An older result does not replace the slot.
-/// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn seat_ready(slot: &mut HeatSlot, paint: HeatPaint) {
     if paint.seq == slot.current && slot.pending.is_none() {
         slot.ready = Some(paint);
@@ -8297,7 +8317,7 @@ fn seat_ready(slot: &mut HeatSlot, paint: HeatPaint) {
 /// A canvas beat with `pin_active` builds a [`PinView`] whose `active` flag is true and whose `shown` vector is copied from the beat. That path calls `inspect_visible_pane_gate`. A canvas beat with the pin off calls `inspect_body_pane_gate`. Both calls receive the card rows, the focus, the mood, the line width, the debug lines, the locks, and the budget.
 /// The canvas result uses the beat sequence number. `canvas` is true. `estimate`, `chars`, and `blocks` pass through `count_i32`. `body` is the pane text.
 /// A terminal beat sets `estimate` from `ssh_live_count`. A present `held` integer forces `chars` and `blocks` to zero. A missing `held` sets `chars` from the UTF-16 length of `memory` and `blocks` from `session_memory_lines`. Both of those counts pass through `count_i32`. `canvas` is false. `body` is empty.
-/// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 fn run_heat(beat: &HeatBeat) -> HeatPaint {
     match &beat.kind {
         HeatKind::Canvas(seat) => {
@@ -8460,9 +8480,13 @@ struct PlateInner {
     cv: std::sync::Condvar,
 }
 
-/// The loop on one plate event thread.
+/// The function `plate_worker` is the loop on one plate event thread.
+/// `inner` is the shared slot and condition variable.
+/// The body locks the slot. `stop` ends the loop and returns. A pending beat clears `pending`, sets `published`, and leaves the wait.
+/// A quiet slot waits on the condition variable and locks again.
+/// After a beat is accepted, the lock is dropped and `notify_all` wakes a waiter.
 /// A pending beat is accepted here and then published for a later window pass.
-/// `stop` ends the loop. This loop does not touch egui.
+/// This loop does not touch egui. The call returns only when `stop` is set.
 fn plate_worker(inner: std::sync::Arc<PlateInner>) {
     loop {
         let mut guard = inner.slot.lock().unwrap_or_else(|err| err.into_inner());
@@ -8494,7 +8518,12 @@ struct PlateEvents {
 }
 
 impl PlateEvents {
+    /// The method `idle` builds a plate queue that has not started a thread.
+    /// `name` is the thread name stored for the first post.
+    /// The slot starts with `pending` false, `published` false, and `stop` false.
+    /// The condition variable is new. The thread handle is absent.
     /// A queue with no thread yet. The first post starts the thread.
+    /// The method returns that queue. No thread is started here.
     fn idle(name: &'static str) -> Self {
         Self {
             name,
@@ -8510,7 +8539,10 @@ impl PlateEvents {
         }
     }
 
-    /// Starts the named thread once.
+    /// The method `ensure` starts the named thread once.
+    /// The thread handle is locked. A handle that is already present returns, and that thread stays.
+    /// A missing handle clones the shared slot and spawns `plate_worker` on a thread named `name`.
+    /// The new handle is stored. The slot flags are not changed here. The call returns nothing.
     fn ensure(&self) {
         let mut held = self.thread.lock().unwrap_or_else(|err| err.into_inner());
         if held.is_some() {
@@ -8524,7 +8556,10 @@ impl PlateEvents {
         *held = Some(handle);
     }
 
-    /// Posts one beat and wakes the plate thread. This call does not wait.
+    /// The method `post` posts one beat and wakes the plate thread. This call does not wait.
+    /// The slot lock sets `pending` to true and then drops. `published` is not cleared here.
+    /// `ensure` starts the thread when it has not started. `notify_all` wakes the worker.
+    /// The call returns nothing.
     fn post(&self) {
         {
             let mut guard = self.inner.slot.lock().unwrap_or_else(|err| err.into_inner());
@@ -8534,8 +8569,10 @@ impl PlateEvents {
         self.inner.cv.notify_all();
     }
 
-    /// Takes a beat the plate thread has published. A missing beat returns false.
+    /// The method `take` takes a beat the plate thread has published. A missing beat returns false.
     /// This call does not wait.
+    /// The slot lock is taken. A `published` flag that is true is cleared, and the method returns true.
+    /// A quiet flag stays false, and the method returns false. `pending` and `stop` are not changed.
     fn take(&self) -> bool {
         let mut guard = self.inner.slot.lock().unwrap_or_else(|err| err.into_inner());
         if guard.published {
@@ -8547,7 +8584,10 @@ impl PlateEvents {
 }
 
 impl Drop for PlateEvents {
-    /// Stops the plate thread and joins it. A queue that never started has nothing to join.
+    /// The method `drop` stops the plate thread and joins it. A queue that never started has nothing to join.
+    /// The slot lock sets `stop` to true and then drops. `notify_all` wakes the worker.
+    /// The thread handle is taken. A present handle is joined. A join error is ignored.
+    /// `pending` and `published` are not cleared here. The call returns nothing.
     fn drop(&mut self) {
         {
             let mut guard = self.inner.slot.lock().unwrap_or_else(|err| err.into_inner());
@@ -8565,7 +8605,7 @@ impl Drop for PlateEvents {
 /// The field `inner` is the shared [`HeatInner`]. The field `thread` holds the worker handle once the thread has been started. The newest pending edit is the one that runs.
 ///
 /// A call on the window thread does not wait for the worker. The worker is joined when this value is dropped.
-/// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+/// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 // @aa-sdd PK-773 docs/specs/common/stages.spec.md
 // @aa-sdd PK-986 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 // @aa-sdd PK-582 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -8827,7 +8867,6 @@ fn counted_inspector(blocks: &[Vec<(&'static str, String)>], mood: &MoodYaml) ->
     counted
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `InspectPane` is one measured inspector view.
 /// The string `body` is the painted text. The count `estimate` is the token estimate. The count `chars` is the UTF-16 length of the counted text. The count `blocks` is the number of blocks that were measured.
 struct InspectPane {
@@ -9033,7 +9072,7 @@ fn sink_role(role: &str) -> u8 {
     }
 }
 
-/// @aa-sdd PK-1177 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-222
+/// @aa-sdd PK-1177 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The struct `SinkPiece` is one row while `sink_inspect` chooses what to keep.
 /// The index `ordinal` is the order the row was built. The number `seq` is the sequence number. The byte `role` comes from `sink_role`. The count `tokens` comes from `estimate_tokens`.
 ///
@@ -9614,7 +9653,6 @@ fn ring_words(used: i32, budget: i32, known: bool) -> (String, String) {
     )
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `TokenModel` is one model row in the token window.
 /// The string `label` is the row name. The string `family` is `ollama`, `grok`, or `pool`. The integer `window` is the context window. The flag `window_known` is true when that window is a positive count.
 ///
@@ -9653,7 +9691,6 @@ impl TokenModel {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `TokenBudgets` holds the context windows read from `application.yaml`.
 /// The integer `pool` is the pool window. The vector `grok` pairs each Grok model id with its window. `llama` is `num-ctx`, or 0 when that key is absent. `llama_alias` is the alias. `llama_base` is the base URL. `llama_key` is the API key. The key is not written to a log.
 #[derive(Clone)]
@@ -9788,7 +9825,6 @@ fn token_budgets_from_path(path: &std::path::Path) -> TokenBudgets {
 /// The function `application_yaml_budgets` reads the token budgets from the bundled YAML file.
 /// The path comes from `application_yaml_path`. On the UI thread the last integers stay until the lane reloads.
 /// A test thread reads the file in this call.
-/// @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
 fn application_yaml_budgets() -> TokenBudgets {
     cached_yaml_budgets(&application_yaml_path())
 }
@@ -9821,6 +9857,9 @@ struct BudgetHub {
     notes: std::sync::Mutex<std::sync::mpsc::Receiver<BudgetNote>>,
 }
 
+/// The function `budget_state` returns the process budget cache.
+/// The cache is created once. The first call stores an empty slot map and an empty read map.
+/// A later call returns that same mutex. The call does not read a file.
 fn budget_state() -> &'static std::sync::Mutex<BudgetState> {
     static STATE: std::sync::OnceLock<std::sync::Mutex<BudgetState>> = std::sync::OnceLock::new();
     STATE.get_or_init(|| {
@@ -9831,19 +9870,31 @@ fn budget_state() -> &'static std::sync::Mutex<BudgetState> {
     })
 }
 
+/// The function `budget_lock` locks the process budget cache.
+/// The body locks [`budget_state`]. A poisoned lock returns the inner guard.
+/// The function returns that guard. The slot map and the read map are not changed here.
 fn budget_lock() -> std::sync::MutexGuard<'static, BudgetState> {
     budget_state().lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
+/// The function `note_budget_read` counts one read of a budget file.
+/// `path` is that file. The body locks the cache and adds one to the count stored for `path`.
+/// A path that has no count starts at zero and then adds one. Other paths stay. The file is not read. The call returns nothing.
 fn note_budget_read(path: &std::path::Path) {
     let mut state = budget_lock();
     *state.reads.entry(path.to_path_buf()).or_insert(0) += 1;
 }
 
+/// The function `budget_reads` returns how many times `path` has been counted.
+/// `path` is that file. A missing path returns zero. The count is not changed. The file is not read.
 fn budget_reads(path: &std::path::Path) -> u64 {
     budget_lock().reads.get(path).copied().unwrap_or(0)
 }
 
+/// The function `budget_file_stamp` reads the modified time and the length of one budget file.
+/// `path` is that file. A missing file returns nothing. A missing modified time returns nothing.
+/// A modified time before the Unix epoch returns nothing.
+/// The function returns the modified time in milliseconds and the file length. The file bytes are not read.
 fn budget_file_stamp(path: &std::path::Path) -> Option<(u128, u64)> {
     let meta = std::fs::metadata(path).ok()?;
     let modified = meta.modified().ok()?;
@@ -9851,6 +9902,10 @@ fn budget_file_stamp(path: &std::path::Path) -> Option<(u128, u64)> {
     Some((ms, meta.len()))
 }
 
+/// The function `budget_hub` returns the process budget lane.
+/// The hub is created once. The first call opens a job channel and a note channel.
+/// It spawns `budget_worker` on a thread named `aetheris-budget` and stores both senders' ends.
+/// A later call returns that same hub. The call does not read a file.
 fn budget_hub() -> &'static BudgetHub {
     static HUB: std::sync::OnceLock<BudgetHub> = std::sync::OnceLock::new();
     HUB.get_or_init(|| {
@@ -9866,6 +9921,12 @@ fn budget_hub() -> &'static BudgetHub {
     })
 }
 
+/// The function `cached_yaml_budgets` returns the token budgets for one yaml file.
+/// `path` is that file. Off the UI thread the body returns `token_budgets_from_path` and does not use the cache.
+/// On the UI thread the file stamp is read. A missing slot reads the file, stores that stamp as both the kept stamp and the asked stamp, and returns the budgets.
+/// A missing stamp returns the cached budgets. A kept stamp, or an asked stamp, that already matches returns the cached budgets.
+/// Any other stamp marks the slot asked and posts a `Read` on the budget hub. A failed post restores the asked stamp to the kept stamp.
+/// The function returns the budgets already in hand. The caller does not wait for the lane.
 fn cached_yaml_budgets(path: &std::path::Path) -> TokenBudgets {
     if !crate::lane::on_ui() {
         return token_budgets_from_path(path);
@@ -9912,6 +9973,10 @@ fn cached_yaml_budgets(path: &std::path::Path) -> TokenBudgets {
     budgets
 }
 
+/// The function `budget_publish` reads each pending budget file and sends one note.
+/// `pending` is the path-to-stamp map. `notes` is the note sender.
+/// The body drains `pending`. Each path is read with `token_budgets_from_path`. One [`BudgetNote`] is sent with that path, stamp, and budgets.
+/// A failed send is ignored. After the drain, `pending` is empty. The call returns nothing.
 fn budget_publish(
     pending: &mut std::collections::HashMap<std::path::PathBuf, (u128, u64)>,
     notes: &std::sync::mpsc::Sender<BudgetNote>,
@@ -9922,6 +9987,13 @@ fn budget_publish(
     }
 }
 
+/// The function `budget_worker` is the loop on the budget lane.
+/// `rx` is the job receiver. `notes` is the note sender.
+/// The hold flag starts false. The pending map starts empty.
+/// A `Read` stores that path and stamp, replacing an older stamp for the same path.
+/// A `Hold` stores that flag. A `Flush` publishes the pending map, answers an older flush, and keeps the newest acknowledgement.
+/// Queued jobs are taken before the publish choice. The map is published when a flush is in hand or the lane is not held.
+/// The acknowledgement is then sent. The loop ends when `rx` closes. The call returns nothing.
 fn budget_worker(rx: std::sync::mpsc::Receiver<BudgetMsg>, notes: std::sync::mpsc::Sender<BudgetNote>) {
     let mut held = false;
     let mut pending: std::collections::HashMap<std::path::PathBuf, (u128, u64)> = std::collections::HashMap::new();
@@ -9958,6 +10030,10 @@ fn budget_worker(rx: std::sync::mpsc::Receiver<BudgetMsg>, notes: std::sync::mps
     }
 }
 
+/// The function `drain_budget_cache` applies budget notes the lane has already sent.
+/// The body locks the hub receiver and takes every note that is waiting. An empty take returns.
+/// Each note that already has a slot stores that note's budgets, stamp, and asked stamp.
+/// A path with no slot is skipped. The files are not read here. The call returns nothing.
 fn drain_budget_cache() {
     let hub = budget_hub();
     let notes = {
@@ -9981,6 +10057,9 @@ fn drain_budget_cache() {
     }
 }
 
+/// The function `budget_waiting` reports whether a cached budget file is still waiting on the lane.
+/// The body locks the cache. A slot whose asked stamp is not its kept stamp makes the function return true.
+/// Every slot that matches returns false. The slots are not written.
 fn budget_waiting() -> bool {
     budget_lock()
         .slots
@@ -9988,6 +10067,9 @@ fn budget_waiting() -> bool {
         .any(|slot| slot.asked != Some(slot.stamp))
 }
 
+/// The function `flush_budget_lane` asks the budget lane to publish and waits for that answer.
+/// The body sends `Flush` with a fresh acknowledgement channel. A failed send returns.
+/// A successful send waits on that channel. The cache is not written on this thread. The call returns nothing.
 fn flush_budget_lane() {
     let (ack_tx, ack_rx) = std::sync::mpsc::channel();
     if budget_hub().jobs.send(BudgetMsg::Flush(ack_tx)).is_err() {
@@ -9996,6 +10078,9 @@ fn flush_budget_lane() {
     let _ = ack_rx.recv();
 }
 
+/// The function `hold_budget_lane` tells the budget lane whether to hold reads.
+/// `held` is that flag. The body sends `Hold` and ignores a failed send.
+/// It then calls `flush_budget_lane`. The cache is not written on this thread. The call returns nothing.
 fn hold_budget_lane(held: bool) {
     let _ = budget_hub().jobs.send(BudgetMsg::Hold(held));
     flush_budget_lane();
@@ -10195,7 +10280,7 @@ fn token_models(
 /// The arguments are the same inputs `token_models` uses. The row comes from `token_model_index`. The first known row does not win.
 ///
 /// A selected row whose window is known and above 0 returns that window. An unknown window returns 0. A known window of 0 or less returns 0. A missing row returns 0.
-/// // @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-207
+/// @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
 fn selected_heat_budget(
     window_known: bool,
     session_window: i32,
@@ -10439,7 +10524,6 @@ fn frame_for(
     crate::amwp::execute_tuned(cell, tune, &lines)
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `MoodFit` is the result of fitting one send into a frame.
 /// The option `frame` holds the frame bytes when the fit produced a frame. The flag `dropped` records whether that fit dropped rows.
 struct MoodFit {
@@ -10748,7 +10832,7 @@ fn fit_blocks(
         };
     }
     let mut with_mood = Vec::with_capacity(blocks.len() + 1);
-    // @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-200
+    // @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     with_mood.push(vec![("system", String::new())]);
     with_mood.extend(blocks.iter().cloned());
     let mut with_heads = Vec::with_capacity(heads.len() + 1);
@@ -11426,7 +11510,6 @@ fn deck_hole(bounds: egui::Rect, north: f32, south: f32) -> egui::Rect {
     )
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ColumnNotice` carries the heights the column paints in this frame.
 /// Swing sends a preferred-size change, and then `revalidate` assigns bounds before paint. egui keeps one window thread and has no listener between widgets. This frame is that notification.
 ///
@@ -11440,7 +11523,6 @@ struct ColumnNotice {
     think: f32,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ColumnBands` holds the rectangles for one column frame.
 /// The field `deck` is the gap the pin strip and the thinking pane leave. The field `think` is the thinking pane when that pane has a rectangle.
 ///
@@ -12221,7 +12303,7 @@ fn paint_prompt_window(
                 )));
             }
             // The widget timer undo stays off. This seat owns the chords.
-            // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md FINESSE:f-214
+            // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
             output.state.clear_undoer();
             output.state.store(ui.ctx(), output.response.id);
             (output.response.response, dot)
@@ -12385,7 +12467,7 @@ const FOOTER_OUT: f32 = 4.0;
 /// Plate behind the buttons. A step above the canvas so the bar reads.
 const FOOTER_FILL: egui::Color32 = egui::Color32::from_rgb(0x1a, 0x1a, 0x1a);
 
-/// @aa-sdd PK-1123 docs/specs/common/formal-plan.spec.md FINESSE:f-144
+/// @aa-sdd PK-1123 docs/specs/common/formal-plan.spec.md
 /// The struct `FooterHit` is what the canvas footer asked for this frame.
 /// The flags record clicks and edits. The positions record where the rows were painted.
 // @aa-sdd PK-987 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -12474,7 +12556,6 @@ fn pin_match(ephemeral: bool, prompt: &str, reply: &str, tokens: &[String]) -> b
     tokens.iter().all(|token| hay.contains(token.as_str()))
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `PinView` is one frame of the pin.
 /// The canvas and the inspector both read it. The field `active` says the filter is on. The field `shown` says which cards pass. The marks are not in here. The next frame builds another.
 // @aa-sdd PK-587 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -12712,7 +12793,7 @@ fn pin_commit_after_mark(due: bool, mark_pressed: bool) -> bool {
 /// The function `eligible_locks` returns the cards that may show a lock.
 /// The slice `marks` is the mark of each card, from the top. The count `head_count` is the cap. Eligible cards come top first, skipping [`Mark::Excluded`], and the list is capped by `head-count`.
 ///
-/// @aa-sdd PK-1076 docs/specs/common/formal-plan.spec.md FINESSE:f-216
+/// @aa-sdd PK-1076 docs/specs/common/formal-plan.spec.md
 /// A count of 0 or less returns an empty vector. The walk keeps each other index in order. It stops when the list length reaches `head_count`.
 fn eligible_locks(marks: &[Mark], head_count: i32) -> Vec<usize> {
     if head_count <= 0 {
@@ -12819,7 +12900,7 @@ const HEAD_LOCK_LATCHED: [&str; 16] = [
 /// The tip on the padlock. The lock is separate from I, E, P, and O.
 const HEAD_LOCK_TIP: &str = "The lock is separate from I, E, P, and O. A press keeps a packed prefix from the top. Excluding a locked turn drops that lock.";
 
-/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226
+/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md
 /// The function `head_lock_image` builds the 16 by 16 padlock.
 /// The flag `locked` chooses the closed green shackle or the open grey shackle. A hash becomes that ink. A dot stays clear. The result is the image [`paint_head_lock`] draws.
 fn head_lock_image(locked: bool) -> egui::ColorImage {
@@ -12848,7 +12929,7 @@ fn head_lock_image(locked: bool) -> egui::ColorImage {
     egui::ColorImage::from_rgba_unmultiplied([16, 16], &rgba)
 }
 
-/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226
+/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md
 /// The function `paint_head_lock` paints the padlock on one card and reports a primary click.
 /// `ui` is the cell bar. `index` is the card. `locked` is true when the shackle is closed. The control is 16 by 16. The image comes from [`head_lock_image`].
 /// The id is `aetheris.headlock` and the card index. The button is not a mark. It does not use [`seat_mark_button`]. A primary click returns true. The tip is [`HEAD_LOCK_TIP`].
@@ -12881,7 +12962,7 @@ fn paint_head_lock(ui: &mut egui::Ui, index: usize, locked: bool) -> bool {
     response.clicked_by(egui::PointerButton::Primary)
 }
 
-/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226
+/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md
 /// The function `paint_head_lock_divider` paints the line between the padlock and the marks.
 /// `ui` is the cell bar. The line is not a button. The line is not a mark. The bytes are 110, 110, and 110.
 fn paint_head_lock_divider(ui: &mut egui::Ui) {
@@ -12948,7 +13029,6 @@ fn show_pin_bar(open: bool, pin_on: bool, needle: &str) -> (bool, bool, String) 
     (true, pin_on, needle.to_string())
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `PinHit` is what the pin row asked for this frame.
 /// The field `commit` asks for a pin commit. The field `fold` asks to hide the bar.
 struct PinHit {
@@ -13277,7 +13357,6 @@ fn paint_pin_row(
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `FootPiece` is one item on a footer row.
 /// [`FootPiece::Word`] is a label, including Mood. [`FootPiece::Gap`] is the separator. [`FootPiece::Switch`] is the mood switch. [`FootPiece::Rows`] is the row count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13411,7 +13490,10 @@ fn paint_footer_spin(ui: &mut egui::Ui, elapsed_ms: u64) {
 }
 
 /// The function `paint_bar_spin` paints the spinner the front tab owns.
+/// `ui` is the surface. `word` is the spinner word. `elapsed_ms` is the run time.
+/// The word `thinking` calls `paint_footer_spin`. Any other word calls `paint_named_spin` with that word.
 /// The word `thinking` uses the canvas and SSH face. Any other word is the graph walk.
+/// The call returns nothing. `word` and `elapsed_ms` are not written.
 fn paint_bar_spin(ui: &mut egui::Ui, word: &str, elapsed_ms: u64) {
     if word == THINK_WORD {
         paint_footer_spin(ui, elapsed_ms);
@@ -13420,7 +13502,14 @@ fn paint_bar_spin(ui: &mut egui::Ui, word: &str, elapsed_ms: u64) {
     }
 }
 
+/// The function `paint_named_spin` paints one named spinner, its word, and its clock.
+/// `ui` is the surface. `elapsed_ms` is the run time passed to `think_clock`. `word` is the label.
+/// The glyph comes from `think_frame` of the plate time in milliseconds, not from `elapsed_ms`.
+/// The box width is `spin_box`. The box height is the glyph height or the interact size, whichever is taller.
+/// The allocation senses hover. The glyph is centered in [`THINK_GLYPH`]. The word and the clock are cyan, from [`THINK_INK`].
+/// The function asks for another frame after [`THINK_FRAME_MS`].
 /// The graph walk uses the word `rendering`. A startup load uses the word `Loading`. The glyph and the clock match the thinking spinner.
+/// The call returns nothing. `elapsed_ms` and `word` are not written.
 fn paint_named_spin(ui: &mut egui::Ui, elapsed_ms: u64, word: &str) {
     let plate_ms = ui.input(|input| (input.time * 1000.0) as u64);
     let glyph = think_frame(plate_ms);
@@ -13449,7 +13538,6 @@ const USER_COMBO_MAX: f32 = 180.0;
 /// Distinct from the connection-strip accounts pull-down.
 const USER_COMBO_ID: &str = "aetheris-connected-user";
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ConnectedSeat` is one SSH connection the pull-down can list.
 /// The window builds the list from the focused pane and each parked pane. A test passes two records so the list rule matches the Java list.
 ///
@@ -13461,7 +13549,6 @@ struct ConnectedSeat {
     focused: bool,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `UserMenu` is the pull-down list.
 /// The field `names` holds the sanitized names. The field `selected` is the focused name when that connection itself is listed. `None` means no listed connection is focused.
 struct UserMenu {
@@ -13502,7 +13589,6 @@ fn user_menu(seats: &[ConnectedSeat]) -> UserMenu {
     UserMenu { names, selected }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `UserMove` is what a chosen name does to the vault on screen.
 enum UserMove {
     /// The variant `Quiet` is an empty pick. The open vault stays.
@@ -13570,7 +13656,6 @@ fn user_combo_width(remain: f32, reserved: f32) -> f32 {
 /// The function `east_reserve` returns the east column held before the master buttons paint.
 /// The combo keeps 160, which is [`USER_COMBO_W`]. The spinner sits on the control bar and is not part of this reserve.
 ///
-/// @aa-sdd F-156
 /// The result is [`USER_COMBO_W`].
 fn east_reserve() -> f32 { // @aa-sdd PK-1447 docs/specs/common/stages.spec.md
     USER_COMBO_W
@@ -13593,7 +13678,7 @@ fn paint_east_capsule(ui: &mut egui::Ui, users: &UserMenu) -> Option<String> {
     }
     let mut picked = None;
     // The lane is the painted combo. Two points of the parent stay outside it.
-    // @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183
+    // @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md
     let lane_w = (remain - BUTTON_CLEAR_PX).max(1.0);
     let lane_h = button_outer_height(ui);
     let parent_clip = ui.clip_rect();
@@ -13634,7 +13719,7 @@ const BB_SHOW_TIP: &str = "Show the button bar. The fold mark sits at the left o
 /// The function `bb_fold_mark` returns the fold glyph for the button bar.
 /// The flag `open` means the bars are showing. A true flag returns `v`. A false flag returns `^`, the glyph used while the bars are folded.
 ///
-/// @aa-sdd PK-992 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md FINESSE:f-223
+/// @aa-sdd PK-992 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md
 fn bb_fold_mark(open: bool) -> &'static str {
     if open { "v" } else { "^" }
 }
@@ -13736,7 +13821,7 @@ fn paint_bar_lane<R>( // @aa-sdd PK-1441 docs/specs/rust/aetheris/aetheris-clien
 /// The function `paint_bb_folded_line` paints one folded button-bar row.
 /// The surface `ui` is the parent. The flag `bars_open` is set true when the unfold mark is clicked. The result is a [`FooterHit`] whose click flags stay false. The row is the unfold mark, then the thinking line. It paints no drag handle, no C, and no Close.
 ///
-/// @aa-sdd PK-1069 docs/specs/common/formal-plan.spec.md FINESSE:f-223
+/// @aa-sdd PK-1069 docs/specs/common/formal-plan.spec.md
 /// The height is `folded_control_height`. The width is the available width, and at least 1. The allocation senses hover.
 /// The mark is `bb_fold_mark` of false, so the glyph is `^`. The mark is the same button as the open fold mark. It sits on the left, inset by [`BUTTON_CLEAR_PX`]. Its height is `button_outer_height`. Its width is the glyph plus the button padding on the left and the right. The hover text is [`BB_SHOW_TIP`]. A click sets `bars_open` true. The line is reserved before the button, so the button face stays above the line. The line starts 6 pixels after the mark and ends 16 pixels before the right edge, at the mark's vertical center. It is drawn only when that span is positive, with a 1 pixel stroke from `bb_fold_line_ink`. `master_top` is the top of the row. `bar` is the outer rectangle.
 fn paint_bb_folded_line(ui: &mut egui::Ui, bars_open: &mut bool) -> FooterHit { // @aa-sdd PK-1442 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md // @aa-sdd PK-1443 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md // @aa-sdd PK-1444 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -13852,7 +13937,7 @@ fn paint_canvas_footer(
 /// Paint the footer from a bottom-up layout.
 /// One rounded square wraps both rows while the parent is open.
 /// Folded, the thinking line replaces that square.
-/// @aa-sdd PK-1069 docs/specs/common/formal-plan.spec.md FINESSE:f-223
+/// @aa-sdd PK-1069 docs/specs/common/formal-plan.spec.md
 fn paint_bb_bars(
     ui: &mut egui::Ui,
     allow_delete: bool,
@@ -13901,7 +13986,7 @@ fn paint_bb_bars(
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             // Bottom-up, so this gap is under the rows. The pad sits outside the clip.
-            // @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183
+            // @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md
             ui.add_space(BUTTON_CLEAR_PX);
             if *tools_open {
                 let row_w = ui.available_width();
@@ -13980,7 +14065,6 @@ fn paint_bb_bars(
                 egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(false),
                 |ui| {
                 // Java holds the east column first. The buttons take what remains.
-                // @aa-sdd F-156
                 ui.add_space(BUTTON_CLEAR_PX);
                 let full = ui.available_width();
                 let gap = ui.spacing().item_spacing.x;
@@ -13988,7 +14072,7 @@ fn paint_bb_bars(
                 let west = (full - east - gap).max(0.0);
                 // The lane matches the painted button. The old lane was the stock
                 // interact size, and the clip was that lane, so the border was cut.
-                // @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183
+                // @aa-sdd PK-1096 docs/specs/common/formal-plan.spec.md
                 let lane_w = (west - BUTTON_CLEAR_PX).max(0.0);
                 let lane_h = button_outer_height(ui);
                 // The buttons keep the font size. A short view scrolls; it does not clip the row.
@@ -14086,7 +14170,6 @@ fn paint_bb_bars(
     hit
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// First hit on this canvas. The prompt and the reply are the text.
 /// The fault line is not text. An empty needle matches nothing.
 struct SearchSeat {
@@ -14135,7 +14218,6 @@ fn search_word(seat: Option<&SearchSeat>) -> String {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The burner question. Cancel, and any other word, writes nothing.
 enum KeepBurners {
     Yes,
@@ -14554,7 +14636,6 @@ fn pick_export_path() -> Result<Option<std::path::PathBuf>, String> {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The Roux table from one `session_export_result:` body. A failure stays off the file.
 #[derive(Debug)]
 enum SessionFile {
@@ -14625,7 +14706,6 @@ fn session_replace_file_of(piece: &ScopePiece) -> Option<Result<(), String>> {
 
 /// `used`, `chars`, and `blocks` from `session_tokens_result:`.
 /// None when the body is not that reply.
-/// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
 fn session_tokens_of(piece: &ScopePiece) -> Option<(i32, i32, i32)> {
     let ScopePiece::Later { body, .. } = piece else {
         return None;
@@ -14859,7 +14939,7 @@ fn quote_field(text: &str) -> String {
 /// One user row and one assistant row per cell that has text. An empty cell stays out.
 /// A merge group is one pair. The user row joins the input prompts.
 /// The assistant row is the merge reply. JOIN lines stay.
-/// // @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-213
+/// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md
 fn table_from_cards(cards: &[TurnCard]) -> String {
     let mut count = 0usize;
     let mut body = String::new();
@@ -14907,7 +14987,7 @@ fn push_transfer_pair(body: &mut String, count: &mut usize, prompt: &str, reply:
 
 /// Input prompts of one merge, in deck order, joined by a newline.
 /// An empty prompt stays out.
-/// // @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-213
+/// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md
 fn transfer_inputs(cards: &[TurnCard], group: u64) -> String {
     let mut out = String::new();
     if group == 0 {
@@ -14926,7 +15006,7 @@ fn transfer_inputs(cards: &[TurnCard], group: u64) -> String {
 }
 
 /// The merge card's stored reply. JOIN lines stay.
-/// // @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-213
+/// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md
 fn transfer_reply(cards: &[TurnCard], group: u64) -> String {
     if group == 0 {
         return String::new();
@@ -15145,7 +15225,7 @@ fn begin_export(cards: &[TurnCard], mood_line: Option<&str>) -> Option<String> {
     }
 }
 
-/// @aa-sdd PK-1178 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-222
+/// @aa-sdd PK-1178 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// One cell from a version 1 file. The parent, the branch, and the status are parsed and dropped.
 struct FiledCell {
     file_id: String,
@@ -15641,7 +15721,6 @@ fn fail_merge(cards: &mut [TurnCard], group: u64) {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The cell Stop cancels, and whether the next queued member should start.
 struct Halt {
     cell: [u8; 16],
@@ -15726,7 +15805,7 @@ fn group_after(
         return None;
     }
     // One member can finish while another member of this group is still out.
-    // @aa-sdd PK-1157 docs/specs/common/stages.spec.md FINESSE:f-212
+    // @aa-sdd PK-1157 docs/specs/common/stages.spec.md
     let still = cards
         .iter()
         .any(|card| card.group == *live && card.column > 0 && card.running);
@@ -15741,7 +15820,6 @@ fn group_after(
     Some(rest.remove(0))
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Version 1 of `~/.casserole/aetheris-expanded.yaml`. Checked cell ids only.
 /// A version other than 1 stays unread and is not overwritten. Not a vault column.
 struct ExpandedYaml {
@@ -15979,7 +16057,6 @@ fn load_expanded_file() -> ExpandedYaml {
     read_expanded_yaml(&expanded_yaml_path(&home))
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Version 1 of `~/.casserole/aetheris-hide.yaml`. One window flag.
 /// A version other than 1 stays unread and is not overwritten. Not a vault column.
 struct HideYaml {
@@ -16171,9 +16248,9 @@ fn load_hide_file() -> HideYaml {
     read_hide_yaml(&hide_yaml_path(&home))
 }
 
-/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md FINESSE:f-182
-/// @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-200
-/// @aa-sdd PK-1070 docs/specs/common/formal-plan.spec.md FINESSE:f-221
+/// @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
+/// @aa-sdd PK-1070 docs/specs/common/formal-plan.spec.md
 /// Version 1 of `~/.casserole/aetheris-settings.yaml`. Window switches.
 /// A version other than 1 stays unread and is not overwritten. Not a vault column.
 // @aa-sdd PK-1327 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -16360,7 +16437,7 @@ fn parse_settings_yaml(text: &str) -> SettingsYaml {
 /// An empty value returns `None`.
 /// A value that is not an integer returns `None`.
 /// A value below 1 returns `None`.
-/// Any other value returns that integer.
+/// Any other value returns that integer. `value` is not written.
 fn scroll_width_of(value: &str) -> Option<i32> {
     let value = yaml_scalar(value);
     if value.is_empty() {
@@ -16379,9 +16456,10 @@ fn scroll_width_of(value: &str) -> Option<i32> {
 /// The function `write_scroll_width` stores one scrollbar width on an egui style.
 /// `style` is that style. `wide` is the requested width.
 ///
-/// A width below 1 is stored as 1.
+/// A width below 1 is stored as 1. Any other width is stored as itself.
 /// `bar_width` receives the stored width.
 /// `floating_width` receives 2, or the stored width when that width is smaller.
+/// Other style fields stay. The call returns nothing.
 fn write_scroll_width(style: &mut egui::Style, wide: i32) {
     let px = wide.max(1) as f32;
     style.spacing.scroll.bar_width = px;
@@ -16391,8 +16469,10 @@ fn write_scroll_width(style: &mut egui::Style, wide: i32) {
 /// The function `seat_scroll_width` applies one scrollbar width to this ui and to both themes.
 /// `ui` is the surface already open for this frame. `wide` is the requested width.
 ///
+/// The body calls `write_scroll_width` on this ui style, then on the dark theme, then on the light theme.
 /// This ui and the children created after the call use the width.
 /// The dark theme and the light theme keep the same width for the next frame.
+/// Other style fields stay. The call returns nothing.
 fn seat_scroll_width(ui: &mut egui::Ui, wide: i32) {
     write_scroll_width(ui.style_mut(), wide);
     let ctx = ui.ctx().clone();
@@ -16649,7 +16729,6 @@ fn clear_plate(cards: &mut Vec<TurnCard>, focus: &mut usize, seq: &mut u64) -> O
     running
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `DeleteCut` is one planned deletion of cards from the canvas.
 /// A caller builds it with `plan_delete` and applies it with `apply_delete`.
 ///
@@ -16908,7 +16987,6 @@ fn notice_ink(status: &str) -> Option<egui::Color32> {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// One open notice. Close drops it. A later miss replaces the body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ErrorNotice {
@@ -16916,7 +16994,6 @@ struct ErrorNotice {
     hard: bool,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `SlideSkin` is the three colors of one error notice.
 /// A caller gets one from `slide_skin`.
 /// A hard notice uses the red colors. Any other notice uses the yellow colors.
@@ -16947,7 +17024,6 @@ fn slide_skin(hard: bool) -> SlideSkin {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `MissBody` is a parsed fault body from `parse_miss`.
 /// A caller reads the reason and the message to decide the status line and the notice.
 ///
@@ -17070,7 +17146,6 @@ fn slide_text(raw: &str) -> String {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `FaultSeat` is the status text and the optional notice for one wire fault.
 /// A caller applies `status` to the status line and opens `slide` when it is present.
 ///
@@ -17204,7 +17279,6 @@ fn sources_before(cards: &[TurnCard], target: usize) -> Vec<usize> {
     out
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `PipeBody` is the result of resolving `{{cell[k].output}}` tokens in one text.
 /// `resolve_pipes` returns it.
 ///
@@ -17307,7 +17381,6 @@ fn pipe_indexes(cards: &[TurnCard], target: usize) -> Vec<usize> {
     queue
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `PipeMiss` is why one chain card could not be framed.
 /// `pipe_frame` returns it as the error.
 ///
@@ -17362,7 +17435,6 @@ fn pipe_frame(
     ))
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `ChainAsk` is the next action for a pipe chain.
 /// `plan_chain_doc` and `take_next` return it.
 ///
@@ -17496,7 +17568,6 @@ fn plan_chain_doc(
     (ask, dropped)
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `PipeWake` is what the window should do after a chain card finishes.
 /// `pipe_after_doc` returns it.
 ///
@@ -17686,7 +17757,6 @@ fn commit_wait(session_up: bool, more: bool) -> Option<u64> {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `CommitWake` is the result of draining the live session once.
 /// `drain_link` returns it. The window asks for another paint when either flag is set.
 ///
@@ -17719,7 +17789,6 @@ fn border_arm(inside: bool, editor: bool) -> bool {
     inside && !editor
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// A text pane that can hold the wheel. The canvas is no seat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TextPane {
@@ -17727,7 +17796,6 @@ enum TextPane {
     Reply,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Where the press landed. A folded brief is a card press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ScrollPress {
@@ -17884,7 +17952,6 @@ fn disarm_view_glass(ctx: &egui::Context, generation: u64) {
     });
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// One saved rectangle. Swing's four keys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ViewRect {
@@ -18076,7 +18143,6 @@ fn view_body_band(window_height: i32, find_row: i32, control_row: i32) -> i32 {
         .saturating_sub(control_row.max(0))
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The button row stays. The find bar yields when the view is short.
 /// The reply scrolls in `body`. The three heights sum to the window content.
 struct ViewSlots {
@@ -18251,7 +18317,6 @@ fn view_job(
     job
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Find inside one reply window. The canvas search stays on the canvas.
 struct ViewFind {
     open: bool,
@@ -18412,7 +18477,6 @@ impl ViewFind {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ViewPane` is one open reply window.
 /// The window paints this value. Closing the window stores `last`.
 ///
@@ -18433,7 +18497,6 @@ struct ViewPane {
 
 /// Menu lines. The reply omits Import. Duplicate group shows on a grouped card.
 /// A card outside a group omits that line. A merge cell and any member keep it.
-/// // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-140
 fn card_menu(on_reply: bool, in_group: bool) -> &'static [&'static str] {
     if on_reply {
         if in_group {
@@ -18502,7 +18565,6 @@ fn prompt_status(large: bool, index: usize) -> String {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The enum `ImportRead` is why reading an import file failed.
 /// `read_import` returns it as the error.
 ///
@@ -18533,7 +18595,6 @@ fn read_import(path: &std::path::Path) -> Result<Vec<u8>, ImportRead> {
     Ok(bytes)
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `ChooserReport` is the bounds and the path printed by a file chooser.
 /// `parse_chooser_report` fills it. A caller saves the bounds and reads the path.
 ///
@@ -18546,7 +18607,7 @@ struct ChooserReport {
     file: Option<String>,
 }
 
-/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
 /// The struct `ImportOutcome` is the result of one prompt import.
 /// `begin_import` returns it.
 ///
@@ -18813,7 +18874,6 @@ fn select_all_span(grid: &Grid) -> ((usize, usize), (usize, usize)) {
 /// Open as URL stays dark unless the highlight is a URL. Copy stays dark without a highlight.
 /// Paste stays dark when the clipboard has no string. Page, line, and clear stay lit.
 /// Clear on the alternate screen still leaves that grid as it stands.
-/// // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-143
 fn console_menu_gates(
     grid: &Grid,
     anchor: Option<(usize, usize)>,
@@ -18901,7 +18961,6 @@ enum MenuFollow {
     Model,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The pane fields the menu writes. The caller sends the clipboard and opens a URL.
 struct MenuSeat<'a> {
     grid: &'a mut Grid,
@@ -19016,7 +19075,6 @@ fn frame_usable(rect: (i32, i32, i32, i32), screens: &[(i32, i32, i32, i32)]) ->
     screens.iter().any(|screen| rects_intersect(rect, *screen))
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The rectangle and the maximized flag held until close.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct FrameSeat {
@@ -19024,7 +19082,6 @@ struct FrameSeat {
     maximized: bool,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// What the next open uses. `physical` means the size is in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct OpenFrame {
@@ -19133,7 +19190,6 @@ fn console_import_text(raw: &[u8]) -> Result<String, &'static str> {
     Ok(text)
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// What OK does with the editor body.
 enum PasteDecision {
     /// Empty writes nothing.
@@ -19168,7 +19224,6 @@ fn paste_wrapped(text: &str) -> Vec<u8> {
     out
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// One pane's link. It follows the session, not a canvas word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PaneLink {
@@ -19213,7 +19268,6 @@ fn link_from_status(text: &str, prior: PaneLink) -> PaneLink {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Buttons on the open bar. New Term and Clear stay on. Close needs a second pane.
 struct ShellEnables {
     reconnect: bool,
@@ -19238,7 +19292,6 @@ fn shell_enables(phase: PaneLink, panes: usize) -> ShellEnables {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Which way a split runs. Horizontal is side by side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SplitWay {
@@ -19246,7 +19299,6 @@ enum SplitWay {
     Vertical,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `PaneSide` enum names which child a split path step follows.
 /// [`PaneSide::Left`] is the first child. [`PaneSide::Right`] is the second child. A horizontal split uses those names for the left child and the right child. A vertical split uses the same names for the top child and the bottom child.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19255,7 +19307,6 @@ enum PaneSide {
     Right,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `PaneNode` enum is one node in the pane tree.
 /// [`PaneNode::Leaf`] holds one pane id. [`PaneNode::Split`] holds a [`SplitWay`], a ratio, and two child nodes.
 ///
@@ -19307,7 +19358,6 @@ fn graft_split(node: PaneNode, old_id: u64, new_id: u64, fresh: SplitWay) -> Pan
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `Detach` enum is the result of removing one leaf from a [`PaneNode`] tree.
 /// [`Detach::Miss`] holds the tree that was searched, with that leaf still in place. [`Detach::Hit`] holds the sibling that replaces the removed split. `focus` on that hit is the pane id `first_leaf` finds on the sibling.
 enum Detach {
@@ -19385,7 +19435,6 @@ fn set_split_ratio(node: &mut PaneNode, path: &[PaneSide], ratio: f32) {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `SplitBar` struct is one draggable divider in a pane layout.
 /// `way` is the [`SplitWay`] of that split. `rect` is the gap rectangle the pointer drags. `host` is the parent rectangle the ratio is measured against. `path` is the [`PaneSide`] steps from the root to this split.
 struct SplitBar {
@@ -19395,7 +19444,6 @@ struct SplitBar {
     path: Vec<PaneSide>,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `SplitLayout` struct is the rectangles for one pane tree.
 /// `leaves` pairs each pane id with the rectangle it paints in. `bars` holds one [`SplitBar`] for each split, in the order `walk_panes` visits them.
 struct SplitLayout {
@@ -19533,7 +19581,7 @@ fn read_growing(path: &std::path::Path) -> Result<Vec<u8>, String> {
     Ok(raw)
 }
 
-/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
 /// The `PromptBytes` enum is the classified contents of a prompt file.
 /// [`PromptBytes::Text`] holds the bytes that were read. [`PromptBytes::Binary`] means a NUL was found and this value holds no bytes.
 enum PromptBytes {
@@ -19574,7 +19622,7 @@ fn read_prompt_bytes(path: &std::path::Path) -> Result<PromptBytes, String> {
     Ok(PromptBytes::Text(raw))
 }
 
-/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
 /// The `ConsoleReadFail` enum is why a console import did not return text.
 /// [`ConsoleReadFail::Refuse`] holds a static refusal such as a binary file or an empty file. [`ConsoleReadFail::Failed`] holds the message from a read that did not complete.
 enum ConsoleReadFail {
@@ -19863,7 +19911,11 @@ fn accept_fault_deck(cards: &mut [TurnCard], focus: usize, cell: &[u8; 16], body
     }
 }
 
-/// A canvas reply is the seal. An end, a fault, and a cell that is not on the deck are not.
+/// The function `canvas_reply_landed` reports whether a scope piece seals the canvas.
+/// `piece` is that piece. `cards` is the deck.
+/// A reply whose cell matches one card returns true. A canvas reply is the seal.
+/// An end, a fault, and a cell that is not on the deck are not. Those return false.
+/// `piece` and `cards` are not written.
 fn canvas_reply_landed(piece: &ScopePiece, cards: &[TurnCard]) -> bool {
     match piece {
         ScopePiece::Reply { cell, .. } => cards.iter().any(|card| card.cell == *cell),
@@ -19981,7 +20033,7 @@ fn route_scope(
 /// grok_think is true and the tag is the Grok model. An empty tag reads
 /// ollama. The end of that turn closes the block even when the gate has shut.
 /// A different tag on this nil cell starts a header.
-/// // @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-210
+/// @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md
 fn route_console_thought(log: &mut ThinkLog, open: bool, tag: &str, piece: &ScopePiece) -> bool {
     match piece {
         ScopePiece::Delta { cell, kind, body }
@@ -20055,7 +20107,7 @@ fn shown_target(target: &str) -> String { // @aa-sdd PK-1415 docs/specs/rust/aet
 /// A blank engine counts as ollama. An engine that contains ollama uses 131072.
 /// Any other engine uses zero. A canvas window is not this number.
 /// The graph heat budget is `graph_heat_budget`. This function does not read the DSL window.
-/// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+/// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 fn ssh_heat_budget(managed: i32, engine: &str) -> i32 { // @aa-sdd PK-1471 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     if managed > 0 {
         return managed;
@@ -20071,11 +20123,13 @@ fn ssh_heat_budget(managed: i32, engine: &str) -> i32 { // @aa-sdd PK-1471 docs/
     }
 }
 
-/// The graph heat budget. A managed count above zero is that count.
-/// A blank engine counts as ollama. An engine that contains ollama uses 131072.
-/// Pool uses the yaml pool window. A grok id uses that id's window.
-/// A llama-openapi word uses `num-ctx`, or 4096 when that key is absent or 0.
-/// Any other engine uses zero. The SSH engine word is not this number.
+/// The function `graph_heat_budget` is the graph heat budget.
+/// `managed` is the managed token count. `engine` is the engine word.
+/// A managed count above zero returns `managed`.
+/// Otherwise `shown_target` reduces `engine`. A blank engine counts as ollama. An engine that contains ollama returns 131072.
+/// Pool returns the yaml pool window. A `grok/` id returns `grok_budget` for that id.
+/// A llama-openapi word returns `llama_window`, which uses `num-ctx`, or 4096 when that key is absent or 0.
+/// Any other engine returns zero. The SSH engine word is not this number. `managed` and `engine` are not written.
 fn graph_heat_budget(managed: i32, engine: &str) -> i32 {
     if managed > 0 {
         return managed;
@@ -20097,9 +20151,12 @@ fn graph_heat_budget(managed: i32, engine: &str) -> i32 {
     0
 }
 
-/// The model row Token Calc opens on.
-/// The graph plate uses the graph engine. An empty graph engine is `pool`.
-/// The canvas plate uses the focused card. An SSH plate uses the transfer model, then the pane engine.
+/// The function `token_focus_word` is the model row Token Calc opens on.
+/// `plate` is the tab in front. `graph_engine` is the graph engine. `card_target` is the focused card.
+/// `transfer` is the optional transfer model. `ssh_engine` is the pane engine.
+/// The graph plate trims `graph_engine`. An empty graph engine returns `pool`. Any other graph engine returns that trimmed word.
+/// The canvas plate returns `card_target`. An SSH plate returns `transfer` when it is present, and otherwise returns `ssh_engine`.
+/// The arguments are not written.
 fn token_focus_word(
     plate: Plate,
     graph_engine: &str,
@@ -20615,7 +20672,6 @@ fn settle_plate(plate: Plate, mux: bool, pick: Option<Plate>) -> PlatePick {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The word written under `ui.product.tab`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TabWord {
@@ -20624,7 +20680,6 @@ enum TabWord {
     Graph,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `TabStep` struct is one change to the product tab.
 /// `plate` is the [`Plate`] to show. `restore` is true while a stored Aetheris choice is still waiting. `restore_graph` is true while a stored Graph choice is still waiting. `land` is true when this step should settle on Aetheris. `store` is a [`TabWord`] to write, or `None` when the stored word stays. `arm_console` is true when this step should give the keyboard to the console.
 struct TabStep {
@@ -20662,7 +20717,10 @@ fn open_product_tab(stored: TabWord, graph_on: bool) -> TabStep {
     }
 }
 
-/// A picture viewport coordinate. A non-finite or negative value is 0.
+/// The function `graph_view_px` is one picture viewport coordinate stored as a whole pixel.
+/// `value` is that coordinate. A non-finite value returns 0. A value that is not greater than 0 returns 0.
+/// A value at or above the largest `i32` returns that largest `i32`.
+/// Any other value is rounded and returned as `i32`. `value` is not written.
 fn graph_view_px(value: f32) -> i32 {
     if !value.is_finite() || value <= 0.0 {
         return 0;
@@ -20673,9 +20731,12 @@ fn graph_view_px(value: f32) -> i32 {
     value.round() as i32
 }
 
-/// Keep a saved viewport until the picture can show it.
-/// A landed offset returns none. A view that moved somewhere else returns none.
-/// A short clamp keeps the saved offset.
+/// The function `graph_view_hold_after` keeps a saved viewport until the picture can show it.
+/// `hold` is the saved offset. `at` is the offset now on screen. `room` is the room the picture can scroll.
+/// The expected point clamps each side of `hold` into 0 through that side of `room`.
+/// A landed offset is `at` within one pixel of `hold` on both axes, and returns none.
+/// A view that is not within one pixel of that clamp returns none. A view that moved somewhere else returns none.
+/// A short clamp returns `hold`. The arguments are not written.
 fn graph_view_hold_after(hold: egui::Vec2, at: egui::Vec2, room: egui::Vec2) -> Option<egui::Vec2> {
     let expect_x = hold.x.min(room.x.max(0.0)).max(0.0);
     let expect_y = hold.y.min(room.y.max(0.0)).max(0.0);
@@ -20697,7 +20758,20 @@ fn step_product_tab(plate: Plate, mux: bool, restore: bool, pick: Option<Plate>)
     step_product_tab_with(plate, mux, restore, pick, false)
 }
 
-/// The same step, with a stored Graph choice still waiting for Connect.
+/// The function `step_product_tab_with` is one product-tab step, with a stored Graph choice still waiting for Connect.
+/// `plate` is the tab in front. `mux` is true when the channel has answered. `restore` is the armed Aetheris wait.
+/// `pick` is the click, or nothing when this step is not a click. `restore_graph` is the armed Graph wait.
+/// A click on SSH while either wait is armed stores ssh, clears both waits, and arms the console only when `plate` is Aetheris.
+/// A click on SSH from Aetheris uses `settle_plate` and stores ssh. A click on SSH from Graph stores ssh and arms the console.
+/// Any other SSH click stays on SSH and stores nothing.
+/// A click on Aetheris while `mux` is false uses `settle_plate` and keeps both waits. A click on Aetheris that is already showing, with no Aetheris wait, stores nothing.
+/// Any other Aetheris click selects Aetheris and stores aetheris.
+/// A click on Graph that is already showing, with no Aetheris wait, stores nothing. Any other Graph click selects Graph and stores graph.
+/// With no click, Graph stores graph. An armed Graph wait on SSH selects Graph when `mux` is true and stores nothing, and otherwise stays on SSH with the wait still armed.
+/// A down mux uses `settle_plate`. Aetheris stores aetheris and arms the Aetheris wait. Any other plate keeps `restore_graph` and stores nothing.
+/// An armed Aetheris wait while `mux` is true selects Aetheris, lands, and stores nothing.
+/// Any other quiet step uses `settle_plate` and stores nothing.
+/// The function returns that [`TabStep`]. The arguments are not written.
 fn step_product_tab_with(
     plate: Plate,
     mux: bool,
@@ -20933,7 +21007,6 @@ pub fn run() {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `ConnectSnap` struct is the connect fields last used for one pane.
 /// `host` is the host text. `port` is the port text. `user` is the user text. `password` is the password text.
 #[derive(Clone)]
@@ -20944,9 +21017,9 @@ struct ConnectSnap {
     password: String,
 }
 
-/// @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md FINESSE:f-175
-/// @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md FINESSE:f-176
-/// @aa-sdd PK-1102 docs/specs/common/formal-plan.spec.md FINESSE:f-177
+/// @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1103 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1102 docs/specs/common/formal-plan.spec.md
 /// The `ParkedPane` struct is one terminal that is not the pane in front.
 /// The focused pane keeps its grid and session on [`App`]. This struct keeps the same kind of state for every other pane.
 ///
@@ -20989,7 +21062,6 @@ struct ParkedPane {
     /// The name on this session's thought strip. Empty reads as ollama. Another session's result does not replace it.
     vt_think_tag: String,
     /// Roux session count for this pane. None until the reply is held.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
     roux_used: Option<i32>,
     /// Characters in the held Roux messages.
     roux_chars: i32,
@@ -21015,7 +21087,7 @@ struct ParkedPane {
     llama_count: Option<i32>,
 }
 
-/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The `LoadedCanvas` struct is one user's canvas read from the vault file.
 /// `vault` is the open vault. `cards` are the turns that became cards. `hold` is the cell ids that did not become cards. `canvas_id` is the id of the canvas row those cells came from.
 // @aa-sdd PK-1330 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -21032,7 +21104,7 @@ struct LoadedCanvas {
 
 /// One user's canvas while another user is on the glass.
 /// The run stays on that user's SSH session. Switching the glass does not cancel it.
-/// // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 // @aa-sdd PK-1331 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 // @aa-sdd PK-1356 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
@@ -21063,7 +21135,7 @@ struct ParkedDeck {
     run_pane: Option<u64>,
 }
 
-/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// Where a parked pane's canvas piece lands.
 /// Showing updates the glass. Parked updates that user's seat. Hold waits on the pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21097,7 +21169,7 @@ fn scope_home(showing_user: &str, pane_user: &str, parked: bool) -> ScopeHome {
 /// Focused canvas pieces stay on the glass when that pane's user is the glass,
 /// or when either name is empty. A different user with a seat stays on that seat.
 /// A different user with no seat waits on the pane.
-/// // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+/// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
 fn focused_canvas_home(glass: &str, pane_user: &str, parked: bool) -> ScopeHome {
     if glass.is_empty() || pane_user.is_empty() || glass == pane_user {
         return ScopeHome::Showing;
@@ -21108,7 +21180,7 @@ fn focused_canvas_home(glass: &str, pane_user: &str, parked: bool) -> ScopeHome 
 /// The pane that carries this glass user's execute.
 /// An empty glass, or a focused user who is that glass, uses the focused pane.
 /// Another user's parked pane is that pane. A missing pane sends nothing.
-/// // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+/// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
 fn glass_run_pane(
     glass: &str,
     focused_user: &str,
@@ -21124,7 +21196,7 @@ fn glass_run_pane(
 }
 
 /// Scroll id for one canvas user's thinking pane.
-/// // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+/// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
 fn think_salt(user: &str) -> u64 {
     let mut salt = 0xcbf29ce484222325u64;
     for byte in user.as_bytes() {
@@ -21134,7 +21206,7 @@ fn think_salt(user: &str) -> u64 {
     salt
 }
 
-/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The `DeckRefs` struct is a mutable view of one canvas deck while scope is applied.
 /// `cards` is the turn list. `focus` is the focused card index. `facts` is the seated canvas facts. `scope_text` is the gathered scope text. `think` is the [`ThinkLog`].
 ///
@@ -21158,7 +21230,7 @@ struct DeckRefs<'a> {
     land_newest: &'a mut bool,
 }
 
-/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+/// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The `FeedOut` struct is what `feed_parts` asks the caller to do after one burst of scope.
 /// `frames` are the bytes to write on the session that delivered the pieces. `born` is the cell id of each card the burst opened. `pins` are the card indexes that began a run. `status` is a status line to show, or `None`.
 ///
@@ -21288,7 +21360,6 @@ fn feed_parts(
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `ParkedHit` struct is a click or menu choice on a pane that is not in front.
 /// `id` is that pane's id. `focus` is true when the pane should come to the front. `model` is true when the menu asked for Select model. `import` is true when the menu asked for Import.
 struct ParkedHit {
@@ -21298,14 +21369,13 @@ struct ParkedHit {
     import: bool,
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `PasteDraft` struct is the text open in the paste editor.
 /// `text` is the body the editor shows. OK sends that body. Cancel drops the struct.
 struct PasteDraft {
     text: String,
 }
 
-/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
+/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
 /// The `ShellNotice` struct is one modal notice over the terminal.
 /// `title` is the window title. `body` is the message. `hard` is true when the body is a thrown read and the label uses the red ink. A refusal keeps `hard` false.
 struct ShellNotice {
@@ -21315,36 +21385,36 @@ struct ShellNotice {
     hard: bool,
 }
 
-/// @aa-sdd PK-1156 docs/specs/common/formal-plan.spec.md FINESSE:f-100
-/// @aa-sdd PK-1155 docs/specs/common/formal-plan.spec.md FINESSE:f-101
-/// @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md FINESSE:f-105
-/// @aa-sdd PK-1148 docs/specs/common/formal-plan.spec.md FINESSE:f-109
-/// @aa-sdd PK-1144 docs/specs/common/formal-plan.spec.md FINESSE:f-113
-/// @aa-sdd PK-1141 docs/specs/common/formal-plan.spec.md FINESSE:f-116
-/// @aa-sdd PK-1140 docs/specs/common/formal-plan.spec.md FINESSE:f-117
-/// @aa-sdd PK-1139 docs/specs/common/formal-plan.spec.md FINESSE:f-118
-/// @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md FINESSE:f-119
-/// @aa-sdd PK-1134 docs/specs/common/formal-plan.spec.md FINESSE:f-125
-/// @aa-sdd PK-1132 docs/specs/common/formal-plan.spec.md FINESSE:f-129
-/// @aa-sdd PK-1127 docs/specs/common/formal-plan.spec.md FINESSE:f-140
-/// @aa-sdd PK-1126 docs/specs/common/formal-plan.spec.md FINESSE:f-141
-/// @aa-sdd PK-1124 docs/specs/common/formal-plan.spec.md FINESSE:f-143
-/// @aa-sdd PK-1123 docs/specs/common/formal-plan.spec.md FINESSE:f-144
-/// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md FINESSE:f-149
-/// @aa-sdd PK-1160 docs/specs/common/stages.spec.md FINESSE:f-152
-/// @aa-sdd PK-1115 docs/specs/common/formal-plan.spec.md FINESSE:f-154
-/// @aa-sdd PK-1159 docs/specs/common/stages.spec.md FINESSE:f-157
-/// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md FINESSE:f-173
-/// @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md FINESSE:f-175
-/// @aa-sdd PK-1100 docs/specs/common/formal-plan.spec.md FINESSE:f-179
-/// @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-211
-/// @aa-sdd PK-1070 docs/specs/common/formal-plan.spec.md FINESSE:f-221
-/// @aa-sdd PK-1018 docs/specs/common/formal-plan.spec.md FINESSE:f-77
-/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md FINESSE:f-79
-/// @aa-sdd PK-1015 docs/specs/common/formal-plan.spec.md FINESSE:f-80
-/// @aa-sdd PK-1014 docs/specs/common/formal-plan.spec.md FINESSE:f-81
-/// @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md FINESSE:f-96
-/// @aa-sdd PK-997 docs/specs/common/formal-plan.spec.md FINESSE:f-98
+/// @aa-sdd PK-1156 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1155 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1151 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1148 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1144 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1141 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1140 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1139 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1138 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1134 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1132 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1127 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1126 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1124 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1123 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1160 docs/specs/common/stages.spec.md
+/// @aa-sdd PK-1115 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1159 docs/specs/common/stages.spec.md
+/// @aa-sdd PK-1106 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1104 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1100 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md
+/// @aa-sdd PK-1070 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1018 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1016 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1015 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-1014 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-999 docs/specs/common/formal-plan.spec.md
+/// @aa-sdd PK-997 docs/specs/common/formal-plan.spec.md
 /// @aa-sdd PK-1180 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The `App` struct is the state of the client window.
 /// It holds the SSH client settings store, the connection fields, the focused terminal, the canvas deck, and every pane that is not in front.
@@ -21413,7 +21483,6 @@ struct GraphWalk {
 
 /// Bytes of card text one UI pass may copy onto the deck lane.
 /// The lane runs `graph_line`. This thread does not.
-// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
 const DECK_BUDGET: usize = 4096;
 
 /// One card on its way to the deck lane. The prompt and the reply fill across passes.
@@ -21443,8 +21512,12 @@ struct DeckLane {
     notes: std::sync::mpsc::Receiver<DeckNote>,
 }
 
-/// The end of a budget slice. The cut stays on a character boundary.
-/// A character wider than the budget still moves, so the feed advances.
+/// The function `budget_end` is the end of a budget slice.
+/// `text` is the card text. `start` is the byte already copied. `budget` is the bytes still allowed.
+/// A `start` past the end of `text`, or a budget of 0, returns `start`.
+/// The end is `start` plus `budget`, and not past the end of `text`. While that end is inside a character, it moves back one byte.
+/// The cut stays on a character boundary. A character wider than the budget still moves, so the feed advances.
+/// The function returns that end. `text` is not written.
 fn budget_end(text: &str, start: usize, budget: usize) -> usize {
     if start >= text.len() || budget == 0 {
         return start;
@@ -21459,6 +21532,9 @@ fn budget_end(text: &str, start: usize, budget: usize) -> usize {
     end
 }
 
+/// The function `spawn_deck` opens the deck lane.
+/// The body opens a job channel and a note channel. It spawns `deck_worker` on a thread named `aetheris-deck`.
+/// The function returns the lane that holds the job sender and the note receiver. No job is sent here.
 fn spawn_deck() -> DeckLane {
     let (jobs_tx, jobs_rx) = std::sync::mpsc::channel();
     let (notes_tx, notes_rx) = std::sync::mpsc::channel();
@@ -21471,6 +21547,11 @@ fn spawn_deck() -> DeckLane {
     }
 }
 
+/// The function `deck_worker` turns posted cards into seats and turn rows.
+/// `jobs` is the job receiver. `notes` is the note sender.
+/// The body waits for one job and then replaces it with any newer job already queued, so only the newest stamp is built.
+/// `deck_seats` and `deck_turns` run on that job's cards. One [`DeckNote`] is sent with the stamp, the seats, and the turns.
+/// A failed send is ignored. The loop ends when `jobs` closes. The cards on the window stay. The call returns nothing.
 fn deck_worker(
     jobs: std::sync::mpsc::Receiver<DeckJob>,
     notes: std::sync::mpsc::Sender<DeckNote>,
@@ -21492,6 +21573,12 @@ fn deck_worker(
     }
 }
 
+/// The function `deck_seats` builds the sink seats for one deck.
+/// `cards` is that deck. An ephemeral card is skipped.
+/// Excluded stores an empty user and an empty reply. Input stores the prompt and an empty reply.
+/// Output stores an empty user and the reply. Included stores the prompt and the reply.
+/// A pair whose `graph_line` is empty is skipped. Any other card pushes a seat with the cell text, those two strings, and the locked bit.
+/// The function returns those seats. `cards` is not written.
 fn deck_seats(cards: &[DeckPiece]) -> Vec<crate::graph::sink::Seat> {
     let mut seats = Vec::new();
     for card in cards {
@@ -21517,6 +21604,9 @@ fn deck_seats(cards: &[DeckPiece]) -> Vec<crate::graph::sink::Seat> {
     seats
 }
 
+/// The function `deck_turns` builds one picture row for every card.
+/// `cards` is that deck. Each row copies the cell text and the label, and marks excluded when the card mark is excluded.
+/// Ephemeral cards are kept. The function returns those rows. `cards` is not written.
 fn deck_turns(cards: &[DeckPiece]) -> Vec<crate::graph::picture::TurnSeat> {
     cards
         .iter()
@@ -21528,15 +21618,17 @@ fn deck_turns(cards: &[DeckPiece]) -> Vec<crate::graph::picture::TurnSeat> {
         .collect()
 }
 
+/// The function `graph_wants_repaint` reports whether this pass should paint again for a graph field that is still walking.
+/// `plate` is the tab in front. `waiting` is true while that field is still walking.
+/// The function returns true only when `plate` is Graph and `waiting` is true.
 /// A Graph pass wants another paint while its field is still walking.
-/// SSH and the canvas do not wake for that walk.
-// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+/// SSH and the canvas do not wake for that walk. The arguments are not written.
 fn graph_wants_repaint(plate: Plate, waiting: bool) -> bool {
     plate == Plate::Graph && waiting
 }
 
 
-/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226
+/// @aa-sdd PK-1066 docs/specs/common/formal-plan.spec.md
 struct App {
     door: Door,
     host: String,
@@ -21730,7 +21822,6 @@ struct App {
     /// The name on the focused session's thought strip. A parked session keeps its own.
     vt_think_tag: String,
     /// Roux session count for the focused pane. None until the reply is held.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
     roux_used: Option<i32>,
     /// Characters in the held Roux messages.
     roux_chars: i32,
@@ -21739,7 +21830,6 @@ struct App {
     /// The session_tokens ask has been sent for the focused pane.
     tokens_asked: bool,
     /// Characters typed on the focused pane and not yet submitted.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-177
     live_line: String,
     /// The line the focused pane last submitted. An empty host reply sends it once.
     shell_line: String,
@@ -21760,7 +21850,6 @@ struct App {
     /// Mood footer box for the canvas user now on the glass. The map is the store.
     ssh_mood: bool,
     /// SSH mood armed by canvas user. The shared mood file does not carry this.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-176
     ssh_users: Vec<(String, bool)>,
     /// An SSH mood file whose version is not 1. Left unread and not overwritten.
     ssh_mood_blocked: bool,
@@ -21777,8 +21866,8 @@ struct App {
     scroll_seat: Option<(usize, TextPane)>,
     cell_seq: u64,
     /// RAM undo for canvas prompts. One seat per cell. A restart drops it.
-    /// @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md FINESSE:f-191
-    /// @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md FINESSE:f-214
+    /// @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+    /// @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
     edits: crate::edit::EditDesk,
     /// Prompt that held focus on the previous canvas paint.
     prompt_focus: Option<usize>,
@@ -21786,7 +21875,7 @@ struct App {
     group_rest: Vec<([u8; 16], Vec<u8>)>,
     /// Pane that carries the showing deck's run. None uses the focused pane.
     /// A parked user's run stays on that user's pane.
-    /// // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+    /// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     run_pane: Option<u64>,
     /// Chain cards still waiting. The running card is not in this list.
     pipe_live: bool,
@@ -21797,7 +21886,7 @@ struct App {
     join_from: Option<usize>,
     focus_prompt: bool,
     /// One shot. Hide Collapsed and Show Collapsed seat focus on the selected cell.
-    /// @aa-sdd PK-1079 docs/specs/common/formal-plan.spec.md FINESSE:f-204
+    /// @aa-sdd PK-1079 docs/specs/common/formal-plan.spec.md
     seat_focus: bool,
     /// One shot. The next canvas paint scrolls to the newest card.
     land_newest: bool,
@@ -21909,7 +21998,7 @@ struct App {
     /// 0 none, 1 canvas, 2 vt. A plate change posts again.
     heat_kind: u8,
     /// Newest-only heatbar queue. The walk runs off the frame.
-    /// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+    /// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     heat: HeatQueue,
     /// Combo label while the token window is open. Empty selects the focused turn.
     token_pick: String,
@@ -21942,7 +22031,7 @@ struct App {
     next_pane: u64,
     panes: Vec<ParkedPane>,
     /// Canvas seats that are not on the glass. Each keeps its own run.
-    /// // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+    /// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     decks: Vec<ParkedDeck>,
     /// Glass user when a test has no vault file. Production leaves this off.
     #[cfg(test)]
@@ -22022,6 +22111,11 @@ struct DslNote {
     triple: (i32, i32, i32),
 }
 
+/// The function `reuse_column` copies card lines into a column that already has storage.
+/// `slot` is that column. `texts` is the lines for this frame.
+/// A length that differs clears `slot` and copies every line. The call then returns.
+/// A matching length writes a line only when the stored string differs. A line that already matches stays.
+/// The call returns nothing.
 fn reuse_column(slot: &mut Vec<String>, texts: &[&str]) {
     if slot.len() != texts.len() {
         slot.clear();
@@ -22036,6 +22130,10 @@ fn reuse_column(slot: &mut Vec<String>, texts: &[&str]) {
     }
 }
 
+/// The function `count_dsl_text` counts one DSL window.
+/// `text` is that window. The first number is `estimate_tokens` as `i32`.
+/// The second number is the UTF-16 length. The third number is `session_memory_lines`.
+/// The function returns those three numbers. `text` is not written.
 fn count_dsl_text(text: &str) -> (i32, i32, i32) {
     let used = estimate_tokens(text) as i32;
     let chars = text.encode_utf16().count() as i32;
@@ -22043,6 +22141,9 @@ fn count_dsl_text(text: &str) -> (i32, i32, i32) {
     (used, chars, blocks)
 }
 
+/// The function `spawn_dsl` opens the DSL count lane.
+/// The body opens a job channel and a note channel. It spawns `dsl_worker` on a thread named `aetheris-dsl`.
+/// The function returns the lane that holds the job sender and the note receiver. No count is sent here.
 fn spawn_dsl() -> DslLane {
     let (jobs_tx, jobs_rx) = std::sync::mpsc::channel();
     let (notes_tx, notes_rx) = std::sync::mpsc::channel();
@@ -22055,6 +22156,10 @@ fn spawn_dsl() -> DslLane {
     }
 }
 
+/// The function `publish_dsl` counts each batched window and sends one note.
+/// `batch` maps a user to a generation and a window. `notes` is the note sender.
+/// The body drains `batch`. Each row calls `count_dsl_text` and sends a [`DslNote`] with the user, the generation, and that triple.
+/// A failed send is ignored. After the drain, `batch` is empty. The call returns nothing.
 fn publish_dsl(
     batch: &mut std::collections::HashMap<String, (u64, String)>,
     notes: &std::sync::mpsc::Sender<DslNote>,
@@ -22068,6 +22173,12 @@ fn publish_dsl(
     }
 }
 
+/// The function `dsl_worker` is the loop on the DSL count lane.
+/// `rx` is the job receiver. `notes` is the note sender.
+/// A `Count` stores that user, generation, and text, replacing an older row for the same user.
+/// A `Flush` publishes the batch, answers an older flush, and keeps the newest acknowledgement.
+/// Queued jobs are taken before the publish. The batch is published on every pass. The acknowledgement is then sent.
+/// The loop ends when `rx` closes. The call returns nothing.
 fn dsl_worker(rx: std::sync::mpsc::Receiver<DslMsg>, notes: std::sync::mpsc::Sender<DslNote>) {
     while let Ok(msg) = rx.recv() {
         let mut batch = std::collections::HashMap::new();
@@ -22107,9 +22218,14 @@ struct GraphKept {
     card: String,
 }
 
-/// A card still in the context window is carried.
+/// The function `graph_carried` reports which cards are still inside the context window.
+/// `allowance` is that window. `kept` is the card list.
+/// The flags start true. An empty list, an allowance of 0, or a list with no locked head returns those flags.
 /// An allowance of 0, or a list with no locked head, carries every card.
-/// Any other list uses the same cut the inspector uses. A card is carried when one half is in that cut.
+/// Any other list builds a user block and an assistant block for each non-empty half, and remembers which card owns the block.
+/// `sink_inspect` cuts that list. A missing cut returns every card carried.
+/// Otherwise every flag is cleared, and a card is carried when one half is in that cut.
+/// The function returns the flags. `kept` is not written.
 fn graph_carried(allowance: i32, kept: &[GraphKept]) -> Vec<bool> {
     let mut flags = vec![true; kept.len()];
     if kept.is_empty() || allowance <= 0 || !kept.iter().any(|row| row.locked) {
@@ -22893,14 +23009,13 @@ impl App {
                             session.wire(&frame);
                         }
                         // One ask for this pane once the mux is up.
-                        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                         pane.tokens_asked = true;
                     }
                 }
             }
             // One ask for this pane's model once the mux is up. A quiet mux retries.
             // A disconnect in this same frame clears the ask below. The word stays.
-            // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+            // @aa-sdd PK-994 docs/specs/common/stages.spec.md
             let mux_up = pane
                 .session
                 .as_ref()
@@ -22928,14 +23043,13 @@ impl App {
                     }
                     pane.link = PaneLink::Down;
                     // The dropped pane leaves the Roux count.
-                    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                     pane.roux_used = None;
                     pane.roux_chars = 0;
                     pane.roux_blocks = 0;
                     pane.tokens_asked = false;
                     pane.vt_spin = None;
                     // The ask clears. The model word stays.
-                    // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+                    // @aa-sdd PK-994 docs/specs/common/stages.spec.md
                     pane.engine_asked = false;
                 }
             }
@@ -22976,7 +23090,6 @@ impl App {
                 note_ssh_spin(&mut pane.vt_spin, &piece, accept, Instant::now());
                 if let Some((used, chars, blocks)) = session_tokens_of(&piece) {
                     // Held Roux count for this parked pane.
-                    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                     pane.roux_used = Some(used);
                     pane.roux_chars = chars;
                     pane.roux_blocks = blocks;
@@ -23067,7 +23180,7 @@ impl App {
         }
         // A parked session keeps feeding the user who owns it.
         // The glass hears that user only when that user is the one on screen.
-        // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+        // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
         for (pane, user, pieces, mux) in pending {
             let parked = self.decks.iter().any(|deck| deck.user == user);
             match scope_home(&self.deck_key(), &user, parked) {
@@ -23154,7 +23267,6 @@ impl App {
                         session.wire(&frame);
                     }
                     // One ask for the focused pane once the mux is up.
-                    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                     self.tokens_asked = true;
                 }
             }
@@ -23188,7 +23300,6 @@ impl App {
         for (piece, _offered) in &scope {
             if let Some((used, chars, blocks)) = session_tokens_of(piece) {
                 // Held Roux count for the focused pane.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                 self.roux_used = Some(used);
                 self.roux_chars = chars;
                 self.roux_blocks = blocks;
@@ -23226,7 +23337,7 @@ impl App {
         let glass = self.deck_key();
         if self.land_focused_canvas(&glass, &canvas_scope) {
             // This pane's user is not the glass. The glass path stays quiet.
-            // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+            // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
             canvas_scope.clear();
         }
         for piece in &canvas_scope {
@@ -23424,7 +23535,6 @@ impl App {
             self.land_newest = false;
             if let Some(session) = self.session.take() {
                 // The dropped session leaves the Roux count.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                 self.roux_used = None;
                 self.roux_chars = 0;
                 self.roux_blocks = 0;
@@ -23433,7 +23543,7 @@ impl App {
                 self.llama_payload.clear();
                 self.llama_count = None;
                 // The ask clears after any shell ask in this frame. The word stays.
-                // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+                // @aa-sdd PK-994 docs/specs/common/stages.spec.md
                 self.engine_asked = false;
                 if session.shutdown(JOIN_BOUND).is_err() {
                     self.status = "Disconnected: read thread did not stop".to_string();
@@ -23473,7 +23583,9 @@ impl App {
     }
 
     /// The method `same_vault_user` reports whether the bar user is the user already seated.
-    /// A vault that is open on that sanitized user counts. A worker that already holds that user counts. An empty bar user does not count.
+    /// The body sanitizes the bar user. An empty bar user returns false.
+    /// A vault that is open on that sanitized user returns true. A worker that already holds that user returns true.
+    /// Any other user returns false. The seats are not written.
     fn same_vault_user(&self) -> bool {
         let wanted = crate::vault::sanitize_user(&self.user);
         self.vault.as_ref().is_some_and(|vault| {
@@ -23489,7 +23601,6 @@ impl App {
     /// A port that `parse_port` rejects clears the busy flag, sets the status to `Disconnected`, and does not post.
     /// This method does not call `session_opened` and does not call `seat_canvas_user`.
     fn post_connect(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
         self.remember_connect();
         self.door.set_host(self.host.clone());
         self.door.set_username(self.user.clone());
@@ -23556,7 +23667,7 @@ impl App {
             Ok(session) => {
                 // Replacing this pane's socket drops a run that lived on it.
                 // A run on another pane stays. The other user's seat stays.
-                // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+                // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
                 if self.session.is_some() && !same {
                     self.note_replaced_run();
                 }
@@ -23565,7 +23676,7 @@ impl App {
                 }
                 self.session = Some(session);
                 // A new socket has not been asked. The word already on the strip stays.
-                // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+                // @aa-sdd PK-994 docs/specs/common/stages.spec.md
                 self.engine_asked = false;
                 self.seat_control_status("Connecting");
                 self.console_focus.session_opened();
@@ -23593,7 +23704,6 @@ impl App {
         if let Some(session) = self.session.take() {
             // A reconnect collects the Roux count again.
             // This pane's thinking spinner stops. Another pane keeps its clock.
-            // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
             self.roux_used = None;
             self.roux_chars = 0;
             self.roux_blocks = 0;
@@ -23602,7 +23712,7 @@ impl App {
             self.llama_payload.clear();
             self.llama_count = None;
             // The new socket asks again. The word already on the strip stays.
-            // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+            // @aa-sdd PK-994 docs/specs/common/stages.spec.md
             self.engine_asked = false;
             if session.shutdown(JOIN_BOUND).is_err() {
                 self.seat_control_status("Disconnected: read thread did not stop");
@@ -23895,7 +24005,7 @@ impl App {
                 }
                 ui.separator();
                 // Settings is the first global switch. Painted text borders starts off.
-                // @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md FINESSE:f-182
+                // @aa-sdd PK-1097 docs/specs/common/formal-plan.spec.md
                 if ui.button("Settings...").on_hover_text(FILE_SETTINGS_TIP).clicked() {
                     self.settings_open = true;
                     ui.close();
@@ -24375,7 +24485,6 @@ impl App {
             let _ = session.shutdown(JOIN_BOUND);
         }
         // The closed pane leaves the Roux count. The sibling brings its own.
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
         self.roux_used = None;
         self.roux_chars = 0;
         self.roux_blocks = 0;
@@ -24507,7 +24616,7 @@ impl App {
             let want = crate::vault::sanitize_user(&self.user);
             if !want.is_empty() {
                 // The focused pane's user takes the glass. The other seat keeps its run.
-                // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-215
+                // @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
                 self.seat_canvas_user(&want);
             }
         }
@@ -24562,7 +24671,7 @@ impl App {
         self.link_up = link;
         self.status = text.to_string();
         if text.starts_with("Disconnected") {
-            // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+            // @aa-sdd PK-994 docs/specs/common/stages.spec.md
             self.engine_asked = false;
         }
     }
@@ -24766,10 +24875,10 @@ impl App {
         )
     }
 
-    /// The pane that carries a graph load.
-    /// The glass user's live pane wins.
-    /// A focused mux that has answered is the fallback. Java asks that login.
-    /// A quiet mux returns none.
+    /// The method `graph_send_pane` is the pane that carries a graph load.
+    /// The body asks `live_glass_pane` first. The glass user's live pane wins, and that id is returned.
+    /// A focused session whose mux has answered is the fallback, and the method returns `pane_id`.
+    /// A quiet mux returns none. No pane is opened and no wire is sent.
     fn graph_send_pane(&self) -> Option<u64> {
         if let Some(pane) = self.live_glass_pane() {
             return Some(pane);
@@ -24800,7 +24909,7 @@ impl App {
     /// Seat focused canvas pieces on the user who owns this pane.
     /// Showing returns false so the caller keeps the glass path.
     /// Parked updates that seat and does not paint. Hold waits on this pane.
-    /// // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+    /// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
     fn land_focused_canvas(&mut self, glass: &str, pieces: &[ScopePiece]) -> bool {
         if pieces.is_empty() {
             return false;
@@ -25082,7 +25191,13 @@ impl App {
         self.vault = Some(vault);
     }
 
-    /// The paint thread adopts the rows. The worker keeps the file.
+    /// The method `adopt_rows` seats one canvas on the paint thread.
+    /// `cards` replaces the deck. `hold` becomes `vault_hold`. `canvas_id` becomes `vault_canvas`.
+    /// `prior_user` and `prior_canvas` are passed to `claim_canvas`.
+    /// `cell_seq` rises to `card_stamp` when that stamp is higher. The conceal set is cleared and the conceal arm is cleared.
+    /// `seat_cell_think` and `seat_expanded` run on the new cards. Focus becomes 0. Facts are cleared. The scope text is cleared.
+    /// The edit desk is new. Prompt focus, the group, the pipe, and the join are cleared. The view and the run pane are cleared.
+    /// The paint thread adopts the rows. The worker keeps the file. The call returns nothing.
     fn adopt_rows(
         &mut self,
         cards: Vec<TurnCard>,
@@ -25357,9 +25472,9 @@ impl App {
         self.vault_hold.clear();
     }
 
-    /// The home that holds this user's vault file.
-    /// A test uses `vault_home_override` and does not read the process home.
-    /// Production uses `home_dir`.
+    /// The method `vault_home` is the home that holds this user's vault file.
+    /// A test returns `vault_home_override` and does not read the process home.
+    /// Production returns `home_dir`. A missing home returns nothing. The door file is not written.
     fn vault_home(&self) -> Option<std::path::PathBuf> {
         #[cfg(test)]
         {
@@ -25372,8 +25487,11 @@ impl App {
         }
     }
 
-    /// Open the door user's vault before the graph draws.
-    /// An open vault stays. An empty user stays. A test with no home override leaves the real home closed.
+    /// The method `ensure_user_vault` opens the door user's vault before the graph draws.
+    /// An open vault, an open lane, a pending open, or a settled empty open returns. An open vault stays.
+    /// An empty user returns. An empty user stays.
+    /// A test with no home override returns. A test with no home override leaves the real home closed.
+    /// Any other user calls `seat_canvas_user`. The call returns nothing.
     fn ensure_user_vault(&mut self) {
         if self.vault.is_some()
             || self.vault_lane_open
@@ -25393,9 +25511,11 @@ impl App {
         self.seat_canvas_user(&user);
     }
 
-    /// The login the showing graph belongs to.
-    /// A typed name before connect does not mint a desk.
-    /// An open vault for that login does. A connected AMWP session does.
+    /// The method `graph_login_key` is the login the showing graph belongs to.
+    /// The body reads `graph_session_owner`. An empty owner returns an empty string.
+    /// A sanitized deck key that equals that owner returns the owner. An open vault for that login does.
+    /// A connected session whose mux has answered, and whose sanitized user is that owner, returns the owner. A connected AMWP session does.
+    /// Any other owner returns an empty string. A typed name before connect does not mint a desk. No field is written.
     fn graph_login_key(&self) -> String {
         let owner = self.graph_session_owner();
         if owner.is_empty() {
@@ -25414,7 +25534,9 @@ impl App {
         String::new()
     }
 
-    /// Seat the showing login's graph. A different login parks the desk and the walk.
+    /// The method `seat_graph_user` seats the showing login's graph.
+    /// The body calls `reseat_graph` and then `fill_graph_users`.
+    /// A different login parks the desk and the walk inside `reseat_graph`. The call returns nothing.
     fn seat_graph_user(&mut self) {
         self.reseat_graph();
         self.fill_graph_users();
@@ -25447,7 +25569,6 @@ impl App {
             self.graph_launch = false;
             self.apply_stored_graph_fast();
             self.apply_stored_graph_palette();
-            // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
             self.graph.bind_palette_user(&self.graph_owner);
             return;
         }
@@ -25468,11 +25589,14 @@ impl App {
             self.apply_stored_graph_fast();
             self.apply_stored_graph_palette();
         }
-        // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
         self.graph.bind_palette_user(&self.graph_owner);
     }
 
-    /// The showing desk and its walk move under the current owner.
+    /// The method `park_showing_graph` parks the showing desk and its walk under the current owner.
+    /// An empty owner returns, and the desk stays where it is.
+    /// The poured canvas is copied onto the desk. The desk is taken and stored on the shelf under that owner.
+    /// `take_showing_walk` clears the showing walk, and that walk is stored beside the owner.
+    /// The showing desk and its walk move under the current owner. The call returns nothing.
     fn park_showing_graph(&mut self) {
         let owner = self.graph_owner.clone();
         if owner.is_empty() {
@@ -25485,6 +25609,10 @@ impl App {
         self.graph_walks.insert(owner, walk);
     }
 
+    /// The method `take_showing_walk` lifts the showing walk off the window.
+    /// The clock, the steps, the index, the sent text, the brief, and the thought are taken.
+    /// The repair flag, the opening-turn flag, the armed list, the reply, the load count, the armed cards, the mapping flag, and the map-due flag are taken and cleared.
+    /// The method returns that [`GraphWalk`]. The desk and the shelf stay.
     fn take_showing_walk(&mut self) -> GraphWalk {
         GraphWalk {
             walk: self.graph_walk.take(),
@@ -25504,6 +25632,9 @@ impl App {
         }
     }
 
+    /// The method `plant_showing_walk` puts one parked walk back on the window.
+    /// `saved` is that walk. Each field of `saved` is stored on the matching window field.
+    /// The shelf is not written. The call returns nothing.
     fn plant_showing_walk(&mut self, saved: GraphWalk) {
         self.graph_walk = saved.walk;
         self.graph_steps = saved.steps;
@@ -25521,10 +25652,15 @@ impl App {
         self.graph_map_due = saved.map_due;
     }
 
+    /// The method `clear_showing_walk` drops the showing walk.
+    /// The body calls `take_showing_walk` and discards the result. The shelf is not written. The call returns nothing.
     fn clear_showing_walk(&mut self) {
         let _ = self.take_showing_walk();
     }
 
+    /// The method `restore_showing_walk` shows the walk parked for one login.
+    /// `owner` is that login. A parked walk is removed from the map and planted with `plant_showing_walk`.
+    /// A missing owner clears the showing walk. Other owners stay. The call returns nothing.
     fn restore_showing_walk(&mut self, owner: &str) {
         if let Some(saved) = self.graph_walks.remove(owner) {
             self.plant_showing_walk(saved);
@@ -25533,7 +25669,11 @@ impl App {
         let _ = self.take_showing_walk();
     }
 
-    /// The connected AMWP names fill every held graph. The fill does not choose.
+    /// The method `fill_graph_users` fills the user lists on the shelf and on the showing desk.
+    /// The body builds `user_menu` from `live_seats`. The selected name is the menu selection, or empty.
+    /// The shelf hears those names. The known names and the shelf selection are then shown on the desk.
+    /// `user_heard` becomes true. The connected AMWP names fill every held graph. The fill does not choose.
+    /// The call returns nothing.
     fn fill_graph_users(&mut self) {
         let menu = user_menu(&self.live_seats());
         let selected = menu.selected.unwrap_or_default();
@@ -25544,9 +25684,11 @@ impl App {
         self.graph.show_users(&known, &selected);
     }
 
-    /// The graph pull-down focuses the connected AMWP session for that vault name.
-    /// The focused session wins when it already matches. Otherwise the first other match.
-    /// No match leaves the focus unchanged.
+    /// The method `focus_connected_user` focuses the connected AMWP session for one vault name.
+    /// `username` is that name. It is sanitized. An empty name returns.
+    /// The focused session wins when the link is up, the mux has answered, and the sanitized bar user matches. The call then returns.
+    /// Otherwise the first parked pane that is up, has answered, and has that sanitized user is focused with `focus_pane`.
+    /// No match leaves the focus unchanged. The call returns nothing.
     fn focus_connected_user(&mut self, username: &str) {
         let want = crate::vault::sanitize_user(username);
         if want.is_empty() {
@@ -25571,16 +25713,23 @@ impl App {
         }
     }
 
+    /// The method `stamp_graph_poured` records the canvas whose graph rows have been poured.
+    /// `canvas_id` is that canvas. It is stored on the desk and on `graph_poured`.
+    /// The model is not written. The call returns nothing.
     fn stamp_graph_poured(&mut self, canvas_id: String) {
         self.graph.poured = canvas_id.clone();
         self.graph_poured = canvas_id;
     }
 
-    /// The first startup load shows Loading on the graph tab.
+    /// The method `note_startup_graph` arms the Loading clock for the first startup pour.
     /// `in_flight` is true while the posted pour is still open.
-    /// A finished load clears the clock. A later call does not start it again.
+    /// A spent boot returns and leaves the clock.
+    /// An open pour stores `now` on `graph_boot_load` when that clock is empty, and returns.
+    /// A finished load clears the clock and sets `graph_boot_spent`.
+    /// A later call does not start it again.
+    /// The first startup load shows Loading on the graph tab.
+    /// The call returns nothing.
     fn note_startup_graph(&mut self, in_flight: bool) {
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         if self.graph_boot_spent {
             return;
         }
@@ -25605,7 +25754,6 @@ impl App {
         self.seat_graph_user();
         if self.graph_poured == self.vault_canvas || self.vault_canvas.is_empty() {
             if self.graph_poured == self.vault_canvas && !self.vault_canvas.is_empty() {
-                // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
                 self.note_startup_graph(false);
             }
             return;
@@ -25613,14 +25761,12 @@ impl App {
         if crate::lane::on_ui() {
             if self.pour_posted || (!self.vault_lane_open && self.vault.is_none()) {
                 if self.pour_posted {
-                    // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
                     self.note_startup_graph(true);
                 }
                 return;
             }
             self.post_pour();
             self.pour_posted = true;
-            // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
             self.note_startup_graph(true);
             return;
         }
@@ -25637,17 +25783,17 @@ impl App {
         let Ok((model, seats)) = loaded else {
             return;
         };
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         let generation = self.graph.advance_generation();
         if !self.graph.land_poured(generation, model, &seats) {
             return;
         }
         self.stamp_graph_poured(canvas_id);
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         self.note_startup_graph(false);
     }
 
-    /// Write the showing graph when this canvas was poured. A desk that never loaded stays unread.
+    /// The method `store_showing_graph` writes the showing graph when this canvas was poured.
+    /// An empty canvas returns. A poured id that is not this canvas returns. A desk that never loaded stays unread.
+    /// Any other canvas calls `store_graph`. The call returns nothing.
     fn store_showing_graph(&mut self) {
         if self.vault_canvas.is_empty() || self.graph_poured != self.vault_canvas {
             return;
@@ -25655,7 +25801,11 @@ impl App {
         self.store_graph();
     }
 
-    /// Write the graph rows for the open canvas.
+    /// The method `store_graph` writes the graph rows for the open canvas.
+    /// An empty canvas returns. The layout word, the seat rows, and a clone of the model are taken.
+    /// On the UI thread, an open lane or an open vault posts `post_save_graph` and returns. A quiet lane does not post.
+    /// Off the UI thread, a missing runtime or a missing vault returns. `save_graph` runs on that runtime.
+    /// A successful save stamps the canvas. A failed save calls `recall_committed_graph`. The cells stay. The call returns nothing.
     fn store_graph(&mut self) {
         if self.vault_canvas.is_empty() {
             return;
@@ -25684,12 +25834,16 @@ impl App {
         self.recall_committed_graph(&canvas_id);
     }
 
+    /// The method `recall_committed_graph` leaves a failed save where it is.
+    /// `_canvas_id` is the canvas that failed. The body is empty.
     /// A failed save leaves the memory model.
-    /// The last committed rows stay in the vault. This call does not pour them back.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
+    /// The last committed rows stay in the vault. This call does not pour them back. The call returns nothing.
     fn recall_committed_graph(&mut self, _canvas_id: &str) {}
 
-    /// Drop the stored graph for one canvas. The cells stay.
+    /// The method `delete_graph_rows` drops the stored graph for one canvas.
+    /// `canvas_id` is that canvas. An empty id returns false and does not stamp. The cells stay.
+    /// On the UI thread, a quiet lane and a missing vault return false. Otherwise `post_clear` runs and the method returns true.
+    /// Off the UI thread, a missing runtime or a missing vault returns false. `clear_graph` runs and the method returns true.
     /// A missing vault returns false and does not stamp.
     fn delete_graph_rows(&mut self, canvas_id: &str) -> bool {
         if canvas_id.is_empty() {
@@ -25712,7 +25866,9 @@ impl App {
         true
     }
 
-    /// Drop the stored graph for the open canvas. The cells stay.
+    /// The method `clear_graph_rows` drops the stored graph for the open canvas.
+    /// The body copies `vault_canvas` and calls `delete_graph_rows`. A true result stamps that canvas.
+    /// A false result does not stamp. The cells stay. The call returns nothing.
     fn clear_graph_rows(&mut self) {
         let canvas_id = self.vault_canvas.clone();
         if self.delete_graph_rows(&canvas_id) {
@@ -25726,12 +25882,10 @@ impl App {
     /// Enable Graph is not required. An empty login returns. Another login's parked desk stays.
     /// A desk poured for a different canvas keeps that picture. That canvas's rows still go.
     fn zero_graph(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
         self.seat_graph_user();
         if self.graph_owner.is_empty() || self.vault_canvas.is_empty() {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.graph.advance_generation();
         self.graph_armed = None;
         self.graph_armed_cards.clear();
@@ -25758,13 +25912,18 @@ impl App {
         }
     }
 
-    /// The worker starts on the first post. Tests that never post do not start it.
+    /// The method `ensure_lane` opens the vault worker when it is absent.
+    /// A lane that is already present stays. A missing lane stores `spawn`.
+    /// The worker starts on the first post. Tests that never post do not start it. The call returns nothing.
     fn ensure_lane(&mut self) {
         if self.vault_lane.is_none() {
             self.vault_lane = Some(crate::vault_lane::spawn());
         }
     }
 
+    /// The method `bump_lane` moves the vault epoch.
+    /// The epoch adds one with wrap. `pour_posted` becomes false. `picture_asked` becomes 0.
+    /// The method returns the new epoch. The lane thread is not stopped.
     fn bump_lane(&mut self) -> u64 {
         self.lane_epoch = self.lane_epoch.wrapping_add(1);
         self.pour_posted = false;
@@ -25772,6 +25931,10 @@ impl App {
         self.lane_epoch
     }
 
+    /// The method `deck_stamp` is a fingerprint of the open deck.
+    /// The hash starts at the card count. It mixes the canvas id length.
+    /// Each card mixes the prompt length, the reply length, the first cell byte, and 1 when the card is collapsed.
+    /// Each mix multiplies by 31 and adds. The method returns that hash. The cards are not written.
     fn deck_stamp(&self) -> u64 {
         let mut hash = self.cards.len() as u64;
         hash = hash.wrapping_mul(31).wrapping_add(self.vault_canvas.len() as u64);
@@ -25786,6 +25949,11 @@ impl App {
         hash
     }
 
+    /// The method `post_open` asks the vault lane to open one user's file.
+    /// `user` is that user. A missing home returns. The path is `vault_file` for that home and user.
+    /// The lane is ensured. The epoch is bumped. The pending flag is set. `lane_want` stores `user`.
+    /// An open lane sends `Open` with the epoch, the user, and the path. A failed send is ignored.
+    /// The paint thread does not read the file. The call returns nothing.
     fn post_open(&mut self, user: &str) {
         let Some(home) = self.vault_home() else {
             return;
@@ -25804,6 +25972,10 @@ impl App {
         }
     }
 
+    /// The method `post_touch` asks the vault lane to touch one user's file.
+    /// `user` is that user. A missing home returns. The path is `vault_file` for that home and user.
+    /// The lane is ensured. An open lane sends `Touch` with the user and the path. The epoch is not bumped.
+    /// A failed send is ignored. The call returns nothing.
     fn post_touch(&mut self, user: &str) {
         let Some(home) = self.vault_home() else {
             return;
@@ -25818,13 +25990,16 @@ impl App {
         }
     }
 
+    /// The method `post_pour` asks the vault lane to pour the open canvas.
+    /// An empty deck key or an empty canvas returns. The lane is ensured.
+    /// The graph generation advances. The job sends the current epoch, that generation, the deck key, and the canvas.
+    /// A missing lane does not send. A failed send is ignored. The model is not replaced here. The call returns nothing.
     fn post_pour(&mut self) {
         let user = self.deck_key();
         if user.is_empty() || self.vault_canvas.is_empty() {
             return;
         }
         self.ensure_lane();
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         let generation = self.graph.advance_generation();
         let epoch = self.lane_epoch;
         let canvas = self.vault_canvas.clone();
@@ -25838,6 +26013,11 @@ impl App {
         }
     }
 
+    /// The method `post_save_graph` asks the vault lane to save one graph.
+    /// `canvas` is the canvas id. `model` is the graph model. `layout` is the layout word. `seats` are the seat rows.
+    /// An empty deck key returns, and those values are dropped. The lane is ensured.
+    /// The job sends the current epoch, the graph generation, the deck key, and those four values.
+    /// A missing lane does not send. A failed send is ignored. The call returns nothing.
     fn post_save_graph(
         &mut self,
         canvas: String,
@@ -25865,6 +26045,10 @@ impl App {
         }
     }
 
+    /// The method `post_clear` asks the vault lane to clear one canvas graph.
+    /// `canvas_id` is that canvas. An empty deck key returns. The lane is ensured.
+    /// The job sends the current epoch, the graph generation, the deck key, and `canvas_id`.
+    /// A missing lane does not send. The cells stay. The call returns nothing.
     fn post_clear(&mut self, canvas_id: &str) {
         let user = self.deck_key();
         if user.is_empty() {
@@ -25883,6 +26067,10 @@ impl App {
         }
     }
 
+    /// The method `post_search` asks the vault lane to search the open canvas.
+    /// The body calls `post_deck_if_dirty` first. An empty deck key returns.
+    /// The lane is ensured. The job sends the current epoch, the deck key, the canvas, and `tool_needle`.
+    /// A missing lane does not send. The card marks are not changed here. The call returns nothing.
     fn post_search(&mut self) {
         self.post_deck_if_dirty();
         let user = self.deck_key();
@@ -25903,6 +26091,11 @@ impl App {
         }
     }
 
+    /// The method `post_sync` asks the vault lane to write the open deck.
+    /// `stamp` is the deck fingerprint for this write. An empty deck key or an empty canvas returns.
+    /// The lane is ensured. Each card becomes a `CellRow` through `cell_from_card`.
+    /// The job sends the epoch, the deck key, the canvas, those cells, `vault_hold`, and `stamp`.
+    /// A missing lane does not send. The cards are not marked saved here. The call returns nothing.
     fn post_sync(&mut self, stamp: u64) {
         let user = self.deck_key();
         if user.is_empty() || self.vault_canvas.is_empty() {
@@ -25930,6 +26123,9 @@ impl App {
         }
     }
 
+    /// The method `post_sync_now` writes the open deck and marks that write in flight.
+    /// An empty canvas returns. The stamp is `deck_stamp`. `post_sync` sends it.
+    /// `deck_flying` becomes true. `deck_inflight` stores that stamp. The call returns nothing.
     fn post_sync_now(&mut self) {
         if self.vault_canvas.is_empty() {
             return;
@@ -25940,6 +26136,10 @@ impl App {
         self.deck_inflight = stamp;
     }
 
+    /// The method `post_deck_if_dirty` writes the open deck when the fingerprint changed.
+    /// An empty canvas returns. A quiet lane and a missing vault return. A write already in flight returns.
+    /// A stamp equal to `deck_saved` returns. Any other stamp calls `post_sync`, sets `deck_flying`, and stores `deck_inflight`.
+    /// A clean deck is not sent. The call returns nothing.
     fn post_deck_if_dirty(&mut self) {
         if self.vault_canvas.is_empty() {
             return;
@@ -25959,6 +26159,10 @@ impl App {
         self.deck_inflight = stamp;
     }
 
+    /// The method `flush_vault_lane` writes a dirty deck and stops the vault worker.
+    /// A missing lane returns. An open lane with a canvas calls `post_sync_now`.
+    /// `Shutdown` is sent. The done channel waits up to two seconds.
+    /// The lane handle is cleared. The open flag and the pending flag become false. The call returns nothing.
     fn flush_vault_lane(&mut self) {
         if self.vault_lane.is_none() {
             return;
@@ -25976,7 +26180,10 @@ impl App {
     }
 
     /// The method `drain_connect` applies every note the connect worker has posted.
-    /// A missing lane returns. A stale epoch drops the note. An up note stores the session. A down note stores the status text.
+    /// A missing lane returns. Waiting notes are taken, and each one is passed to `apply_connect_note`.
+    /// A note that arrives after the take stays queued.
+    /// A stale epoch drops the note. An up note stores the session. A down note stores the status text.
+    /// The call returns nothing.
     fn drain_connect(&mut self) {
         let notes = {
             let Some(lane) = self.connect_lane.as_ref() else {
@@ -25997,7 +26204,14 @@ impl App {
     }
 
     /// The method `apply_connect_note` stores one connect result when the epoch still matches.
-    /// A late session is shut down and dropped. A matching up note clears the busy flag, stores the session, and seats a different user. A matching down note clears the busy flag and stores the text.
+    /// `note` is that result.
+    /// An up note from another epoch shuts the session down and returns. A late session is shut down and dropped.
+    /// A matching up note clears the busy flag. A session that belongs to a different user notes the replaced run.
+    /// A present session clears the thinking clock. The new session is stored. `engine_asked` becomes false.
+    /// The status becomes `Connecting`. The console focus records that the session opened.
+    /// A different user is seated with `seat_canvas_user`.
+    /// A down note from another epoch returns. A matching down note clears the busy flag and stores the text.
+    /// The call returns nothing.
     fn apply_connect_note(&mut self, note: crate::connect_lane::ConnectNote) {
         match note {
             crate::connect_lane::ConnectNote::Up { epoch, session } => {
@@ -26033,7 +26247,11 @@ impl App {
     }
 
     /// The method `stop_connect_lane` drops a connect that has not landed.
-    /// The epoch moves. The busy flag clears. Shutdown is posted. A late session is shut down. The wait is two seconds.
+    /// The epoch adds one, without wrapping past the largest value. The busy flag clears.
+    /// A missing lane returns. A present lane is taken.
+    /// Shutdown is posted. The wait is two seconds.
+    /// Waiting up notes shut the session down. Any other waiting note is ignored.
+    /// A late session is shut down. The call returns nothing.
     fn stop_connect_lane(&mut self) {
         self.connect_epoch = self.connect_epoch.saturating_add(1);
         self.connect_busy = false;
@@ -26055,6 +26273,9 @@ impl App {
         }
     }
 
+    /// The method `drain_vault_notes` applies every note the vault worker has posted.
+    /// A missing lane returns. Waiting notes are taken off the receiver, and then each one is passed to `apply_vault_note`.
+    /// A note that arrives after the take stays queued. The call returns nothing.
     fn drain_vault_notes(&mut self) {
         let notes = {
             let Some(lane) = self.vault_lane.as_ref() else {
@@ -26074,6 +26295,19 @@ impl App {
         }
     }
 
+    /// The method `apply_vault_note` stores one vault result when it still belongs to this window.
+    /// `note` is that result.
+    /// An opened note whose epoch or user does not match returns. A match clears the pending flag.
+    /// Empty cards mark the lane settled and return. A different open user parks that deck.
+    /// The rows are adopted. The lane is marked open on that user, the pour flag clears, thinking is ensured, the graph user is seated, and a redraw is asked.
+    /// An empty-open note whose epoch or user does not match returns. A match clears pending and marks the lane settled.
+    /// A poured note whose epoch or canvas does not match returns. A pour the desk rejects returns. A landed pour stamps the canvas, clears the startup clock, sets the pour flag, and asks a redraw.
+    /// A saved note stamps the canvas only when the save succeeded and the epoch, canvas, and generation still match.
+    /// A recalled note whose epoch or canvas does not match returns. A generation that is no longer current returns. A current generation keeps the memory model and does not apply the rows.
+    /// A synced note that succeeded for the stamp in flight stores that stamp as saved, and writes each card's vault status when the epoch still matches. That stamp clears the flying flag even when the save failed.
+    /// A search whose epoch does not match returns. Hits seat the status and the focus when the index is on the deck. A failed search sets the status to `search failed`. A redraw is asked.
+    /// A cleared note stamps the canvas only when the clear succeeded and the epoch, canvas, and generation still match.
+    /// A late note leaves the window. The call returns nothing.
     fn apply_vault_note(&mut self, note: crate::vault_lane::VaultNote) {
         match note {
             crate::vault_lane::VaultNote::Opened { epoch, user, canvas } => {
@@ -26119,12 +26353,10 @@ impl App {
                 if epoch != self.lane_epoch || canvas != self.vault_canvas {
                     return;
                 }
-                // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
                 if !self.graph.land_poured(generation, model, &seats) {
                     return;
                 }
                 self.stamp_graph_poured(canvas);
-                // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
                 self.note_startup_graph(false);
                 self.pour_posted = true;
                 self.ask_redraw();
@@ -26153,7 +26385,6 @@ impl App {
                 if epoch != self.lane_epoch || canvas != self.vault_canvas {
                     return;
                 }
-                // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
                 if !self.graph.recall_is_current(generation) {
                     return;
                 }
@@ -26208,6 +26439,9 @@ impl App {
         }
     }
 
+    /// The method `ask_redraw` asks egui and the window to paint again.
+    /// The body calls `request_repaint` on the context. A present window also calls `request_redraw`.
+    /// A missing window skips that call. The model is not written. The call returns nothing.
     fn ask_redraw(&mut self) {
         self.ctx.request_repaint();
         if let Some(window) = self.window.clone() {
@@ -26215,12 +26449,19 @@ impl App {
         }
     }
 
+    /// The method `ensure_picture` opens the picture lane when it is absent.
+    /// A lane that is already present stays. A missing lane stores `spawn_picture`.
+    /// No job is sent here. The call returns nothing.
     fn ensure_picture(&mut self) {
         if self.picture_lane.is_none() {
             self.picture_lane = Some(crate::graph::picture::spawn_picture());
         }
     }
 
+    /// The method `model_arc` returns a shared clone of the showing graph model.
+    /// The edited stamp is read. A stored arc whose stamp still matches is cloned and returned.
+    /// Any other stamp clones the model into a new arc, stores that arc, and stores the stamp.
+    /// The method returns the arc. The desk model is not changed.
     fn model_arc(&mut self) -> std::sync::Arc<crate::graph::model::GraphModel> {
         let edited = self.graph.model.edited();
         if self.model_arc_at == edited {
@@ -26234,6 +26475,10 @@ impl App {
         arc
     }
 
+    /// The method `ask_picture` posts a picture job for the current model.
+    /// Off the UI thread the call returns. A stamp that the picture already reached, or that was already asked, returns.
+    /// The lane is ensured. The job sends the epoch, the edited stamp, `model_arc`, and no field.
+    /// A present lane stores the asked stamp. A missing lane does not. The call returns nothing.
     fn ask_picture(&mut self) {
         if !crate::lane::on_ui() {
             return;
@@ -26256,8 +26501,13 @@ impl App {
         }
     }
 
+    /// The method `post_field` sends the field ask the picture recorded.
+    /// Off the UI thread the call returns. A missing field ask returns.
+    /// The picture lane is ensured. The job sends the epoch, the edited stamp, `model_arc`, and that ask.
+    /// A present lane stores the asked stamp. A missing lane does not send.
     /// The field ask recorded by the picture goes out after the rect exists.
     /// The same snapshot carries the reach gather. The newest job wins.
+    /// The call returns nothing.
     fn post_field(&mut self) {
         if !crate::lane::on_ui() {
             return;
@@ -26280,6 +26530,10 @@ impl App {
         }
     }
 
+    /// The method `drain_picture` applies picture notes for this epoch and this model stamp.
+    /// A missing lane returns. Waiting notes are taken. A note from another epoch is skipped. A note for a different edited stamp is skipped.
+    /// A live note stores the reach. A field, when present, is stored. Hits are stored when the note says they are ready.
+    /// One landed note on the Graph plate calls `ask_redraw`. Another plate does not. The call returns nothing.
     fn drain_picture(&mut self) {
         let notes = {
             let Some(lane) = self.picture_lane.as_ref() else {
@@ -26417,7 +26671,7 @@ impl App {
     /// Checked cards join the file. An unchecked card is left as it was.
     /// Other ids stay. A nil id stays out. A blocked file stays.
     /// A memory door updates the seat and writes nothing.
-    /// // @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md FINESSE:f-206
+    /// @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md
     fn remember_live_expanded(&mut self) {
         if self.expanded.blocked {
             return;
@@ -26551,7 +26805,7 @@ impl App {
 
     /// Vault, mode, air-gap, and engine. AMWP stays on the Aetheris strip.
     /// The engine is this pane's model. A canvas cell is not this word.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     fn shell_status_facts(&self) -> String {
         let air = self
             .facts
@@ -26631,7 +26885,7 @@ impl App {
     /// Seat `picked`. Stash the user who was showing. Claim the shared file only
     /// for the first user, and only when no per-user file exists yet.
     fn adopt_mood_user(&mut self, picked: &str) {
-        // @aa-sdd PK-1071 docs/specs/common/formal-plan.spec.md FINESSE:f-220
+        // @aa-sdd PK-1071 docs/specs/common/formal-plan.spec.md
         let want = crate::vault::sanitize_user(picked);
         if want.is_empty() || self.mood_owner == want {
             return;
@@ -26777,7 +27031,7 @@ impl App {
             return;
         }
         // The send uses the selected canvas cell. The card captured at open does not win.
-        // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+        // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
         let Some(index) = mood_focus_card(&self.cards, self.focus) else {
             self.mood_miss(MOOD_KEYWORD, false);
             return;
@@ -27037,8 +27291,8 @@ impl App {
         let screen = ctx.content_rect();
         let (origin, fit) = mood_fit(screen, open_w, open_h);
         // The title names the model of the selected canvas cell. The bar holds that word.
-        // @aa-sdd PK-1086 docs/specs/common/formal-plan.spec.md FINESSE:f-194
-        // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+        // @aa-sdd PK-1086 docs/specs/common/formal-plan.spec.md
+        // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
         let title = match mood_focus_card(&self.cards, self.focus).and_then(|index| self.cards.get(index))
         {
             Some(card) => {
@@ -27349,7 +27603,7 @@ impl App {
                 self.status = crate::model::RAW_CONSOLE.to_string();
             }
             // No session is the same red miss as an empty catalog. The stored id stays.
-            // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+            // @aa-sdd PK-994 docs/specs/common/stages.spec.md
             if wires
                 .iter()
                 .any(|wire| matches!(wire, crate::model::ModelWire::GrokModels { .. }))
@@ -27484,7 +27738,12 @@ impl App {
         self.land_model(false, cell, &effect);
     }
 
-    /// Pool, Ollama, or Grok thinking is on for the stored graph engine.
+    /// The method `graph_thinks` reports whether thinking is on for the stored graph engine.
+    /// The body reads `graph_seat`. A seat that is not kept returns false.
+    /// An empty engine word uses `pool`. Any other engine uses `provider_id`.
+    /// Pool returns the pool switch. Ollama returns the Ollama switch. Grok returns the Grok switch.
+    /// Any other family returns false. Pool, Ollama, or Grok thinking is on for the stored graph engine.
+    /// The seat is not written.
     fn graph_thinks(&self) -> bool {
         let seat = self.model.graph_seat();
         if !seat.kept() {
@@ -27503,10 +27762,12 @@ impl App {
         }
     }
 
-    /// The selected canvas cell's model window.
+    /// The method `cell_model_window` is the model window of the selected canvas cell.
+    /// The target is the card at `focus`. A missing card uses an empty target.
+    /// The method calls `graph_heat_budget` with a managed count of 0 and that target.
     /// A managed token count does not replace that window.
     /// An empty target counts as ollama. The heat bar uses the same model table.
-    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
+    /// The method returns that window. The cards are not written.
     fn cell_model_window(&self) -> i32 {
         let target = self
             .cards
@@ -27516,9 +27777,11 @@ impl App {
         graph_heat_budget(0, &target)
     }
 
+    /// The method `feed_graph_deck` copies one slice of card text toward the deck lane.
+    /// On the UI thread the budget is `DECK_BUDGET`. Off the UI thread the budget is the largest `usize`.
+    /// The body calls `feed_graph_deck_budget` with that budget and returns.
     /// Copy at most one budget of card text, then return.
     /// A finished stamp posts the deck. `graph_line` runs on `aetheris-deck`.
-    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
     fn feed_graph_deck(&mut self) {
         let budget = if crate::lane::on_ui() {
             DECK_BUDGET
@@ -27528,6 +27791,14 @@ impl App {
         self.feed_graph_deck_budget(budget);
     }
 
+    /// The method `feed_graph_deck_budget` copies at most `budget` bytes of card text.
+    /// `budget` is that byte cap. A stamp that is already in flight returns.
+    /// A new stamp clears the feed, the partial card, and the copy indexes, and clears the ready flag.
+    /// While bytes remain and a card remains, a missing partial card is opened from the card at the index.
+    /// The prompt is copied through `budget_end`, then the reply. A cut that does not finish the field returns.
+    /// A finished card is pushed and the index advances. The copied count is recorded in tests.
+    /// When every card is in the feed and no partial card remains, `send_deck` posts that stamp.
+    /// The cards on the deck are not changed. The call returns nothing.
     fn feed_graph_deck_budget(&mut self, budget: usize) {
         let stamp = self.deck_stamp();
         if self.deck_flight == stamp {
@@ -27603,6 +27874,10 @@ impl App {
         }
     }
 
+    /// The method `send_deck` posts the finished feed to the deck lane.
+    /// `stamp` is the fingerprint of that feed. A missing lane is spawned.
+    /// The feed is taken into one job. A failed send spawns a fresh lane, clears the feed stamp, and returns. The job is not put back.
+    /// A successful send stores `stamp` on `deck_flight`. The call returns nothing.
     fn send_deck(&mut self, stamp: u64) {
         if self.deck_lane.is_none() {
             self.deck_lane = Some(spawn_deck());
@@ -27621,9 +27896,12 @@ impl App {
         self.deck_flight = stamp;
     }
 
-    /// Apply the newest deck note for this stamp. A stale note drops.
-    /// A changed cell window seats the posted list again.
-    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+    /// The method `take_deck_note` applies deck notes for this stamp.
+    /// A missing lane returns. Waiting notes are taken.
+    /// A note whose stamp is not `deck_stamp` is skipped. A stale note drops.
+    /// A live note stores the seats, stores the cell window, marks the feed ready, seats the turns, and seats the sink.
+    /// `refresh_deck_window` runs after those notes. A changed cell window seats the posted list again.
+    /// The call returns nothing.
     fn take_deck_note(&mut self) {
         let notes = {
             let Some(lane) = self.deck_lane.as_ref() else {
@@ -27649,6 +27927,10 @@ impl App {
         self.refresh_deck_window();
     }
 
+    /// The method `refresh_deck_window` seats the sink again when the cell window changed.
+    /// A feed that is not ready returns. A missing seat list returns.
+    /// A window equal to the applied window returns. Any other window stores that window and calls `seat_sink`.
+    /// The seat list is cloned and not cleared. The call returns nothing.
     fn refresh_deck_window(&mut self) {
         if !self.deck_ready {
             return;
@@ -27664,8 +27946,11 @@ impl App {
         self.graph.seat_sink(window, seats.clone());
     }
 
+    /// The method `paint_graph_hold` fills the graph host while the desk waits.
+    /// `ui` is the surface. The host is the rect still available. A host at least one pixel wide and tall is filled with the picture ground.
+    /// A smaller host is not filled. The context asks for another paint.
     /// The Graph body on the pass that landed here. Charcoal fills the host. The desk waits.
-    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
+    /// The desk is not changed. The call returns nothing.
     fn paint_graph_hold(&mut self, ui: &mut egui::Ui) {
         let host = ui.available_rect_before_wrap();
         if host.width() >= 1.0 && host.height() >= 1.0 {
@@ -27678,6 +27963,12 @@ impl App {
         ui.ctx().request_repaint();
     }
 
+    /// The method `graph_turn_list` builds the turns the graph walk can ask.
+    /// An ephemeral card is skipped. Excluded stores empty text. Input stores the prompt. Output stores the reply. Included stores both.
+    /// A pair whose `graph_line` is empty is skipped. Each kept row records the words, the user, the reply, the lock, and the cell text.
+    /// The allowance is the managed token count, or 0 when facts are absent. `graph_carried` marks the rows inside that window.
+    /// Each kept row becomes a turn labeled `turn-` plus its place, starting at 1. A missing carry flag counts as carried.
+    /// The method returns those turns. The cards are not written.
     fn graph_turn_list(&self) -> Vec<crate::graph::walk::GraphTurn> {
         let mut kept = Vec::new();
         for card in &self.cards {
@@ -27721,10 +28012,12 @@ impl App {
         turns
     }
 
-    /// The vault user this graph walk belongs to.
-    /// A matching login and vault is that login.
-    /// A vault with no matching login is the vault user.
-    /// An empty vault is the focused login. An empty login stays empty.
+    /// The method `graph_session_owner` is the vault user this graph walk belongs to.
+    /// The login is `focused_pane_user`. The open name is `deck_key`.
+    /// An empty vault returns that login. An empty login stays empty.
+    /// A sanitized vault equal to a non-empty login returns that login.
+    /// A vault with no matching login returns the sanitized vault user.
+    /// The method returns that string. No field is written.
     fn graph_session_owner(&self) -> String {
         let login = self.focused_pane_user();
         let open_raw = self.deck_key();
@@ -27738,8 +28031,10 @@ impl App {
         open
     }
 
-    /// The login whose DSL window the graph heatbar reads.
+    /// The method `graph_vault_user` is the login whose DSL window the graph heatbar reads.
+    /// A matching login returns `focused_pane_user`.
     /// A vault that is not this login returns empty, so that window stays off this needle.
+    /// The method returns that string. No field is written.
     fn graph_vault_user(&self) -> String {
         if self.graph_login_matches() {
             self.focused_pane_user()
@@ -27748,7 +28043,10 @@ impl App {
         }
     }
 
-    /// The DSL session for the walk's owner. An empty owner keeps no session.
+    /// The method `graph_session_mut` is the DSL session for the walk's owner.
+    /// The owner is `graph_session_owner`. An empty owner returns nothing and keeps no session.
+    /// Any other owner returns the session already stored, or inserts a default session and returns it.
+    /// Another user's session stays.
     fn graph_session_mut(&mut self) -> Option<&mut crate::graph::walk::DslSession> {
         let owner = self.graph_session_owner();
         if owner.is_empty() {
@@ -27757,7 +28055,9 @@ impl App {
         Some(self.graph_sessions.entry(owner).or_default())
     }
 
-    /// The next ask for this user sends the preamble. Another user's hold stays.
+    /// The method `begin_graph_session` starts a fresh DSL hold for this user.
+    /// `graph_session_mut` is called. An empty owner does nothing. A present session calls `begin`, and then `bump_dsl`.
+    /// The next ask for this user sends the preamble. Another user's hold stays. The call returns nothing.
     fn begin_graph_session(&mut self) {
         let began = self.graph_session_mut().is_some_and(|session| {
             session.begin();
@@ -27768,14 +28068,19 @@ impl App {
         }
     }
 
-    /// The Fast switch. An unstored flag reads on. On sends the fast preamble.
+    /// The method `graph_fast_on` is the Fast switch for the showing graph.
+    /// The body passes `graph.strip.fast` to `fast_reads_on` and returns that bool.
+    /// An unstored flag reads on. On sends the fast preamble. The strip is not written.
     fn graph_fast_on(&self) -> bool {
         crate::graph::strip::fast_reads_on(self.graph.strip.fast)
     }
 
     /// The method `apply_stored_graph_fast` shows the stored Fast flag for the showing login.
-    /// An empty login leaves the strip. An unstored flag reads on. A null flag reads on.
+    /// The owner is `graph_owner`. An empty login leaves the strip and returns.
+    /// Any other login stores `graph_fast_of` on `graph.strip.fast`.
+    /// An unstored flag reads on. A null flag reads on.
     /// A stored flag is that user's choice.
+    /// The think record is not written. The call returns nothing.
     fn apply_stored_graph_fast(&mut self) {
         let user = self.graph_owner.clone();
         if user.is_empty() {
@@ -27785,9 +28090,11 @@ impl App {
     }
 
     /// The method `keep_graph_fast` stores the Fast flag for the showing login.
+    /// `on` is the flag. The owner is copied. An empty login stores nothing.
+    /// `note_graph_fast` writes `on` beside that user's engine. A true result calls `write_shared_think`.
     /// The flag sits beside that user's engine in the shared think file.
-    /// An empty login stores nothing. A blocked file is not written.
-    /// A missing seat is armed with pool. A word seat keeps that engine word.
+    /// A blocked file is not written. A missing seat is armed with pool. A word seat keeps that engine word.
+    /// A false note does not write the file. The call returns nothing.
     fn keep_graph_fast(&mut self, on: bool) {
         let user = self.graph_owner.clone();
         if user.is_empty() {
@@ -27799,8 +28106,10 @@ impl App {
     }
 
     /// The method `apply_stored_graph_palette` shows the stored palette index for the showing login.
-    /// An empty login leaves the desk. An unstored index leaves the desk at none.
+    /// The owner is `graph_owner`. An empty login leaves the desk and returns.
+    /// A stored index calls `show_palette`. An unstored index leaves the desk at none.
     /// A stored index is that user's last color.
+    /// The think record is not written. The call returns nothing.
     fn apply_stored_graph_palette(&mut self) {
         let user = self.graph_owner.clone();
         if user.is_empty() {
@@ -27812,9 +28121,10 @@ impl App {
     }
 
     /// The method `keep_graph_palette` stores the last palette index for the showing login.
+    /// `at` is the index. An empty login stores nothing. An index below 0 stores nothing.
+    /// `note_graph_palette` writes `at`. A true result calls `write_shared_think`.
     /// The index sits beside that user's engine in the shared think file.
-    /// An empty login stores nothing. A blocked file is not written.
-    /// An index below 0 stores nothing.
+    /// A blocked file is not written. A false note does not write the file. The call returns nothing.
     fn keep_graph_palette(&mut self, at: i32) {
         let user = self.graph_owner.clone();
         if user.is_empty() || at < 0 {
@@ -27826,7 +28136,10 @@ impl App {
     }
 
     /// The method `note_palette_move` stores a palette index that advanced.
-    /// `before` is the index before the desk painted. An unchanged index stores nothing.
+    /// `before` is the index before the desk painted. The current index is `palette_at`.
+    /// An index equal to `before` returns. An index below 0 returns.
+    /// Any other index calls `keep_graph_palette`.
+    /// An unchanged index stores nothing. The call returns nothing.
     fn note_palette_move(&mut self, before: i32) {
         let at = self.graph.palette_at();
         if at == before || at < 0 {
@@ -27836,8 +28149,11 @@ impl App {
     }
 
     /// The method `note_fast_flip` stores a Fast switch click for the showing login.
-    /// `before` is the flag before the bar painted. An unchanged flag stores nothing.
-    /// An empty login stores nothing.
+    /// `before` is the flag before the bar painted.
+    /// A flag equal to `before` returns. A missing flag returns and stores nothing.
+    /// A present flag calls `keep_graph_fast`.
+    /// An unchanged flag stores nothing. An empty login stores nothing.
+    /// The call returns nothing.
     fn note_fast_flip(&mut self, before: Option<bool>) {
         if self.graph.strip.fast == before {
             return;
@@ -27848,8 +28164,10 @@ impl App {
     }
 
     /// The method `write_shared_think` writes the shared think file.
-    /// A test writes only when `THINK_HOME` is set, so the suite does not write the live file.
-    /// Any other run writes `aetheris-think.yaml` under the home directory.
+    /// A test writes only when `think_home` is set, so the suite does not write the live file.
+    /// That test path writes `aetheris-think.yaml` under that home and returns.
+    /// Any other run calls `store_think_yaml`, which writes `aetheris-think.yaml` under the home directory.
+    /// The think record is not changed here. The call returns nothing.
     fn write_shared_think(&self) {
         #[cfg(test)]
         {
@@ -27865,7 +28183,11 @@ impl App {
         }
     }
 
-    /// The text this user's ask sends. An empty owner still builds the text and keeps no hold.
+    /// The method `compose_graph_session` is the text this user's ask sends.
+    /// `ask` is the brief. Fast is `graph_fast_on`. The preamble is `grammar_for` of that flag.
+    /// A present session uses that grammar and composes the preamble with `ask`.
+    /// An empty owner builds a temporary session, composes the same way, and keeps no hold.
+    /// `bump_dsl` runs. The method returns the composed text.
     /// Fast sends the fast preamble. Deep sends the deep preamble. A change opens a new session.
     fn compose_graph_session(&mut self, ask: &str) -> String {
         let fast = self.graph_fast_on();
@@ -27882,7 +28204,10 @@ impl App {
         text
     }
 
-    /// A finished ask stays on this user's hold. Another user's hold stays.
+    /// The method `land_graph_session` stores one finished ask on this user's DSL hold.
+    /// `sent` is the text that was sent. `reply` is the reply text.
+    /// A present session calls `land` with those two strings. An empty owner does not store a session.
+    /// `bump_dsl` runs. A finished ask stays on this user's hold. Another user's hold stays. The call returns nothing.
     fn land_graph_session(&mut self, sent: &str, reply: &str) {
         if let Some(session) = self.graph_session_mut() {
             session.land(sent, reply);
@@ -27890,7 +28215,10 @@ impl App {
         self.bump_dsl();
     }
 
-    /// The DSL window for the focused login. A different vault returns empty.
+    /// The method `graph_dsl_context` is the DSL window for the focused login.
+    /// The user is `graph_vault_user`. An empty user returns an empty string. A different vault returns empty.
+    /// A stored session returns `context`. A missing session returns an empty string.
+    /// The sessions are not written.
     fn graph_dsl_context(&self) -> String {
         let user = self.graph_vault_user();
         if user.is_empty() {
@@ -27902,11 +28230,15 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// The estimate, the character count, and the non-blank rows of this login's DSL window.
+    /// The method `graph_dsl_counts` is the estimate, the character count, and the non-blank rows of this login's DSL window.
+    /// The user is `graph_vault_user`. The text is `graph_dsl_context`.
+    /// An empty user returns `count_dsl_text` of that text.
+    /// A generation already seen, with a stored triple, returns that triple.
+    /// Off the UI thread, or a user with no stored triple, counts in this call and stores the seen generation and the triple.
+    /// On the UI thread a changed window posts `post_dsl_count` once for that generation and returns the last triple.
     /// An empty window counts as one token. The character count is the UTF-16 length.
-    /// On the UI thread a changed window returns the last triple and counts on the lane.
-    /// A test thread counts in this call.
-    /// @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
+    /// A missing last triple returns `(1, 0, 0)`. Another user's triple stays.
+    /// The method returns that triple.
     fn graph_dsl_counts(&mut self) -> (i32, i32, i32) {
         let user = self.graph_vault_user();
         let text = self.graph_dsl_context();
@@ -27932,6 +28264,9 @@ impl App {
         self.dsl_triple.get(&user).copied().unwrap_or((1, 0, 0))
     }
 
+    /// The method `bump_dsl` advances the DSL generation for the vault user.
+    /// An empty `graph_vault_user` returns. Any other user stores one more than the stored generation, or 1 when none is stored.
+    /// The count and the pending map stay. The call returns nothing.
     fn bump_dsl(&mut self) {
         let user = self.graph_vault_user();
         if user.is_empty() {
@@ -27941,12 +28276,19 @@ impl App {
         self.dsl_gen.insert(user, next);
     }
 
+    /// The method `ensure_dsl` opens the DSL count lane when it is absent.
+    /// A lane that is already present stays. A missing lane stores `spawn_dsl`.
+    /// No count is sent here. The call returns nothing.
     fn ensure_dsl(&mut self) {
         if self.dsl_lane.is_none() {
             self.dsl_lane = Some(spawn_dsl());
         }
     }
 
+    /// The method `post_dsl_count` asks the DSL lane to count one window.
+    /// `user` is the login. `generation` is the generation. `text` is the window.
+    /// The lane is ensured. A missing lane returns. A present lane sends `Count` with owned copies of those three.
+    /// A failed send is ignored. The local triple is not written here. The call returns nothing.
     fn post_dsl_count(&mut self, user: &str, generation: u64, text: &str) {
         self.ensure_dsl();
         let Some(lane) = self.dsl_lane.as_ref() else {
@@ -27959,6 +28301,9 @@ impl App {
         });
     }
 
+    /// The method `flush_dsl` asks the DSL lane to publish and waits for that answer.
+    /// The lane is ensured. A missing lane returns. `Flush` is sent with a fresh acknowledgement.
+    /// A failed send returns. A successful send waits on that channel. The local triple is not written here. The call returns nothing.
     fn flush_dsl(&mut self) {
         self.ensure_dsl();
         let Some(lane) = self.dsl_lane.as_ref() else {
@@ -27971,6 +28316,10 @@ impl App {
         let _ = ack_rx.recv();
     }
 
+    /// The method `drain_dsl` applies DSL notes whose generation is still current.
+    /// A missing lane returns. Waiting notes are taken. A note whose generation is not `dsl_gen` for that user is skipped.
+    /// A live note stores the generation as seen and stores the triple. A pending row for that same generation is removed.
+    /// Another user's triple stays. The call returns nothing.
     fn drain_dsl(&mut self) {
         let notes = {
             let Some(lane) = self.dsl_lane.as_ref() else {
@@ -27995,7 +28344,10 @@ impl App {
         }
     }
 
-    /// The focused login owns the open vault. A missing login does not ask. A different vault does not ask.
+    /// The method `graph_login_matches` reports whether the focused login owns the open vault.
+    /// The login is `focused_pane_user`. A missing login returns false and does not ask.
+    /// The open key is `deck_key`. An empty key returns false. A sanitized key equal to the login returns true.
+    /// A different vault returns false and does not ask. No field is written.
     fn graph_login_matches(&self) -> bool {
         let login = self.focused_pane_user();
         if login.is_empty() {
@@ -28005,7 +28357,10 @@ impl App {
         !open.is_empty() && crate::vault::sanitize_user(&open) == login
     }
 
-    /// Opening fresh is the first index of a fresh walk. A settled seal uses opening turn.
+    /// The method `graph_opening` is the opening word for the ask in flight.
+    /// A mapping walk returns `map`. `graph_turn_open`, or an index other than 0, returns `turn`.
+    /// Any other walk returns `fresh`. Opening fresh is the first index of a fresh walk. A settled seal uses opening turn.
+    /// No field is written.
     fn graph_opening(&self) -> &'static str {
         if self.graph_mapping {
             return "map";
@@ -28017,16 +28372,22 @@ impl App {
         }
     }
 
+    /// The method `note_graph_mood` seats the mood words and may start one mapping ask.
+    /// The switch is `mood.on`. The line is `mood.line`. The aims are `mood_words` of that line.
+    /// `seat_graph_user` runs. `pour_graph` runs. The desk releases the mood and seats those aims.
+    /// `mood_token_check` decides. The seen flag and the saved aims become that decision.
+    /// An ask, on a graph that is not mood-new and not mood-only and that already holds an aim, calls `start_mood_map`.
+    /// The desk then holds the mood.
     /// A mood token change seats the words and may ask once.
     /// The first record does not ask. A quiet switch does not ask.
     /// Enable Graph off seats the words and does not ask.
+    /// The call returns nothing.
     fn note_graph_mood(&mut self) {
         let on = self.mood.on;
         let line = self.mood.line.clone();
         let aims = crate::graph::model::mood_words(&line);
         self.seat_graph_user();
         self.pour_graph();
-        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
         self.graph.release_mood();
         self.graph.model.seat_mood(&aims, on, &line);
         let decision = crate::graph::walk::mood_token_check(
@@ -28037,8 +28398,6 @@ impl App {
         );
         self.graph_mood_seen = decision.seen;
         self.graph_mood_aims = aims;
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
-        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
         // An empty graph or a mood-only graph replaces the nodes and does not ask.
         if decision.ask
             && !self.graph.model.mood_new()
@@ -28047,12 +28406,17 @@ impl App {
         {
             self.start_mood_map();
         }
-        // @aa-sdd L40 aetheris-plan-f-447.001.md FINESSE:f-447
         self.graph.hold_mood();
     }
 
-    /// An intent exclude or include speaks one mark for each cited card.
-    /// A card that is absent from the canvas stays as it was. A seated mark repairs the head locks.
+    /// The method `seat_graph_notices` applies one mark for each cited card.
+    /// An empty notice list returns. The marks and the locks are copied from the cards.
+    /// Each notice finds the card whose cell text equals the card id.
+    /// A card that is absent from the canvas stays as it was.
+    /// Excluded seats `Mark::Excluded`. Included seats `Mark::Included`.
+    /// A notice list that seats nothing returns before the cards are written.
+    /// A seated mark repairs the head locks from `facts.head_count`, or from 0 when facts are absent.
+    /// Those marks and locks are written back onto the cards. The call returns nothing.
     fn seat_graph_notices(&mut self) {
         let notices = self.graph.model.take_notices();
         if notices.is_empty() {
@@ -28092,14 +28456,23 @@ impl App {
         }
     }
 
-    /// The saved mood is the baseline. A later token change can ask.
+    /// The method `remember_graph_mood` records the mood words already on the window.
+    /// `graph_mood_aims` becomes `mood_words` of the mood line. `graph_mood_seen` becomes true.
+    /// The saved mood is the baseline. A later token change can ask. The model is not written. The call returns nothing.
     fn remember_graph_mood(&mut self) {
         self.graph_mood_aims = crate::graph::model::mood_words(&self.mood.line);
         self.graph_mood_seen = true;
     }
 
-    /// One intent mapping check against the carried window.
-    /// A walk already in flight keeps the check. The model stays.
+    /// The method `start_mood_map` starts one intent mapping check against the carried window.
+    /// Enable Graph off returns. A login that does not own the vault returns.
+    /// A walk already in flight sets `graph_map_due` and returns. The model stays.
+    /// A missing send pane returns. An empty carried window returns.
+    /// The steps become that window. The index is 0. The opening-turn flag is cleared. The mapping flag is set.
+    /// The repair flag is cleared. The reply is cleared. The load count is 0. The walk clock starts.
+    /// The context asks for another paint. The foot is seated.
+    /// `step_ask` builds the brief with the opening word `map`. `wire_graph_ask` sends it.
+    /// The call returns nothing.
     fn start_mood_map(&mut self) {
         if !self.graph_on || !self.graph_login_matches() {
             return;
@@ -28123,7 +28496,6 @@ impl App {
         self.graph_reply.clear();
         self.graph_load_left = 0;
         self.graph_walk = Some(Instant::now());
-        // @aa-sdd L40 aetheris-plan-f-419.001.md FINESSE:f-419
         self.ctx.request_repaint();
         self.seat_graph_foot();
         let ask = crate::graph::walk::step_ask(&self.graph.model, &window, &window, "map");
@@ -28148,7 +28520,13 @@ impl App {
         self.start_sealed_walk(turns);
     }
 
-    /// Start the seal, or keep the list until the walk in flight ends or the pane answers.
+    /// The method `start_sealed_walk` starts one sealed walk, or holds the list until it can start.
+    /// `turns` is that list. A walk already in flight stores the card ids, stores the list on `graph_armed`, seats the foot, and returns.
+    /// `seal_ask` chooses quiet, fresh, or newest. Quiet returns and drops the list. A missing send pane stores the list and returns.
+    /// The steps become `turns`. Armed cards that this walk already holds are removed. The load count is cleared.
+    /// Newest starts at the last index and sets `graph_turn_open`. Fresh starts at 0, clears that flag, and calls `begin_graph_session`.
+    /// The sent text, the brief, the thought, the reply, and the repair flag are cleared. The walk clock starts. The foot is seated. `send_graph_step` runs.
+    /// Start the seal, or keep the list until the walk in flight ends or the pane answers. The call returns nothing.
     fn start_sealed_walk(&mut self, turns: Vec<crate::graph::walk::GraphTurn>) {
         if self.graph_walk.is_some() {
             self.graph_armed_cards = crate::graph::walk::turn_ids(&turns);
@@ -28189,7 +28567,10 @@ impl App {
         self.send_graph_step();
     }
 
-    /// A seal that waited starts once the walk is quiet and the pane can send.
+    /// The method `flush_armed_graph` starts a seal that waited.
+    /// Enable Graph off returns. A walk already in flight returns. A missing armed list returns.
+    /// A present list is taken and passed to `start_sealed_walk`.
+    /// A seal that waited starts once the walk is quiet and the pane can send. The call returns nothing.
     fn flush_armed_graph(&mut self) {
         if !self.graph_on || self.graph_walk.is_some() {
             return;
@@ -28200,14 +28581,19 @@ impl App {
         self.start_sealed_walk(turns);
     }
 
-    /// LOAD clears the graph and asks the stored engine, one turn at a time.
+    /// The method `start_graph_load` clears the graph and asks the stored engine, one turn at a time.
+    /// The generation advances. The desk begins a quiet load from the mood switch. The inspector pending count is 0.
+    /// The steps, the index, the sent text, the brief, the thought, the reply, the load count, and the armed cards are cleared.
+    /// The repair flag and the opening-turn flag are cleared. The armed list is dropped.
+    /// A fresh DSL hold starts. The stored graph rows for the open canvas are cleared. The walk clock starts.
+    /// The turn list is read. An empty turn list finishes the walk and returns. An empty turn list does not ask.
+    /// A missing send pane sets the status to `Disconnected`, finishes the walk, and drops the spinner.
+    /// Any other list is stored. The index is 0. `send_graph_step` asks the first turn.
     /// The inspector foot shows the turns still sitting after the ask in flight.
-    /// An empty turn list does not ask. A quiet mux sets Disconnected and drops the spinner.
     /// Pool thinking sends `think: true`. Fast boots `dsl`. Deep boots `dsl-deep`. The first ask sends that grammar.
+    /// The call returns nothing.
     fn start_graph_load(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.graph.advance_generation();
-        // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
         self.graph.begin_quiet_load(self.mood.on);
         self.graph.inspector.pending = 0;
         self.graph_steps.clear();
@@ -28239,7 +28625,11 @@ impl App {
         self.send_graph_step();
     }
 
-    /// Ask the turn at `graph_at`. The foot count is the turns after that ask.
+    /// The method `send_graph_step` asks the turn at `graph_at`.
+    /// An index past the steps calls `finish_graph_walk` and returns. A missing send pane sets the status to `Disconnected`, finishes the walk, and returns.
+    /// The repair flag is cleared and the reply buffer is cleared. The load count is `turns_left`. The foot is seated.
+    /// The opening word and the window are read. `step_ask` builds the brief. `wire_graph_ask` sends it.
+    /// The foot count is the turns after that ask. The call returns nothing.
     fn send_graph_step(&mut self) {
         let count = self.graph_steps.len();
         let at = self.graph_at;
@@ -28262,7 +28652,10 @@ impl App {
         self.wire_graph_ask(pane, &ask);
     }
 
-    /// The one repair for this turn. The next reply belongs to the same step.
+    /// The method `send_graph_repair` sends the one repair for this turn.
+    /// `brief` is that repair. A missing send pane sets the status to `Disconnected`, finishes the walk, and returns.
+    /// The repair flag becomes true. The reply buffer is cleared. `wire_graph_ask` sends `brief`.
+    /// The next reply belongs to the same step. The index is not advanced. The call returns nothing.
     fn send_graph_repair(&mut self, brief: &str) {
         let Some(pane) = self.graph_send_pane() else {
             self.status = "Disconnected".to_string();
@@ -28274,8 +28667,12 @@ impl App {
         self.wire_graph_ask(pane, brief);
     }
 
-    /// The inspector foot. A load count above zero wins. Otherwise the waiting cards show.
+    /// The method `seat_graph_foot` writes the inspector pending count.
+    /// The walking ids come from the steps. The waiting count comes from the armed cards against those ids.
+    /// `shown_pending` of the load count and that waiting count is stored on `inspector.pending`.
+    /// A load count above zero wins. Otherwise the waiting cards show.
     /// A zero count hides the row.
+    /// The steps and the armed cards are not written. The call returns nothing.
     fn seat_graph_foot(&mut self) {
         let walking = crate::graph::walk::turn_ids(&self.graph_steps);
         let waiting = crate::graph::walk::pending_count(&self.graph_armed_cards, &walking);
@@ -28283,7 +28680,12 @@ impl App {
             crate::graph::walk::shown_pending(self.graph_load_left, waiting);
     }
 
-    /// Send one graph brief on the DSL session. The thought for the previous ask is cleared.
+    /// The method `wire_graph_ask` sends one graph brief on the DSL session.
+    /// `pane` is the pane id. `ask` is the brief. The thought buffer is cleared. The thought for the previous ask is cleared.
+    /// `compose_graph_session` builds the sent text. That text and `ask` are stored.
+    /// The engine word and the thinking flag are read. Pool fills the effort and, when thinking is on, sets `think` to `true`.
+    /// Pool also sets the boot word from `graph_fast_on`. `execute_tuned` builds the frame for the graph cell.
+    /// A missing frame finishes the walk and returns. A frame is sent with `wire_pane`. The call returns nothing.
     fn wire_graph_ask(&mut self, pane: u64, ask: &str) {
         self.graph_thought.clear();
         let sent = self.compose_graph_session(ask);
@@ -28332,8 +28734,13 @@ impl App {
         self.wire_pane(pane, &[frame]);
     }
 
-    /// STOP cancels the graph cell and drops the rendering spinner.
-    /// A seal that was waiting is dropped with the walk.
+    /// The method `stop_graph_load` cancels the graph cell and drops the rendering spinner.
+    /// The armed list, the armed cards, the load count, and the reply are cleared.
+    /// The map-due flag and the mapping flag are cleared.
+    /// A walk that is already quiet sets the inspector pending count to 0 and returns.
+    /// A walk in flight advances the generation. A live glass pane sends one cancel frame for the graph cell.
+    /// `finish_graph_walk` ends the walk. A seal that was waiting is dropped with the walk.
+    /// The call returns nothing.
     fn stop_graph_load(&mut self) {
         self.graph_armed = None;
         self.graph_armed_cards.clear();
@@ -28345,7 +28752,6 @@ impl App {
             self.graph.inspector.pending = 0;
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.graph.advance_generation();
         if let Some(pane) = self.live_glass_pane() {
             let frame = crate::amwp::cancel_frame(&crate::model::graph_cell());
@@ -28354,6 +28760,13 @@ impl App {
         self.finish_graph_walk();
     }
 
+    /// The method `finish_graph_walk` ends the graph walk that is in flight.
+    /// The desk finishes the load. The mapping flag is remembered and cleared. The load count is cleared and the foot is seated.
+    /// The clock, the steps, the index, the opening flag, the sent text, the brief, the thought, the reply, and the repair flag are cleared.
+    /// The thinking pipe is finished and the graph pane is persisted.
+    /// Enable Graph off drops the armed list, the armed cards, and the map-due flag, hides the foot, and returns.
+    /// A map that came due, and was not this mapping walk, starts `start_mood_map`. A walk that starts there returns.
+    /// An armed list is taken and passed to `start_sealed_walk`. The call returns nothing.
     fn finish_graph_walk(&mut self) {
         self.graph.finish_load();
         let was_mapping = self.graph_mapping;
@@ -28390,16 +28803,21 @@ impl App {
         }
     }
 
-    /// The window for the ask in flight. Opening fresh is that one turn.
+    /// The method `graph_window` is the window for the ask in flight.
+    /// A mapping walk returns a clone of the steps. Opening fresh is that one turn only when `step_window` says so.
+    /// Any other walk returns `step_window` of the mood-new flag, the steps, and `graph_at`.
+    /// The steps are not written.
     fn graph_window(&self) -> Vec<crate::graph::walk::GraphTurn> {
         if self.graph_mapping {
             return self.graph_steps.clone();
         }
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         crate::graph::walk::step_window(self.graph.model.mood_new(), &self.graph_steps, self.graph_at)
     }
 
-    /// Opening fresh knows the window. A later turn, and a settled seal, know the whole load.
+    /// The method `graph_known` is the turns the grammar may already know.
+    /// `window` is the ask window. Opening fresh returns a copy of `window`. Opening fresh knows the window.
+    /// A later turn, and a settled seal, return a clone of the whole load in `graph_steps`.
+    /// `window` is not written.
     fn graph_known(&self, window: &[crate::graph::walk::GraphTurn]) -> Vec<crate::graph::walk::GraphTurn> {
         if self.graph_opening() == "fresh" {
             window.to_vec()
@@ -28408,7 +28826,12 @@ impl App {
         }
     }
 
-    /// A passing block writes the model and stores it. A miss moves on. One repair stays on this turn.
+    /// The method `land_graph_reply` settles one graph reply.
+    /// `wire` is that reply text. The sent text, the brief, the thought, the repair flag, the opening word, the window, and the known turns are copied.
+    /// `settle_grammar` decides, using the fast flag. `land_graph_session` stores the sent text and `wire`.
+    /// Apply writes the model through `apply_opened`, lands the walk, asks a redraw, stores the graph, and advances.
+    /// A passing block writes the model and stores it. Repair calls `send_graph_repair` and stays on this turn.
+    /// A miss moves on through `advance_graph_step`. One repair stays on this turn. The call returns nothing.
     fn land_graph_reply(&mut self, wire: &str) {
         let sent = self.graph_sent.clone();
         let ask = self.graph_ask.clone();
@@ -28417,7 +28840,6 @@ impl App {
         let opening = self.graph_opening();
         let window = self.graph_window();
         let known = self.graph_known(&window);
-        // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
         let fast = self.graph_fast_on();
         let decision = crate::graph::walk::settle_grammar(
             &self.graph.model,
@@ -28441,7 +28863,6 @@ impl App {
                     fast,
                     opening,
                 );
-                // @aa-sdd L40 aetheris-plan-f-423.001.md FINESSE:f-423
                 self.graph.land_walk();
                 self.ctx.request_repaint();
                 self.store_graph();
@@ -28456,7 +28877,11 @@ impl App {
         }
     }
 
-    /// The next turn. The last turn ends the walk.
+    /// The method `advance_graph_step` moves the walk to the next turn.
+    /// A mapping walk clears the mapping flag, finishes the walk, and returns.
+    /// Any other walk clears the repair flag and adds one to `graph_at`.
+    /// An index still inside the steps calls `send_graph_step`. The last turn calls `finish_graph_walk`.
+    /// The next turn. The last turn ends the walk. The call returns nothing.
     fn advance_graph_step(&mut self) {
         if self.graph_mapping {
             self.graph_mapping = false;
@@ -28472,9 +28897,16 @@ impl App {
         }
     }
 
+    /// The method `take_graph_piece` handles one scope piece for the graph cell.
+    /// `piece` is that piece. Init returns false. A cell that is not the graph cell returns false.
+    /// A thought delta with a body appends to the thought while a walk is in flight, binds the graph log, and, when thinking is on, opens the pane and offers the text.
+    /// A pane that was closed is persisted. A reply fragment appends while a walk is in flight.
+    /// An end takes the reply buffer and calls `land_graph_reply` while a walk is in flight.
+    /// A fault with trimmed text stores that text as the status and finishes the walk.
     /// A scope piece for the graph cell stays off the notebook.
     /// Reply fragments accumulate. The stream end settles that ask, then the next turn.
     /// The foot shows the turns still sitting after the ask in flight. The last turn hides the row.
+    /// A handled graph cell returns true. The notebook log is not this path.
     fn take_graph_piece(&mut self, piece: &crate::amwp::ScopePiece) -> bool {
         use crate::amwp::ScopePiece;
         let cell = match piece {
@@ -28530,7 +28962,10 @@ impl App {
     }
 
     /// The method `open_graph_model` opens Model Config for the graph.
+    /// `open_graph` builds the effect. The cell is the model's cell.
+    /// `land_model` runs with the close flag false, that cell, and that effect.
     /// The stored engine selects the family. An empty engine selects Pool. A notebook card is not written.
+    /// The call returns nothing.
     fn open_graph_model(&mut self) {
         let effect = self.model.open_graph();
         let cell = self.model.cell;
@@ -28559,7 +28994,7 @@ impl App {
     }
 
     /// The mux asks once. The answer seats the family and the model. The modal stays shut.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     fn ask_shell_once(&mut self) {
         let live = self
             .session
@@ -28583,7 +29018,7 @@ impl App {
     /// The method `seat_pane_engine` stores one pane's model word.
     /// `pane` is that pane. `word` is the engine word. The focused pane stores it on `engine_label`.
     /// Any other pane stores it on that parked pane. A canvas cell is not this word.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     fn seat_pane_engine(&mut self, pane: u64, word: &str) {
         if pane == self.pane_id {
             self.engine_label = word.to_string();
@@ -28597,7 +29032,7 @@ impl App {
     /// The method `sync_list_slide` copies a new model-list notice onto the error slide.
     /// A generation that was already copied returns. A notice opens a red slide.
     /// A cleared notice closes the slide only when the slide is still one of the two list sentences.
-    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
     fn sync_list_slide(&mut self) {
         if self.model.list_miss_gen == self.list_slide_gen {
             return;
@@ -28638,7 +29073,7 @@ impl App {
                 self.seat_pane_engine(pane, &word);
             }
             // A parked pane keeps its own word. It does not open this dialog.
-            // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+            // @aa-sdd PK-994 docs/specs/common/stages.spec.md
             if key != crate::model::CONSOLE_CELL || pane != self.pane_id {
                 return;
             }
@@ -28928,7 +29363,7 @@ impl App {
         }
         if let Some(words) = session.list_miss {
             // The same red as Java `MODEL_LIST_MISS`.
-            // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+            // @aa-sdd PK-994 docs/specs/common/stages.spec.md
             ui.label(egui::RichText::new(words).color(egui::Color32::from_rgb(0xc6, 0x28, 0x28)));
         }
     }
@@ -29334,10 +29769,8 @@ impl App {
     ///
     /// When a session is present, the held count fields are cleared before shutdown. `roux_used` becomes absent. `roux_chars` and `roux_blocks` become 0. `tokens_asked` becomes false. `shutdown` is called with `JOIN_BOUND`, which is two seconds. A shutdown error sets the status to `Disconnected: read thread did not stop` and returns. A clean shutdown, and a missing session, set the status to `Disconnected`.
     fn disconnect(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
         if self.graph_boot_load.is_some() {
             // A disconnect during the first load spends the word. The desk stays.
-            // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
             self.graph_boot_load = None;
             self.graph_boot_spent = true;
         }
@@ -29363,7 +29796,6 @@ impl App {
         if let Some(session) = self.session.take() {
             // Disconnect leaves the Roux count.
             // This pane's thinking spinner stops. Another pane keeps its clock.
-            // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
             self.roux_used = None;
             self.roux_chars = 0;
             self.roux_blocks = 0;
@@ -29371,7 +29803,7 @@ impl App {
             self.llama_payload.clear();
             self.llama_count = None;
             // The ask clears. The pane word stays.
-            // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+            // @aa-sdd PK-994 docs/specs/common/stages.spec.md
             self.engine_asked = false;
             if session.shutdown(JOIN_BOUND).is_err() {
                 self.seat_control_status("Disconnected: read thread did not stop");
@@ -29414,7 +29846,7 @@ impl App {
     }
 
     /// The grid changed. The cached console text is stale.
-    /// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+    /// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     fn note_grid(&mut self) {
         self.grid_gen = self.grid_gen.wrapping_add(1);
     }
@@ -29481,7 +29913,7 @@ impl App {
     }
 
     /// Post the canvas beat when the seat changed. The frame paints the last integer.
-    /// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+    /// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     fn post_canvas_heat(
         &mut self,
         ctx: &egui::Context,
@@ -29541,7 +29973,7 @@ impl App {
     }
 
     /// Post the VT100 beat when the line or the grid changed. The key does not walk the grid.
-    /// // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+    /// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     fn post_vt_heat(&mut self, ctx: &egui::Context) {
         if self.vt_memory_gen != self.grid_gen {
             self.vt_memory = std::sync::Arc::from(session_memory_text(&self.grid));
@@ -29602,8 +30034,8 @@ impl App {
     fn mood_line_for_user(&self, user: &str) -> Option<String> {
         // The checkbox makes the seat available. The footer switch turns it on.
         // The line and the switch are that user's record.
-        // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md FINESSE:f-195
-        // @aa-sdd PK-1071 docs/specs/common/formal-plan.spec.md FINESSE:f-220
+        // @aa-sdd PK-1085 docs/specs/common/formal-plan.spec.md
+        // @aa-sdd PK-1071 docs/specs/common/formal-plan.spec.md
         seated_mood_line(
             &self.mood_owner,
             user,
@@ -29725,12 +30157,14 @@ impl App {
         }
     }
 
-    /// The front tab's spinner.
+    /// The method `control_spin` is the front tab's spinner.
+    /// `now` is the clock this call reads. The body calls `bar_spin` with the plate, this pane's thinking clock, this user's canvas clock, this login's walk, the startup clock, and `now`.
     /// The SSH tab reads this pane's thinking clock.
     /// The canvas tab reads this user's running card.
     /// The graph tab reads this login's walk.
     /// The first startup load reads the word Loading.
     /// Another tab, pane, session, or user stays off this seat.
+    /// The method returns that word and the elapsed milliseconds, or nothing when the seat is quiet. No clock is written.
     fn control_spin(&self, now: Instant) -> Option<(&'static str, u64)> {
         bar_spin(
             self.plate,
@@ -29797,7 +30231,6 @@ impl App {
         });
         let focused = self.grid_focus;
 
-        // @aa-sdd L40 aetheris-plan-f-397.001.md FINESSE:f-397
         let panel = egui::Frame::new()
             .fill(PLATE)
             .inner_margin(egui::Margin::same(0));
@@ -29974,7 +30407,6 @@ impl App {
                     self.close_pane_clicked = true;
                 }
                 // The font control follows Close Pane. The host row keeps the fields.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-172
                 ui.separator();
                 ui.label("Font size").on_hover_text(FONT_TIP);
                 if ui.button("-").on_hover_text(FONT_MINUS_TIP).clicked() {
@@ -29996,7 +30428,7 @@ impl App {
                 // SSH is this pane. The canvas tab is this user's card. Graph is this login's walk.
                 // The first startup load on the graph tab uses the word Loading.
                 // A quiet seat paints nothing.
-                // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md FINESSE:f-180
+                // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md
                 if let Some((word, elapsed_ms)) = spin {
                     paint_bar_spin(ui, word, elapsed_ms);
                 }
@@ -30032,7 +30464,7 @@ impl App {
                         self.paint_menu(ui);
                     }
                     // Far east of the menu row. The same seat. A quiet seat paints nothing.
-                    // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md FINESSE:f-180
+                    // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md
                     if let Some((word, elapsed_ms)) = spin {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.horizontal(|ui| {
@@ -30330,7 +30762,7 @@ impl App {
                 );
                 let (known, window) = session_window(self.facts.as_ref());
                 // The ring count. The budget is the selected cell, the Token Calc row.
-                // @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-207
+                // @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
                 let used = self.ring_used;
                 let budgets = application_yaml_budgets();
                 let targets = canvas_token_targets(&self.cards);
@@ -30387,8 +30819,7 @@ impl App {
                     egui::vec2(rest.width(), bar_h.min(rest.height())),
                 );
                 // The held Roux count stays the base. The unsent line posts. The walk is off the key.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163 FINESSE:f-177
-                // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+                // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
                 self.post_vt_heat(ui.ctx());
                 let used = self.vt_used;
                 let counted = if used < 0 { 0usize } else { used as usize };
@@ -30398,7 +30829,7 @@ impl App {
                     .map(|facts| facts.managed_tokens)
                     .unwrap_or(0);
                 // A blank pane word counts as ollama. Another engine uses zero when managed is zero.
-                // @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+                // @aa-sdd PK-994 docs/specs/common/stages.spec.md
                 let (known, window) = session_window(self.facts.as_ref());
                 let budgets = application_yaml_budgets();
                 let targets = canvas_token_targets(&self.cards);
@@ -30465,8 +30896,7 @@ impl App {
                 self.paint_token(ui.ctx(), used, chars, blocks);
             } else if self.plate != Plate::Aetheris {
                 // Token Calc opens on the same integer the heatbar wears.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
-                // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+                // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
                 let used = self.vt_used;
                 let chars = if self.roux_used.is_some() {
                     self.roux_chars
@@ -30508,7 +30938,6 @@ impl App {
         if self.connect_clicked {
             self.connect_clicked = false;
             self.save_pending = false;
-            // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
             if crate::connect_lane::connect_leaves_the_ui(crate::lane::on_ui()) {
                 self.post_connect();
             } else {
@@ -30659,7 +31088,7 @@ impl App {
             }
             RunAsk::Send(frame) => {
                 // The glass user's own session carries the execute. Another user's socket stays idle.
-                // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+                // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
                 let Some(pane) = self.live_glass_pane() else {
                     return;
                 };
@@ -30702,8 +31131,8 @@ impl App {
                 self.run_pane = Some(pane);
                 // Every member frame goes out now. One member does not wait for another.
                 // The glass user's session carries each frame.
-                // @aa-sdd PK-1157 docs/specs/common/stages.spec.md FINESSE:f-212
-                // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+                // @aa-sdd PK-1157 docs/specs/common/stages.spec.md
+                // @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
                 for (cell, frame) in frames {
                     self.wire_pane(pane, &[frame]);
                     if let Some(index) = self.cards.iter().position(|card| card.cell == cell) {
@@ -30822,7 +31251,7 @@ impl App {
     /// When no card was running, `run_pane` becomes absent and the method returns. Otherwise each running cell gets a cancel frame through `wire_owned`. `run_pane` becomes absent. The status becomes `Stopped.`.
     fn try_clear(&mut self) {
         // This canvas pin returns to the head. The mood line stays.
-        // @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-200
+        // @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
         self.seat_mood_canvas();
         if !self.mood.blocked && !self.mood.canvas.is_empty() {
             let canvas = self.mood.canvas.clone();
@@ -30832,7 +31261,7 @@ impl App {
         }
         // The armed card's model. Captured before the wipe.
         // Thinking flags stay off on the fresh card.
-        // @aa-sdd PK-1087 docs/specs/common/formal-plan.spec.md FINESSE:f-193
+        // @aa-sdd PK-1087 docs/specs/common/formal-plan.spec.md
         let kept_target = self
             .cards
             .get(self.focus)
@@ -30847,7 +31276,7 @@ impl App {
         self.edits.clear();
         self.prompt_focus = None;
         // Clear cancels every member that is still out.
-        // @aa-sdd PK-1157 docs/specs/common/stages.spec.md FINESSE:f-212
+        // @aa-sdd PK-1157 docs/specs/common/stages.spec.md
         let running: Vec<[u8; 16]> = self
             .cards
             .iter()
@@ -30915,7 +31344,7 @@ impl App {
             .collect();
         if !inflight.is_empty() {
             // Delete cancels every member of the cut that is still out.
-            // @aa-sdd PK-1157 docs/specs/common/stages.spec.md FINESSE:f-212
+            // @aa-sdd PK-1157 docs/specs/common/stages.spec.md
             for cell in &inflight {
                 let frame = crate::amwp::cancel_frame(cell);
                 let _ = self.wire_owned(&frame);
@@ -31077,7 +31506,12 @@ impl App {
 
     /// The method `lift_graph_think` copies one user's stored graph pane into the showing log.
     /// `user` is that user. `engine` is the DSL engine word.
-    /// A missing row starts empty. A shut row stays shut. Seen is cleared so the next paint seats it once.
+    /// A home, when present, loads that user's file into the pane map.
+    /// The seat key is `graph_key` of `user` and `engine`.
+    /// A stored seat copies that log and that chrome. A missing row starts an empty log.
+    /// A missing row uses a new chrome, and a stored height becomes that chrome's height.
+    /// A shut row stays shut because the stored chrome is copied. Seen is cleared so the next paint seats it once.
+    /// `user` and `engine` are not written. The call returns nothing.
     fn lift_graph_think(&mut self, user: &str, engine: &str) {
         if let Some(home) = think_home() {
             let App {
@@ -31103,7 +31537,9 @@ impl App {
     }
 
     /// The method `persist_graph_think` writes the showing graph pane for the user it belongs to.
-    /// An empty user writes nothing.
+    /// An empty `graph_think_user` calls `bind_graph_think` first.
+    /// The body then calls `persist_graph_think_user`.
+    /// An empty user after that bind writes nothing. The call returns nothing.
     fn persist_graph_think(&mut self) {
         if self.graph_think_user.is_empty() {
             self.bind_graph_think();
@@ -31112,7 +31548,12 @@ impl App {
     }
 
     /// The method `persist_graph_think_user` writes the graph pane already bound.
-    /// The showing log is planted on that user's seat and the user's file is written.
+    /// The user and the engine are copied. An empty user returns and writes nothing.
+    /// The seat key is `graph_key` of that user and that engine. The showing log and the showing chrome are copied.
+    /// A home, when present, loads that user, plants the key, and stores the user file.
+    /// A missing home plants the key on the pane map and does not write a file.
+    /// The showing log is planted on that user's seat and the user's file is written when a home is present.
+    /// The call returns nothing.
     fn persist_graph_think_user(&mut self) {
         let user = self.graph_think_user.clone();
         let engine = self.graph_think_engine.clone();
@@ -31136,7 +31577,12 @@ impl App {
         }
     }
 
-    /// The method `store_graph_view` saves the picture viewport. A graph that was never painted writes nothing. Zoom is not written. [`Door`] stores the window settings. A failed save, when `door_note` is empty, stores the text `door file could not be written`.
+    /// The method `store_graph_view` saves the picture viewport.
+    /// A graph that was never painted returns, and that call writes nothing.
+    /// The offset is `view_offset`. `graph_view_px` stores each axis as a whole pixel.
+    /// [`Door`] stores those pixels with `save_graph_view`. Zoom is not written.
+    /// A failed save, when `door_note` is empty, stores the text `door file could not be written`.
+    /// A present note is left as it was. The call returns nothing.
     fn store_graph_view(&mut self) {
         if !self.graph_view_seen {
             return;
@@ -31385,7 +31831,6 @@ impl App {
         self.take_prompt_undo(ui);
         self.prompt_focus = None;
         let any_running = self.cards.iter().any(|card| card.running);
-        // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
         // A quiet card keeps its face. The paint borrows the stored lines.
         self.sync_faces();
         let mut prompts = std::mem::take(&mut self.face_prompts);
@@ -31664,7 +32109,6 @@ impl App {
                         let think_h = if think_chrome.open {
                             if think_chrome.folded {
                                 // The band holds the full button plus the gap above BB1.
-                                // @aa-sdd F-159
                                 folded_control_height(ui) + FOLDED_LINE_LIFT
                             } else {
                                 notebook_strip_shown(ui, &think_chrome, panel_h).0
@@ -32458,7 +32902,6 @@ impl App {
             }
             // The editors have written this frame. The heatbar wears that count
             // when the inspector column is closed and when it is open.
-            // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-171
             self.seat_mood_canvas();
             let debug = mood_debug_seat(
                 self.debug_mood,
@@ -32470,8 +32913,8 @@ impl App {
             // The editors have written this frame. The walk runs off the key.
             // The heatbar wears the last seated integer.
             // A mark press seats one cell. It does not commit the pin.
-            // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
-            // @aa-sdd PK-1076 docs/specs/common/formal-plan.spec.md FINESSE:f-216
+            // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
+            // @aa-sdd PK-1076 docs/specs/common/formal-plan.spec.md
             if pin_commit_after_mark(
                 pin_write_due(pin_commit, pin_on, self.view.is_some()),
                 mark_press,
@@ -32625,7 +33068,6 @@ impl App {
                     }
                     face.on_hover_text(TOKEN_OPEN_TIP);
                     // The estimate sits on the status heatbar. The inspector keeps T.
-                    // @aa-sdd F-160
                 });
             }
             seat_footer_band(ui, footer_rect);
@@ -32775,7 +33217,7 @@ impl App {
             self.focus = focus_now;
         }
         // Mood opens after the seat lands. The glass takes that cell's model.
-        // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+        // @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
         if mood_open {
             self.try_open_mood(self.focus);
         }
@@ -33021,7 +33463,7 @@ impl App {
         }
         }
         // The view glass must not drop a check. The file hears the box either way.
-        // @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md FINESSE:f-206
+        // @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md
         let mut expanded_dirty = false;
         for (i, on) in expands.iter().enumerate() {
             if i >= self.cards.len() {
@@ -33081,7 +33523,10 @@ impl App {
         self.grid_focus = false;
     }
 
-    /// Copy a card face when that card changed. A quiet frame keeps the stored lines.
+    /// The method `sync_faces` copies the card faces into the stored columns.
+    /// The prompts, the replies, and the faults are borrowed from the cards.
+    /// `reuse_column` writes each column. A line that already matches stays.
+    /// Copy a card face when that card changed. A quiet frame keeps the stored lines. The cards are not written. The call returns nothing.
     fn sync_faces(&mut self) {
         let prompts: Vec<&str> = self.cards.iter().map(|card| card.prompt.as_str()).collect();
         let replies: Vec<&str> = self.cards.iter().map(|card| card.reply.as_str()).collect();
@@ -33829,7 +34274,6 @@ impl App {
                 let clip = ui.clip_rect();
                 {
                     let painter = ui.painter();
-                    // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
                     // The scroll keeps the full height. The paint starts at the first visible row.
                     let (first, last) = if row_h > 0.0 {
                         let top = (clip.min.y - rect.min.y) / row_h;
@@ -34170,7 +34614,6 @@ fn control_tip(open: bool) -> &'static str {
 }
 
 /// Send file keeps the full word. Three ems past the text clear the round edge.
-/// @aa-sdd F-157
 fn send_file_button(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
     let label = "Load File";
     let font = egui::TextStyle::Button.resolve(ui.style());
@@ -34191,7 +34634,13 @@ fn send_file_button(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
 /// SSH stays on. Aetheris waits for the mux.
 const GRAPH_SWITCH_TIP: &str = "Enable Graph on opens the graph tab. Off keeps the tab grey.";
 
-/// The knob is 36 by 22. On is the green knob on the right. Off is the red knob on the left.
+/// The function `paint_graph_switch` paints the Enable Graph knob.
+/// `ui` is the surface. `on` is the switch.
+/// The body allocates 36 by 22 and senses a click. Hover text is `GRAPH_SWITCH_TIP`.
+/// A visible rect paints a translucent white track. The knob diameter is the height minus 6.
+/// On places the green knob on the right. Off places the red knob on the left.
+/// The green is `0x00FF66`. The red is `0xE53935`. A hidden rect skips the paint.
+/// The knob is 36 by 22. The function returns the response. `on` is not written.
 fn paint_graph_switch(ui: &mut egui::Ui, on: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(36.0, 22.0), egui::Sense::click());
     response.clone().on_hover_text(GRAPH_SWITCH_TIP);
@@ -34294,7 +34743,6 @@ fn paint_link_chip(ui: &mut egui::Ui, text: &str) {
     painter.galley(pos, galley, egui::Color32::WHITE);
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// A beat on the connection bar. Connecting is not a beat.
 enum ControlBeat {
     Connected,
@@ -34406,7 +34854,7 @@ pub(crate) fn view_on_tail(content: f32, view: f32, offset: f32) -> bool {
     offset >= max - 1.0
 }
 
-/// @aa-sdd PK-1124 docs/specs/common/formal-plan.spec.md FINESSE:f-143
+/// @aa-sdd PK-1124 docs/specs/common/formal-plan.spec.md
 /// The enum `TermStroke` is one console input after the event list has been read. `Text` is characters to encode. `Key` is one terminal key. `Paste` is clipboard text that joins the unsent line. `Copy` copies the highlight and writes no byte. `Motion` is a console menu label that stays on this pane and writes no byte.
 // @aa-sdd PK-579 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 enum TermStroke {
@@ -34725,7 +35173,6 @@ fn pull_source(
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Empty leaves the deck. Seated is the index of the new Excluded card.
 enum PullAsk {
     Empty,
@@ -34766,7 +35213,6 @@ fn terminal_card(cards: &[TurnCard], focus: usize) -> Option<&TurnCard> {
     }
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Quiet leaves the status. Burner is refused. Ready is the text to write.
 enum TerminalAsk {
     Quiet,
@@ -34882,7 +35328,6 @@ fn terminal_bytes(live: bool, text: &str) -> Result<Vec<u8>, &'static str> {
     Ok(out)
 }
 
-/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// Quiet leaves the status. Word is a status. Write is the full turn text.
 enum TerminalSeat {
     Quiet,
@@ -35688,6 +36133,12 @@ mod tests {
         assert_eq!(super::console_scroll_target(10.0, -24, 16.0), 0.0);
     }
 
+    /// The test `a_graph_lower_arrow_keeps_the_bar_on_the_screen` collapses the graph bar onto the screen.
+    /// The app is a memory door. The plate is Graph. The canvas chrome and the terminal chrome start closed.
+    /// The screen is 1000 by 700. Four empty paints run. The open bar's center, plus 9 points down, is the click.
+    /// A move, a primary press, and a primary release set the share to 1 and the repaint delay to zero.
+    /// The next empty paint places a collapsed bar about 11 points wide inside the screen.
+    /// `walk` finds a visible rect filled `0x3A3A3A` on that bar. The test returns nothing.
     #[test]
     fn a_graph_lower_arrow_keeps_the_bar_on_the_screen() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -35746,6 +36197,12 @@ mod tests {
         );
         let fill = egui::Color32::from_rgb(0x3A, 0x3A, 0x3A);
         let visible = shapes.iter().any(|clipped| {
+            /// The function `walk` reports whether a painted shape shows the collapsed bar fill.
+            /// `shape` is the painted shape. `clip` is the clip rect. `fill` is the color. `placed` is the bar rect.
+            /// A vector matches when any child matches.
+            /// A rect matches when its fill equals `fill`, the intersection with `clip` is wider than 8, and that intersection meets `placed`.
+            /// Any other shape does not match.
+            /// The function returns that bool. `shape` is not written.
             fn walk(shape: &egui::Shape, clip: egui::Rect, fill: egui::Color32, placed: egui::Rect) -> bool {
                 match shape {
                     egui::Shape::Vec(list) => list.iter().any(|child| walk(child, clip, fill, placed)),
@@ -35761,10 +36218,11 @@ mod tests {
         assert!(visible, "collapsed fill missing for {placed:?}");
     }
 
-    #[test]
     /// The test `the_plate_meets_the_window_edge` paints the live window on a screen whose origin is zero.
-    ///
+    /// The app is a memory door. The screen is 900 by 700. One `ui` pass runs, and the deltas are dropped.
     /// The content origin is the minimum of the central panel before the first widget. That origin is the screen origin.
+    /// The stored origin is `Some` of zero. The test returns nothing.
+    #[test]
     fn the_plate_meets_the_window_edge() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
         let ctx = app.ctx.clone();
@@ -39635,9 +40093,12 @@ mod tests {
         assert!(!word_in(&shapes, "host"));
     }
 
+    /// The test `the_plate_thread_publishes_the_posted_beat` posts one beat and waits for the plate thread.
+    /// `idle` builds a queue named `aetheris-graph-test`. `post` sends one beat.
+    /// The caller does not run a plate paint. The loop sleeps 5 milliseconds and calls `take` until two seconds pass.
+    /// `take` becomes true once the thread has accepted the beat. The next `take` is false.
+    /// One post publishes one beat. The test returns nothing.
     #[test]
-    /// The `the_plate_thread_publishes_the_posted_beat` test posts one beat and waits for the plate thread.
-    /// The caller does not run a plate paint. `take` becomes true once the thread has accepted the beat.
     fn the_plate_thread_publishes_the_posted_beat() {
         let events = super::PlateEvents::idle("aetheris-graph-test");
         events.post();
@@ -39659,7 +40120,12 @@ mod tests {
     /// Two settled paints run the plate. The release that folds does not run the plate. The next paint draws the folded bar and still does not run the plate.
     /// The paint after that runs the plate. The same three steps unfold the bar. The folded paint has no `host` word. The unfolded paint has `host`.
     fn the_control_fold_leaves_the_plate() {
-        /// The `walk` function reports whether a painted shape contains one exact word.
+        /// The function `walk` reports whether a painted shape contains one exact word.
+        /// `shape` is the painted shape. `word` is that word.
+        /// A text shape matches when its galley text equals `word`.
+        /// A vector shape matches when any child matches.
+        /// Any other shape does not match.
+        /// The function returns that bool. `shape` is not written. `word` is not written.
         fn walk(shape: &egui::Shape, word: &str) -> bool {
             match shape {
                 egui::Shape::Text(text) => text.galley.text() == word,
@@ -40904,7 +41370,6 @@ mod tests {
         /// The `LINE` constant is the mood text this test paints.
         /// The text is `LANTERN-KEEP-MOOD`.
         const LINE: &str = "LANTERN-KEEP-MOOD";
-        /// @aa-sdd L37 rust-aetheris-client.draft.001.md
         ///
         /// The `Spot` struct is one painted text hit inside this test.
         /// The field `rect` is the visual bounds of that text. The field `clip` is the clip rectangle stored with the hit.
@@ -41291,6 +41756,13 @@ mod tests {
         assert_eq!(paint.len(), 1);
     }
 
+    /// The test `an_intent_exclude_marks_the_cited_turn` marks the cited card and leaves the other card.
+    /// The app is a memory door. Two fresh cards, 1 and 2, are both locked. The head count is 2.
+    /// An intent named shelter cites card 1 and a ghost card. Exclude runs, then `seat_graph_notices`.
+    /// Card 0 is Excluded and unlocked. Card 1 is Included and stays locked.
+    /// Include runs, then `seat_graph_notices`. Both cards are Included.
+    /// The ghost card is absent from the canvas and stays off the deck. The test opens no socket.
+    /// The test returns nothing.
     #[test]
     fn an_intent_exclude_marks_the_cited_turn() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -46393,9 +46865,11 @@ mod tests {
     /// The test opens no socket and calls no model.
     #[test]
     fn the_startup_graph_shows_loading() {
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         struct Guard;
         impl Drop for Guard {
+            /// The method `drop` clears the UI-thread flag.
+            /// The body calls `set_ui` with false.
+            /// The app is not touched. The call returns nothing.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -46542,8 +47016,12 @@ mod tests {
         assert!(app.graph.model.has_intent("lane"));
     }
 
+    /// The test `a_mood_switch_holds_the_footer` seats the mood once and then holds.
+    /// The app is a memory door for hannibal. Enable Graph is on. The plate is Graph. The model holds house.
+    /// The mood is on and the line is warm. `note_graph_mood` advances the edited stamp and seats warm.
+    /// `seat_footer_mood` of true and warm leaves that stamp where it is.
     /// The footer switch seats the mood once and then holds.
-    /// A later footer seat does not move the generation.
+    /// A later footer seat does not move the generation. The test returns nothing.
     #[test]
     fn a_mood_switch_holds_the_footer() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -48570,7 +49048,13 @@ cells:
         assert!(close_product_tab(Plate::Ssh, true, false).is_none());
     }
 
+    /// The test `a_down_mux_keeps_the_graph_plate` keeps Graph when the mux is down.
+    /// `step_product_tab` of Graph, mux down, restore off, and no click stays on Graph.
+    /// That step does not arm the console and does not restore. It stores Graph.
+    /// The mux-up step of that plate stays on Graph and stores Graph.
+    /// `step_product_tab` of Aetheris, mux down, restore off, and no click returns SSH.
     /// A down mux keeps the Graph plate. The same drop still sends Aetheris back to SSH.
+    /// No app field is written. The test returns nothing.
     #[test]
     fn a_down_mux_keeps_the_graph_plate() {
         let stay = step_product_tab(Plate::Graph, false, false, None);
@@ -48647,7 +49131,13 @@ cells:
         assert!(close_product_tab(Plate::Ssh, false, true).is_none());
     }
 
+    /// The test `a_saved_view_waits_until_the_picture_can_hold_it` holds a saved picture offset until the canvas can show it.
+    /// The hold is `(180, 90)`. `graph_view_hold_after` of that hold, a zero offset, and a zero room returns the hold.
+    /// The same hold against itself on a 400 by 300 room returns nothing.
+    /// The same hold against `(40, 10)` on that room returns nothing.
+    /// `graph_view_px` of `-3` is 0. `graph_view_px` of `180.4` is 180.
     /// A short canvas keeps the saved offset. A landed offset clears it. A moved view clears it.
+    /// The arguments are not written. The test returns nothing.
     #[test]
     fn a_saved_view_waits_until_the_picture_can_hold_it() {
         let hold = egui::vec2(180.0, 90.0);
@@ -49463,7 +49953,6 @@ cells:
         app.cell_seq = 12;
         app.focus = 11;
         app.land_newest = true;
-        /// @aa-sdd L37 rust-aetheris-client.draft.001.md
         /// `HoldScroll` is a guard that clears the forced pin scroll when it leaves scope.
         /// The test holds one value while it paints the pin field.
         /// The flag `PIN_FORCE_SCROLL` is set true only after this value exists.
@@ -50177,7 +50666,6 @@ cells:
     /// Opening the thinking pane keeps the deck top on the shared P and Canvas strip.
     #[test]
     fn the_deck_top_stays_when_the_think_pane_opens() {
-        /// @aa-sdd L37 rust-aetheris-client.draft.001.md
         /// `ResetForce` is a guard that clears the forced pin scroll when it leaves scope.
         /// The test creates one value before it paints the deck.
         /// The flag `PIN_FORCE_SCROLL` is set false while this value is alive.
@@ -51796,8 +52284,14 @@ casserole:
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A closed graph pane stays closed for that user.
-    /// Another user stays open. A later thought clears the mark. Show Thinking leaves the mark shut.
+    /// The test `a_closed_graph_pane_stays_closed_for_that_user` keeps one user's graph pane shut.
+    /// A temp directory holds the files. Ada's pane is closed after a thought named alpha. Grace's pane stays open after beta.
+    /// Both users are stored. Ada's file contains shut and alpha. Grace's file contains beta and no shut mark.
+    /// A fresh manager loads Ada shut and closed, and Grace open.
+    /// `seat_graph_think` of a shut pane stays closed and seen. The same call without shut opens.
+    /// `show_graph_think` opens a shut chrome and leaves the mark shut. `open_graph_think` clears that mark.
+    /// An empty engine scopes to `d:grok/grok-4.7`. The word pool scopes to `d:pool`.
+    /// The temp directory is removed. Another user stays open. The test returns nothing.
     #[test]
     fn a_closed_graph_pane_stays_closed_for_that_user() {
         let nanos = std::time::SystemTime::now()
@@ -51870,12 +52364,19 @@ casserole:
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A graph saved for the door user comes back when a new window pours.
-    /// The real home stays closed. Quiet, the edge, the meat word, and the seats come back.
+    /// The test `a_restart_pours_the_graph_from_the_vault` pours a saved graph into a new window.
+    /// A temp vault for hannibal saves house quiet, bird excluded, a supports edge, and the lane tether.
+    /// The layout word is FORCE. The seats are house at `(10, 20)`, bird at `(30, 40)`, and lane at `(50, 60)`.
+    /// A memory-door app for hannibal uses that directory as `vault_home_override` and calls `pour_graph`.
+    /// Quiet, the edge, the meat word, and the seats come back. The poured canvas matches the vault canvas.
+    /// The real home stays closed. `PourDir` removes the temp directory. The test returns nothing.
     #[test]
     fn a_restart_pours_the_graph_from_the_vault() {
         struct PourDir(std::path::PathBuf);
         impl Drop for PourDir {
+            /// The method `drop` removes the temporary directory.
+            /// `self.0` is that path. `remove_dir_all` runs on that path. An error is ignored.
+            /// The app is not touched. The call returns nothing.
             fn drop(&mut self) {
                 let _ = std::fs::remove_dir_all(&self.0);
             }
@@ -51953,11 +52454,19 @@ casserole:
         assert_eq!(app.graph_poured, app.vault_canvas);
     }
 
+    /// The test `the_moved_node_returns_on_the_next_open` keeps a moved node on the next pour.
+    /// A temp vault for hannibal saves house at `(10, 20)` and bird at `(30, 40)` with the layout word FORCE.
+    /// A memory-door app pours that canvas. `nudge` moves house by `(80, 15)`. `store_graph` writes the rows.
+    /// A second memory-door app pours the same directory. House is at `(90, 35)`. Bird is still at `(30, 40)`.
     /// A moved node is still there when the next window pours the same canvas.
+    /// `MoveDir` removes the temp directory. The test returns nothing.
     #[test]
     fn the_moved_node_returns_on_the_next_open() {
         struct MoveDir(std::path::PathBuf);
         impl Drop for MoveDir {
+            /// The method `drop` removes the temporary directory.
+            /// `self.0` is that path. `remove_dir_all` runs on that path. An error is ignored.
+            /// The app is not touched. The call returns nothing.
             fn drop(&mut self) {
                 let _ = std::fs::remove_dir_all(&self.0);
             }
@@ -52045,6 +52554,9 @@ casserole:
 
         struct ClearDir(std::path::PathBuf);
         impl Drop for ClearDir {
+            /// The method `drop` removes the temporary directory.
+            /// `self.0` is that path. `remove_dir_all` runs on that path. An error is ignored.
+            /// The app is not touched. The call returns nothing.
             fn drop(&mut self) {
                 let _ = std::fs::remove_dir_all(&self.0);
             }
@@ -52326,9 +52838,14 @@ casserole:
         assert!(app.graph_armed.is_none());
     }
 
-    /// A load of three turns shows the turns still after the ask in flight.
+    /// The test `a_load_counts_down_under_the_inspector` counts the turns still after the ask in flight.
+    /// The app is ada, Enable Graph is on, and a scope session has answered. The cards are bird, lane, and steam.
+    /// `start_graph_load` shows pending 2. A reply fragment of turn-1 shelter leaves the count at 2 and does not seat the aim.
+    /// The rest of that reply still leaves the count at 2. The end seats shelter and shows pending 1.
+    /// Turn-2 porch ends at pending 0 and hides the row. Turn-3 kettle ends the walk.
+    /// A load of one turn starts at pending 0 and stays there through the reply and the end.
     /// Reply fragments wait for the stream end. The count falls when that ask ends.
-    /// The last turn hides the row. A load of one turn hides the row.
+    /// The last turn hides the row. A load of one turn hides the row. The test returns nothing.
     #[test]
     fn a_load_counts_down_under_the_inspector() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -52403,8 +52920,13 @@ casserole:
         assert_eq!(app.graph.inspector.pending, 0);
     }
 
+    /// The test `a_waiting_seal_shows_under_the_inspector` shows a seal that arrives during a walk.
+    /// The app is ada, Enable Graph is on, the model holds house, and a scope session has answered.
+    /// The cards are bird and lane. `seal_graph` starts a walk with pending 0.
+    /// A third card, steam, is sealed during that walk. The pending count becomes 1 and the row reads `pending updates: 1`.
+    /// `stop_graph_load` ends the walk, sets pending to 0, and hides the row.
     /// A seal that arrives during a walk shows under the inspector when the load count is zero.
-    /// The row hides when that walk is stopped.
+    /// The row hides when that walk is stopped. The test returns nothing.
     #[test]
     fn a_waiting_seal_shows_under_the_inspector() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -52441,13 +52963,26 @@ casserole:
         assert!(app.graph.inspector.pending_line().is_none());
     }
 
+    /// The function `pass_block` builds one intent-pass reply.
+    /// `turn` is the turn label. `aim` is the aim word.
+    /// The text names intent-pass 1, the act `{aim} born stated`, shift none, and the cell `{turn} {aim}`.
+    /// The function returns that text. `turn` and `aim` are not written.
     fn pass_block(turn: &str, aim: &str) -> String {
         format!("intent-pass: 1\nact:\n- {aim} born stated\nshift: none\ncell:\n- {turn} {aim}\n")
     }
 
-    /// The graph heat counts one user's DSL window.
+    /// The test `the_graph_heat_counts_one_users_dsl_window` counts one user's DSL window.
+    /// The app is a memory door for ada. The SSH count is 99 and the canvas count is 77.
+    /// An empty window returns the triple `(1, 0, 0)`.
+    /// `compose_graph_session` of a porch ask stores that text. The next count matches `estimate_tokens` and the UTF-16 length.
+    /// That count is not the SSH count and not the canvas count. Bob's count is 1 and Bob's window has no porch.
+    /// Ada's count returns. Landing the reply drops porch and keeps the assistant line. Bob stays at 1.
+    /// Graph focus uses the graph engine, or pool when that word is empty and a transfer is present.
+    /// The canvas focus uses the card target. The SSH focus uses the SSH engine.
+    /// A managed count of 0 on ollama is 131072. A managed count of 12 on pool is 12.
+    /// An SSH budget of 0 on pool is 0. A graph budget of 0 on pool is the yaml pool window.
     /// Another user's window stays on that user. The SSH count and the canvas count stay put.
-    /// An empty window counts as one token. Pool uses the yaml window. Ollama uses 131072.
+    /// The test returns nothing.
     #[test]
     fn the_graph_heat_counts_one_users_dsl_window() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -52520,8 +53055,15 @@ casserole:
         );
     }
 
+    /// The test `a_later_turn_updates_the_dsl_window_when_it_starts` updates the count when the next turn starts.
+    /// The app is a memory door for ada. The first ask names porch. The count matches `estimate_tokens` of the sent text.
+    /// Landing `intent-pass: 1` keeps a count above 1.
+    /// The next ask names harbor, keeps the assistant line, and drops porch. The new count is larger.
+    /// `begin_graph_session` opens a fresh window. That window names kettle and drops the assistant line.
+    /// Bob's count is 1.
     /// A later turn updates the count when that turn starts.
     /// An update keeps the hold. A fresh load opens a new window. Another user stays at one token.
+    /// The test returns nothing.
     #[test]
     fn a_later_turn_updates_the_dsl_window_when_it_starts() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -52556,12 +53098,22 @@ casserole:
         assert_eq!(app.graph_dsl_counts().0, 1);
     }
 
+    /// The test `a_dsl_strip_paints_the_last_count` paints the last DSL count until the lane fills the next read.
+    /// The UI-thread flag is set. The app is a memory door for ada. An empty window is the triple `(1, 0, 0)`.
+    /// A porch ask is composed. The next count stays 1 while `estimate_tokens` of the sent text is above 1.
+    /// Bob's count is 1 and Bob's window has no porch. Ada's count is still 1.
+    /// `flush_dsl` and `drain_dsl` store the sent estimate, the UTF-16 length, and at least two rows.
+    /// Bob's count stays 1. The UI-thread flag is cleared.
     /// A tab change paints the last DSL count. The lane fills the next read.
     /// Another user stays on that user's count. The test opens no socket and no window.
+    /// The test returns nothing.
     #[test]
     fn a_dsl_strip_paints_the_last_count() {
         struct Guard;
         impl Drop for Guard {
+            /// The method `drop` clears the UI-thread flag.
+            /// The body calls `set_ui` with false.
+            /// The app is not touched. The call returns nothing.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -52600,12 +53152,22 @@ casserole:
         crate::lane::set_ui(false);
     }
 
+    /// The test `a_budget_strip_paints_the_last_window` paints the last budget window until the lane reads the file again.
+    /// A temp yaml starts with a pool window of 10. The lane is held and the UI-thread flag is set.
+    /// The first `cached_yaml_budgets` reads 10 and adds one to the read count.
+    /// The file is rewritten to 2000. The next cache read is still 10 and the read count stays.
+    /// `flush_budget_lane` and `drain_budget_cache` add one read. The next cache read is 2000 and the read count stays.
+    /// The UI-thread flag is cleared and the temp file is removed.
     /// A tab change paints the last budget window. The lane reads the next file.
     /// The test uses a temp file. The test opens no socket and no window.
+    /// The test returns nothing.
     #[test]
     fn a_budget_strip_paints_the_last_window() {
         struct Guard;
         impl Drop for Guard {
+            /// The method `drop` releases the budget lane and clears the UI-thread flag.
+            /// The body calls `hold_budget_lane` with false, then `set_ui` with false.
+            /// The temp file is not removed here. The call returns nothing.
             fn drop(&mut self) {
                 super::hold_budget_lane(false);
                 crate::lane::set_ui(false);
@@ -52640,8 +53202,15 @@ casserole:
         let _ = std::fs::remove_file(&path);
     }
 
+    /// The test `fast_sends_the_fast_preamble_and_deep_sends_the_deep_one` sends the preamble that matches the Fast switch.
+    /// The app is a memory door for ada. An unstored switch composes a porch ask that starts with the fast preamble.
+    /// That text contains `This message is the whole grammar.`
+    /// Landing the reply and storing Fast off composes a kettle ask that starts with the deep preamble.
+    /// That text drops the fast grammar line and drops porch, and it contains `turn-2 kettle`.
+    /// Storing Fast on composes a harbor ask that starts with the fast preamble, drops the kettle line, and contains `turn-3 harbor`.
     /// An unstored Fast switch sends the fast preamble. Deep sends the deep preamble.
     /// The change opens a new session, so the earlier hold does not ride along.
+    /// The test returns nothing.
     #[test]
     fn fast_sends_the_fast_preamble_and_deep_sends_the_deep_one() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -52664,9 +53233,15 @@ casserole:
         assert!(back.contains("turn-3 harbor"));
     }
 
+    /// The test `the_palette_index_stays_with_the_user` keeps each user's palette index.
+    /// Ada's seat is the word grok-4. Bob's seat has a null `graph_palette` and the note `extra_note: keep me`.
+    /// Ada, Bob, and an empty login read as unstored. A blocked file stores nothing.
+    /// An empty login, an index of -1, and an index of 100 store nothing.
+    /// Storing 4 for ada returns that index. Bob stays unstored. The word grok-4, the extra note, and the notes block stay.
+    /// Storing 4 again reports no change. Storing 0 for cara returns 0, and ada stays at 4.
     /// The last palette index stays with that user.
     /// A null index is unstored. Another user keeps a separate index.
-    /// An empty login stores nothing.
+    /// An empty login stores nothing. The test returns nothing.
     #[test]
     fn the_palette_index_stays_with_the_user() {
         let src = "\
@@ -52811,6 +53386,14 @@ notes:
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The test `a_graph_tab_blits_and_returns` fills the graph ground on the click and paints the desk on the next pass.
+    /// `GRAPH_HOLDS`, `GRAPH_BUILDS`, and `GRAPH_TAB_FLAGS` start at 0. `GRAPH_TAB_RECT` starts empty.
+    /// The app is a memory door with Enable Graph on. The screen is 1000 by 700. Four empty paints run.
+    /// A move, a primary press, and a primary release hit the graph tab center.
+    /// After the release the plate is Graph, holds is 1, and builds is 0.
+    /// The next empty paint leaves holds at 1 and sets builds to 1.
+    /// The click filled the ground. The click left the desk. The next pass paints the desk.
+    /// The test returns nothing.
     #[test]
     fn a_graph_tab_blits_and_returns() {
         super::GRAPH_HOLDS.with(|slot| slot.set(0));
@@ -52870,10 +53453,20 @@ notes:
         assert_eq!(builds(), 1, "the next pass paints the desk");
     }
 
+    /// The test `a_deck_feed_stays_inside_the_budget` copies card text inside `DECK_BUDGET`.
+    /// The UI-thread flag is set. `DECK_COPIED` starts at 0. One fresh card repeats `word ` and `tail ` three thousand times.
+    /// The first `feed_graph_deck` copies more than 0 bytes and at most `DECK_BUDGET`. The flight stamp is still 0.
+    /// Each later feed, while the flight stamp is 0, copies at most `DECK_BUDGET`. The loop stops before 40 steps.
+    /// `take_deck_note` polls for up to 2 seconds, sleeping 10 milliseconds, until `deck_ready` is set.
+    /// The seat list has one row and that user's text contains `word`.
+    /// The test returns nothing.
     #[test]
     fn a_deck_feed_stays_inside_the_budget() {
         struct Guard;
         impl Drop for Guard {
+            /// The method `drop` clears the UI-thread flag.
+            /// The body calls `set_ui` with false.
+            /// The app is not touched. The call returns nothing.
             fn drop(&mut self) {
                 crate::lane::set_ui(false);
             }
@@ -52912,6 +53505,10 @@ notes:
         assert!(seats[0].user.contains("word"));
     }
 
+    /// The test `a_waiting_field_leaves_ssh` asks for another paint only on a walking Graph field.
+    /// `graph_wants_repaint` of SSH and true is false. Aetheris and true is false.
+    /// Graph and true is true. Graph and false is false.
+    /// No field is written. The test returns nothing.
     #[test]
     fn a_waiting_field_leaves_ssh() {
         assert!(!super::graph_wants_repaint(super::Plate::Ssh, true));
@@ -52927,7 +53524,16 @@ notes:
     /// The stored body still starts with `HEAD-MARK`.
     #[test]
     fn a_long_think_log_paints_the_tail() {
+        /// The function `laid` collects painted text.
+        /// `shapes` is the clipped list. Each shape is passed to `walk`.
+        /// The function returns that text. `shapes` is not written.
         fn laid(shapes: &[egui::epaint::ClippedShape]) -> String {
+            /// The function `walk` appends painted text.
+            /// `shape` is the painted shape. `out` receives the text.
+            /// A text shape appends the galley text and a newline.
+            /// A vector shape walks each child.
+            /// Any other shape appends nothing.
+            /// `shape` is not written. `out` is written. The function returns nothing.
             fn walk(shape: &egui::Shape, out: &mut String) {
                 match shape {
                     egui::Shape::Text(text) => {
@@ -52948,6 +53554,12 @@ notes:
             }
             out
         }
+        /// The function `paint` lays out one thinking strip and returns the painted text.
+        /// `blocks` is the log. `salt` is the paint salt.
+        /// A default context uses a screen of 800 by 600.
+        /// The local chrome is open at height 160. `paint_think_strip` runs with width 600 and the fold flag false.
+        /// `laid` reads the shapes. The output drops its deltas.
+        /// The function returns that text. `blocks` is not written.
         fn paint(blocks: &[super::ThinkBlock], salt: u64) -> String {
             let ctx = egui::Context::default();
             let raw = egui::RawInput {
@@ -53009,7 +53621,6 @@ notes:
     /// The letter a-circumflex is two bytes. A budget that starts on the second byte moves to the next boundary.
     /// A newline within four hundred bytes of that boundary starts the tail on the next line.
     /// A newline farther away leaves the cut on that boundary. The stored body stays whole.
-    /// @aa-sdd L40 aetheris-plan-f-441.001.md FINESSE:f-441
     #[test]
     fn a_think_cut_lands_on_a_character() {
         let head = "HEAD-MARK\n";
@@ -53047,3 +53658,6 @@ notes:
         assert!(far.starts_with('â'));
     }
 }
+/*****************************************************************************************
+ * End of Class: chrome.rs 122026
+ ****************************************************************************************/

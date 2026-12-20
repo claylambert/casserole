@@ -16,10 +16,6 @@ The field `focus` is the index the focus should take after those indexes are gon
 The field `group` is true when the focused card belongs to a group.
 The field `cancel` is the 16-byte cell of a running card among the removed indexes, or `None` when none of them is running.
 
-| | |
-| --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
-
 ## Field Summary
 
 | Modifier and Type | Member | Description |

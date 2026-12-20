@@ -73,14 +73,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
-// @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
-// @aa-sdd PK-1184 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-23
-// @aa-sdd PK-53 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-24
-// @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md FINESSE:f-25
-// @aa-sdd PK-1060 docs/specs/common/formal-plan.spec.md FINESSE:f-32
-// @aa-sdd PK-1059 docs/specs/common/formal-plan.spec.md FINESSE:f-33
-// @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md FINESSE:f-38
-// @aa-sdd PK-1023 docs/specs/common/formal-plan.spec.md FINESSE:f-72
+// @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1184 docs/specs/java/org/aetheris/swing/swing.spec.md
+// @aa-sdd PK-53 docs/specs/java/org/aetheris/swing/swing.spec.md
+// @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1060 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1059 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1023 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-1185 docs/specs/java/org/aetheris/ssh/ssh.spec.md
 /**
  * The {@code AmwpFacade} class is the server AMWP Scope A handler.
@@ -93,7 +93,6 @@ import org.springframework.stereotype.Component;
  * A caller sends frames through {@link #handle}.
  * A caller sends one console turn through {@link #completeTurn}.
  * A tool frame is refused.
- * // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
  *
  * @author clayl (2026-09-02)
  */
@@ -413,7 +412,6 @@ public class AmwpFacade {
          * A runtime failure replies {@code failed} and drops the placeholder when the task was not submitted.
          */
         Thread waiter = new Thread(new Runnable() {
-            // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
             @Override
             public void run() {
                 boolean held = false;
@@ -514,7 +512,7 @@ public class AmwpFacade {
          * The runnable sends the show result on channel A.
          */
         Thread worker = new Thread(new Runnable() {
-            // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
+            // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md
             @Override
             public void run() {
                 String text = showResult(modelId);
@@ -638,8 +636,8 @@ public class AmwpFacade {
          * The runnable sends the tags result on channel A.
          */
         Thread worker = new Thread(new Runnable() {
-            // @aa-sdd PK-1184 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-23
-            // @aa-sdd PK-53 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-24
+            // @aa-sdd PK-1184 docs/specs/java/org/aetheris/swing/swing.spec.md
+            // @aa-sdd PK-53 docs/specs/java/org/aetheris/swing/swing.spec.md
             @Override
             public void run() {
                 String text = tagsResult();
@@ -779,7 +777,6 @@ public class AmwpFacade {
         return grokLlm.catalogBody();
     }
 
-    // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The {@code llamaModelsAsk} method reports whether the body asks for llama-openapi models.
      * A null body returns false.
@@ -818,7 +815,6 @@ public class AmwpFacade {
          * The runnable sends the llama model result on channel A.
          */
         Thread worker = new Thread(new Runnable() {
-            // @aa-sdd aetheris-plan-f-278.001.md
             @Override
             public void run() {
                 String text = llamaModelsResult();
@@ -1698,7 +1694,7 @@ public class AmwpFacade {
         return text;
     }
 
-    // @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md FINESSE:f-38
+    // @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code QuietStop} class stops a cell that already answered.
      * The probe skip uses the same exception.
@@ -1721,8 +1717,8 @@ public class AmwpFacade {
      */
     private static final byte[] CONSOLE_ID = new byte[16];
 
-    // @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md FINESSE:f-38
-    // @aa-sdd PK-1023 docs/specs/common/formal-plan.spec.md FINESSE:f-72
+    // @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1023 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code TextSink} class collects a console pool reply.
      * A thought rides the stream channel.
@@ -1864,7 +1860,6 @@ public class AmwpFacade {
         return "grok".equals(provider) && "true".equals(level);
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
     /**
      * The {@code ConsoleThinkSink} class sends a console thought.
      * Kind {@code t} rides the nil cell.
@@ -1962,7 +1957,6 @@ public class AmwpFacade {
      * A missing sink returns without writing.
      * The payload is {@link AmwpCodec#scopeAPayload} with a null cell id.
      * A send failure is ignored.
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
      *
      * @param user The user is the sanitized SSH user.
      * @param text The text is the reply body.
@@ -2020,7 +2014,7 @@ public class AmwpFacade {
         }
     }
 
-    // @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md FINESSE:f-38
+    // @aa-sdd PK-1054 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code CellDelta} class forwards cell Grok deltas.
      * A cancelled execute stops the HTTP call.
@@ -2070,12 +2064,14 @@ public class AmwpFacade {
 
     /**
      * The method keeps a pool effort word.
-     * An empty or unknown word becomes {@code high}.
+     * A null request is read as an empty effort word. Otherwise {@code reasoningEffort} is read.
+     * {@link org.casserole.pool.PoolChatServer#poolLevel} classifies that word.
+     * An empty result returns {@code high}. Any other result is returned as classified.
+     * The request is not changed.
      *
      * @param req The request is the execute body.
      * @return The return value is {@code low}, {@code medium}, {@code high}, or {@code xhigh}.
      */
-    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     private static String poolEffortWord(AmwpToon.ExecuteBody req) {
         String raw = req == null ? "" : req.reasoningEffort;
         String level = org.casserole.pool.PoolChatServer.poolLevel(raw);
@@ -2143,6 +2139,7 @@ public class AmwpFacade {
      * {@code dsl} and {@code dsl-deep} use the DSL child.
      * A null boot uses the canvas child.
      * Any other boot uses the canvas child.
+     * The boot string is not changed.
      *
      * @param boot The boot is the execute pool boot, or null.
      * @return The return value is that seat.
@@ -2162,7 +2159,8 @@ public class AmwpFacade {
      * An assistant message is skipped.
      * Each kept user text is appended.
      * A later user text follows a newline.
-     * A null user text is skipped.
+     * A null or empty user text is skipped.
+     * The message list is not changed.
      *
      * @param messages The messages are the Spring messages.
      * @return The return value is the DSL prompt.
@@ -2288,7 +2286,6 @@ public class AmwpFacade {
         return options;
     }
 
-    // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The {@code llamaCallOptions} method builds llama options from the execute frame and the yaml.
      * A present cell temperature is copied.
@@ -2335,7 +2332,6 @@ public class AmwpFacade {
         return llamaOpenApi.getChat().getOptions();
     }
 
-    // @aa-sdd aetheris-plan-f-282.001.md
     /**
      * The {@code llamaSlotAllowance} method returns the llama slot minus the reply reserve.
      * A missing options block uses {@code 4096}.
@@ -2363,9 +2359,6 @@ public class AmwpFacade {
         return allowance;
     }
 
-    // @aa-sdd aetheris-plan-f-282.001.md
-    // @aa-sdd aetheris-plan-f-283.001.md
-    // @aa-sdd aetheris-plan-f-284.001.md
     /**
      * The {@code fitLlamaSlot} method keeps the llama prompt inside the slot.
      * A null list returns unchanged.
@@ -2474,7 +2467,6 @@ public class AmwpFacade {
         }
     }
 
-    // @aa-sdd aetheris-plan-f-283.001.md
     /**
      * The {@code measureLlama} method counts one rendered llama prompt.
      * The count comes from {@link #llamaRendered}.
@@ -2497,7 +2489,6 @@ public class AmwpFacade {
         return count;
     }
 
-    // @aa-sdd aetheris-plan-f-284.001.md
     /**
      * The {@code cutHolds} method reports a cut that did not shrink.
      * A seen count below zero is the first cut.
@@ -2512,7 +2503,6 @@ public class AmwpFacade {
         return seen >= 0 && kept == seen;
     }
 
-    // @aa-sdd aetheris-plan-f-283.001.md
     /**
      * The {@code spreadGap} method adds the gap between a rendered total and the included weights.
      * A null weight array returns.
@@ -2560,7 +2550,6 @@ public class AmwpFacade {
         }
     }
 
-    // @aa-sdd aetheris-plan-f-283.001.md
     /**
      * The {@code chosenSlot} method walks the messages that are still included.
      * A piece {@code omit} marks is left out.
@@ -2917,7 +2906,6 @@ public class AmwpFacade {
         return new UUID(msb, lsb).toString();
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
     /**
      * The {@code OpenFuture} class is the in-flight placeholder before submit.
      * The future is not done until it is cancelled.
@@ -2992,7 +2980,6 @@ public class AmwpFacade {
         }
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
     /**
      * The {@code ProbeOutcome} class is the probe result for one run.
      * {@link #SEND} means the completion may run.
@@ -3020,9 +3007,9 @@ public class AmwpFacade {
         }
     }
 
-    // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
-    // @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md FINESSE:f-25
-    // @aa-sdd PK-1060 docs/specs/common/formal-plan.spec.md FINESSE:f-32
+    // @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1060 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code ProbeGate} class runs one Grok probe for this server process.
      * The valid flag matches the key that passed.
@@ -3144,7 +3131,6 @@ public class AmwpFacade {
              * @param err The error is the probe failure, or null.
              */
             future.whenComplete(new BiConsumer<Void, Throwable>() {
-                // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
                 @Override
                 public void accept(Void ok, Throwable err) {
                     if (err == null) {
@@ -3231,7 +3217,6 @@ public class AmwpFacade {
         }
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
     /**
      * The {@code AmwpReplySink} interface is the mux writer for replies.
      */
@@ -3247,7 +3232,6 @@ public class AmwpFacade {
         void send(int channel, int type, byte[] payload) throws Exception;
     }
 
-    // @aa-sdd L40 aa-sdd-source-prose.md#AmwpFacade
     /**
      * The {@code PoolSink} class sends frames for one pool prompt.
      * A chunk that does not fit sends {@code too-large} and stops the prompt.

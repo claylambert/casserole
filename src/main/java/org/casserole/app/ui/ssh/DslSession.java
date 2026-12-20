@@ -36,7 +36,6 @@ final class DslSession {
     static final String BOOT = "dsl";
 
     /** The boot id for the deep DSL session. Fast keeps {@link #BOOT}. */
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     static final String BOOT_DEEP = "dsl-deep";
 
     private final List<String[]> rounds = new ArrayList<String[]>();
@@ -65,10 +64,14 @@ final class DslSession {
 
     /**
      * The method opens a new session.
+     * The held text, the pending ask, and the sent text are cleared.
+     * The warm flag and the in-flight flag are cleared.
+     * The finished rounds are cleared.
+     * The published window is cleared.
+     * The token count, the character count, and the row count are set to zero.
      * The next ask sends the preamble.
-     * The window this session holds is cleared.
+     * The grammar choice stays.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     synchronized void begin() {
         held = "";
         pending = "";
@@ -76,7 +79,6 @@ final class DslSession {
         warm = false;
         flying = false;
         rounds.clear();
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         face = "";
         heatTokens = 0;
         heatChars = 0;
@@ -108,8 +110,6 @@ final class DslSession {
      * @param ask The ask is this brief. A null ask is empty.
      * @return The return value is the session text.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
     synchronized String compose(String preamble, String ask) { // @aa-sdd PK-1480 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         String grammar = preamble == null ? "" : preamble;
         pending = ask == null ? "" : ask;
@@ -125,7 +125,6 @@ final class DslSession {
         }
         sent = body;
         flying = true;
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         face = body;
         return body;
     }
@@ -142,9 +141,6 @@ final class DslSession {
      * @param sent The sent text is the session text this ask used.
      * @param reply The reply is the assistant text. The value may be empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
-    // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
     synchronized void land(String sent, String reply) { // @aa-sdd PK-1512 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         String body = sent == null ? "" : sent;
         String answer = reply == null ? "" : reply;
@@ -167,17 +163,17 @@ final class DslSession {
         warm = true;
         flying = false;
         this.sent = "";
-        // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
         face = held;
     }
 
     /**
      * The method returns the window last published.
      * The caller does not take this session's lock.
+     * A null window returns empty.
+     * The session stays.
      *
      * @return The return value is that window. It may be empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     String face() {
         String text = face;
         return text == null ? "" : text;
@@ -185,12 +181,16 @@ final class DslSession {
 
     /**
      * The method publishes the heat of one window.
+     * A null text counts as empty.
+     * The character count is the length.
+     * The row count is the non-blank rows.
+     * The token count is the heuristic count of that text.
      * The caller is the model lane. The count runs here.
      * The event thread reads {@link #heat()} and does not take this session's lock.
+     * The held window stays.
      *
      * @param text The text is the window. A null text counts as empty.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     void note(String text) {
         String body = text == null ? "" : text;
         heatChars = body.length();
@@ -204,7 +204,6 @@ final class DslSession {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     int heat() {
         return heatTokens;
     }
@@ -215,7 +214,6 @@ final class DslSession {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     int heatChars() {
         return heatChars;
     }
@@ -226,7 +224,6 @@ final class DslSession {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     int heatBlocks() {
         return heatBlocks;
     }
@@ -238,7 +235,6 @@ final class DslSession {
      * @param text The text is the window.
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     private static int rows(String text) {
         if (text == null || text.length() == 0) {
             return 0;
@@ -476,11 +472,22 @@ final class DslSession {
 
     /**
      * One line and the index of the next line.
+     * The text is the line with a trailing carriage return already removed.
+     * The index is the first character after that line.
+     * The mark does not read the conversation again.
      */
     private static final class Mark {
         private final String text;
         private final int next;
 
+        /**
+         * The constructor stores the line and the next index.
+         * The text is not trimmed.
+         * The conversation stays.
+         *
+         * @param text The text is the line.
+         * @param next The index is the first character of the following line.
+         */
         private Mark(String text, int next) {
             this.text = text;
             this.next = next;
@@ -496,7 +503,6 @@ final class DslSession {
      * @param ask The ask is the brief that just finished. The value may be empty.
      * @return The return value is the ask a later round keeps.
      */
-    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
     static String heldAsk(String ask) {
         if (ask == null || ask.length() == 0) {
             return "";
@@ -542,8 +548,10 @@ final class DslSession {
      *
      * @return The return value is a copy of those pairs.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     synchronized List<String[]> rounds() {
         return new ArrayList<String[]>(rounds);
     }
 }
+/*****************************************************************************************
+ * End of Class: DslSession.java 122026
+ ****************************************************************************************/

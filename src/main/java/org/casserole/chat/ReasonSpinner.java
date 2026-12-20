@@ -42,6 +42,10 @@ public final class ReasonSpinner extends JPanel {
      */
     public interface Start {
         /**
+         * The method returns the millisecond the wait began.
+         * Zero means the clock has not started.
+         * The spinner reads the value and does not start the clock.
+         *
          * @return the millisecond the wait began, or {@code 0} when the clock has not started
          */
         long startedAtMs();
@@ -61,7 +65,13 @@ public final class ReasonSpinner extends JPanel {
 
     /**
      * The constructor builds the glyph, the words, and the timer.
+     * A null or blank word is stored as thinking. Any other word is trimmed.
+     * The glyph starts as a bar. The words start as the word and {@code 0:00}.
+     * The glyph ink is green and the word ink is cyan.
+     * The glyph sits on the west and the words fill the rest of the row.
+     * The row is fitted to that face.
      * The panel stays hidden until a start method runs.
+     * The timer ticks every 120 milliseconds and is not started.
      *
      * @param word the word beside the clock. A blank word is thinking.
      */
@@ -79,6 +89,13 @@ public final class ReasonSpinner extends JPanel {
         fit();
         setVisible(false);
         timer = new Timer(120, new ActionListener() {
+            /**
+             * The method paints the next frame.
+             * The event is not read.
+             * The timer keeps running.
+             *
+             * @param event The event is the timer tick.
+             */
             @Override
             public void actionPerformed(ActionEvent event) {
                 paintFrame();
@@ -88,9 +105,13 @@ public final class ReasonSpinner extends JPanel {
 
     /**
      * The method keeps the glyph and the word on one row at the new face.
+     * The panel face is set first.
+     * A null glyph, a null word label, or a null face returns after that set.
+     * Otherwise both labels take the face and the row is fitted.
      * The row can go wide.
+     * The timer and the clock stay.
      *
-     * @param font the face. A null face is ignored.
+     * @param font the face. A null face is stored on the panel and does not change the labels.
      */
     @Override
     public void setFont(Font font) {
@@ -104,6 +125,10 @@ public final class ReasonSpinner extends JPanel {
     }
 
     /**
+     * The method returns the glyph label.
+     * The same label is returned. It is not copied.
+     * The text, the font, and the visibility stay.
+     *
      * @return the glyph label, so a host can apply its theme
      */
     public JLabel glyphLabel() {
@@ -111,6 +136,10 @@ public final class ReasonSpinner extends JPanel {
     }
 
     /**
+     * The method returns the words label.
+     * The same label is returned. It is not copied.
+     * The text, the font, and the visibility stay.
+     *
      * @return the words label, so a host can apply its theme
      */
     public JLabel wordsLabel() {
@@ -120,6 +149,10 @@ public final class ReasonSpinner extends JPanel {
     /**
      * The method shows the spinner on a clock the host already started.
      * A timer that is already running returns without a reset.
+     * Otherwise the followed clock is stored and this spinner's start is cleared.
+     * The frame index is set to zero, the panel is shown, and one frame is painted.
+     * The timer is started and the panel is revalidated.
+     * The stored word stays.
      *
      * @param start the clock. A null clock formats as zero.
      */
@@ -138,7 +171,12 @@ public final class ReasonSpinner extends JPanel {
 
     /**
      * The method shows the spinner on a clock for this wait.
+     * The followed clock is cleared and this start is stored.
+     * The frame index is set to zero, the panel is shown, and one frame is painted.
      * A timer that is already running keeps running and takes the new start.
+     * A timer that is stopped is started.
+     * The panel is revalidated.
+     * The stored word stays.
      *
      * @param startedAtMs the {@link System#currentTimeMillis()} value for this wait
      */
@@ -156,6 +194,13 @@ public final class ReasonSpinner extends JPanel {
 
     /**
      * The method paints the glyph and the word for this frame.
+     * The clock is the followed start, or this spinner's start when nothing is followed.
+     * The glyph and the word take their ink.
+     * The glyph shows the frame at the current index.
+     * The word shows the stored word and the formatted clock.
+     * The frame index then advances.
+     * The row is fitted and the panel is repainted.
+     * The timer and the start clocks stay.
      */
     private void paintFrame() { // @aa-sdd PK-1221 docs/specs/java/org/aetheris/swing/swing.spec.md
         long at = follow == null ? ownStartedAtMs : follow.startedAtMs();
@@ -170,7 +215,13 @@ public final class ReasonSpinner extends JPanel {
 
     /**
      * The method sizes the glyph and the word to one row of the current face.
+     * A null glyph, a null word label, or a null word face returns.
+     * An empty word line is measured as the stored word and {@code 0:00}.
+     * The word width is the measured text plus 4, and the word can still grow wider.
+     * The glyph width is the widest frame, at least the width of M, plus 2.
+     * The row height is the face height, and at least 1.
      * The row can go wide. The height stays one line.
+     * The painted text stays.
      */
     private void fit() { // @aa-sdd PK-91 docs/specs/java/org/aetheris/swing/swing.spec.md
         if (glyph == null || words == null) {
@@ -218,6 +269,12 @@ public final class ReasonSpinner extends JPanel {
 
     /**
      * The method hides the spinner and clears its clock.
+     * The own start is set to zero and the followed clock is cleared.
+     * The timer is stopped.
+     * The glyph text and the word text are cleared.
+     * The panel is hidden and revalidated.
+     * The frame index stays.
+     * The stored word stays.
      */
     public void stopSpin() {
         ownStartedAtMs = 0L;
@@ -229,3 +286,6 @@ public final class ReasonSpinner extends JPanel {
         revalidate();
     }
 }
+/*****************************************************************************************
+ * End of Class: ReasonSpinner.java 122026
+ ****************************************************************************************/

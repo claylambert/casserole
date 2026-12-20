@@ -9,7 +9,7 @@ struct Span
 ```
 
 The `Span` struct is one queued insert or remove.
-`at` is the character index. `removed` is the text that left. `inserted` is the text that arrived. `cursor_before` and `cursor_after` are caret indexes. The stack receives the span when the queue is drained. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
+`at` is the character index. `removed` is the text that left. `inserted` is the text that arrived. `cursor_before` and `cursor_after` are caret indexes. The stack receives the span when the queue is drained.
 
 | | |
 | --- | --- |

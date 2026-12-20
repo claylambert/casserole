@@ -57,14 +57,16 @@ class RouxPruneTest {
     private final java.util.ArrayList<RouxEngine> engines = new java.util.ArrayList<RouxEngine>();
 
     /**
-     * The catcher counts one interval sentence.
+     * The class counts log records whose message is {@code prune interval below 1 minute}.
+     * A record with a different message is left uncounted.
      */
     private static final class LogCatch extends AbstractAppender {
 
         private int count;
 
         /**
-         * The constructor names the appender.
+         * The constructor names the appender {@code roux-prune} and starts it able to receive events.
+         * The constructor does not attach the appender to a logger.
          */
         private LogCatch() {
             super("roux-prune", null, null, true);
@@ -72,8 +74,12 @@ class RouxPruneTest {
 
         /**
          * The method counts the interval sentence.
+         * A formatted message equal to {@code prune interval below 1 minute} adds one to the count.
+         * Any other message is left uncounted.
+         * The method does not change the log level.
          *
          * @param event The event is one log record.
+         * @return The method returns nothing.
          */
         @Override
         public void append(LogEvent event) {
@@ -85,7 +91,12 @@ class RouxPruneTest {
 
     /**
      * The method closes every engine the test opened and deletes the temporary directories.
+     * The method shuts each engine down with force and then clears the engine list.
+     * The method deletes each recorded directory and then clears that list.
+     * An empty list deletes nothing.
+     * The method does not open a socket.
      *
+     * @return The method returns nothing.
      * @throws IOException The directory delete can fail.
      */
     @AfterEach
@@ -102,7 +113,14 @@ class RouxPruneTest {
 
     /**
      * The method checks a dead page and a page that still has one live frame.
+     * The kept seat stores {@code one} and {@code two}, grows the hot page, stores {@code three}, edits sequence {@code 1} to {@code one-b}, and checkpoints.
+     * {@link RouxEngine#sweepDead} returns {@code 0}. The released-page counter stays {@code 0}. Page {@code 0} still has the page magic. Sequence {@code 2} still reads {@code two}.
+     * The dead seat stores {@code one}, grows, stores {@code two}, edits sequence {@code 1} to {@code one-b}, and checkpoints.
+     * The sweep returns {@code 1}. The released-page counter is {@code 1}. The pack file keeps its length.
+     * Page {@code 0} is zeros. Page {@code 1} still has the magic. Sequence {@code 1} reads {@code one-b} and sequence {@code 2} reads {@code two}.
+     * The method does not shrink the pack file.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack read can fail.
      */
     @Test
@@ -137,7 +155,14 @@ class RouxPruneTest {
 
     /**
      * The method checks the hot page, a pin, and a region with no pack.
+     * The seat stores {@code one}, grows, stores {@code two}, edits sequence {@code 1} to {@code one-b}, checkpoints, and pins page {@code 0}.
+     * The sweep returns {@code 0} and page {@code 0} still has the magic.
+     * After the unpin, the sweep returns {@code 1}, page {@code 0} is zeros, page {@code 1} still has the magic, and sequence {@code 2} reads {@code two}.
+     * A spill-off region opens as new, stores {@code ram}, and the sweep returns {@code 0}.
+     * That region has no pack file and the released-page counter stays {@code 0}.
+     * The method does not release a pinned page.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack read can fail.
      */
     @Test
@@ -177,7 +202,15 @@ class RouxPruneTest {
 
     /**
      * The method checks a middle hole and a tail truncate.
+     * The hole seat stores {@code a}, grows, stores {@code b}, grows, stores {@code c}, edits sequence {@code 2} to {@code b2}, and checkpoints.
+     * The sweep returns {@code 1} and the pack file keeps its length.
+     * Page {@code 0} and page {@code 2} keep the magic. Page {@code 1} is zeros.
+     * The reads are {@code a}, {@code b2}, and {@code c}. The close succeeds and the manifest length is {@link RegionManifest#SIZE}.
+     * The tail seat stores {@code a}, grows, stores {@code b}, and checkpoints. The pack is two pages long.
+     * After the close, {@link RegionPack#releaseSlot} on slot {@code 1} leaves a file of one page. The manifest length stays {@link RegionManifest#SIZE}.
+     * The method does not drop the live frames.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack read can fail.
      */
     @Test
@@ -217,6 +250,15 @@ class RouxPruneTest {
 
     /**
      * The method checks the interval and the sweep thread.
+     * A fresh properties object reports interval {@code 20m} and {@code 20} minutes.
+     * {@link DeadPagePrune#start} leaves the bean running, and {@link DeadPagePrune#stop} leaves it stopped.
+     * Interval {@code 5m} reports {@code 5} minutes.
+     * Interval {@code 0m} refuses to run. A second start logs {@code prune interval below 1 minute} once.
+     * A disabled prune with interval {@code 20m} stays stopped and does not log again.
+     * The method stops the bean and detaches the catcher.
+     * The method does not sweep a page.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void p5_04_theIntervalAndTheThread() {
@@ -255,7 +297,12 @@ class RouxPruneTest {
 
     /**
      * The method checks that a stored span keeps the later page.
+     * The method stores one body from {@link #spanText} on a tight page and reads a last page other than {@code 0}.
+     * After the checkpoint, the sweep returns {@code 0} and the released-page counter stays {@code 0}.
+     * Page {@code 0} and the last page both keep the magic. The read equals the stored body.
+     * The method does not release either page.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack read can fail.
      */
     @Test
@@ -277,7 +324,12 @@ class RouxPruneTest {
 
     /**
      * The method checks that a sweep before any retarget releases nothing.
+     * The method stores {@code one}, grows, stores {@code two}, and checkpoints.
+     * The sweep returns {@code 0}. The released-page counter stays {@code 0}.
+     * The pack length and the pack bytes stay the same. The reads are still {@code one} and {@code two}.
+     * The method does not edit a message.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack read can fail.
      */
     @Test
@@ -299,7 +351,12 @@ class RouxPruneTest {
 
     /**
      * The method checks that a sweep before the checkpoint releases nothing.
+     * The method stores {@code one}, grows, stores {@code two}, and edits sequence {@code 1} to {@code one-b}.
+     * The sweep before the checkpoint returns {@code 0}. The released-page counter stays {@code 0}. Page {@code 0} still has the magic.
+     * After the checkpoint, the sweep returns {@code 1}, page {@code 0} is zeros, and sequence {@code 1} reads {@code one-b}.
+     * The method does not clear the page before the checkpoint.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack read can fail.
      */
     @Test
@@ -320,7 +377,13 @@ class RouxPruneTest {
 
     /**
      * The method checks that a region opened from a pack releases nothing.
+     * The method stores {@code one}, grows, stores {@code two}, edits sequence {@code 1} to {@code one-b}, checkpoints, and closes.
+     * A second engine opens the same directory as restored.
+     * The sweep returns {@code 0}. Page {@code 0} still has the magic.
+     * Sequence {@code 1} reads {@code one-b} and sequence {@code 2} reads {@code two}.
+     * The method does not release the restored page.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack read can fail.
      */
     @Test
@@ -342,6 +405,8 @@ class RouxPruneTest {
 
     /**
      * The method builds a body that crosses one tight page.
+     * The loop appends {@code a} eighty times.
+     * The method does not encode the text.
      *
      * @return The text is the message body.
      */
@@ -355,6 +420,11 @@ class RouxPruneTest {
 
     /**
      * The method opens a disk region.
+     * The method creates a temporary directory and sets eight resident pages, durability {@code commit}, and the given page size.
+     * A max frame above zero is stored. Zero leaves the page cap.
+     * Spill is on, aligned to the page size, and persist and restore are on.
+     * The region opens as {@link OpenResult#NEW}. The engine is recorded for cleanup.
+     * The method does not append a message.
      *
      * @param name The name is the directory suffix.
      * @param pageBytes The page size is the slot length.
@@ -386,6 +456,9 @@ class RouxPruneTest {
 
     /**
      * The method opens a second engine on the same directory.
+     * The page size and the spill parent come from the seat. Spill, persist, and restore are on.
+     * The engine is recorded for cleanup.
+     * The method does not open the region.
      *
      * @param seat The seat holds the pack settings.
      * @return The engine is the second engine.
@@ -408,6 +481,10 @@ class RouxPruneTest {
 
     /**
      * The method creates a temporary spill directory.
+     * The prefix is {@code roux-prune-} plus the suffix.
+     * An {@link java.io.IOException} becomes {@link IllegalStateException}.
+     * The directory is recorded for cleanup.
+     * The method does not open a region.
      *
      * @param name The name is the directory suffix.
      * @return The directory is empty.
@@ -425,6 +502,10 @@ class RouxPruneTest {
 
     /**
      * The method reports whether a slot still has the page magic.
+     * The method reads the pack file and looks at four bytes at {@code pageId} times the page size.
+     * A slot that runs past the file returns false.
+     * The magic bytes are {@code R}, {@code O}, {@code U}, and {@code X}.
+     * The method does not write the pack.
      *
      * @param seat The seat holds the pack.
      * @param pageId The page id is the slot.
@@ -445,6 +526,9 @@ class RouxPruneTest {
 
     /**
      * The method reports whether one slot is zeros.
+     * The method reads the pack and checks every byte of the slot.
+     * One non-zero byte returns false.
+     * The method does not write the pack.
      *
      * @param seat The seat holds the pack.
      * @param pageId The page id is the slot.
@@ -464,6 +548,8 @@ class RouxPruneTest {
 
     /**
      * The method returns the manifest path.
+     * The path is {@link RegionManifest#file} on the pack directory.
+     * The method does not read the file.
      *
      * @param seat The seat holds the pack.
      * @return The path is {@code manifest.bin}.
@@ -474,6 +560,8 @@ class RouxPruneTest {
 
     /**
      * The method compares two arrays.
+     * A different length returns false. Each later byte is compared in order.
+     * The method does not copy the arrays.
      *
      * @param left The left array is the earlier file.
      * @param right The right array is the later file.
@@ -493,6 +581,9 @@ class RouxPruneTest {
 
     /**
      * The method attaches a catcher to the prune logger.
+     * The {@link DeadPagePrune} logger is set to {@link org.apache.logging.log4j.Level#ALL}.
+     * The catcher is started and added.
+     * The method does not log a line.
      *
      * @return The catcher is the attached appender.
      */
@@ -508,8 +599,11 @@ class RouxPruneTest {
 
     /**
      * The method removes the catcher.
+     * The appender is removed from the {@link DeadPagePrune} logger and then stopped.
+     * The method does not change the logger level.
      *
      * @param catcher The catcher is the appender to remove.
+     * @return The method returns nothing.
      */
     private void detach(LogCatch catcher) {
         org.apache.logging.log4j.core.Logger logger =
@@ -520,8 +614,12 @@ class RouxPruneTest {
 
     /**
      * The method deletes a temporary directory and the files inside it.
+     * A null directory returns. A missing directory returns.
+     * Children are deleted before the directory. {@link java.nio.file.Files#deleteIfExists} removes the directory.
+     * The method does not open a socket.
      *
      * @param dir The directory is the spill root.
+     * @return The method returns nothing.
      * @throws IOException A file delete can fail.
      */
     private static void deleteTree(Path dir) throws IOException {
@@ -542,7 +640,8 @@ class RouxPruneTest {
     }
 
     /**
-     * The Seat type holds one engine and its pack.
+     * The class holds one engine, its pack, the counters, and the page size.
+     * The class does not open a region.
      */
     private static final class Seat {
         private final RouxEngine engine;
@@ -552,6 +651,8 @@ class RouxPruneTest {
 
         /**
          * The constructor stores the collaborators.
+         * The four fields are assigned.
+         * The constructor does not open a region.
          *
          * @param engine The engine is the open engine.
          * @param pack The pack is the region file.

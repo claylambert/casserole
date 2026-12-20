@@ -11,10 +11,6 @@ struct Account
 The `Account` struct is one stored user name and password.
 A row with an empty user name is skipped on read. The password may be empty.
 
-| | |
-| --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
-
 ## Field Summary
 
 | Modifier and Type | Member | Description |

@@ -41,6 +41,7 @@ import org.springframework.ai.chat.prompt.Prompt;
  * A positive allowance returns the sink cut.
  * An empty head uses the clip floor.
  * A tool row and the following assistant row drop together.
+ * The test does not open a socket.
  *
  * @author clayl (2026-11-23)
  */
@@ -54,6 +55,7 @@ class RouxSeamTest {
     /**
      * The method arranges durability {@code hot-only} and spill disabled.
      * The method builds a {@link RouxEngine} and a {@link RouxChatMemory}.
+     * The method does not open a region and does not open a socket.
      *
      * @return The method returns nothing.
      */
@@ -69,6 +71,8 @@ class RouxSeamTest {
 
     /**
      * The method shuts the engine down when the field is present.
+     * A null engine is left alone.
+     * The method does not delete a directory.
      *
      * @return The method returns nothing.
      */
@@ -84,6 +88,11 @@ class RouxSeamTest {
      * The managed prompt contains the reeled rows and the live line.
      * The floored window omits the reeled rows.
      * The origin stays 3.
+     * Rewind returns null. The head starts with {@code head: 3 rewind }.
+     * The prompt contains {@code old}, {@code old-a}, {@code new}, {@code new-a}, and {@code ask}.
+     * The floored window omits {@code old} and {@code old-a} and keeps {@code new} and {@code new-a}.
+     * {@code headOverAllowance} is false.
+     * The method does not move the origin.
      *
      * @return The method returns nothing.
      */
@@ -116,6 +125,9 @@ class RouxSeamTest {
      * The method does not lock a head.
      * {@link RouxEngine#selectTape} returns null.
      * The prompt matches the floored window plus the live line.
+     * Rewind returns null. The lines contain {@code new}, {@code new-a}, and {@code ask}, and they omit {@code old} and {@code old-a}.
+     * The origin stays {@code 3}.
+     * The method does not move the origin.
      *
      * @return The method returns nothing.
      */
@@ -143,6 +155,9 @@ class RouxSeamTest {
      * The cut maps to sequences 1, 2, 3, and 4.
      * Sequence 1 sits behind the origin.
      * The live piece is message id 0.
+     * Rewind and the lock both return null. The cut is present and {@code headOver} is false.
+     * One ordinal maps to sequence {@code 1} and one maps to sequence {@code 0}. Sequences {@code 2}, {@code 3}, and {@code 4} also map.
+     * The method does not drop sequence {@code 1}.
      *
      * @return The method returns nothing.
      */
@@ -182,6 +197,9 @@ class RouxSeamTest {
      * {@code rollHead} stores origin 5.
      * The next managed prompt contains {@code old} and {@code ask}.
      * The origin stays 5.
+     * The head starts with {@code head: 5 auto }. The prompt contains {@code old} and {@code ask}.
+     * The floored window omits {@code old}.
+     * The method does not move the origin.
      *
      * @return The method returns nothing.
      */
@@ -211,6 +229,7 @@ class RouxSeamTest {
      * Allowance 9 keeps ordinals 0, 1, and 2.
      * {@link RouxEngine#selectSlot} returns that same cut.
      * {@code headOver} is false.
+     * The method does not open an engine.
      *
      * @return The method returns nothing.
      */
@@ -232,6 +251,7 @@ class RouxSeamTest {
      * The method repeats the tool pair with {@link Role#TOOL_CALL}.
      * Allowance 6 keeps the live ordinal.
      * Allowance 9 keeps the tool-call ordinal, the assistant ordinal, and the live ordinal.
+     * The method does not call the engine.
      *
      * @return The method returns nothing.
      */
@@ -246,6 +266,8 @@ class RouxSeamTest {
      * The method plants a tool row, a user row, an assistant row, and a live line.
      * Allowance 6 keeps the user row, the assistant row, and the live line.
      * The tool ordinal is absent.
+     * The kept ordinals are {@code 1}, {@code 2}, and {@code 3}.
+     * The method does not glue the tool row to the assistant row.
      *
      * @return The method returns nothing.
      */
@@ -265,6 +287,9 @@ class RouxSeamTest {
      * The method stores a tool row and an assistant reply under a locked head.
      * The sink messages contain the head, the tool text, and the reply.
      * A second plant stores {@code tool_call}.
+     * The first role name is {@code tool}. The second cut contains {@code call} and the role name is {@code tool_call}.
+     * Both locks return null. Both cuts are present.
+     * The method does not drop the tool text.
      *
      * @return The method returns nothing.
      */
@@ -297,6 +322,8 @@ class RouxSeamTest {
 
     /**
      * The method stores the four heuristic turns.
+     * The calls are {@code old}, {@code old-a}, {@code new}, and {@code new-a}.
+     * The method does not rewind.
      *
      * @param session The session is the ram conversation.
      * @return The method returns nothing.
@@ -310,6 +337,9 @@ class RouxSeamTest {
 
     /**
      * The method builds the tool atom and the live line.
+     * Ordinal {@code 0} uses the given role and {@code 4} tokens. Ordinal {@code 1} is an assistant with {@code 4} tokens.
+     * Ordinal {@code 2} is a live user line with {@code 1} token.
+     * The method does not select a slot.
      *
      * @param role The role is {@link Role#TOOL} or {@link Role#TOOL_CALL}.
      * @return The pieces are the three turns.
@@ -324,6 +354,8 @@ class RouxSeamTest {
 
     /**
      * The method stores one piece.
+     * The head flag is false. The live flag is the argument.
+     * The method does not select a slot.
      *
      * @param ordinal The ordinal is the caller index.
      * @param seq The seq is the message id.
@@ -338,6 +370,8 @@ class RouxSeamTest {
 
     /**
      * The method copies the piece ordinals.
+     * The copy follows the piece order.
+     * The method does not change the transcript.
      *
      * @param transcript The transcript is the selection.
      * @return The ordinals follow the selection order.
@@ -352,6 +386,8 @@ class RouxSeamTest {
 
     /**
      * The method copies the sequence ids.
+     * The copy follows the piece order.
+     * The method does not change the pieces.
      *
      * @param pieces The pieces are the planted turns.
      * @return The ids follow the piece order.
@@ -366,6 +402,8 @@ class RouxSeamTest {
 
     /**
      * The method copies the role bytes.
+     * The copy follows the piece order.
+     * The method does not change the pieces.
      *
      * @param pieces The pieces are the planted turns.
      * @return The roles follow the piece order.
@@ -380,6 +418,8 @@ class RouxSeamTest {
 
     /**
      * The method copies the token counts.
+     * The copy follows the piece order.
+     * The method does not change the pieces.
      *
      * @param pieces The pieces are the planted turns.
      * @return The counts follow the piece order.
@@ -394,6 +434,8 @@ class RouxSeamTest {
 
     /**
      * The method copies the head flags.
+     * The copy follows the piece order.
+     * The method does not change the pieces.
      *
      * @param pieces The pieces are the planted turns.
      * @return The flags follow the piece order.
@@ -408,6 +450,8 @@ class RouxSeamTest {
 
     /**
      * The method copies the live flags.
+     * The copy follows the piece order.
+     * The method does not change the pieces.
      *
      * @param pieces The pieces are the planted turns.
      * @return The flags follow the piece order.
@@ -422,6 +466,9 @@ class RouxSeamTest {
 
     /**
      * The method reports whether a cut maps to one sequence.
+     * Each ordinal is resolved with {@link RouxEngine#messageSeqAt}.
+     * No match returns false.
+     * The method does not change the cut.
      *
      * @param id The id is the region.
      * @param cut The cut is the selection.
@@ -439,6 +486,8 @@ class RouxSeamTest {
 
     /**
      * The method copies each instruction text.
+     * The method calls {@link #texts(List)} on {@link Prompt#getInstructions}.
+     * The method does not change the prompt.
      *
      * @param prompt The prompt is the chat prompt.
      * @return The texts stay in order.
@@ -449,6 +498,8 @@ class RouxSeamTest {
 
     /**
      * The method copies each message text.
+     * Each line is {@link org.springframework.ai.chat.messages.Message#getText} in order.
+     * The method does not change the messages.
      *
      * @param messages The messages are the stored turns.
      * @return The texts stay in order.
@@ -463,6 +514,8 @@ class RouxSeamTest {
 
     /**
      * The method reports whether a text is present.
+     * One equal line returns true. No equal line returns false.
+     * The method does not copy the list.
      *
      * @param lines The lines are the collected texts.
      * @param text The text is the candidate.
@@ -477,3 +530,6 @@ class RouxSeamTest {
         return false;
     }
 }
+/*****************************************************************************************
+ * End of Class: RouxSeamTest.java 122026
+ ****************************************************************************************/

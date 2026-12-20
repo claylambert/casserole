@@ -42,6 +42,18 @@ class GraphPortalFrameTest {
 
     private static final int INK = 0xFF6600;
 
+    /**
+     * The orange frame tracks the viewport and stays off the canvas edge.
+     * The model holds house. The scroll is 420 by 300. The picture is 1600 by 1200.
+     * The scroll mode is simple, and the picture is wider than the port.
+     * The left and the top are within two pixels of one pixel inside the view.
+     * The right and the bottom are within two pixels of two pixels inside the port.
+     * The mid-side pixel is the orange ink. The frame stops short of the canvas.
+     * Growing the picture to 2400 by 1800 leaves the right and the bottom.
+     * A view at 140, 90 moves the frame and keeps its width.
+     * A larger scroll moves the frame with the new port, past the old right.
+     * The test does not open a window.
+     */
     @Test
     void theOrangeFrameIsTheViewport() {
         GraphModel model = new GraphModel("portal");
@@ -100,7 +112,14 @@ class GraphPortalFrameTest {
         assertTrue(frame.maxX + 40 < picture.getWidth(), "resized frame reached the canvas");
     }
 
-    // @aa-sdd L40 aetheris-plan-f-404.001.md FINESSE:f-404
+    /**
+     * The viewport border is one pixel thick, and the square corner stays open.
+     * The model holds house. The scroll is 420 by 300. The picture is 1600 by 1200.
+     * A horizontal scan through the left side finds one orange pixel.
+     * The corner pixel of the box is not the orange ink.
+     * The five-by-five block inside that corner holds a red above 180.
+     * The test does not scroll, resize, or open a window.
+     */
     @Test
     void theViewportBorderIsAThinRoundCorner() {
         GraphModel model = new GraphModel("portal-round");
@@ -137,7 +156,15 @@ class GraphPortalFrameTest {
         assertTrue(arcRed > 180, "the corner arc is orange " + arcRed);
     }
 
-    // @aa-sdd L40 aetheris-plan-f-405.001.md FINESSE:f-405
+    /**
+     * A picture painted at a scale of 1.25 keeps a one-pixel orange side and an open corner.
+     * The model holds house. The scroll is 420 by 300. The picture is 1600 by 1200.
+     * The plate is painted, then the picture is drawn into an image scaled by 1.25.
+     * Row 40 has one pixel whose red is above 40, and that side pixel is the orange ink.
+     * The pixel at 1, 1 is not the orange ink.
+     * The eight-by-eight corner holds more than four pixels whose red is above 30 and below 250.
+     * The picture size stays 1600 by 1200. The test does not open a window.
+     */
     @Test
     void theScaledWindowKeepsAOnePixelRoundBorder() {
         GraphModel model = new GraphModel("portal-scale");
@@ -185,7 +212,15 @@ class GraphPortalFrameTest {
         assertTrue(blend > 4, "the scaled corner is a round arc " + blend);
     }
 
-    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+    /**
+     * The orange frame sits inside the scroll bars.
+     * The model holds house. The scroll is 420 by 300. The view is seated at 200, 120.
+     * The Apple bars are installed. Both bars are visible.
+     * The right inset and the bottom inset are each at least 8.
+     * The left and the top are within two pixels of one pixel inside the view.
+     * The right and the bottom are within two pixels of the port edge minus those insets.
+     * The scroll updates its UI after the checks. The test does not open a window.
+     */
     @Test
     void theOrangeFrameSitsOnTheInnerEdgeOfTheBar() {
         GraphModel model = new GraphModel("portal-bar");
@@ -220,10 +255,27 @@ class GraphPortalFrameTest {
         }
     }
 
+    /**
+     * The method checks that two edges are within two pixels.
+     * The failure text names the edge, the measured value, and the wanted value.
+     * Neither value is changed.
+     *
+     * @param got The measured edge.
+     * @param want The edge the view should meet.
+     * @param seat The name of the edge in the failure text.
+     */
     private static void assertNear(int got, int want, String seat) {
         assertTrue(Math.abs(got - want) <= 2, seat + " " + got + " wanted " + want);
     }
 
+    /**
+     * The method paints the plate, then paints the picture into a new image of that size.
+     * The graphics are disposed.
+     * The picture size is left as it was. The test does not open a window.
+     *
+     * @param picture The picture to paint.
+     * @return The painted image.
+     */
     private static BufferedImage paint(GraphPicture picture) {
         picture.paintPlate(picture.getWidth(), picture.getHeight());
         BufferedImage image = new BufferedImage(
@@ -237,6 +289,14 @@ class GraphPortalFrameTest {
         return image;
     }
 
+    /**
+     * The method bounds the pixels whose color is the orange ink.
+     * Every pixel is read. The image is not written.
+     * The orange count must be above 40.
+     *
+     * @param image The painted picture.
+     * @return The bounds of the orange pixels.
+     */
     private static Rect orangeBox(BufferedImage image) {
         int minX = image.getWidth();
         int minY = image.getHeight();
@@ -273,6 +333,15 @@ class GraphPortalFrameTest {
         private final int maxX;
         private final int maxY;
 
+        /**
+         * The constructor stores the four edges.
+         * The values are left as they were passed.
+         *
+         * @param x The left edge.
+         * @param y The top edge.
+         * @param maxX The right edge.
+         * @param maxY The bottom edge.
+         */
         private Rect(int x, int y, int maxX, int maxY) {
             this.x = x;
             this.y = y;
@@ -280,8 +349,17 @@ class GraphPortalFrameTest {
             this.maxY = maxY;
         }
 
+        /**
+         * The method returns the middle row of the box.
+         * The edges are not changed.
+         *
+         * @return The middle row.
+         */
         private int midY() {
             return (y + maxY) / 2;
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPortalFrameTest.java 122026
+ ****************************************************************************************/

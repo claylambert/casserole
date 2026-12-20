@@ -64,10 +64,11 @@ final class NotebookHeatbar extends JComponent {
 
     /**
      * The constructor sizes the bar and starts no timer until a count arrives.
-     * The preferred width is 240 and the height is 9. // @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
+     * The preferred width is 240 and the height is 9.
      * The minimum width is 80.
      * The tooltip names the fill, the 70 percent post, and the 90 percent post.
      */
+// @aa-sdd PK-1118 docs/specs/common/formal-plan.spec.md
     NotebookHeatbar() {
         setOpaque(false);
         setPreferredSize(new Dimension(240, MARK_H));
@@ -380,3 +381,6 @@ final class NotebookHeatbar extends JComponent {
         timer.stop();
     }
 }
+/*****************************************************************************************
+ * End of Class: NotebookHeatbar.java 122026
+ ****************************************************************************************/

@@ -80,7 +80,6 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 
 | | |
 | --- | --- |
-| **Specification** | L37 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-23) |
 
 ## Type Summary
@@ -946,9 +945,9 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`seat_vt_console`](#function-seat_vt_console) | The function `seat_vt_console` places the SSH console three pixels under the Clear button. |
 | fn | [`think_tail_pin`](#function-think_tail_pin) | The function `think_tail_pin` reports whether the thinking scroll should jump to the tail. |
 | fn | [`think_buffer_len`](#function-think_buffer_len) | The function `think_buffer_len` counts the bytes in the thinking log. |
-| fn | [`think_paint_budget`](#function-think_paint_budget) | The bytes of thought text one open strip lays out. |
-| fn | [`think_paint_span`](#function-think_paint_span) | Where the painted tail starts. |
-| fn | [`think_body_cut`](#function-think_body_cut) | The first byte of a body tail. |
+| fn | [`think_paint_budget`](#function-think_paint_budget) | The function `think_paint_budget` is the bytes of thought text one open strip lays out. |
+| fn | [`think_paint_span`](#function-think_paint_span) | The function `think_paint_span` is where the painted tail starts. |
+| fn | [`think_body_cut`](#function-think_body_cut) | The function `think_body_cut` is the first byte of a body tail. |
 | fn | [`paint_think_row`](#function-paint_think_row) | The function `paint_think_row` paints the fold button, Close, and the thinking text. |
 | fn | [`button_outer_height`](#function-button_outer_height) | The function `button_outer_height` returns the painted height of a stock button. |
 | fn | [`button_lane_height`](#function-button_lane_height) | The function `button_lane_height` returns the lane that holds one stock button. |
@@ -964,7 +963,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`seat_facts`](#function-seat_facts) | The function `seat_facts` reads `air-gap` and `num-ctx` from one init body. |
 | fn | [`accept_scope`](#function-accept_scope) | The function `accept_scope` keeps an init body's facts, or keeps the body as text. |
 | fn | [`turn_label`](#function-turn_label) | `Turn 1` for the first card. The number grows with the plate. |
-| fn | [`graph_line`](#function-graph_line) |  |
+| fn | [`graph_line`](#function-graph_line) | The function `graph_line` flattens one card's text onto one line. |
 | fn | [`mint_cell`](#function-mint_cell) | The function `mint_cell` builds a 16-byte cell id from a counter. |
 | fn | [`is_merge`](#function-is_merge) | The function `is_merge` reports whether a card is the merge of a group. |
 | fn | [`is_member`](#function-is_member) | The function `is_member` reports whether a card belongs to a group as a member. |
@@ -1030,7 +1029,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`run_heat`](#function-run_heat) | The function `run_heat` counts one heatbar beat into a [`HeatPaint`]. |
 | fn | [`llama_vt_count`](#function-llama_vt_count) | The function `llama_vt_count` counts one terminal beat. |
 | fn | [`heat_worker`](#function-heat_worker) | The function `heat_worker` is the loop on the heatbar thread. |
-| fn | [`plate_worker`](#function-plate_worker) | The loop on one plate event thread. |
+| fn | [`plate_worker`](#function-plate_worker) | The function `plate_worker` is the loop on one plate event thread. |
 | fn | [`hash_mood`](#function-hash_mood) | The function `hash_mood` writes one [`MoodYaml`] into a `DefaultHasher`. |
 | fn | [`mark_tag`](#function-mark_tag) | The function `mark_tag` returns a small number for one card mark. |
 | fn | [`canvas_heat_sig`](#function-canvas_heat_sig) | The function `canvas_heat_sig` returns the value that decides whether the canvas heatbar posts a new beat. |
@@ -1077,19 +1076,19 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`application_yaml_path`](#function-application_yaml_path) | The function `application_yaml_path` returns the path of the bundled `application.yaml`. |
 | fn | [`token_budgets_from_path`](#function-token_budgets_from_path) | The function `token_budgets_from_path` reads token budgets from one file. |
 | fn | [`application_yaml_budgets`](#function-application_yaml_budgets) | The function `application_yaml_budgets` reads the token budgets from the bundled YAML file. |
-| fn | [`budget_state`](#function-budget_state) |  |
-| fn | [`budget_lock`](#function-budget_lock) |  |
-| fn | [`note_budget_read`](#function-note_budget_read) |  |
-| fn | [`budget_reads`](#function-budget_reads) |  |
-| fn | [`budget_file_stamp`](#function-budget_file_stamp) |  |
-| fn | [`budget_hub`](#function-budget_hub) |  |
-| fn | [`cached_yaml_budgets`](#function-cached_yaml_budgets) |  |
-| fn | [`budget_publish`](#function-budget_publish) |  |
-| fn | [`budget_worker`](#function-budget_worker) |  |
-| fn | [`drain_budget_cache`](#function-drain_budget_cache) |  |
-| fn | [`budget_waiting`](#function-budget_waiting) |  |
-| fn | [`flush_budget_lane`](#function-flush_budget_lane) |  |
-| fn | [`hold_budget_lane`](#function-hold_budget_lane) |  |
+| fn | [`budget_state`](#function-budget_state) | The function `budget_state` returns the process budget cache. |
+| fn | [`budget_lock`](#function-budget_lock) | The function `budget_lock` locks the process budget cache. |
+| fn | [`note_budget_read`](#function-note_budget_read) | The function `note_budget_read` counts one read of a budget file. |
+| fn | [`budget_reads`](#function-budget_reads) | The function `budget_reads` returns how many times `path` has been counted. |
+| fn | [`budget_file_stamp`](#function-budget_file_stamp) | The function `budget_file_stamp` reads the modified time and the length of one budget file. |
+| fn | [`budget_hub`](#function-budget_hub) | The function `budget_hub` returns the process budget lane. |
+| fn | [`cached_yaml_budgets`](#function-cached_yaml_budgets) | The function `cached_yaml_budgets` returns the token budgets for one yaml file. |
+| fn | [`budget_publish`](#function-budget_publish) | The function `budget_publish` reads each pending budget file and sends one note. |
+| fn | [`budget_worker`](#function-budget_worker) | The function `budget_worker` is the loop on the budget lane. |
+| fn | [`drain_budget_cache`](#function-drain_budget_cache) | The function `drain_budget_cache` applies budget notes the lane has already sent. |
+| fn | [`budget_waiting`](#function-budget_waiting) | The function `budget_waiting` reports whether a cached budget file is still waiting on the lane. |
+| fn | [`flush_budget_lane`](#function-flush_budget_lane) | The function `flush_budget_lane` asks the budget lane to publish and waits for that answer. |
+| fn | [`hold_budget_lane`](#function-hold_budget_lane) | The function `hold_budget_lane` tells the budget lane whether to hold reads. |
 | fn | [`token_seen`](#function-token_seen) | The function `token_seen` reports whether a token-window label is already in the list. |
 | fn | [`add_grok_row`](#function-add_grok_row) | The function `add_grok_row` appends one Grok row when that label is new. |
 | fn | [`add_token_target`](#function-add_token_target) | The function `add_token_target` appends the token-window row for one stored target. |
@@ -1228,7 +1227,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`spin_box`](#function-spin_box) | The function `spin_box` returns the width of the spinner glyph. |
 | fn | [`paint_footer_spin`](#function-paint_footer_spin) | The function `paint_footer_spin` paints the footer spinner, the word, and the clock. |
 | fn | [`paint_bar_spin`](#function-paint_bar_spin) | The function `paint_bar_spin` paints the spinner the front tab owns. |
-| fn | [`paint_named_spin`](#function-paint_named_spin) | The graph walk uses the word `rendering`. A startup load uses the word `Loading`. The glyph and the clock match the thinking spinner. |
+| fn | [`paint_named_spin`](#function-paint_named_spin) | The function `paint_named_spin` paints one named spinner, its word, and its clock. |
 | fn | [`user_menu`](#function-user_menu) | The function `user_menu` builds the pull-down from connected AMWP records. |
 | fn | [`user_move`](#function-user_move) | The function `user_move` chooses what a pick does to the open vault. |
 | fn | [`take_user_move`](#function-take_user_move) | The function `take_user_move` writes a user only when the pick binds a different vault. |
@@ -1486,7 +1485,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`load_import`](#function-load_import) | The function `load_import` reads a prompt file into one card. |
 | fn | [`click_inside`](#function-click_inside) | The pointer released a primary click inside the painted part of this card. |
 | fn | [`accept_fault_deck`](#function-accept_fault_deck) | The function `accept_fault_deck` appends a fault body onto one card. |
-| fn | [`canvas_reply_landed`](#function-canvas_reply_landed) | A canvas reply is the seal. An end, a fault, and a cell that is not on the deck are not. |
+| fn | [`canvas_reply_landed`](#function-canvas_reply_landed) | The function `canvas_reply_landed` reports whether a scope piece seals the canvas. |
 | fn | [`reply_opens_turn`](#function-reply_opens_turn) | A reply or an end on the running last card opens the next turn. |
 | fn | [`land_open_turn`](#function-land_open_turn) | Seat the piece. When it opens the next turn, return that card's index. |
 | fn | [`route_scope`](#function-route_scope) | The function `route_scope` applies one [`ScopePiece`] to the canvas deck. |
@@ -1496,8 +1495,8 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`fact_line`](#function-fact_line) | One line above the inspector. Empty until both words are seated. |
 | fn | [`shown_target`](#function-shown_target) | Empty stored target shows as `ollama`. Java `AetherisStage2.shownTarget`. |
 | fn | [`ssh_heat_budget`](#function-ssh_heat_budget) | The SSH heat budget. A managed count above zero is that count. |
-| fn | [`graph_heat_budget`](#function-graph_heat_budget) | The graph heat budget. A managed count above zero is that count. |
-| fn | [`token_focus_word`](#function-token_focus_word) | The model row Token Calc opens on. |
+| fn | [`graph_heat_budget`](#function-graph_heat_budget) | The function `graph_heat_budget` is the graph heat budget. |
+| fn | [`token_focus_word`](#function-token_focus_word) | The function `token_focus_word` is the model row Token Calc opens on. |
 | fn | [`air_gap_word`](#function-air_gap_word) | The function `air_gap_word` returns the air-gap word shown on the status line. |
 | fn | [`status_extra`](#function-status_extra) | Connection words stay on the link chip. A canvas word is the status-line tail. |
 | fn | [`aetheris_status_line`](#function-aetheris_status_line) | Java `statusLine`. The vault word is disk. The Rust vault is the file. |
@@ -1532,10 +1531,10 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`fact_line_rect`](#function-fact_line_rect) | The inspector's share of the tab row. `avoid` is P, so the words start clear of it. |
 | fn | [`settle_plate`](#function-settle_plate) | The function `settle_plate` chooses the plate under the tab strip. |
 | fn | [`open_product_tab`](#function-open_product_tab) | Open sits on SSH. |
-| fn | [`graph_view_px`](#function-graph_view_px) | A picture viewport coordinate. A non-finite or negative value is 0. |
-| fn | [`graph_view_hold_after`](#function-graph_view_hold_after) | Keep a saved viewport until the picture can show it. |
+| fn | [`graph_view_px`](#function-graph_view_px) | The function `graph_view_px` is one picture viewport coordinate stored as a whole pixel. |
+| fn | [`graph_view_hold_after`](#function-graph_view_hold_after) | The function `graph_view_hold_after` keeps a saved viewport until the picture can show it. |
 | fn | [`step_product_tab`](#function-step_product_tab) | One product-tab step. A click wins over an armed restore. |
-| fn | [`step_product_tab_with`](#function-step_product_tab_with) | The same step, with a stored Graph choice still waiting for Connect. |
+| fn | [`step_product_tab_with`](#function-step_product_tab_with) | The function `step_product_tab_with` is one product-tab step, with a stored Graph choice still waiting for Connect. |
 | fn | [`close_product_tab`](#function-close_product_tab) | Close stores the visible plate. An armed restore leaves the file alone. |
 | fn | [`run`](#function-run) | Open the window. Tests do not call this. |
 | fn | [`scope_home`](#function-scope_home) | A piece for the user on the glass stays on the glass. |
@@ -1543,23 +1542,23 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`glass_run_pane`](#function-glass_run_pane) | The pane that carries this glass user's execute. |
 | fn | [`think_salt`](#function-think_salt) | Scroll id for one canvas user's thinking pane. |
 | fn | [`feed_parts`](#function-feed_parts) | Seat scope on one deck. The caller wires `frames` on the session that delivered the pieces. |
-| fn | [`budget_end`](#function-budget_end) | The end of a budget slice. The cut stays on a character boundary. |
-| fn | [`spawn_deck`](#function-spawn_deck) |  |
-| fn | [`deck_worker`](#function-deck_worker) |  |
-| fn | [`deck_seats`](#function-deck_seats) |  |
-| fn | [`deck_turns`](#function-deck_turns) |  |
-| fn | [`graph_wants_repaint`](#function-graph_wants_repaint) | A Graph pass wants another paint while its field is still walking. |
-| fn | [`reuse_column`](#function-reuse_column) |  |
-| fn | [`count_dsl_text`](#function-count_dsl_text) |  |
-| fn | [`spawn_dsl`](#function-spawn_dsl) |  |
-| fn | [`publish_dsl`](#function-publish_dsl) |  |
-| fn | [`dsl_worker`](#function-dsl_worker) |  |
-| fn | [`graph_carried`](#function-graph_carried) | A card still in the context window is carried. |
+| fn | [`budget_end`](#function-budget_end) | The function `budget_end` is the end of a budget slice. |
+| fn | [`spawn_deck`](#function-spawn_deck) | The function `spawn_deck` opens the deck lane. |
+| fn | [`deck_worker`](#function-deck_worker) | The function `deck_worker` turns posted cards into seats and turn rows. |
+| fn | [`deck_seats`](#function-deck_seats) | The function `deck_seats` builds the sink seats for one deck. |
+| fn | [`deck_turns`](#function-deck_turns) | The function `deck_turns` builds one picture row for every card. |
+| fn | [`graph_wants_repaint`](#function-graph_wants_repaint) | The function `graph_wants_repaint` reports whether this pass should paint again for a graph field that is still walking. |
+| fn | [`reuse_column`](#function-reuse_column) | The function `reuse_column` copies card lines into a column that already has storage. |
+| fn | [`count_dsl_text`](#function-count_dsl_text) | The function `count_dsl_text` counts one DSL window. |
+| fn | [`spawn_dsl`](#function-spawn_dsl) | The function `spawn_dsl` opens the DSL count lane. |
+| fn | [`publish_dsl`](#function-publish_dsl) | The function `publish_dsl` counts each batched window and sends one note. |
+| fn | [`dsl_worker`](#function-dsl_worker) | The function `dsl_worker` is the loop on the DSL count lane. |
+| fn | [`graph_carried`](#function-graph_carried) | The function `graph_carried` reports which cards are still inside the context window. |
 | fn | [`seat_bar_font`](#function-seat_bar_font) | The master control bar uses the same point size as the panes. |
 | fn | [`control_mark`](#function-control_mark) | `v` while the connection bar is showing. `^` while it is folded. |
 | fn | [`control_tip`](#function-control_tip) | The function `control_tip` returns the hover text for the fold mark. The parameter `open` is true while the connection bar is showing. An open bar returns `CONTROL_FOLD_TIP`. A folded bar returns `CONTROL_SHOW_TIP`. |
 | fn | [`send_file_button`](#function-send_file_button) | Send file keeps the full word. Three ems past the text clear the round edge. |
-| fn | [`paint_graph_switch`](#function-paint_graph_switch) | The knob is 36 by 22. On is the green knob on the right. Off is the red knob on the left. |
+| fn | [`paint_graph_switch`](#function-paint_graph_switch) | The function `paint_graph_switch` paints the Enable Graph knob. |
 | fn | [`seat_plate_tabs`](#function-seat_plate_tabs) |  |
 | fn | [`paint_link_status`](#function-paint_link_status) | Connected wears the green chip. Every other line keeps the plate ink. |
 | fn | [`paint_link_chip`](#function-paint_link_chip) | Green face, white letters, light edge on the top and left, dark edge on the bottom and right. |
@@ -1967,7 +1966,7 @@ Global switches for this window. Missing means the quiet plate. Not a vault colu
 
 | | |
 | --- | --- |
-| **Specification** | PK-1097 docs/specs/common/formal-plan.spec.md FINESSE:f-182 |
+| **Specification** | PK-1097 docs/specs/common/formal-plan.spec.md |
 
 ### CELL_VIEW_ROWS
 
@@ -3077,10 +3076,6 @@ const HOST_TIP: &str = "Host the SSH session dials.";
 ```
 
 `HOST_TIP` is the hover text on the host field of the connection bar. The field names the machine the SSH session dials. The label beside the field uses the same hover text.
-
-| | |
-| --- | --- |
-| **Specification** | F-157 |
 
 ### PORT_TIP
 
@@ -4720,7 +4715,7 @@ Free points around a button border. The clip and the next shape stay outside it.
 
 | | |
 | --- | --- |
-| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183 |
+| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md |
 
 ### THINK_GRIP_INK
 
@@ -7550,10 +7545,6 @@ The arrow is a triangle. The triangle uses the same emerald green as a hovered b
 The triangle is centered in `rect`. The triangle width is seven tenths of `rect`. The triangle height is forty-five hundredths of `rect`.
 `ui` is the `egui` surface that receives the triangle. `_visuals` is not read. `_open` is not read.
 
-| | |
-| --- | --- |
-| **Specification** | F-154 |
-
 ### think_tag_word
 
 <a id="function-think_tag_word"></a>
@@ -7769,8 +7760,9 @@ fn graph_think_scope(engine: &str) -> String
 ```
 
 The function `graph_think_scope` returns the scope token for one graph walk.
-`engine` is the DSL engine word. An empty word uses `grok/grok-4.7`.
+`engine` is the DSL engine word. The word is trimmed. An empty word uses `grok/grok-4.7`.
 The token is `d:` plus that word.
+The function returns that token. `engine` is not written.
 
 ### seat_graph_think
 
@@ -7807,7 +7799,8 @@ fn close_graph_think(chrome: &mut ThinkChrome)
 ```
 
 The function `close_graph_think` hides the graph thinking pane and stores the close.
-`chrome` is the pane. The log is not an argument, so the log stays.
+`chrome` is the pane. The body calls `close_think` and then sets `shut`.
+The log is not an argument, so the log stays. The call returns nothing.
 
 ### open_graph_think
 
@@ -7818,7 +7811,9 @@ fn open_graph_think(chrome: &mut ThinkChrome)
 ```
 
 The function `open_graph_think` opens the graph thinking pane for a new thought.
-`chrome` is the pane. The close mark clears. A fold stays folded.
+`chrome` is the pane. The body calls `reveal_think` and then clears `shut`.
+The close mark clears. A fold stays folded. The log is not an argument, so the log stays.
+The call returns nothing.
 
 ### show_graph_think
 
@@ -7829,7 +7824,9 @@ fn show_graph_think(chrome: &mut ThinkChrome)
 ```
 
 The function `show_graph_think` opens the graph thinking pane from Show Thinking.
-`chrome` is the pane. The close mark stays. A fold opens. The log stays.
+`chrome` is the pane. The body calls `show_thinking` with the open flag and the slide.
+Those three results are stored on `open`, `slide`, and `folded`.
+The close mark stays. A fold opens. The log stays. The call returns nothing.
 
 ### keep_vt_session
 
@@ -8059,8 +8056,9 @@ fn yaml_bool(value: Option<&serde_yaml::Value>) -> bool
 ```
 
 The function `yaml_bool` reads one yaml flag.
-`value` is that field. A boolean true is true. The words `true` and `yes`, and the digit `1`, are true.
-A missing field is false. Any other value is false.
+`value` is that field. A boolean is that boolean. A string is trimmed and compared without case to `true` and `yes`, and to the digit `1`.
+A number is true only when it is the integer 1. A missing field is false. Any other value is false.
+The function returns that flag. `value` is not written.
 
 ### yaml_owned
 
@@ -8233,9 +8231,12 @@ fn split_top_blocks(text: &str) -> Vec<String>
 ```
 
 The function `split_top_blocks` splits think-file extras into top-level blocks.
-`text` is that extras text. A top-level line does not start with a space or a tab.
+`text` is that extras text. Empty text returns no blocks.
+The body walks the bytes. A line end splits the line. A carriage return at the end of a line is ignored for the top test.
+A top-level line is not empty and does not start with a space or a tab.
+The second top-level line closes the previous block at that line start. The last span is pushed when any text remains.
 Each block keeps the characters that were read, including a trailing newline.
-Empty text returns no blocks.
+The function returns those blocks. `text` is not written.
 
 ### block_key
 
@@ -8246,7 +8247,9 @@ fn block_key(block: &str) -> Option<&str>
 ```
 
 The function `block_key` reads the first key in one top-level block.
-`block` is that text. Blank lines are skipped. A line that is not a key returns nothing.
+`block` is that text. Each line drops a trailing carriage return. A blank trimmed line is skipped.
+The first remaining line is passed to `split_yaml_key`. That key is returned. A line that is not a key returns nothing.
+A block with no key line returns nothing. `block` is not written.
 
 ### stored_fast_value
 
@@ -8257,9 +8260,10 @@ fn stored_fast_value(raw: &serde_yaml::Value) -> Option<bool>
 ```
 
 The function `stored_fast_value` reads one stored Fast flag.
-`raw` is the `graph_fast` field. Null is unstored. An empty string is unstored.
-A boolean is that boolean. The words `true` and `yes`, and the digit `1`, are on.
-Any other stored value is off.
+`raw` is the `graph_fast` field. Null returns nothing. A boolean returns that boolean.
+A string is trimmed. An empty string returns nothing. Any other string returns `think_flag` of that word.
+A number returns true only when it is the integer 1. Any other stored value returns false.
+The function returns that choice. `raw` is not written.
 
 ### graph_models_users
 
@@ -8270,8 +8274,10 @@ fn graph_models_users(block: &str) -> Option<serde_yaml::Mapping>
 ```
 
 The function `graph_models_users` reads the `graph_models` map from one block.
-`block` is that top-level block. Empty text is an empty map.
-A value that is not a user map returns nothing, so the block is left alone.
+`block` is that top-level block. Trimmed empty text returns an empty map.
+The body parses the block. A value that is not a mapping returns nothing.
+A missing `graph_models` key, or a null key, returns an empty map. A mapping is cloned and returned.
+A value that is not a user map returns nothing, so the block is left alone. `block` is not written.
 
 ### render_models_block
 
@@ -8282,7 +8288,9 @@ fn render_models_block(users: &serde_yaml::Mapping) -> Option<String>
 ```
 
 The function `render_models_block` writes one `graph_models` block.
-`users` is that map. The text ends with a newline. A failed write returns nothing.
+`users` is that map. The body wraps a clone of `users` under the key `graph_models` and renders that mapping.
+A leading `---` line is stripped. A missing trailing newline is added.
+The text ends with a newline. A failed write returns nothing. `users` is not written.
 
 ### seat_from_model_value
 
@@ -8293,8 +8301,10 @@ fn seat_from_model_value(entry: &serde_yaml::Value) -> serde_yaml::Mapping
 ```
 
 The function `seat_from_model_value` turns one user entry into a seat map.
-`entry` is that value. A map stays a map. A word becomes a map whose engine is that word.
-Null becomes an empty map. The Fast flag is not added here.
+`entry` is that value. A map is cloned and returned. A map stays a map.
+A word is trimmed. A non-empty word becomes a map whose engine is that word. An empty word becomes an empty map.
+Null becomes an empty map. Any other value uses `yaml_owned`. A non-empty word that is not `~` becomes the engine.
+The Fast flag is not added here. `entry` is not written. The function returns the new map.
 
 ### arm_empty_engine
 
@@ -8305,7 +8315,8 @@ fn arm_empty_engine(seat: &mut serde_yaml::Mapping)
 ```
 
 The function `arm_empty_engine` stores `pool` when a seat has no engine word.
-`seat` is that map. A seat that already names an engine keeps that word.
+`seat` is that map. A missing engine, a null engine, or a blank engine inserts the word `pool`.
+A seat that already names an engine keeps that word. Other keys stay. The call returns nothing.
 
 ### graph_fast_of
 
@@ -8319,6 +8330,8 @@ The function `graph_fast_of` reads one user's stored Fast flag from the shared t
 `yaml` is that record. `user` is the login. An empty login is unstored. A blocked file is unstored.
 A missing user is unstored. A missing key is unstored. A null key is unstored.
 A stored flag is that user's choice.
+The blocks are split, the `graph_models` block is read, and `stored_fast_value` reads the `graph_fast` key.
+The record is not written. The function returns that flag, or nothing when the flag is unstored.
 
 ### graph_palette_of
 
@@ -8332,6 +8345,9 @@ The function `graph_palette_of` reads one user's last palette index from the sha
 `yaml` is that record. `user` is the login. An empty login is unstored. A blocked file is unstored.
 A missing user is unstored. A missing key is unstored. A null key is unstored.
 A stored index is from 0 through 99.
+The blocks are split, the `graph_models` block is read, and the `graph_palette` number is read.
+A number outside 0 through 99 returns nothing. A value that is not a number returns nothing.
+The record is not written. The function returns that index, or nothing when the index is unstored.
 
 ### note_graph_fast
 
@@ -9355,7 +9371,10 @@ fn mood_focus_card(cards: &[TurnCard], focus: usize) -> Option<usize>
 The function `mood_focus_card` returns the canvas cell the mood glass uses.
 `cards` is the deck. `focus` is the focused index. The Java client calls this read `moodCard`. An empty deck returns `None`.
 An index inside the deck returns that index. An index past the deck returns the last cell.
-// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+
+| | |
+| --- | --- |
+| **Specification** | PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### mood_glass_target
 
@@ -9372,7 +9391,10 @@ fn mood_glass_target(
 The function `mood_glass_target` returns the model the mood glass sends.
 `card` is the selected cell. `entry` is that cell's Grok settings, when the document has one. `pool_boot` is the boot id from `mint_pool_boot`. The Java client calls this `moodTarget`.
 The result is the `target` from `crate::model::mood_tune`. A pool card sends the word `pool`. A Grok card with no model id takes the model stored on `entry`.
-// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+
+| | |
+| --- | --- |
+| **Specification** | PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### mood_glass_title
 
@@ -9385,7 +9407,10 @@ fn mood_glass_title(target: &str) -> String
 The function `mood_glass_title` builds the title bar of the mood glass.
 `target` is the model word the glass will send. The short name comes from `short_model_name`. A blank short name keeps the word `Mood`.
 Any other short name returns `Mood`, a middle dot U+00B7, and that name.
-// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-208
+
+| | |
+| --- | --- |
+| **Specification** | PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### mood_open_px
 
@@ -10084,7 +10109,10 @@ The function `accept_thought` appends kind `t` text onto the thinking log.
 `log` is the [`ThinkLog`](chrome/struct.ThinkLog.md). `cell` is the sixteen-byte id. `model` is the model word used for the header. `text` is the new thought text. Empty text returns without writing.
 The header is `think_tag_line` of `think_tag_word` for that model. The same open cell and the same header keep the open block. A different cell or a different model pushes a new block, stores the cell, and marks the log open.
 The text is appended to the last block's body.
-// @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-210
+
+| | |
+| --- | --- |
+| **Specification** | PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md |
 
 ### close_thought
 
@@ -10167,7 +10195,7 @@ The function `think_tail_pin` reports whether the thinking scroll should jump to
 
 | | |
 | --- | --- |
-| **Specification** | PK-1073 docs/specs/common/formal-plan.spec.md FINESSE:f-219 |
+| **Specification** | PK-1073 docs/specs/common/formal-plan.spec.md |
 
 ### think_buffer_len
 
@@ -10182,7 +10210,7 @@ The function `think_buffer_len` counts the bytes in the thinking log.
 
 | | |
 | --- | --- |
-| **Specification** | PK-1073 docs/specs/common/formal-plan.spec.md FINESSE:f-219 |
+| **Specification** | PK-1073 docs/specs/common/formal-plan.spec.md |
 
 ### think_paint_budget
 
@@ -10192,9 +10220,15 @@ The function `think_buffer_len` counts the bytes in the thinking log.
 fn think_paint_budget(ui: &egui::Ui, width: f32, height: f32) -> usize
 ```
 
-The bytes of thought text one open strip lays out.
-`width` and `height` are the scroll. A short strip still keeps two thousand bytes.
+The function `think_paint_budget` is the bytes of thought text one open strip lays out.
+`ui` is the surface. `width` and `height` are the scroll.
+The row height is the monospace text height, and a row shorter than 1 becomes 1.
+The line count is `height` divided by that row, rounded up, times 8, and then kept from 24 through 120.
+The column count is `width` divided by 8, rounded up, and then kept from 40 through 240.
+The function returns the line count times the column count, kept from 2048 through 24000.
+A short strip still keeps two thousand bytes.
 A wide strip stops at twenty-four thousand, so a long log does not lay its head out.
+`ui`, `width`, and `height` are not written.
 
 ### think_paint_span
 
@@ -10204,11 +10238,16 @@ A wide strip stops at twenty-four thousand, so a long log does not lay its head 
 fn think_paint_span(blocks: &[ThinkBlock], budget: usize) -> (usize, usize)
 ```
 
-Where the painted tail starts.
+The function `think_paint_span` is where the painted tail starts.
 `blocks` is the log. `budget` is the byte cap from `think_paint_budget`.
+An empty log, or a budget of 0, returns the block count and byte 0.
+The body walks backward. Each block costs its tag length, one byte, and its body length.
+A block that fits is kept whole and the remaining budget shrinks. A budget that reaches 0 stops.
+A block that does not fit returns that index and `think_body_cut` of the body for the bytes left after the tag.
 The result is the first block index and the byte where that block's body starts.
 A log that fits returns `(0, 0)`. The latest block is kept whole when it fits.
 A body cut starts on a character boundary, and on a following newline when one sits within four hundred bytes.
+`blocks` is not written.
 
 ### think_body_cut
 
@@ -10218,14 +10257,14 @@ A body cut starts on a character boundary, and on a following newline when one s
 fn think_body_cut(body: &str, budget: usize) -> usize
 ```
 
-The first byte of a body tail.
+The function `think_body_cut` is the first byte of a body tail.
 `body` is the block text. `budget` is how many trailing bytes the strip can lay out.
-A body that fits returns 0. A cut moves to a character boundary before it looks for a newline.
-A newline within four hundred bytes of that boundary starts the tail on the next line.
-
-| | |
-| --- | --- |
-| **Specification** | L40 aetheris-plan-f-441.001.md FINESSE:f-441 |
+A budget at least as long as `body` returns 0. A body that fits returns 0.
+The cut starts at the length minus `budget`. While that index is inside `body` and is not a character boundary, the cut moves forward one byte.
+A cut moves to a character boundary before it looks for a newline.
+A newline within four hundred bytes of that boundary, with a byte still after it, starts the tail on the next line.
+A newline farther away leaves the cut on that boundary. The function returns that byte index.
+`body` is not written. The stored body stays whole.
 
 ### paint_think_row
 
@@ -10251,10 +10290,6 @@ Folded chrome paints no text. Open chrome paints a scroll whose height is `think
 Each block paints its tag in cyan and, when the body is not empty, the body in the lighter sapphire. A blank monospace row separates blocks. The notebook strip adds one more blank row so the latest line stays above the footer. The VT100 strip does not add that row. The function returns whether Close was clicked.
 A log longer than the strip paints the latest rows. The head stays in the log and is not laid out.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aetheris-plan-f-438.001.md FINESSE:f-438 |
-
 ### button_outer_height
 
 <a id="function-button_outer_height"></a>
@@ -10269,7 +10304,7 @@ The height is the measured letter M plus the button padding above and below. The
 
 | | |
 | --- | --- |
-| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183 |
+| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md |
 
 ### button_lane_height
 
@@ -10297,7 +10332,7 @@ A clip whose right edge would pass its left edge sets the right edge equal to th
 
 | | |
 | --- | --- |
-| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183 |
+| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md |
 
 ### folded_control_height
 
@@ -10313,8 +10348,7 @@ A row sized from `egui::TextStyle::Button` ignores the column font and clips Clo
 
 | | |
 | --- | --- |
-| **Specification** | F-159 |
-| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md FINESSE:f-183 |
+| **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md |
 | **Specification** | PK-1286 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### notebook_strip_shown
@@ -10452,6 +10486,11 @@ fn turn_label(index: usize) -> String
 fn graph_line(text: &str) -> String
 ```
 
+The function `graph_line` flattens one card's text onto one line.
+`text` is that text. A newline is replaced with a space. A carriage return is replaced with a space.
+The result is split on whitespace and joined with one space.
+The function returns that line. `text` is not written.
+
 ### mint_cell
 
 <a id="function-mint_cell"></a>
@@ -10507,7 +10546,10 @@ The slices `groups`, `columns`, and `targets` are parallel rows in index order. 
 
 The scan uses the shortest of the three slices. A row is kept when its group matches the merge and its column is not zero. `short_model_name` supplies the name. An empty name is skipped.
 The separator is ` | `. The names stay in index order. The merge card is omitted because its column is zero.
-// @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-211
+
+| | |
+| --- | --- |
+| **Specification** | PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md |
 
 ### member_width
 
@@ -10668,7 +10710,9 @@ fn spin_elapsed(start: Instant, now: Instant) -> u64
 ```
 
 The function `spin_elapsed` returns the milliseconds from `start` to `now`.
-A `now` that is earlier than `start` returns zero.
+`start` is the earlier clock. `now` is the clock this call reads.
+The body subtracts `start` from `now`. A `now` that is earlier than `start` returns zero.
+Any other pair returns that duration in milliseconds. `start` and `now` are not written.
 
 ### bar_spin
 
@@ -11053,7 +11097,7 @@ A switch that is off returns `None`. The pane then keeps the quiet plate. A swit
 
 | | |
 | --- | --- |
-| **Specification** | PK-1097 docs/specs/common/formal-plan.spec.md FINESSE:f-182 |
+| **Specification** | PK-1097 docs/specs/common/formal-plan.spec.md |
 | **Specification** | PK-1287 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### push_kept
@@ -11308,10 +11352,6 @@ The option `held` is the stored Roux integer. The string `memory` is the pane te
 A present integer stays the base. An empty unsent line adds nothing. A non-empty unsent line adds `estimate_tokens` of that line, as an `i32`.
 When nothing is held, an empty unsent line counts `memory` alone. An unsent line that `memory` already ends with is also counted from `memory` alone. The screen estimate then already includes the echoed line. Any other unsent line is concatenated after `memory`, and that joined text is counted.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-177 |
-
 ### keep_pending
 
 <a id="function-keep_pending"></a>
@@ -11324,7 +11364,10 @@ The function `keep_pending` stores the newest beat and drops a stale result.
 The slot `slot` is the shared [`HeatSlot`](chrome/struct.HeatSlot.md). The beat `beat` is the edit just posted. The newest pending edit is the one that runs.
 
 `current` becomes `beat.seq`. `pending` becomes this beat. A ready result whose sequence number is not `current` is cleared. A ready result that still matches `current` is left in place.
-// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+
+| | |
+| --- | --- |
+| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### seat_ready
 
@@ -11338,7 +11381,10 @@ The function `seat_ready` stores a finished paint when that paint is still the n
 The slot `slot` is the shared [`HeatSlot`](chrome/struct.HeatSlot.md). The paint `paint` is the result just counted.
 
 The paint is stored when its sequence number equals `current` and `pending` is empty. Any other paint is not stored. An older result does not replace the slot.
-// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+
+| | |
+| --- | --- |
+| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### run_heat
 
@@ -11354,7 +11400,10 @@ The beat `beat` is that edit. The frame that posted the beat does not run this f
 A canvas beat with `pin_active` builds a [`PinView`](chrome/struct.PinView.md) whose `active` flag is true and whose `shown` vector is copied from the beat. That path calls `inspect_visible_pane_gate`. A canvas beat with the pin off calls `inspect_body_pane_gate`. Both calls receive the card rows, the focus, the mood, the line width, the debug lines, the locks, and the budget.
 The canvas result uses the beat sequence number. `canvas` is true. `estimate`, `chars`, and `blocks` pass through `count_i32`. `body` is the pane text.
 A terminal beat sets `estimate` from `ssh_live_count`. A present `held` integer forces `chars` and `blocks` to zero. A missing `held` sets `chars` from the UTF-16 length of `memory` and `blocks` from `session_memory_lines`. Both of those counts pass through `count_i32`. `canvas` is false. `body` is empty.
-// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209
+
+| | |
+| --- | --- |
+| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ### llama_vt_count
 
@@ -11389,9 +11438,13 @@ The beat is skipped when a newer beat is already pending, or when its sequence n
 fn plate_worker(inner: std::sync::Arc<PlateInner>)
 ```
 
-The loop on one plate event thread.
+The function `plate_worker` is the loop on one plate event thread.
+`inner` is the shared slot and condition variable.
+The body locks the slot. `stop` ends the loop and returns. A pending beat clears `pending`, sets `published`, and leaves the wait.
+A quiet slot waits on the condition variable and locks again.
+After a beat is accepted, the lock is dropped and `notify_all` wakes a waiter.
 A pending beat is accepted here and then published for a later window pass.
-`stop` ends the loop. This loop does not touch egui.
+This loop does not touch egui. The call returns only when `stop` is set.
 
 ### hash_mood
 
@@ -12119,10 +12172,6 @@ The function `application_yaml_budgets` reads the token budgets from the bundled
 The path comes from `application_yaml_path`. On the UI thread the last integers stay until the lane reloads.
 A test thread reads the file in this call.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aetheris-plan-f-425.001.md FINESSE:f-425 |
-
 ### budget_state
 
 <a id="function-budget_state"></a>
@@ -12130,6 +12179,10 @@ A test thread reads the file in this call.
 ```rust
 fn budget_state() -> &'static std::sync::Mutex<BudgetState>
 ```
+
+The function `budget_state` returns the process budget cache.
+The cache is created once. The first call stores an empty slot map and an empty read map.
+A later call returns that same mutex. The call does not read a file.
 
 ### budget_lock
 
@@ -12139,6 +12192,10 @@ fn budget_state() -> &'static std::sync::Mutex<BudgetState>
 fn budget_lock() -> std::sync::MutexGuard<'static, BudgetState>
 ```
 
+The function `budget_lock` locks the process budget cache.
+The body locks [`budget_state`](#function-budget_state). A poisoned lock returns the inner guard.
+The function returns that guard. The slot map and the read map are not changed here.
+
 ### note_budget_read
 
 <a id="function-note_budget_read"></a>
@@ -12146,6 +12203,10 @@ fn budget_lock() -> std::sync::MutexGuard<'static, BudgetState>
 ```rust
 fn note_budget_read(path: &std::path::Path)
 ```
+
+The function `note_budget_read` counts one read of a budget file.
+`path` is that file. The body locks the cache and adds one to the count stored for `path`.
+A path that has no count starts at zero and then adds one. Other paths stay. The file is not read. The call returns nothing.
 
 ### budget_reads
 
@@ -12155,6 +12216,9 @@ fn note_budget_read(path: &std::path::Path)
 fn budget_reads(path: &std::path::Path) -> u64
 ```
 
+The function `budget_reads` returns how many times `path` has been counted.
+`path` is that file. A missing path returns zero. The count is not changed. The file is not read.
+
 ### budget_file_stamp
 
 <a id="function-budget_file_stamp"></a>
@@ -12162,6 +12226,11 @@ fn budget_reads(path: &std::path::Path) -> u64
 ```rust
 fn budget_file_stamp(path: &std::path::Path) -> Option<(u128, u64)>
 ```
+
+The function `budget_file_stamp` reads the modified time and the length of one budget file.
+`path` is that file. A missing file returns nothing. A missing modified time returns nothing.
+A modified time before the Unix epoch returns nothing.
+The function returns the modified time in milliseconds and the file length. The file bytes are not read.
 
 ### budget_hub
 
@@ -12171,6 +12240,11 @@ fn budget_file_stamp(path: &std::path::Path) -> Option<(u128, u64)>
 fn budget_hub() -> &'static BudgetHub
 ```
 
+The function `budget_hub` returns the process budget lane.
+The hub is created once. The first call opens a job channel and a note channel.
+It spawns `budget_worker` on a thread named `aetheris-budget` and stores both senders' ends.
+A later call returns that same hub. The call does not read a file.
+
 ### cached_yaml_budgets
 
 <a id="function-cached_yaml_budgets"></a>
@@ -12178,6 +12252,13 @@ fn budget_hub() -> &'static BudgetHub
 ```rust
 fn cached_yaml_budgets(path: &std::path::Path) -> TokenBudgets
 ```
+
+The function `cached_yaml_budgets` returns the token budgets for one yaml file.
+`path` is that file. Off the UI thread the body returns `token_budgets_from_path` and does not use the cache.
+On the UI thread the file stamp is read. A missing slot reads the file, stores that stamp as both the kept stamp and the asked stamp, and returns the budgets.
+A missing stamp returns the cached budgets. A kept stamp, or an asked stamp, that already matches returns the cached budgets.
+Any other stamp marks the slot asked and posts a `Read` on the budget hub. A failed post restores the asked stamp to the kept stamp.
+The function returns the budgets already in hand. The caller does not wait for the lane.
 
 ### budget_publish
 
@@ -12190,6 +12271,11 @@ fn budget_publish(
 )
 ```
 
+The function `budget_publish` reads each pending budget file and sends one note.
+`pending` is the path-to-stamp map. `notes` is the note sender.
+The body drains `pending`. Each path is read with `token_budgets_from_path`. One [`BudgetNote`](chrome/struct.BudgetNote.md) is sent with that path, stamp, and budgets.
+A failed send is ignored. After the drain, `pending` is empty. The call returns nothing.
+
 ### budget_worker
 
 <a id="function-budget_worker"></a>
@@ -12197,6 +12283,14 @@ fn budget_publish(
 ```rust
 fn budget_worker(rx: std::sync::mpsc::Receiver<BudgetMsg>, notes: std::sync::mpsc::Sender<BudgetNote>)
 ```
+
+The function `budget_worker` is the loop on the budget lane.
+`rx` is the job receiver. `notes` is the note sender.
+The hold flag starts false. The pending map starts empty.
+A `Read` stores that path and stamp, replacing an older stamp for the same path.
+A `Hold` stores that flag. A `Flush` publishes the pending map, answers an older flush, and keeps the newest acknowledgement.
+Queued jobs are taken before the publish choice. The map is published when a flush is in hand or the lane is not held.
+The acknowledgement is then sent. The loop ends when `rx` closes. The call returns nothing.
 
 ### drain_budget_cache
 
@@ -12206,6 +12300,11 @@ fn budget_worker(rx: std::sync::mpsc::Receiver<BudgetMsg>, notes: std::sync::mps
 fn drain_budget_cache()
 ```
 
+The function `drain_budget_cache` applies budget notes the lane has already sent.
+The body locks the hub receiver and takes every note that is waiting. An empty take returns.
+Each note that already has a slot stores that note's budgets, stamp, and asked stamp.
+A path with no slot is skipped. The files are not read here. The call returns nothing.
+
 ### budget_waiting
 
 <a id="function-budget_waiting"></a>
@@ -12213,6 +12312,10 @@ fn drain_budget_cache()
 ```rust
 fn budget_waiting() -> bool
 ```
+
+The function `budget_waiting` reports whether a cached budget file is still waiting on the lane.
+The body locks the cache. A slot whose asked stamp is not its kept stamp makes the function return true.
+Every slot that matches returns false. The slots are not written.
 
 ### flush_budget_lane
 
@@ -12222,6 +12325,10 @@ fn budget_waiting() -> bool
 fn flush_budget_lane()
 ```
 
+The function `flush_budget_lane` asks the budget lane to publish and waits for that answer.
+The body sends `Flush` with a fresh acknowledgement channel. A failed send returns.
+A successful send waits on that channel. The cache is not written on this thread. The call returns nothing.
+
 ### hold_budget_lane
 
 <a id="function-hold_budget_lane"></a>
@@ -12229,6 +12336,10 @@ fn flush_budget_lane()
 ```rust
 fn hold_budget_lane(held: bool)
 ```
+
+The function `hold_budget_lane` tells the budget lane whether to hold reads.
+`held` is that flag. The body sends `Hold` and ignores a failed send.
+It then calls `flush_budget_lane`. The cache is not written on this thread. The call returns nothing.
 
 ### token_seen
 
@@ -12337,7 +12448,10 @@ The function `selected_heat_budget` returns the context window Token Calc opens 
 The arguments are the same inputs `token_models` uses. The row comes from `token_model_index`. The first known row does not win.
 
 A selected row whose window is known and above 0 returns that window. An unknown window returns 0. A known window of 0 or less returns 0. A missing row returns 0.
-// @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-207
+
+| | |
+| --- | --- |
+| **Specification** | PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md |
 
 ### token_model_index
 
@@ -13563,7 +13677,7 @@ Each flank is `flank_band` filled with [`EDGE_ARMED`](#constant-edge_armed). Tha
 <a id="function-prompt_caret_segment"></a>
 
 ```rust
-fn prompt_caret_segment(
+fn prompt_caret_segment( // @aa-sdd PK-1432 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     widget: egui::Rect,
     galley_pos: egui::Pos2,
     row_h: f32,
@@ -13895,7 +14009,7 @@ A count of 0 or less returns an empty vector. The walk keeps each other index in
 
 | | |
 | --- | --- |
-| **Specification** | PK-1076 docs/specs/common/formal-plan.spec.md FINESSE:f-216 |
+| **Specification** | PK-1076 docs/specs/common/formal-plan.spec.md |
 
 ### repair_locks
 
@@ -13947,7 +14061,7 @@ The flag `locked` chooses the closed green shackle or the open grey shackle. A h
 
 | | |
 | --- | --- |
-| **Specification** | PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226 |
+| **Specification** | PK-1066 docs/specs/common/formal-plan.spec.md |
 
 ### paint_head_lock
 
@@ -13963,7 +14077,7 @@ The id is `aetheris.headlock` and the card index. The button is not a mark. It d
 
 | | |
 | --- | --- |
-| **Specification** | PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226 |
+| **Specification** | PK-1066 docs/specs/common/formal-plan.spec.md |
 
 ### paint_head_lock_divider
 
@@ -13978,7 +14092,7 @@ The function `paint_head_lock_divider` paints the line between the padlock and t
 
 | | |
 | --- | --- |
-| **Specification** | PK-1066 docs/specs/common/formal-plan.spec.md FINESSE:f-226 |
+| **Specification** | PK-1066 docs/specs/common/formal-plan.spec.md |
 
 ### seat_mark
 
@@ -14196,7 +14310,10 @@ fn paint_bar_spin(ui: &mut egui::Ui, word: &str, elapsed_ms: u64)
 ```
 
 The function `paint_bar_spin` paints the spinner the front tab owns.
+`ui` is the surface. `word` is the spinner word. `elapsed_ms` is the run time.
+The word `thinking` calls `paint_footer_spin`. Any other word calls `paint_named_spin` with that word.
 The word `thinking` uses the canvas and SSH face. Any other word is the graph walk.
+The call returns nothing. `word` and `elapsed_ms` are not written.
 
 ### paint_named_spin
 
@@ -14206,7 +14323,14 @@ The word `thinking` uses the canvas and SSH face. Any other word is the graph wa
 fn paint_named_spin(ui: &mut egui::Ui, elapsed_ms: u64, word: &str)
 ```
 
+The function `paint_named_spin` paints one named spinner, its word, and its clock.
+`ui` is the surface. `elapsed_ms` is the run time passed to `think_clock`. `word` is the label.
+The glyph comes from `think_frame` of the plate time in milliseconds, not from `elapsed_ms`.
+The box width is `spin_box`. The box height is the glyph height or the interact size, whichever is taller.
+The allocation senses hover. The glyph is centered in [`THINK_GLYPH`](#constant-think_glyph). The word and the clock are cyan, from [`THINK_INK`](#constant-think_ink).
+The function asks for another frame after [`THINK_FRAME_MS`](#constant-think_frame_ms).
 The graph walk uses the word `rendering`. A startup load uses the word `Loading`. The glyph and the clock match the thinking spinner.
+The call returns nothing. `elapsed_ms` and `word` are not written.
 
 ### user_menu
 
@@ -14286,10 +14410,6 @@ The combo keeps 160, which is [`USER_COMBO_W`](#constant-user_combo_w). The spin
 
 The result is [`USER_COMBO_W`](#constant-user_combo_w).
 
-| | |
-| --- | --- |
-| **Specification** | F-156 |
-
 ### paint_east_capsule
 
 <a id="function-paint_east_capsule"></a>
@@ -14317,7 +14437,7 @@ The flag `open` means the bars are showing. A true flag returns `v`. A false fla
 
 | | |
 | --- | --- |
-| **Specification** | PK-992 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md FINESSE:f-223 |
+| **Specification** | PK-992 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md |
 
 ### bb_fold_line_ink
 
@@ -14386,7 +14506,7 @@ The rectangle `band` is the span under the columns. The bar is painted in its ow
 <a id="function-paint_bar_lane"></a>
 
 ```rust
-fn paint_bar_lane<R>(
+fn paint_bar_lane<R>( // @aa-sdd PK-1441 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     ui: &mut egui::Ui,
     salt: &'static str,
     width: f32,
@@ -14415,7 +14535,7 @@ The mark is `bb_fold_mark` of false, so the glyph is `^`. The mark is the same b
 
 | | |
 | --- | --- |
-| **Specification** | PK-1069 docs/specs/common/formal-plan.spec.md FINESSE:f-223 |
+| **Specification** | PK-1069 docs/specs/common/formal-plan.spec.md |
 
 ### paint_canvas_footer
 
@@ -14461,7 +14581,7 @@ Folded, the thinking line replaces that square.
 
 | | |
 | --- | --- |
-| **Specification** | PK-1069 docs/specs/common/formal-plan.spec.md FINESSE:f-223 |
+| **Specification** | PK-1069 docs/specs/common/formal-plan.spec.md |
 
 ### search_turn
 
@@ -14850,10 +14970,6 @@ fn session_tokens_of(piece: &ScopePiece) -> Option<(i32, i32, i32)>
 `used`, `chars`, and `blocks` from `session_tokens_result:`.
 None when the body is not that reply.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-163 |
-
 ### parse_message_table
 
 <a id="function-parse_message_table"></a>
@@ -14945,7 +15061,10 @@ fn table_from_cards(cards: &[TurnCard]) -> String
 One user row and one assistant row per cell that has text. An empty cell stays out.
 A merge group is one pair. The user row joins the input prompts.
 The assistant row is the merge reply. JOIN lines stay.
-// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-213
+
+| | |
+| --- | --- |
+| **Specification** | PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md |
 
 ### push_transfer_pair
 
@@ -14975,7 +15094,10 @@ fn transfer_inputs(cards: &[TurnCard], group: u64) -> String
 
 Input prompts of one merge, in deck order, joined by a newline.
 An empty prompt stays out.
-// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-213
+
+| | |
+| --- | --- |
+| **Specification** | PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md |
 
 ### transfer_reply
 
@@ -14986,14 +15108,17 @@ fn transfer_reply(cards: &[TurnCard], group: u64) -> String
 ```
 
 The merge card's stored reply. JOIN lines stay.
-// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-213
+
+| | |
+| --- | --- |
+| **Specification** | PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md |
 
 ### seat_transferred
 
 <a id="function-seat_transferred"></a>
 
 ```rust
-fn seat_transferred(
+fn seat_transferred( // @aa-sdd PK-1419 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     cards: &mut Vec<TurnCard>,
     focus: &mut usize,
     seq: &mut u64,
@@ -15650,7 +15775,7 @@ The text is reduced with `yaml_scalar` before the test.
 An empty value returns `None`.
 A value that is not an integer returns `None`.
 A value below 1 returns `None`.
-Any other value returns that integer.
+Any other value returns that integer. `value` is not written.
 
 ### write_scroll_width
 
@@ -15663,9 +15788,10 @@ fn write_scroll_width(style: &mut egui::Style, wide: i32)
 The function `write_scroll_width` stores one scrollbar width on an egui style.
 `style` is that style. `wide` is the requested width.
 
-A width below 1 is stored as 1.
+A width below 1 is stored as 1. Any other width is stored as itself.
 `bar_width` receives the stored width.
 `floating_width` receives 2, or the stored width when that width is smaller.
+Other style fields stay. The call returns nothing.
 
 ### seat_scroll_width
 
@@ -15678,8 +15804,10 @@ fn seat_scroll_width(ui: &mut egui::Ui, wide: i32)
 The function `seat_scroll_width` applies one scrollbar width to this ui and to both themes.
 `ui` is the surface already open for this frame. `wide` is the requested width.
 
+The body calls `write_scroll_width` on this ui style, then on the dark theme, then on the light theme.
 This ui and the children created after the call use the width.
 The dark theme and the light theme keep the same width for the next frame.
+Other style fields stay. The call returns nothing.
 
 ### render_settings_yaml
 
@@ -16951,7 +17079,6 @@ fn card_menu(on_reply: bool, in_group: bool) -> &'static [&'static str]
 
 Menu lines. The reply omits Import. Duplicate group shows on a grouped card.
 A card outside a group omits that line. A merge cell and any member keep it.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-140
 
 ### import_refused
 
@@ -17110,7 +17237,6 @@ fn console_menu_gates(
 Open as URL stays dark unless the highlight is a URL. Copy stays dark without a highlight.
 Paste stays dark when the clipboard has no string. Page, line, and clear stay lit.
 Clear on the alternate screen still leaves that grid as it stands.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-143
 
 ### console_menu_tip
 
@@ -17632,7 +17758,11 @@ A `cell` that is not all zeros finds the card with that id and calls `accept_fau
 fn canvas_reply_landed(piece: &ScopePiece, cards: &[TurnCard]) -> bool
 ```
 
-A canvas reply is the seal. An end, a fault, and a cell that is not on the deck are not.
+The function `canvas_reply_landed` reports whether a scope piece seals the canvas.
+`piece` is that piece. `cards` is the deck.
+A reply whose cell matches one card returns true. A canvas reply is the seal.
+An end, a fault, and a cell that is not on the deck are not. Those return false.
+`piece` and `cards` are not written.
 
 ### reply_opens_turn
 
@@ -17705,7 +17835,10 @@ think string is set and the tag is the short model. Grok opens when
 grok_think is true and the tag is the Grok model. An empty tag reads
 ollama. The end of that turn closes the block even when the gate has shut.
 A different tag on this nil cell starts a header.
-// @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-210
+
+| | |
+| --- | --- |
+| **Specification** | PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md |
 
 ### clear_canvas
 
@@ -17763,7 +17896,10 @@ A word that starts with `llama-openapi` uses `num-ctx`, or 4096 when that key is
 A blank engine counts as ollama. An engine that contains ollama uses 131072.
 Any other engine uses zero. A canvas window is not this number.
 The graph heat budget is `graph_heat_budget`. This function does not read the DSL window.
-// @aa-sdd PK-994 docs/specs/common/stages.spec.md FINESSE:f-230
+
+| | |
+| --- | --- |
+| **Specification** | PK-994 docs/specs/common/stages.spec.md |
 
 ### graph_heat_budget
 
@@ -17773,11 +17909,13 @@ The graph heat budget is `graph_heat_budget`. This function does not read the DS
 fn graph_heat_budget(managed: i32, engine: &str) -> i32
 ```
 
-The graph heat budget. A managed count above zero is that count.
-A blank engine counts as ollama. An engine that contains ollama uses 131072.
-Pool uses the yaml pool window. A grok id uses that id's window.
-A llama-openapi word uses `num-ctx`, or 4096 when that key is absent or 0.
-Any other engine uses zero. The SSH engine word is not this number.
+The function `graph_heat_budget` is the graph heat budget.
+`managed` is the managed token count. `engine` is the engine word.
+A managed count above zero returns `managed`.
+Otherwise `shown_target` reduces `engine`. A blank engine counts as ollama. An engine that contains ollama returns 131072.
+Pool returns the yaml pool window. A `grok/` id returns `grok_budget` for that id.
+A llama-openapi word returns `llama_window`, which uses `num-ctx`, or 4096 when that key is absent or 0.
+Any other engine returns zero. The SSH engine word is not this number. `managed` and `engine` are not written.
 
 ### token_focus_word
 
@@ -17793,9 +17931,12 @@ fn token_focus_word(
 ) -> String
 ```
 
-The model row Token Calc opens on.
-The graph plate uses the graph engine. An empty graph engine is `pool`.
-The canvas plate uses the focused card. An SSH plate uses the transfer model, then the pane engine.
+The function `token_focus_word` is the model row Token Calc opens on.
+`plate` is the tab in front. `graph_engine` is the graph engine. `card_target` is the focused card.
+`transfer` is the optional transfer model. `ssh_engine` is the pane engine.
+The graph plate trims `graph_engine`. An empty graph engine returns `pool`. Any other graph engine returns that trimmed word.
+The canvas plate returns `card_target`. An SSH plate returns `transfer` when it is present, and otherwise returns `ssh_engine`.
+The arguments are not written.
 
 ### air_gap_word
 
@@ -18199,7 +18340,10 @@ Enable Graph off stays on SSH and leaves the stored word.
 fn graph_view_px(value: f32) -> i32
 ```
 
-A picture viewport coordinate. A non-finite or negative value is 0.
+The function `graph_view_px` is one picture viewport coordinate stored as a whole pixel.
+`value` is that coordinate. A non-finite value returns 0. A value that is not greater than 0 returns 0.
+A value at or above the largest `i32` returns that largest `i32`.
+Any other value is rounded and returned as `i32`. `value` is not written.
 
 ### graph_view_hold_after
 
@@ -18209,9 +18353,12 @@ A picture viewport coordinate. A non-finite or negative value is 0.
 fn graph_view_hold_after(hold: egui::Vec2, at: egui::Vec2, room: egui::Vec2) -> Option<egui::Vec2>
 ```
 
-Keep a saved viewport until the picture can show it.
-A landed offset returns none. A view that moved somewhere else returns none.
-A short clamp keeps the saved offset.
+The function `graph_view_hold_after` keeps a saved viewport until the picture can show it.
+`hold` is the saved offset. `at` is the offset now on screen. `room` is the room the picture can scroll.
+The expected point clamps each side of `hold` into 0 through that side of `room`.
+A landed offset is `at` within one pixel of `hold` on both axes, and returns none.
+A view that is not within one pixel of that clamp returns none. A view that moved somewhere else returns none.
+A short clamp returns `hold`. The arguments are not written.
 
 ### step_product_tab
 
@@ -18241,7 +18388,20 @@ fn step_product_tab_with(
 ) -> TabStep
 ```
 
-The same step, with a stored Graph choice still waiting for Connect.
+The function `step_product_tab_with` is one product-tab step, with a stored Graph choice still waiting for Connect.
+`plate` is the tab in front. `mux` is true when the channel has answered. `restore` is the armed Aetheris wait.
+`pick` is the click, or nothing when this step is not a click. `restore_graph` is the armed Graph wait.
+A click on SSH while either wait is armed stores ssh, clears both waits, and arms the console only when `plate` is Aetheris.
+A click on SSH from Aetheris uses `settle_plate` and stores ssh. A click on SSH from Graph stores ssh and arms the console.
+Any other SSH click stays on SSH and stores nothing.
+A click on Aetheris while `mux` is false uses `settle_plate` and keeps both waits. A click on Aetheris that is already showing, with no Aetheris wait, stores nothing.
+Any other Aetheris click selects Aetheris and stores aetheris.
+A click on Graph that is already showing, with no Aetheris wait, stores nothing. Any other Graph click selects Graph and stores graph.
+With no click, Graph stores graph. An armed Graph wait on SSH selects Graph when `mux` is true and stores nothing, and otherwise stays on SSH with the wait still armed.
+A down mux uses `settle_plate`. Aetheris stores aetheris and arms the Aetheris wait. Any other plate keeps `restore_graph` and stores nothing.
+An armed Aetheris wait while `mux` is true selects Aetheris, lands, and stores nothing.
+Any other quiet step uses `settle_plate` and stores nothing.
+The function returns that [`TabStep`](chrome/struct.TabStep.md). The arguments are not written.
 
 ### close_product_tab
 
@@ -18286,7 +18446,10 @@ fn focused_canvas_home(glass: &str, pane_user: &str, parked: bool) -> ScopeHome
 Focused canvas pieces stay on the glass when that pane's user is the glass,
 or when either name is empty. A different user with a seat stays on that seat.
 A different user with no seat waits on the pane.
-// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+
+| | |
+| --- | --- |
+| **Specification** | PK-1074 docs/specs/common/formal-plan.spec.md |
 
 ### glass_run_pane
 
@@ -18304,7 +18467,10 @@ fn glass_run_pane(
 The pane that carries this glass user's execute.
 An empty glass, or a focused user who is that glass, uses the focused pane.
 Another user's parked pane is that pane. A missing pane sends nothing.
-// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+
+| | |
+| --- | --- |
+| **Specification** | PK-1074 docs/specs/common/formal-plan.spec.md |
 
 ### think_salt
 
@@ -18315,7 +18481,10 @@ fn think_salt(user: &str) -> u64
 ```
 
 Scroll id for one canvas user's thinking pane.
-// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md FINESSE:f-218
+
+| | |
+| --- | --- |
+| **Specification** | PK-1074 docs/specs/common/formal-plan.spec.md |
 
 ### feed_parts
 
@@ -18344,8 +18513,12 @@ A quiet mux fails the merge or the pipe and does not start the next card.
 fn budget_end(text: &str, start: usize, budget: usize) -> usize
 ```
 
-The end of a budget slice. The cut stays on a character boundary.
-A character wider than the budget still moves, so the feed advances.
+The function `budget_end` is the end of a budget slice.
+`text` is the card text. `start` is the byte already copied. `budget` is the bytes still allowed.
+A `start` past the end of `text`, or a budget of 0, returns `start`.
+The end is `start` plus `budget`, and not past the end of `text`. While that end is inside a character, it moves back one byte.
+The cut stays on a character boundary. A character wider than the budget still moves, so the feed advances.
+The function returns that end. `text` is not written.
 
 ### spawn_deck
 
@@ -18354,6 +18527,10 @@ A character wider than the budget still moves, so the feed advances.
 ```rust
 fn spawn_deck() -> DeckLane
 ```
+
+The function `spawn_deck` opens the deck lane.
+The body opens a job channel and a note channel. It spawns `deck_worker` on a thread named `aetheris-deck`.
+The function returns the lane that holds the job sender and the note receiver. No job is sent here.
 
 ### deck_worker
 
@@ -18366,6 +18543,12 @@ fn deck_worker(
 )
 ```
 
+The function `deck_worker` turns posted cards into seats and turn rows.
+`jobs` is the job receiver. `notes` is the note sender.
+The body waits for one job and then replaces it with any newer job already queued, so only the newest stamp is built.
+`deck_seats` and `deck_turns` run on that job's cards. One [`DeckNote`](chrome/struct.DeckNote.md) is sent with the stamp, the seats, and the turns.
+A failed send is ignored. The loop ends when `jobs` closes. The cards on the window stay. The call returns nothing.
+
 ### deck_seats
 
 <a id="function-deck_seats"></a>
@@ -18373,6 +18556,13 @@ fn deck_worker(
 ```rust
 fn deck_seats(cards: &[DeckPiece]) -> Vec<crate::graph::sink::Seat>
 ```
+
+The function `deck_seats` builds the sink seats for one deck.
+`cards` is that deck. An ephemeral card is skipped.
+Excluded stores an empty user and an empty reply. Input stores the prompt and an empty reply.
+Output stores an empty user and the reply. Included stores the prompt and the reply.
+A pair whose `graph_line` is empty is skipped. Any other card pushes a seat with the cell text, those two strings, and the locked bit.
+The function returns those seats. `cards` is not written.
 
 ### deck_turns
 
@@ -18382,6 +18572,10 @@ fn deck_seats(cards: &[DeckPiece]) -> Vec<crate::graph::sink::Seat>
 fn deck_turns(cards: &[DeckPiece]) -> Vec<crate::graph::picture::TurnSeat>
 ```
 
+The function `deck_turns` builds one picture row for every card.
+`cards` is that deck. Each row copies the cell text and the label, and marks excluded when the card mark is excluded.
+Ephemeral cards are kept. The function returns those rows. `cards` is not written.
+
 ### graph_wants_repaint
 
 <a id="function-graph_wants_repaint"></a>
@@ -18390,8 +18584,11 @@ fn deck_turns(cards: &[DeckPiece]) -> Vec<crate::graph::picture::TurnSeat>
 fn graph_wants_repaint(plate: Plate, waiting: bool) -> bool
 ```
 
+The function `graph_wants_repaint` reports whether this pass should paint again for a graph field that is still walking.
+`plate` is the tab in front. `waiting` is true while that field is still walking.
+The function returns true only when `plate` is Graph and `waiting` is true.
 A Graph pass wants another paint while its field is still walking.
-SSH and the canvas do not wake for that walk.
+SSH and the canvas do not wake for that walk. The arguments are not written.
 
 ### reuse_column
 
@@ -18401,6 +18598,12 @@ SSH and the canvas do not wake for that walk.
 fn reuse_column(slot: &mut Vec<String>, texts: &[&str])
 ```
 
+The function `reuse_column` copies card lines into a column that already has storage.
+`slot` is that column. `texts` is the lines for this frame.
+A length that differs clears `slot` and copies every line. The call then returns.
+A matching length writes a line only when the stored string differs. A line that already matches stays.
+The call returns nothing.
+
 ### count_dsl_text
 
 <a id="function-count_dsl_text"></a>
@@ -18409,6 +18612,11 @@ fn reuse_column(slot: &mut Vec<String>, texts: &[&str])
 fn count_dsl_text(text: &str) -> (i32, i32, i32)
 ```
 
+The function `count_dsl_text` counts one DSL window.
+`text` is that window. The first number is `estimate_tokens` as `i32`.
+The second number is the UTF-16 length. The third number is `session_memory_lines`.
+The function returns those three numbers. `text` is not written.
+
 ### spawn_dsl
 
 <a id="function-spawn_dsl"></a>
@@ -18416,6 +18624,10 @@ fn count_dsl_text(text: &str) -> (i32, i32, i32)
 ```rust
 fn spawn_dsl() -> DslLane
 ```
+
+The function `spawn_dsl` opens the DSL count lane.
+The body opens a job channel and a note channel. It spawns `dsl_worker` on a thread named `aetheris-dsl`.
+The function returns the lane that holds the job sender and the note receiver. No count is sent here.
 
 ### publish_dsl
 
@@ -18428,6 +18640,11 @@ fn publish_dsl(
 )
 ```
 
+The function `publish_dsl` counts each batched window and sends one note.
+`batch` maps a user to a generation and a window. `notes` is the note sender.
+The body drains `batch`. Each row calls `count_dsl_text` and sends a [`DslNote`](chrome/struct.DslNote.md) with the user, the generation, and that triple.
+A failed send is ignored. After the drain, `batch` is empty. The call returns nothing.
+
 ### dsl_worker
 
 <a id="function-dsl_worker"></a>
@@ -18435,6 +18652,13 @@ fn publish_dsl(
 ```rust
 fn dsl_worker(rx: std::sync::mpsc::Receiver<DslMsg>, notes: std::sync::mpsc::Sender<DslNote>)
 ```
+
+The function `dsl_worker` is the loop on the DSL count lane.
+`rx` is the job receiver. `notes` is the note sender.
+A `Count` stores that user, generation, and text, replacing an older row for the same user.
+A `Flush` publishes the batch, answers an older flush, and keeps the newest acknowledgement.
+Queued jobs are taken before the publish. The batch is published on every pass. The acknowledgement is then sent.
+The loop ends when `rx` closes. The call returns nothing.
 
 ### graph_carried
 
@@ -18444,9 +18668,14 @@ fn dsl_worker(rx: std::sync::mpsc::Receiver<DslMsg>, notes: std::sync::mpsc::Sen
 fn graph_carried(allowance: i32, kept: &[GraphKept]) -> Vec<bool>
 ```
 
-A card still in the context window is carried.
+The function `graph_carried` reports which cards are still inside the context window.
+`allowance` is that window. `kept` is the card list.
+The flags start true. An empty list, an allowance of 0, or a list with no locked head returns those flags.
 An allowance of 0, or a list with no locked head, carries every card.
-Any other list uses the same cut the inspector uses. A card is carried when one half is in that cut.
+Any other list builds a user block and an assistant block for each non-empty half, and remembers which card owns the block.
+`sink_inspect` cuts that list. A missing cut returns every card carried.
+Otherwise every flag is cleared, and a card is carried when one half is in that cut.
+The function returns the flags. `kept` is not written.
 
 ### seat_bar_font
 
@@ -18488,10 +18717,6 @@ fn send_file_button(ui: &mut egui::Ui, enabled: bool) -> egui::Response
 
 Send file keeps the full word. Three ems past the text clear the round edge.
 
-| | |
-| --- | --- |
-| **Specification** | F-157 |
-
 ### paint_graph_switch
 
 <a id="function-paint_graph_switch"></a>
@@ -18500,7 +18725,13 @@ Send file keeps the full word. Three ems past the text clear the round edge.
 fn paint_graph_switch(ui: &mut egui::Ui, on: bool) -> egui::Response
 ```
 
-The knob is 36 by 22. On is the green knob on the right. Off is the red knob on the left.
+The function `paint_graph_switch` paints the Enable Graph knob.
+`ui` is the surface. `on` is the switch.
+The body allocates 36 by 22 and senses a click. Hover text is `GRAPH_SWITCH_TIP`.
+A visible rect paints a translucent white track. The knob diameter is the height minus 6.
+On places the green knob on the right. Off places the red knob on the left.
+The green is `0x00FF66`. The red is `0xE53935`. A hidden rect skips the paint.
+The knob is 36 by 22. The function returns the response. `on` is not written.
 
 ### seat_plate_tabs
 

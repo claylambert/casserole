@@ -33,7 +33,6 @@ import org.springframework.ai.chat.messages.UserMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-// @aa-sdd aetheris-plan-f-278.001.md
 /**
  * The class checks the llama-openapi chat body and the model-list text.
  * The test does not open a window.
@@ -285,3 +284,6 @@ class LlamaOpenApiBodyTest {
         assertNull(LlamaCppLlmService.templatePrompt("not-json"));
     }
 }
+/*****************************************************************************************
+ * End of Class: LlamaOpenApiBodyTest.java 122026
+ ****************************************************************************************/

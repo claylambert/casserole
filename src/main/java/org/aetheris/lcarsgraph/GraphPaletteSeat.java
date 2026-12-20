@@ -32,18 +32,22 @@ import org.roux.session.RegionOwner;
  *
  * @author clayl (2026-12-14)
  */
-// @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
 public final class GraphPaletteSeat {
 
+    /**
+     * The constructor blocks an instance.
+     * The file helpers are static. No palette file is read and no model is walked.
+     */
     private GraphPaletteSeat() {
     }
 
     /**
      * The method returns the folder name for one login.
-     * An empty name stays empty.
-     * A name that is not a safe folder name becomes {@code anon}.
+     * A null name or a name of length 0 returns an empty string.
+     * A name that {@link org.roux.session.RegionOwner#isValid(String)} rejects returns {@code anon}.
+     * Any other name is returned as given. No file is created and the model is not read.
      *
-     * @param raw The raw value is the login.
+     * @param raw The raw value is the login. A null value returns an empty string.
      * @return The return value is the folder name, or an empty string.
      */
     public static String userName(String raw) {
@@ -58,6 +62,8 @@ public final class GraphPaletteSeat {
 
     /**
      * The method returns {@code aetheris-palette-{user}.yaml} inside the casserole directory.
+     * The file object is built from that home and that name. The file is not created, read, or written.
+     * The model is not walked.
      *
      * @param home The home is the {@code .casserole} directory.
      * @param user The user is the folder name from {@link #userName(String)}.
@@ -69,30 +75,42 @@ public final class GraphPaletteSeat {
 
     /**
      * One read of an override file.
-     * {@code blocked} means the version is not 1.
+     * {@code blocked} means the read rejected the file, including a version that is not 1.
      * A blocked file contributes no slots.
+     * The page does not walk the model and does not reread the file.
      */
     public static final class Page {
         private final boolean blocked;
         private final Map<Integer, String> slots;
 
+        /**
+         * The constructor stores the blocked flag and the slot map.
+         * The map is kept as given and is not copied.
+         * The file is not read again.
+         *
+         * @param blocked The blocked flag is true when this page contributes no slots.
+         * @param slots The slots are the overrides this page holds.
+         */
         private Page(boolean blocked, Map<Integer, String> slots) {
             this.blocked = blocked;
             this.slots = slots;
         }
 
         /**
-         * The method reports whether this file stays unread.
+         * The method reports whether this page was blocked.
+         * It returns the stored flag and does not read the file again.
+         * A true flag means the read rejected the file. The slot map is not consulted.
          *
-         * @return The return value is true when the version is not 1.
+         * @return The return value is true when this page was blocked.
          */
         public boolean blocked() {
             return blocked;
         }
 
         /**
-         * The method returns the slot overrides.
-         * A blocked file returns an empty map.
+         * The method returns the slot map this page holds.
+         * The same map is returned, not a copy. A later put on it changes the page.
+         * The file is not read again and the blocked flag is not checked here.
          *
          * @return The return value is the slot index and the hex color.
          */
@@ -103,11 +121,21 @@ public final class GraphPaletteSeat {
 
     /**
      * The method reads one override file.
-     * A missing file is an empty page and is not blocked.
-     * A version other than 1 is blocked.
-     * A slot line that is not an index and a six-digit color is skipped.
+     * A null file or a path that is not a file returns an empty page and is not blocked.
+     * A read that throws returns an empty page and is blocked. The model is not walked.
+     * Each line is split on a line feed, a carriage return is removed, and the line is trimmed.
+     * An empty line or a line whose first character is {@code #} is skipped.
+     * A second {@code version:} line returns an empty blocked page.
+     * The first {@code version:} must be the text 1 after the colon, or the page is blocked and empty.
+     * Any other line before a version line returns an empty blocked page.
+     * A {@code slots:} line is skipped. A line with no colon, or a colon at the start, is skipped.
+     * An index that is not an integer, or an index outside 0 through 99, is skipped.
+     * A quoted value loses one pair of surrounding quotes. A value that does not normalize is skipped.
+     * A kept slot stores the normalized color under that index, replacing an earlier value for the same index.
+     * A file that never carried a version line returns an empty blocked page.
+     * Any other file returns the slots it kept and is not blocked.
      *
-     * @param file The file is {@link #file(File, String)}.
+     * @param file The file is {@link #file(File, String)}. A null file is an empty page.
      * @return The return value is that page.
      */
     public static Page read(File file) {
@@ -177,10 +205,16 @@ public final class GraphPaletteSeat {
 
     /**
      * The method writes the override reference.
-     * An empty map deletes the file.
-     * The bytes are version 1 and the changed slots, in index order.
+     * A null file returns and does not delete. The model is not walked.
+     * A null map or an empty map deletes the file when it is a file, then returns.
+     * The keys are copied and sorted. The body starts with version 1 and a slots line.
+     * A null key, an index outside 0 through 99, or a value that does not normalize is skipped.
+     * Each kept line is two spaces, the index, a colon, and the color in quotes.
+     * When no line is kept, the file is deleted if it is a file, and nothing is written.
+     * Otherwise the parent directories are created when the file has a parent, and the body is written as UTF-8.
+     * A write that throws returns. The bytes are version 1 and the changed slots, in index order.
      *
-     * @param file The file is {@link #file(File, String)}.
+     * @param file The file is {@link #file(File, String)}. A null file writes nothing.
      * @param slots The slots are the overrides. A null map deletes the file.
      */
     public static void write(File file, Map<Integer, String> slots) {
@@ -229,3 +263,6 @@ public final class GraphPaletteSeat {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPaletteSeat.java 122026
+ ****************************************************************************************/

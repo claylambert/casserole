@@ -48,10 +48,10 @@ import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 import javax.swing.plaf.basic.BasicScrollPaneUI;
 
-// @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
-// @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md FINESSE:f-85
-// @aa-sdd PK-1009 docs/specs/common/formal-plan.spec.md FINESSE:f-86
-// @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
+// @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1009 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
 /**
  * The {@code AppleScrollBar} paints overlay scroll bars.
  * A bar floats on the edge of a {@code JScrollPane} instead of reserving a gutter.
@@ -66,7 +66,6 @@ import javax.swing.plaf.basic.BasicScrollPaneUI;
  * The painted fade uses a cubic-out curve.
  * The track color is {@link #PLATE}.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#AppleScrollBar
  *
  * @author clayl (2026-10-31)
  */
@@ -206,6 +205,7 @@ public final class AppleScrollBar {
      * The {@code widePx} method returns the live wide thickness, in pixels.
      * The value starts at {@link #BAR_PX}.
      * {@link #setWidePx(int)} replaces it.
+     * This method does not change the width.
      *
      * @return the live wide thickness
      */
@@ -217,8 +217,10 @@ public final class AppleScrollBar {
      * The {@code setWidePx} method stores the live wide thickness.
      * A value below 1 is stored as 1.
      * The UI manager key {@code ScrollBar.width} receives the stored width.
+     * Every open window is then walked from the root with the Apple flag clear.
      * An Apple bar is laid out again and is not given a new UI.
      * A stock bar installs the stored width.
+     * No window is opened or closed.
      *
      * @param next the requested width, in pixels
      */
@@ -244,6 +246,7 @@ public final class AppleScrollBar {
      * A stock scroll pane installs its UI again.
      * A stock scroll bar installs its UI again.
      * Each child is visited with the Apple flag of this component.
+     * Client properties are not changed.
      *
      * @param c the component to refresh, or null
      * @param underApple true when an ancestor is an Apple pane or an Apple bar
@@ -336,8 +339,8 @@ public final class AppleScrollBar {
         AppleMotion.watchStrip(host, bar);
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
-    // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md FINESSE:f-85
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code AppleLayout} lays a scroll pane out so the bars float.
      * The viewport keeps the full inner area.
@@ -512,7 +515,7 @@ public final class AppleScrollBar {
         }
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code ApplePaneUi} installs the overlay layout and both bar painters.
      * {@link #installUI} replaces the layout, arms both bars, and starts the fade.
@@ -577,8 +580,8 @@ public final class AppleScrollBar {
         }
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
-    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code AppleBarUi} paints one floating bar.
      * A press on the handle grabs that handle.
@@ -779,7 +782,7 @@ public final class AppleScrollBar {
              * Leaving the bar while the button is down does nothing.
              */
             return new TrackListener() {
-                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
                 @Override
                 public void mousePressed(MouseEvent e) {
                     onPress(e);
@@ -952,7 +955,6 @@ public final class AppleScrollBar {
             }
             pressed = true;
             hot = true;
-            // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
             // The thumb stays on the pointer. A value change does not lay it out again.
             isDragging = true;
             scrollbar.setValueIsAdjusting(true);
@@ -1021,7 +1023,6 @@ public final class AppleScrollBar {
          * @param e The mouse release, or null.
          */
         private void onRelease(MouseEvent e) {
-            // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
             // The lift lays the thumb out from the value. The drag no longer does.
             isDragging = false;
             if (scrollbar != null) {
@@ -1186,8 +1187,8 @@ public final class AppleScrollBar {
         }
     }
 
-    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
-    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
+    // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code AppleMotion} fades the bars while the pointer is over one component.
      * A scroll pane shares one fade across both bars.
@@ -1227,7 +1228,7 @@ public final class AppleScrollBar {
              * Each event calls {@link #tick}.
              */
             this.timer = new Timer(16, new ActionListener() {
-                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
+                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     tick();
@@ -1285,9 +1286,9 @@ public final class AppleScrollBar {
              * Any other event calls {@link #setInside} with {@link AppleScrollBar#underPointer}.
              */
             host.addHierarchyListener(new HierarchyListener() {
-                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md FINESSE:f-84
-                // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md FINESSE:f-85
-                // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
+                // @aa-sdd PK-1011 docs/specs/common/formal-plan.spec.md
+                // @aa-sdd PK-1010 docs/specs/common/formal-plan.spec.md
+                // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
                 @Override
                 public void hierarchyChanged(HierarchyEvent event) {
                     if (event == null) {
@@ -1455,7 +1456,7 @@ public final class AppleScrollBar {
          * Any other event is ignored.
          */
         ear = new AWTEventListener() {
-            // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md FINESSE:f-87
+            // @aa-sdd PK-1008 docs/specs/common/formal-plan.spec.md
             @Override
             public void eventDispatched(AWTEvent event) {
                 if (event instanceof MouseEvent) {
@@ -1734,3 +1735,6 @@ public final class AppleScrollBar {
         g2.fill(new RoundRectangle2D.Float(x, y, w, h, arc, arc));
     }
 }
+/*****************************************************************************************
+ * End of Class: AppleScrollBar.java 122026
+ ****************************************************************************************/

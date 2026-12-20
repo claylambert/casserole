@@ -40,12 +40,12 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 
-// @aa-sdd PK-1154 docs/specs/common/formal-plan.spec.md FINESSE:f-102
-// @aa-sdd PK-1149 docs/specs/common/formal-plan.spec.md FINESSE:f-108
-// @aa-sdd PK-1159 docs/specs/common/stages.spec.md FINESSE:f-157
-// @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
-// @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
-// @aa-sdd PK-997 docs/specs/common/formal-plan.spec.md FINESSE:f-98
+// @aa-sdd PK-1154 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1149 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1159 docs/specs/common/stages.spec.md
+// @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-997 docs/specs/common/formal-plan.spec.md
 /**
  * The {@code FoldingPanel} is the connection bar that can fold.
  * Open, the mark button shows {@code v}.
@@ -61,7 +61,6 @@ import javax.swing.plaf.basic.BasicTabbedPaneUI;
  * The bar starts open.
  * The link starts down.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#FoldingPanel
  */
 // @aa-sdd PK-766 docs/specs/common/stages.spec.md
 // @aa-sdd PK-939 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
@@ -127,7 +126,7 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     private static final Color CONNECTED_HI = new Color(0x9a, 0xe6, 0xbc);
     private static final Color CONNECTED_LO = new Color(0x1b, 0x5c, 0x38);
 
-    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code Beat} names one change the bar can apply.
      * {@code CONNECTED} means the link came up.
@@ -143,7 +142,7 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
         MARK
     }
 
-    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code BarPick} receives a press on a folded product button.
      * The panel does not change the selected tab itself.
@@ -183,7 +182,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * A later fold paints the buttons again and puts this size back.
      * {@code 0} means no size has been stored yet.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-164
      */
     private int platePoints;
     private JMenuBar menuBar;
@@ -207,7 +205,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * The graph tab shows it while the first pane or the first vault read is still open.
      * A null cluster leaves the rendering spinner on that seat.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     private JComponent startupCluster;
     private boolean open = true;
     private boolean linkUp;
@@ -257,7 +254,7 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
          * Each press applies {@link Beat#MARK}.
          */
         markButton.addActionListener(new ActionListener() {
-            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 apply(Beat.MARK);
@@ -482,7 +479,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * {@link #seatPlateFont} stores the same size on SSH, Aetheris, and the tabs.
      * The menu is then revalidated and repainted.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-144
      *
      * @param points The live font-control size, in points.
      */
@@ -499,7 +495,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
         }
         paintMenuFont(menuBar, font);
         fitMenuWidth();
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-164
         seatPlateFont(points);
         menuBar.revalidate();
         menuBar.repaint();
@@ -515,7 +510,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * The preferred, minimum, and maximum sizes of the SSH, Aetheris, and Graph buttons are cleared.
      * The panel is revalidated and repainted.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-164
      *
      * @param points The requested control-bar size, in points.
      */
@@ -620,7 +614,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * That resize uses the current height when it is already at least the height floor.
      * A shorter frame is raised to the height floor.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-150
      */
     private void fitMenuWidth() {
         if (menuBar == null) {
@@ -769,7 +762,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * The stored link word is left unchanged.
      * {@link #showChrome} rebuilds the open bar.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-132
      */
     void showFields() {
         if (open) {
@@ -882,7 +874,7 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
          * {@link #syncPlates} runs after that call.
          */
         button.addActionListener(new ActionListener() {
-            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+            // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (pick != null) {
@@ -973,7 +965,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
         if (tabs.getParent() != this) {
             add(tabs, BorderLayout.CENTER);
         }
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-164
         if (platePoints > 0) {
             seatPlateFont(platePoints);
         }
@@ -984,9 +975,12 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method stores the focused SSH pane spinner.
-     * The SSH tab is the only tab that shows it.
-     * A null cluster clears that spinner.
+     * The {@code seatSsh} method stores the focused SSH pane spinner.
+     * A previous SSH spinner that is a different component and still has a parent is removed from that parent.
+     * The field is then set to {@code cluster}, including null.
+     * {@link SshConnectionPanel#holdSsh} receives that same reference.
+     * {@link #placeThink} runs after the store.
+     * The canvas, rendering, and startup fields are not assigned here.
      *
      * @param cluster The spinner for the focused pane, or null.
      */
@@ -1000,9 +994,12 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method stores the open canvas spinner seat.
-     * The Aetheris tab is the only tab that shows it.
-     * A null cluster clears that seat.
+     * The {@code seatCanvas} method stores the open canvas spinner.
+     * The field is set to {@code cluster}, including null.
+     * A previous canvas spinner is not removed here.
+     * {@link SshConnectionPanel#holdThink} receives that same reference.
+     * {@link #placeThink} runs after the store.
+     * The SSH, rendering, and startup fields are not assigned here.
      *
      * @param cluster The seat for the open canvas, or null.
      */
@@ -1013,9 +1010,12 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method stores the rendering spinner.
-     * The graph tab is the only tab that shows it.
-     * A null cluster clears the rendering spinner.
+     * The {@code seatRendering} method stores the rendering spinner.
+     * A previous rendering spinner that is a different component and still has a parent is removed from that parent.
+     * The field is then set to {@code cluster}, including null.
+     * {@link SshConnectionPanel#holdRender} receives that same reference.
+     * {@link #placeThink} runs after the store.
+     * The SSH, canvas, and startup fields are not assigned here.
      *
      * @param cluster The rendering spinner for the seated graph, or null.
      */
@@ -1029,14 +1029,14 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method stores the startup load spinner.
-     * The graph tab is the only tab that shows it.
-     * A null cluster returns that seat to the rendering spinner.
-     * The rendering spinner stays stored.
+     * The {@code seatStartup} method stores the startup load spinner.
+     * A previous startup spinner that is a different component and still has a parent is removed from that parent.
+     * The field is then set to {@code cluster}, including null.
+     * {@link #placeThink} runs after the store.
+     * The rendering field is not assigned here.
      *
      * @param cluster The startup spinner, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     void seatStartup(JComponent cluster) {
         if (startupCluster != null && startupCluster != cluster && startupCluster.getParent() != null) {
             startupCluster.getParent().remove(startupCluster);
@@ -1046,11 +1046,10 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method chooses the spinner for the tab that is showing.
-     * Index {@code 0} is the focused SSH pane.
-     * Index {@code 1} is the open canvas.
-     * Index {@code 2} is the seated graph.
-     * A startup spinner on the graph tab covers the rendering spinner.
+     * The {@code liveCluster} method returns the spinner for the selected product tab.
+     * It calls {@link #frontCluster} with the selected index and the SSH, canvas, rendering, and startup fields.
+     * It returns that component.
+     * It does not move a spinner and it does not change those fields.
      *
      * @return The spinner for this tab, or null.
      */
@@ -1059,10 +1058,12 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method names the spinner for a product tab.
-     * Index {@code 1} is the canvas spinner.
-     * Index {@code 2} is the graph spinner.
-     * Every other index is the SSH spinner.
+     * The {@code liveSeat} method names the spinner for a product tab.
+     * Index {@code 1} returns the canvas spinner.
+     * Index {@code 2} returns the graph spinner.
+     * Every other index returns the SSH spinner.
+     * The startup spinner is not read.
+     * The arguments are not changed.
      *
      * @param tab The selected product-tab index.
      * @param ssh The focused SSH pane spinner.
@@ -1081,11 +1082,11 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method names the spinner for a product tab during the first graph load.
-     * Index {@code 2} returns the startup spinner when that spinner is present.
-     * A null startup spinner returns the seated graph spinner.
-     * Index {@code 1} returns the canvas spinner.
-     * Every other index returns the SSH spinner.
+     * The {@code frontCluster} method names the spinner for a product tab during the first graph load.
+     * Index {@code 2} returns the startup spinner when that spinner is not null.
+     * Any other index, and index {@code 2} with a null startup spinner, returns {@link #liveSeat}.
+     * That call uses the SSH, canvas, and graph arguments.
+     * The arguments are not changed.
      *
      * @param tab The selected product-tab index.
      * @param ssh The focused SSH pane spinner.
@@ -1094,7 +1095,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      * @param startup The startup load spinner, or null.
      * @return The spinner for that tab.
      */
-    // @aa-sdd L40 aetheris-plan-f-393.001.md FINESSE:f-393
     static JComponent frontCluster(int tab, JComponent ssh, JComponent canvas, JComponent graph,
             JComponent startup) {
         if (tab == 2 && startup != null) {
@@ -1126,7 +1126,12 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
     }
 
     /**
-     * The method takes a spinner off the bar when it is not the front spinner.
+     * The {@code retire} method takes a spinner off its parent when it is not the front spinner.
+     * A null cluster returns.
+     * The live spinner returns without being removed.
+     * A cluster with no parent returns.
+     * Any other cluster is removed from its parent, and that parent is revalidated and repainted.
+     * The live spinner is left in place.
      *
      * @param cluster The spinner to retire, or null.
      * @param live The spinner that stays.
@@ -1166,8 +1171,8 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
         parent.add(child, where);
     }
 
-    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
-    // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md FINESSE:f-95
+    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
+    // @aa-sdd PK-1000 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code HiddenTabs} painter removes the tab strip while the bar is folded.
      * The product names stay on the folded row.
@@ -1178,14 +1183,14 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
      */
     private static final class HiddenTabs extends BasicTabbedPaneUI {
         /**
-         * The {@code installUI} method installs the hidden painter and then builds one rectangle per tab.
-         * A fresh painter starts with an empty rectangle list.
-         * The mouse hit test reads that list before the next layout.
-         * Building the rectangles here keeps that hit on an empty rectangle.
+         * The {@code installUI} method installs this painter and builds the tab rectangles.
+         * It calls the superclass install first.
+         * When the tab pane is present, it calls {@code assureRectsCreated} with the tab count.
+         * A missing tab pane skips that call.
+         * The tab titles are not changed.
          *
          * @param component The tab strip.
          */
-        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
         @Override
         public void installUI(JComponent component) {
             super.installUI(component);
@@ -1206,17 +1211,16 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
 
         /**
          * The {@code tabForCoordinate} method names the tab under one point.
-         * A pane with no tabs returns {@code -1}.
-         * A rectangle list shorter than the tab count returns {@code -1}.
-         * That short list is the state just after this painter is installed.
-         * The stock hit test runs only when every tab has a rectangle.
+         * A null pane is treated as a tab count of zero.
+         * A count of zero, a null rectangle list, or a list shorter than the tab count returns {@code -1}.
+         * Otherwise the superclass hit test runs and that index is returned.
+         * The rectangle list is not changed.
          *
          * @param pane The tab strip.
          * @param x The x coordinate in the strip.
          * @param y The y coordinate in the strip.
          * @return The tab index, or {@code -1} when the point misses.
          */
-        // @aa-sdd L40 aetheris-plan-f-378.001.md FINESSE:f-378
         @Override
         public int tabForCoordinate(JTabbedPane pane, int x, int y) {
             int count = 0;
@@ -1255,7 +1259,7 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
         }
     }
 
-    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md FINESSE:f-78
+    // @aa-sdd PK-1017 docs/specs/common/formal-plan.spec.md
     /**
      * The {@code LinkChip} paints the link word on the folded row.
      * The exact word {@code Connected} uses a green chip and white text.
@@ -1360,3 +1364,6 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: FoldingPanel.java 122026
+ ****************************************************************************************/

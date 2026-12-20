@@ -151,7 +151,9 @@ fn graph_key(user: &str, engine: &str) -> String
 
 The function `graph_key` joins a user and a graph engine.
 `user` is the sanitized user. `engine` is the DSL engine word.
+The body calls [`graph_think_scope`](../chrome.md#function-graph_think_scope) with `engine` and formats `user`, U+0001, and that scope.
 The separator is U+0001. The scope is [`graph_think_scope`](../chrome.md#function-graph_think_scope).
+The function returns that joined string. `user` and `engine` are not written. Other seats stay.
 
 ### contains
 
@@ -204,7 +206,10 @@ fn plant(&mut self, key: &str, log: ThinkLog, chrome: ThinkChrome)
 ```
 
 The function `plant` stores `log` and `chrome` at `key`.
+`key` is the seat key. `log` is the thought log. `chrome` is the pane.
+The body inserts that pair into the seat map, replacing a seat that was already there.
 A key that already has a seat takes the new log and the new chrome.
+Other keys stay. The call returns nothing.
 
 ### rekey
 

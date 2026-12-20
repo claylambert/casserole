@@ -8,7 +8,7 @@
 enum Step
 ```
 
-The `Step` enum is one entry on the undo stack. // @aa-sdd PK-1172 docs/specs/rust/aetheris/aetheris-client/src/edit.spec.md
+The `Step` enum is one entry on the undo stack.
 `Span` is a contiguous insert or remove. `Note` is a whole-text change.
 
 | | |

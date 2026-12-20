@@ -20,7 +20,6 @@ import java.util.ArrayList;
 
 import org.junit.jupiter.api.Test;
 
-// @aa-sdd L40 aetheris-plan-stage-1.001.md
 /**
  * The class checks the model rows {@link AetherisNotebookPanel} builds from a tags reply.
  * The test does not open a window.
@@ -135,7 +134,6 @@ class OllamaHostListTest {
                 "00000000-0000-0000-0000-000000000000"));
     }
 
-    // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The method arranges a llama reply that lists {@code Falcon3-3B} and a typed id {@code typed-local}.
      * The method calls {@link AetherisNotebookPanel#ollamaHostRows}.
@@ -180,3 +178,6 @@ class OllamaHostListTest {
         assertEquals("remote-only", known.get(0));
     }
 }
+/*****************************************************************************************
+ * End of Class: OllamaHostListTest.java 122026
+ ****************************************************************************************/

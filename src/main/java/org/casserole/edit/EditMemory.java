@@ -23,13 +23,15 @@ import javax.swing.undo.UndoManager;
  * The {@code EditMemory} type is the in-memory undo record for one editor.
  * The stack remembers the text and the cursor.
  * The caller writes {@link #text()} into the live widget.
- * The type saves nothing to disk. // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
- * The span waits on a queue until {@link #undo()} or {@link #redo()} asks for the stack. // @aa-sdd PK-1080 docs/specs/common/formal-plan.spec.md
- // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
- // @aa-sdd PK-1080 docs/specs/common/formal-plan.spec.md
+ * The type saves nothing to disk.
+ * The span waits on a queue until {@link #undo()} or {@link #redo()} asks for the stack.
+ * @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+ * @aa-sdd PK-1080 docs/specs/common/formal-plan.spec.md
  *
  * @author clayl (2026-11-03)
  */
+// @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+// @aa-sdd PK-1080 docs/specs/common/formal-plan.spec.md
 public final class EditMemory {
 
     /**
@@ -232,7 +234,7 @@ public final class EditMemory {
     }
 
     /**
-     * The {@code addSpan} method pushes one span onto the undo manager. // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+     * The {@code addSpan} method pushes one span onto the undo manager.
      * The undo step restores the removed text at {@code at} and the caret from before the change.
      * The redo step restores the inserted text at {@code at} and the caret from after the change.
      *
@@ -242,6 +244,7 @@ public final class EditMemory {
      * @param beforeSeat The caret before the change.
      * @param afterSeat The caret after the change.
      */
+// @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
     private void addSpan(final int at, final String cut, final String put, final int beforeSeat, final int afterSeat) {
         /**
          * The edit restores one queued span.
@@ -414,3 +417,6 @@ public final class EditMemory {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: EditMemory.java 122026
+ ****************************************************************************************/

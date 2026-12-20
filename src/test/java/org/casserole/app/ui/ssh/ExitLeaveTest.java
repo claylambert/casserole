@@ -25,13 +25,24 @@ import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 
 /**
+ * The class checks the {@code persistAndLeave} bytecode already loaded for {@link SshClientApp}.
  * The exit path stays inside the class that is already loaded.
+ * The test does not call the leave and does not exit the process.
  */
 class ExitLeaveTest {
 
     /**
-     * The leave does not construct a numbered inner class.
+     * The method reads {@code SshClientApp.class} from the class resource and parses the constant pool.
      * The frame read and the widget close are methods on {@link SshClientApp}.
+     * The pool has {@code captureForLeave} and {@code finishLeave}.
+     * The method reads the {@code persistAndLeave} {@code ()V} code bytes.
+     * The method walks those bytes and records every {@code new} operand.
+     * The leave does not construct a numbered inner class.
+     * No created class name contains {@code $}.
+     * The method does not call the leave and does not exit the process.
+     *
+     * @return The method returns nothing.
+     * @throws IOException The method declares {@link IOException} because reading the class resource can throw that failure.
      */
     @Test
     void theExitPathStaysInTheLoadedClass() throws IOException {
@@ -60,6 +71,15 @@ class ExitLeaveTest {
         }
     }
 
+    /**
+     * The method reads {@code in} into a buffer of {@code 4096} bytes until the read returns below {@code 0}.
+     * A read that returns {@code 0} writes nothing for that pass.
+     * The method does not close the stream.
+     *
+     * @param in The stream is the class resource.
+     * @return The method returns the bytes that were read.
+     * @throws IOException The method declares {@link IOException} because the read can throw that failure.
+     */
     private static byte[] readFully(InputStream in) throws IOException {
         ByteArrayOutputStream raw = new ByteArrayOutputStream();
         byte[] buf = new byte[4096];
@@ -72,6 +92,18 @@ class ExitLeaveTest {
         return raw.toByteArray();
     }
 
+    /**
+     * The method reads the opcode at {@code ip} and returns the instruction length.
+     * A one-byte opcode returns {@code 1}.
+     * A short index or a branch returns {@code 2} or {@code 3}.
+     * {@code wide} returns {@code 6} when the widened opcode is {@code iinc}, and {@code 4} otherwise.
+     * {@code tableswitch} and {@code lookupswitch} return the padded length from the low, high, and pair counts.
+     * The method does not change {@code code}.
+     *
+     * @param code The code is the method body.
+     * @param ip The ip value is the instruction start.
+     * @return The method returns the number of bytes in that instruction.
+     */
     private static int lengthAt(byte[] code, int ip) {
         int op = code[ip] & 0xFF;
         if (op == 0x10 || op == 0x12 || op == 0x15 || op == 0x16 || op == 0x17 || op == 0x18
@@ -108,6 +140,14 @@ class ExitLeaveTest {
         return 1;
     }
 
+    /**
+     * The method reads four big-endian bytes at {@code at}.
+     * The method does not change {@code raw}.
+     *
+     * @param raw The raw bytes are the class image or the code array.
+     * @param at The at value is the first byte.
+     * @return The method returns that integer.
+     */
     private static int readInt(byte[] raw, int at) {
         return ((raw[at] & 0xFF) << 24)
             | ((raw[at + 1] & 0xFF) << 16)
@@ -115,12 +155,21 @@ class ExitLeaveTest {
             | (raw[at + 3] & 0xFF);
     }
 
+    /**
+     * The method reads two big-endian bytes at {@code at}.
+     * The method does not change {@code raw}.
+     *
+     * @param raw The raw bytes are the class image.
+     * @param at The at value is the first byte.
+     * @return The method returns that unsigned value.
+     */
     private static int u2(byte[] raw, int at) {
         return ((raw[at] & 0xFF) << 8) | (raw[at + 1] & 0xFF);
     }
 
     /**
-     * The constant pool and the one method body this test reads.
+     * The class holds the constant pool and the offset of the method table.
+     * The class reads one class image. It does not load another class.
      */
     private static final class Pool {
         private final String[] utf8;
@@ -128,6 +177,15 @@ class ExitLeaveTest {
         private final byte[] image;
         private final int methodsAt;
 
+        /**
+         * The constructor stores the utf8 table, the class-name indexes, the image, and the method-table offset.
+         * The constructor does not copy the image.
+         *
+         * @param utf8 The utf8 table is the decoded constant-pool strings.
+         * @param classUtf8 The class indexes point at the utf8 name of each class entry.
+         * @param image The image is the class file bytes.
+         * @param methodsAt The offset is the start of the method count.
+         */
         private Pool(String[] utf8, int[] classUtf8, byte[] image, int methodsAt) {
             this.utf8 = utf8;
             this.classUtf8 = classUtf8;
@@ -135,6 +193,17 @@ class ExitLeaveTest {
             this.methodsAt = methodsAt;
         }
 
+        /**
+         * The method reads the constant-pool count at byte {@code 8} and walks each tag from byte {@code 10}.
+         * Utf8 entries are decoded. Class entries store their name index. Other tags skip their fixed width.
+         * A long or a double also skips the next pool index.
+         * An unknown tag throws {@link IllegalStateException}.
+         * The method then skips the interfaces and the fields and returns a pool parked at the method count.
+         * The method does not change {@code image}.
+         *
+         * @param image The image is the class file bytes.
+         * @return The method returns the parsed pool.
+         */
         static Pool read(byte[] image) {
             int count = u2(image, 8);
             String[] utf8 = new String[count];
@@ -176,6 +245,15 @@ class ExitLeaveTest {
             return new Pool(utf8, classUtf8, image, at);
         }
 
+        /**
+         * The method walks the method table and compares each method name with {@code name}.
+         * A match returns true and leaves the rest of the table unread.
+         * A missing name returns false.
+         * The method does not read a code attribute.
+         *
+         * @param name The name is the method to find.
+         * @return The method returns true when that name is in the table.
+         */
         boolean hasMethod(String name) {
             int at = methodsAt;
             int methods = u2(image, at);
@@ -190,6 +268,16 @@ class ExitLeaveTest {
             return false;
         }
 
+        /**
+         * The method walks the method table for {@code name} and {@code descriptor}.
+         * On a match, the method copies the {@code Code} attribute body.
+         * A method with no code attribute, and a missing method, return null.
+         * The method does not interpret the opcodes.
+         *
+         * @param name The name is the method to read.
+         * @param descriptor The descriptor is the method type, including {@code ()V}.
+         * @return The method returns the code bytes, or null.
+         */
         byte[] code(String name, String descriptor) {
             int at = methodsAt;
             int methods = u2(image, at);
@@ -217,10 +305,26 @@ class ExitLeaveTest {
             return null;
         }
 
+        /**
+         * The method reads the utf8 string named by the class entry at {@code classIndex}.
+         * The method does not resolve the class.
+         *
+         * @param classIndex The index is a constant-pool class entry.
+         * @return The method returns that internal class name.
+         */
         String className(int classIndex) {
             return utf8[classUtf8[classIndex]];
         }
 
+        /**
+         * The method skips one field or one method starting at {@code at}.
+         * The method reads the attribute count and skips each attribute by its length.
+         * The method does not decode the attributes.
+         *
+         * @param image The image is the class file bytes.
+         * @param at The at value is the start of the member.
+         * @return The method returns the offset of the next member.
+         */
         private static int skipMember(byte[] image, int at) {
             int attrs = u2(image, at + 6);
             at += 8;
@@ -232,3 +336,6 @@ class ExitLeaveTest {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: ExitLeaveTest.java 122026
+ ****************************************************************************************/

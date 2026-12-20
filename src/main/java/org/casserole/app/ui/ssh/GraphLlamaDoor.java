@@ -36,7 +36,6 @@ import org.yaml.snakeyaml.Yaml;
  *
  * @author clayl (2026-12-02)
  */
-// @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
 final class GraphLlamaDoor implements GraphDoor {
 
     /**
@@ -129,14 +128,24 @@ final class GraphLlamaDoor implements GraphDoor {
     /**
      * The method sends the brief and returns the assistant text.
      * An empty model throws {@link GrokLlmService.NoModelException} before HTTP.
+     * An interrupted thread clears the interrupt status and throws {@link IllegalStateException} with the message stop.
+     * A null brief is sent as empty.
+     * The session composes the preamble for the Fast flag and the brief.
+     * The heat of that text is published.
+     * The wire receives the seated messages, the stored llama options, the HTTP slot, and the thought ear.
+     * The request is written before the wire runs.
+     * A null wire result is stored as empty.
+     * The session keeps the sent text and the assistant text.
+     * The heat of the held window is published.
      * A thrown call does not keep the ask.
+     * A call that was logged writes the assistant text, or the failure text, when the ask returns.
      * {@code end} runs when the ask returns, including when the call throws.
+     * The model id and the wire stay.
      *
      * @param brief The brief is the intent ask.
      * @return The return value is the assistant text.
      * @throws Exception The exception is a door that does not send.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     @Override
     public String ask(String brief) throws Exception { // @aa-sdd PK-1513 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (model.length() == 0) {
@@ -152,16 +161,13 @@ final class GraphLlamaDoor implements GraphDoor {
             String ask = brief == null ? "" : brief;
             String grammar = GraphGrokDoor.grammarFor(fast);
             String text = session.compose(grammar, ask);
-            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(text);
             List<Message> messages = GraphGrokDoor.seatedMessages(grammar, session.rounds(), ask);
-            // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
             DslTrafficLog.request(user, text);
             sent = true;
             String got = wire.complete(model, new Prompt(messages), seated, slot, sink);
             message = got == null ? "" : got;
             session.land(text, message);
-            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(session.face());
             return message;
         } catch (Exception ex) {
@@ -182,7 +188,6 @@ final class GraphLlamaDoor implements GraphDoor {
      * A call that has not published its future returns.
      * The desk does not wait for the cancel.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Override
     public void halt() {
         CompletableFuture<?> future = slot.future;
@@ -195,7 +200,6 @@ final class GraphLlamaDoor implements GraphDoor {
      * The method opens a new DSL session.
      * The next ask sends the preamble.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Override
     public void begin() {
         session.begin();
@@ -219,7 +223,6 @@ final class GraphLlamaDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heat() {
         return session.heat();
@@ -231,7 +234,6 @@ final class GraphLlamaDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatChars() {
         return session.heatChars();
@@ -243,7 +245,6 @@ final class GraphLlamaDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
-    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatBlocks() {
         return session.heatBlocks();
@@ -255,7 +256,6 @@ final class GraphLlamaDoor implements GraphDoor {
      *
      * @param on The flag is true when the walk sends the fast preamble.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     @Override
     public void fast(boolean on) {
         session.useGrammar(on);
@@ -269,6 +269,22 @@ final class GraphLlamaDoor implements GraphDoor {
      */
     private static final class ServiceWire extends Wire {
 
+        /**
+         * The method sends one completion through {@link LlamaCppLlmService}.
+         * The service is built from the classpath llama block.
+         * The model, the prompt, the options, the slot, and the sink are passed through.
+         * A null response, a null result, or a null output returns empty.
+         * A null assistant text returns empty.
+         * The prompt stays.
+         *
+         * @param model The model is the id after the slash.
+         * @param prompt The prompt is the preamble and the ask.
+         * @param options The options are the stored llama fields. The value may be null.
+         * @param slot The slot receives the HTTP future. The value may be null.
+         * @param sink The sink hears a chunk. The value may be null.
+         * @return The return value is the assistant text, or empty.
+         * @throws Exception The method throws this exception when the call fails.
+         */
         @Override
         String complete(String model, Prompt prompt, LlamaCppCallOptions options,
                 GrokLlmService.HttpSlot slot, GrokLlmService.DeltaSink sink) throws Exception {
@@ -286,6 +302,10 @@ final class GraphLlamaDoor implements GraphDoor {
     /**
      * The method reads {@code spring.ai.llama-openapi}.
      * A missing resource returns null.
+     * A root, a spring value, an ai value, or a llama block that is not a map returns null.
+     * A string base URL is stored. A string API key is stored.
+     * A runtime failure while reading returns null.
+     * The stream is closed. A close failure is ignored.
      * The key is not written to a log.
      *
      * @return The return value is the bound block, or null.
@@ -334,3 +354,6 @@ final class GraphLlamaDoor implements GraphDoor {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphLlamaDoor.java 122026
+ ****************************************************************************************/

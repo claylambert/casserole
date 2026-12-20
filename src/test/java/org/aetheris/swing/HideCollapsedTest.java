@@ -247,3 +247,6 @@ class HideCollapsedTest { // @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/
         assertFalse(AetherisNotebookPanel.readHideYaml(path).hide);
     }
 }
+/*****************************************************************************************
+ * End of Class: HideCollapsedTest.java 122026
+ ****************************************************************************************/

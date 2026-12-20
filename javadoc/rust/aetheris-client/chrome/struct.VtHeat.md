@@ -13,7 +13,7 @@ The option `held` is the stored integer for the focused pane. The string `memory
 
 | | |
 | --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-209 |
+| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
 ## Field Summary
 

@@ -12,8 +12,7 @@
 //!
 //! This module does not paint. The egui window stays in the chrome module. Canvas, group, and pipe call `splice_turn` to put the invitation on one user turn. The shell frame stays `shell_mood` and the line. The shaping sentences stay [`OPENER`] and [`CLOSER`]. A missing pin is the text `head`. A pending define is a move that the next send consumes through `consume_pin`.
 //!
-//! @aa-sdd L40 aa-sdd-source-prose.md#RustMoodDesk
-//! @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-200
+//! @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 //! @author clayl (2026-11-03)
 
 /// [`OPENER`] is the sentence placed before the constructed mood in the older splice, and after `shape:` in the current invitation.
@@ -148,7 +147,7 @@ pub fn debug_lines(line: &str) -> Vec<String> {
         .collect()
 }
 
-/// @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md FINESSE:f-200
+/// @aa-sdd PK-1169 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 /// The [`SendTurn`] struct is one turn the send may carry.
 /// `place` walks these values from oldest to newest and returns the first user turn at or after the pin.
 pub struct SendTurn<'a> {
@@ -281,3 +280,6 @@ mod tests {
         assert_eq!(walked_pin(&ordered, &["b"], "c"), "c");
     }
 }
+/*****************************************************************************************
+ * End of Class: mood.rs 122026
+ ****************************************************************************************/

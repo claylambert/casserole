@@ -32,7 +32,6 @@ import java.util.zip.CRC32C;
  * The version is {@code 1}.
  * The checksum covers bytes {@code 0} through {@code 39}.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#ClipRecord roux-plan-clip.001.md
  *
  * @author clayl (2026-11-23)
  */
@@ -56,7 +55,8 @@ public final class ClipRecord {
     /**
      * The constructor starts an empty record.
      * The flags are clear.
-     * The origin is {@code 0}.
+     * The origin, the capacity, the estimate, the remaining count, and the epoch are {@code 0}.
+     * The file is not written.
      */
     public ClipRecord() {
         this.flags = 0;
@@ -69,8 +69,11 @@ public final class ClipRecord {
 
     /**
      * The method builds a live auto record.
+     * A new record is filled in.
      * Bit 0 is set.
      * Bit 1 is clear.
+     * The origin, the capacity, the estimate, the remaining count, and the epoch are stored as given.
+     * The file is not written.
      *
      * @param origin The origin is the head sequence, or {@code 0} when there is no floor.
      * @param capacity The capacity is the token window, or {@code 0}.
@@ -92,8 +95,11 @@ public final class ClipRecord {
 
     /**
      * The method builds a live rewind record.
+     * A live auto record is built first.
      * Bit 0 is set.
      * Bit 1 is set.
+     * The origin, the capacity, the estimate, the remaining count, and the epoch stay as the auto record stored them.
+     * The file is not written.
      *
      * @param origin The origin is the rewind sequence.
      * @param capacity The capacity is the token window, or {@code 0}.
@@ -110,6 +116,8 @@ public final class ClipRecord {
 
     /**
      * The method reports whether the record is live.
+     * The method tests bit 0.
+     * The flags stay.
      *
      * @return The flag is true when bit 0 is set.
      */
@@ -119,6 +127,8 @@ public final class ClipRecord {
 
     /**
      * The method reports whether the origin is a rewind.
+     * The method tests bit 1.
+     * The flags stay.
      *
      * @return The flag is true when bit 1 is set.
      */
@@ -128,6 +138,7 @@ public final class ClipRecord {
 
     /**
      * The method returns the stored origin.
+     * The record stays.
      *
      * @return The origin is the head sequence, or {@code 0}.
      */
@@ -137,6 +148,7 @@ public final class ClipRecord {
 
     /**
      * The method returns the stored capacity.
+     * The record stays.
      *
      * @return The capacity is the token window.
      */
@@ -146,6 +158,7 @@ public final class ClipRecord {
 
     /**
      * The method returns the stored estimate.
+     * The record stays.
      *
      * @return The estimate is the token count of the head.
      */
@@ -155,6 +168,7 @@ public final class ClipRecord {
 
     /**
      * The method returns the stored remaining count.
+     * The record stays.
      *
      * @return The remaining count is the unused capacity.
      */
@@ -164,8 +178,13 @@ public final class ClipRecord {
 
     /**
      * The method reads {@code clip.bin}.
+     * A null directory returns null.
      * An absent file returns null.
-     * A short file, a wrong magic, a wrong version, or a checksum miss returns null.
+     * A read failure returns null.
+     * A file whose length is not 64 returns null.
+     * A wrong magic, a wrong version, a wrong size, or a checksum miss returns null.
+     * The flags, the origin, the capacity, the estimate, the remaining count, and the epoch are read little-endian.
+     * The file stays.
      *
      * @param dir The directory is the region directory.
      * @return The record is the clip, or null when the file is absent or unread.
@@ -215,6 +234,9 @@ public final class ClipRecord {
      * The bytes go to {@code clip.bin.tmp}, the channel is forced, and the temp file replaces the destination.
      * A failed atomic move deletes the destination and moves the temp file again.
      * The origin long sits at offset {@code 12} and is stored without an eight-byte alignment.
+     * Bytes past the checksum stay zero.
+     * The record fields stay.
+     * The temp file is deleted after the move.
      *
      * @param dir The directory is the region directory.
      * @param record The record is the clip to write.
@@ -267,6 +289,9 @@ public final class ClipRecord {
 
     /**
      * The method computes the CRC32C checksum of the first {@code 40} bytes.
+     * A new checksum is updated from byte 0 through byte 39.
+     * The low 32 bits are returned.
+     * The bytes stay.
      *
      * @param raw The bytes are the 64-byte record.
      * @return The value is the checksum of bytes {@code 0} through {@code 39}.

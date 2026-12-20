@@ -33,6 +33,19 @@ import org.junit.jupiter.api.Test;
  */
 class GraphRejectMarkTest {
 
+    /**
+     * A rejected intent wears an orange slash, and a quiet intent does not.
+     * Refused is rejected. Hushed is quiet. Open is neither.
+     * Page one seats the three intents and the zoom is 100.
+     * Refused and hushed share the quiet alpha. Open stays at full alpha.
+     * The diagonal through refused has orange pixels. Hushed and open have none.
+     * Rejecting refused again clears the reject and the quiet state, and the slash is gone.
+     * Two reject calls on hushed return true and then false.
+     * Hushed stays quiet, keeps the quiet alpha, and has no slash.
+     * Open is set quiet and seated rejected, then reject returns false.
+     * Open is neither rejected nor quiet, the alpha is full, and the slash is absent.
+     * The zoom stays 100. The test does not open a window.
+     */
     @Test
     void aRejectedIntentWearsAnOrangeSlash() throws Exception {
         GraphModel model = new GraphModel("mark-reject");
@@ -91,6 +104,17 @@ class GraphRejectMarkTest {
         });
     }
 
+    /**
+     * The method counts orange pixels on the diagonal through one intent.
+     * The picture is sized to 980 by 640 and painted.
+     * Nine steps are read, from four pixels before the spot to four after it.
+     * A step outside the image is skipped.
+     * The model is left as it was.
+     *
+     * @param picture The picture to paint.
+     * @param id The id is the intent.
+     * @return The orange count.
+     */
     private static int orangeOn(GraphPicture picture, String id) {
         picture.setSize(980, 640);
         BufferedImage image = new BufferedImage(980, 640, BufferedImage.TYPE_INT_RGB);
@@ -113,6 +137,15 @@ class GraphRejectMarkTest {
         return orange;
     }
 
+    /**
+     * The method reads one pixel as slash ink.
+     * Red is above 170, green is above 40 and below 170, and blue is below 50.
+     * Red also leads green by more than 40.
+     * The pixel is not changed.
+     *
+     * @param rgb The packed pixel.
+     * @return True when the pixel is the slash.
+     */
     private static boolean orange(int rgb) {
         int red = (rgb >> 16) & 0xFF;
         int green = (rgb >> 8) & 0xFF;
@@ -120,6 +153,14 @@ class GraphRejectMarkTest {
         return red > 170 && green > 40 && green < 170 && blue < 50 && red > green + 40;
     }
 
+    /**
+     * The method builds the pane on the event thread.
+     * The model is left as it was passed.
+     *
+     * @param model The model is the graph.
+     * @return The pane.
+     * @throws Exception The event thread failed.
+     */
     private static GraphPane pane(final GraphModel model) throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
@@ -131,3 +172,6 @@ class GraphRejectMarkTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphRejectMarkTest.java 122026
+ ****************************************************************************************/

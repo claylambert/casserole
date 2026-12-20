@@ -31,7 +31,7 @@ import org.roux.session.RegionOwner;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
-// @aa-sdd PK-1067 docs/specs/common/formal-plan.spec.md FINESSE:f-225
+// @aa-sdd PK-1067 docs/specs/common/formal-plan.spec.md
 /**
  * The {@code ThinkSeats} class stores one thinking log per user and per canvas.
  * The canvas token is {@code k:} plus the canvas id.
@@ -133,9 +133,10 @@ final class ThinkSeats {
 
     /**
      * The method returns the scope token for one graph walk.
-     * The token is {@code d:} plus the engine word.
-     * An empty engine uses {@code grok/grok-4.7}.
-     * A slash in the engine word stays. {@link #SEP} does not belong in the word.
+     * A null engine is read as empty. Other text is trimmed.
+     * An empty word is replaced with {@code grok/grok-4.7}.
+     * The return value is {@code d:} plus that word.
+     * The engine string is not changed, and {@link #SEP} is not inserted.
      *
      * @param engine the DSL engine word
      * @return the scope token
@@ -150,7 +151,9 @@ final class ThinkSeats {
 
     /**
      * The method returns the map key for one user and one graph walk.
-     * The user and the graph scope are joined with {@link #SEP}.
+     * A null user is read as empty.
+     * The name and {@link #graphScope} of the engine are joined with {@link #SEP}.
+     * The user string and the engine string are not changed.
      *
      * @param user the sanitized user
      * @param engine the DSL engine word
@@ -347,8 +350,12 @@ final class ThinkSeats {
 
     /**
      * The method returns the stored log for one graph walk.
-     * The user's file loads on the first touch.
-     * The scope is {@code d:} plus the engine word.
+     * A null user is read as empty.
+     * {@link #load} runs for that name.
+     * The map key is {@link #graphKey} for that name and the engine.
+     * A missing pane is created and stored under that key.
+     * An existing pane is returned as it is.
+     * Other users' panes are left in the map.
      *
      * @param user the sanitized user
      * @param engine the DSL engine word
@@ -611,9 +618,12 @@ final class ThinkSeats {
 
     /**
      * The method reads a yaml flag.
-     * A boolean true is true.
-     * The words {@code true} and {@code yes}, and the digit {@code 1}, are true.
-     * Any other value is false.
+     * A {@link Boolean} returns that boolean value.
+     * A null value returns false.
+     * Any other value is trimmed and compared without case.
+     * The words {@code true} and {@code yes}, and the digit {@code 1}, return true.
+     * Every remaining word returns false.
+     * The argument is not changed.
      *
      * @param value the yaml value
      * @return true when the flag is on
@@ -667,3 +677,6 @@ final class ThinkSeats {
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: ThinkSeats.java 122026
+ ****************************************************************************************/

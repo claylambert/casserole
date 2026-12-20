@@ -25,18 +25,24 @@ import java.util.Map;
  *
  * @author clayl (2026-12-13)
  */
-// @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
 public final class GraphPalette {
 
     private static final int CAP = 100;
     private final List<String> inks = new ArrayList<String>();
 
+    /**
+     * The constructor starts an empty slot list.
+     * No color is generated and the model is not read.
+     * {@link #open(int)} fills the list.
+     */
     private GraphPalette() {
     }
 
     /**
      * The method builds one slot for each index in the span.
+     * It constructs an empty table and then fits that table to the span.
      * A span below 1 becomes 1. A span above 100 becomes 100.
+     * The model is not read.
      *
      * @param span The span is the palette size.
      * @return The return value is that table.
@@ -49,8 +55,11 @@ public final class GraphPalette {
 
     /**
      * The method grows or shrinks the table to the span.
-     * A slot that already holds a color keeps that color.
-     * A new slot takes the generated color.
+     * A span below 1 is read as 1. A span above 100 is read as 100.
+     * When the table is longer than that size, the tail is cleared and the method returns.
+     * A slot that remains keeps its color. The model is not read.
+     * When the table is shorter, each missing index takes the generated color for that index and the new size.
+     * A table that is already the right size writes nothing.
      *
      * @param span The span is the palette size.
      */
@@ -67,8 +76,10 @@ public final class GraphPalette {
 
     /**
      * The method reports how many slots this table holds.
+     * It returns the list size and does not add or remove a slot.
+     * A table that {@link #fit(int)} has shaped holds 1 through 100.
      *
-     * @return The return value is from 1 through 100.
+     * @return The return value is that size.
      */
     public int slotCount() {
         return inks.size();
@@ -76,7 +87,9 @@ public final class GraphPalette {
 
     /**
      * The method returns the color stored on one slot.
-     * An index past the span wraps.
+     * An empty table does not wrap. It returns the generated color for that index in a span of 1.
+     * Any other index is wrapped into the table with a floor modulus, including a negative index.
+     * The table is not written. The model is not read.
      *
      * @param index The index is the palette slot.
      * @return The return value is the hex color.
@@ -90,12 +103,18 @@ public final class GraphPalette {
 
     /**
      * The method stores a color on one slot.
-     * Each intent whose stored color matches the old slot takes the new color.
-     * An owned seal that matches the old slot keeps the new color as a seal.
-     * A color that does not match stays.
+     * An empty table returns before the slot, the model, and the owned map are touched.
+     * A color that does not normalize returns the same way, and the slot stays.
+     * The index is wrapped into the table. The old color is read, then the slot takes the new color.
+     * When the old and new colors match, ignoring case, the method returns.
+     * The model and the owned map are not walked in that case.
+     * Each intent whose stored color matches the old slot, ignoring case, takes the new color.
+     * A null model skips that walk. Meat words are not recolored.
+     * An owned seal that matches the old slot, ignoring case, keeps the new color as a seal.
+     * A null owned map skips that walk. A color that does not match stays.
      *
      * @param model The model is the graph. A null model stores the slot only.
-     * @param index The index is the palette slot.
+     * @param index The index is the palette slot. It wraps into the table.
      * @param hex The hex is the new color. A color that is not six digits is left unused.
      * @param owned The owned map is the seals this picture stored. A null map skips that walk.
      */
@@ -136,7 +155,8 @@ public final class GraphPalette {
 
     /**
      * The method puts every slot back on the generated color.
-     * The model is left unread.
+     * The size is the current list size. Each index is set to the generated color for that index and size.
+     * An empty table writes nothing. The model is left unread.
      */
     public void wearDefaults() {
         int size = inks.size();
@@ -147,11 +167,12 @@ public final class GraphPalette {
 
     /**
      * The method stores one slot color.
+     * An index below 0 or at or past the list size returns, and the index does not wrap.
+     * A color that does not normalize returns, and that slot stays.
+     * Any other pair replaces that one index. Other slots stay.
      * The model is left unread.
-     * A color that is not six digits is left unused.
-     * An index outside the span is left unused.
      *
-     * @param index The index is the palette slot.
+     * @param index The index is the palette slot. An index outside the span is left unused.
      * @param hex The hex is the color. A color that is not six digits is left unused.
      */
     public void lay(int index, String hex) {
@@ -167,8 +188,10 @@ public final class GraphPalette {
 
     /**
      * The method lists the slots whose color differs from the generated color.
-     * A slot that matches the generated color is absent.
-     * The key is the slot index. The value is the hex color.
+     * A new map is built. Each stored color is compared with the generated color for that index, ignoring case.
+     * A null stored color is absent. A slot that matches the generated color is absent.
+     * The key is the slot index. The value is the hex color already stored.
+     * The slot list is not written. The model is not read.
      *
      * @return The return value is that override reference.
      */
@@ -187,9 +210,13 @@ public final class GraphPalette {
 
     /**
      * The method turns a typed color into #RRGGBB.
-     * A missing hash is accepted. Any other shape returns null.
+     * A null argument returns null. The text is trimmed, and one leading hash is removed.
+     * A missing hash is accepted. A length other than 6 returns null.
+     * Each remaining character must be a decimal digit or a hex letter. Any other character returns null.
+     * The result is a hash plus those six characters in upper case.
+     * No slot is written.
      *
-     * @param hex The hex is the typed color.
+     * @param hex The hex is the typed color. A null value returns null.
      * @return The return value is the color, or null.
      */
     public static String normalize(String hex) {
@@ -215,3 +242,6 @@ public final class GraphPalette {
         return "#" + text.toUpperCase(Locale.ROOT);
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPalette.java 122026
+ ****************************************************************************************/

@@ -20,8 +20,8 @@ import org.roux.layout.RouxLayout;
 import org.roux.model.IndexEntry;
 import org.roux.model.Role;
 
-// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md FINESSE:f-170
-// @aa-sdd PK-1266 docs/specs/java/org/roux/index/index.spec.md FINESSE:f-222
+// @aa-sdd PK-970 docs/specs/java/org/casserole/ssh/shell/shell.spec.md
+// @aa-sdd PK-1266 docs/specs/java/org/roux/index/index.spec.md
 /**
  * The MonotonicIndex is the off-heap list of message rows.
  * A message id starts at {@code 1}.
@@ -34,7 +34,6 @@ import org.roux.model.Role;
  * A new index holds {@code 256} rows.
  * The backing memory grows by doubling.
  *
- * // @aa-sdd L40 aa-sdd-source-prose.md#MonotonicIndex roux-v1.md
  *
  * @author clayl (2026-08-25)
  */
@@ -93,7 +92,6 @@ public class MonotonicIndex {
      * A full index doubles its capacity before the write.
      * A null identity leaves the identity bytes unchanged.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#MonotonicIndex roux-v1.md
      *
      * @param messageId The message id is the number stored on the row.
      * @param pageId The page id is the page that holds the frame.
@@ -134,7 +132,6 @@ public class MonotonicIndex {
      * A message id below {@code 1} returns without a change.
      * A message id above the size returns without a change.
      *
-     * // @aa-sdd L40 aa-sdd-source-prose.md#MonotonicIndex reichenbach-sink.draft.001.md
      *
      * @param messageId The message id is the existing row to retarget.
      * @param pageId The page id is the page of the new frame.
@@ -158,6 +155,8 @@ public class MonotonicIndex {
      * The word is a little-endian int at bytes 36 through 39.
      * A stored 0 means the message occupies the page the row already names.
      * A message id outside the index returns without a change.
+     * An in-range id writes {@code pageId} as a little-endian int at bytes 36 through 39 of that row.
+     * Other rows are not changed.
      *
      * @param messageId The message id is the existing row.
      * @param pageId The page id is the page of the last chunk, or 0.
@@ -175,6 +174,8 @@ public class MonotonicIndex {
      * The method returns the last page id stored on a row.
      * A stored 0 means the message occupies the page the row already names.
      * A message id outside the index returns 0.
+     * An in-range id reads the little-endian int at bytes 36 through 39 of that row.
+     * The row is not changed.
      *
      * @param messageId The message id is the row to read.
      * @return The id is the stored last page, or 0.

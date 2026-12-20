@@ -1,6 +1,6 @@
 //! The inspector list. The pending row sits south of the scroll.
-//! The row wears the intent-label ground. A one-pixel rule sits above that fill.
-//! The face is the control-bar size.
+//! The row wears the intent-label ground. A one-pixel rule sits above that fill. The face is the control-bar size.
+//! It paints the names it is given. It does not change the model and it does not scroll the picture.
 
 const PANE: egui::Color32 = egui::Color32::from_rgb(0x2A, 0x1B, 0x42);
 const INK: egui::Color32 = egui::Color32::from_rgb(0xE0, 0xF4, 0xFF);
@@ -29,6 +29,9 @@ pub struct GraphInspector {
 }
 
 impl Default for GraphInspector {
+    /// The `default` method returns an inspector with no pending count.
+    /// `pending` is 0. `type_points` is `TYPE_OPEN`. `foot` is empty. A test build also leaves `scroll` empty and `rows` empty.
+    /// It does not paint. It returns that inspector.
     fn default() -> Self {
         Self {
             pending: 0,
@@ -43,7 +46,9 @@ impl Default for GraphInspector {
 }
 
 impl GraphInspector {
-    /// The waiting line. A zero count hides it.
+    /// The `pending_line` method returns the waiting line. A zero count hides it.
+    /// `pending` above zero returns `pending updates:` plus that count. Zero or less returns nothing.
+    /// It does not change `self`. It returns that line or nothing.
     pub fn pending_line(&self) -> Option<String> {
         if self.pending > 0 {
             Some(format!("pending updates: {}", self.pending))
@@ -52,6 +57,9 @@ impl GraphInspector {
         }
     }
 
+    /// The `ui` method paints the intent list and the pending strip, and returns a clicked name.
+    /// The list keeps the host above the pending strip. A pending count of zero leaves no strip. A test build clears `scroll` and `rows` first. A list at least one pixel wide and tall is filled with the pane color, clipped, and scrolled in both directions. Only rows inside the clip are painted. A name in `moods` is sapphire. A name in `picked` that is not a mood is `0x00D7FF` on the selection fill. Any other name is `INK`. A click returns that name and whether control or command is down. The pending line, when present, stores `foot`, paints a one-pixel rule, paints the badge gradient under that rule, and draws the line. A missing line clears `foot`. The host is then allocated for hover.
+    /// It does not change `names`, `picked`, `moods`, or `pending`. It returns the click, or nothing when no row was clicked.
     pub fn ui(
         &mut self,
         ui: &mut egui::Ui,
@@ -84,7 +92,6 @@ impl GraphInspector {
             column.painter().rect_filled(list, 0.0, PANE);
             // The viewport fills the column. The apple bar is the right strip of that viewport.
             // The list is as tall as the intent count. Paint and sense only the rows inside the clip.
-            // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
             let shown = crate::chrome::show_apple(
                 &mut column,
                 egui::ScrollArea::both()
@@ -184,11 +191,16 @@ impl GraphInspector {
         hit
     }
 
-    /// Sans serif at the control-bar size. A size below 8 seats as 8.
+    /// The `strip_font` method returns the pending-strip font. Sans serif at the control-bar size. A size below 8 seats as 8.
+    /// It asks `seated_points` for the size and builds a proportional font at that size.
+    /// It does not change `self`. It returns that font.
     fn strip_font(&self) -> egui::FontId {
         egui::FontId::proportional(self.seated_points() as f32)
     }
 
+    /// The `seated_points` method returns the control-bar size used for the strip.
+    /// `type_points` below `TYPE_FLOOR` returns `TYPE_FLOOR`. Any other `type_points` is returned as it stands.
+    /// It does not change `self`. It returns that size.
     fn seated_points(&self) -> i32 {
         if self.type_points < TYPE_FLOOR {
             TYPE_FLOOR
@@ -197,7 +209,9 @@ impl GraphInspector {
         }
     }
 
-    /// The band is the face height plus the Java inset of 4 above and 4 below.
+    /// The `strip_height` method returns the pending band height.
+    /// The band is the face height plus the inset of 4 above and 4 below, plus `RULE_PX`. The face height is the row height of `strip_font` from `ui`.
+    /// It does not change `self`. It returns that height.
     fn strip_height(&self, ui: &egui::Ui) -> f32 {
         let font = self.strip_font();
         let row = ui.fonts_mut(|fonts| fonts.row_height(&font));
@@ -209,6 +223,9 @@ impl GraphInspector {
 mod tests {
     use super::*;
 
+    /// The `paint` function paints one inspector and returns the shapes.
+    /// It builds a default inspector, copies `names`, `picked`, and `moods` into owned lists, and runs `ui` in a 400 by 300 central panel. It clears the texture delta and takes the shapes.
+    /// It does not keep the inspector. It returns those shapes.
     fn paint(names: &[&str], picked: &[&str], moods: &[&str]) -> Vec<egui::epaint::ClippedShape> {
         let ctx = egui::Context::default();
         let mut inspector = GraphInspector::default();
@@ -233,7 +250,13 @@ mod tests {
         std::mem::take(&mut output.shapes)
     }
 
+    /// The `letter` function returns the color of `word` in `shapes`.
+    /// It walks each clipped shape. A text shape whose galley equals `word` takes the color of the first section. Nested shape lists are opened. The first color found is kept.
+    /// It does not change `shapes`. It returns that color. A missing word stops the test.
     fn letter(shapes: &[egui::epaint::ClippedShape], word: &str) -> egui::Color32 {
+        /// The `walk` function stores the color of `word` when `shape` draws it.
+        /// A text shape whose galley equals `word` stores the first section color in `found`. A vector shape walks each child. Any other shape is left alone.
+        /// It does not change `shape`. It returns nothing.
         fn walk(shape: &egui::Shape, word: &str, found: &mut Option<egui::Color32>) {
             match shape {
                 egui::Shape::Text(text) if text.galley.text() == word => {
@@ -255,6 +278,9 @@ mod tests {
         found.expect(word)
     }
 
+    /// The `a_mood_intent_name_is_sapphire` test checks mood ink against selection ink.
+    /// `calm` as a mood and `house` unpicked paints `calm` in `SAPPHIRE` and `house` in `INK`. Adding `house` to the picked names paints `house` in `0x00D7FF` and leaves `calm` in `SAPPHIRE`. Picking `calm` while it stays a mood still paints `calm` in `SAPPHIRE` and `house` in `INK`.
+    /// It does not change `SAPPHIRE` or `INK`. It returns nothing.
     #[test]
     fn a_mood_intent_name_is_sapphire() {
         let quiet = paint(&["house", "calm"], &[], &["calm"]);
@@ -268,7 +294,13 @@ mod tests {
         assert_eq!(letter(&mood_held, "house"), INK);
     }
 
+    /// The `texts` function returns every text string painted in `shapes`.
+    /// It walks each clipped shape and collects galley text in visit order.
+    /// It does not change `shapes`. It returns those strings.
     fn texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<String> {
+        /// The `walk` function appends text from `shape` onto `found`.
+        /// A text shape appends its galley text. A vector shape walks each child. Any other shape is left alone.
+        /// It does not change `shape`. It returns nothing.
         fn walk(shape: &egui::Shape, found: &mut Vec<String>) {
             match shape {
                 egui::Shape::Text(text) => found.push(text.galley.text().to_string()),
@@ -287,6 +319,9 @@ mod tests {
         found
     }
 
+    /// The `a_long_list_paints_the_rows_inside_the_clip` test paints 200 rows and reads the clip.
+    /// The names are `row-000` through `row-199`. The painted text includes `row-000`, omits `row-199`, holds fewer than 80 row lines, and is not empty.
+    /// It does not pick a row. It returns nothing.
     #[test]
     fn a_long_list_paints_the_rows_inside_the_clip() {
         let names: Vec<String> = (0..200).map(|index| format!("row-{index:03}")).collect();
@@ -300,3 +335,6 @@ mod tests {
         assert!(!rows.is_empty());
     }
 }
+/*****************************************************************************************
+ * End of Class: inspector.rs 122026
+ ****************************************************************************************/

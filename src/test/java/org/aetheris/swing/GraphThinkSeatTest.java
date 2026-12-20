@@ -48,10 +48,20 @@ import org.junit.jupiter.api.Test;
 class GraphThinkSeatTest {
 
     /**
-     * Ada's closed graph log comes back shut.
-     * Grace's open log comes back open.
-     * A later thought clears Ada's mark and leaves Grace shut as she was.
-     * The canvas row already in Ada's file stays.
+     * The method checks that a closed graph log stays shut for that user.
+     * The method writes a temporary seat directory.
+     * Ada's canvas log stores {@code canvas-log}.
+     * Ada's graph log for {@code grok/grok-4.7} stores {@code alpha} and is shut.
+     * Grace's graph log for the same model stores {@code beta} and is open.
+     * Ada's pool log stores {@code side} and is open.
+     * A new seat on the same directory reads Ada shut with {@code alpha}, Grace open with {@code beta}, and the pool log open with {@code side}.
+     * The canvas row still holds {@code canvas-log}.
+     * Clearing Ada's shut mark and saving again leaves Grace open.
+     * The method deletes the temporary directory.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link java.nio.file.Files#createTempDirectory} declares a checked failure.
      */
     @Test
     void aClosedGraphPaneStaysClosedForThatUser() throws Exception {
@@ -96,47 +106,105 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A strip born shut keeps its log hidden.
-     * Show Thinking shows the strip and does not clear the mark.
-     * A later chunk clears the mark and shows the strip.
+     * The method checks that a strip born shut keeps its log hidden until a chunk arrives.
+     * The host returns a grok log that contains {@code alpha}. The height cap is {@code 480}.
+     * The strip is built shut. {@link ThinkStrip#loadStoredLog} keeps it hidden and shut, and the text still contains {@code alpha}.
+     * {@link ThinkStrip#revealFromMenu} shows the strip. The shut mark stays true. The host closed flag stays true. The chrome write count stays {@code 0}.
+     * A second strip loads the same log. {@link ThinkStream#offer} of {@code more} clears the shut mark, stores that closed flag as false, writes chrome, shows the strip, and leaves {@code more} in the text.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void aClosedStripStaysHiddenUntilAThought() {
         final boolean[] shut = new boolean[] { true };
         final int[] writes = new int[1];
         ThinkStrip.Host host = new ThinkStrip.Host() {
+            /**
+             * The method returns the height cap.
+             * The method does not read the strip.
+             *
+             * @return The height is {@code 480}.
+             */
             @Override
             public int maxHeight() {
                 return 480;
             }
 
+            /**
+             * The method ignores the layout request.
+             * The method does not move a component.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void relayout() {
             }
 
+            /**
+             * The method ignores the log text.
+             * The method does not write a file.
+             *
+             * @param text The text is the log the strip offered.
+             * @return The method returns nothing.
+             */
             @Override
             public void saveLog(String text) {
             }
 
+            /**
+             * The method returns the stored grok log.
+             * The method does not read a file.
+             *
+             * @return The text is the grok rule line and {@code alpha}.
+             */
             @Override
             public String loadLog() {
                 return "\u2500\u2500 grok \u2500\u2500\nalpha\n";
             }
 
+            /**
+             * The method stores the closed flag.
+             * The method does not write a file.
+             *
+             * @param closed The flag is the shut mark.
+             * @param height The height is the chrome height. The method does not store it.
+             * @return The method returns nothing.
+             */
             @Override
             public void noteChrome(boolean closed, int height) {
                 shut[0] = closed;
             }
 
+            /**
+             * The method counts one chrome write.
+             * The method does not write a file.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void saveChrome() {
                 writes[0] = writes[0] + 1;
             }
 
+            /**
+             * The method ignores the clear.
+             * The method does not change the shut mark.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void cleared() {
             }
 
+            /**
+             * The method ignores the seat note.
+             * The method does not change the shut mark.
+             *
+             * @param closed The flag is the shut mark.
+             * @param folded The flag is the fold mark.
+             * @return The method returns nothing.
+             */
             @Override
             public void noteSeat(boolean closed, boolean folded) {
             }
@@ -165,14 +233,28 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A closed thinking pane stays hidden until the load renders a chunk.
-     * That chunk opens the pane.
-     * The south of the graph takes the pane's height.
+     * The method checks that a closed thinking pane stays hidden until the load renders a chunk.
+     * On the event thread the method builds a graph pane named {@code f403-open}.
+     * A worker thread named {@code graph-load} seats a closed strip as the foot.
+     * On the event thread the pane is sized to {@code 800} by {@code 600} and laid out.
+     * The strip is hidden, shut, parented on the pane, and its height is {@code 0}.
+     * A later event-thread pass validates the pane and offers {@code alpha}.
+     * The strip is visible and not shut. {@link #awaitOpen} returns a height above {@code 0}. The parent is still the pane. The text contains {@code alpha}.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     @Test
     void aClosedThinkingPaneOpensWhileTheLoadRenders() throws Exception {
         final GraphPane[] held = new GraphPane[1];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method builds the graph pane on the event thread.
+             * The method does not show a window.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 held[0] = new GraphPane(new GraphModel("f403-open"));
@@ -181,9 +263,21 @@ class GraphThinkSeatTest {
         final GraphPane pane = held[0];
         final ThinkStrip[] strip = new ThinkStrip[1];
         Thread worker = new Thread(new Runnable() {
+            /**
+             * The method seats a closed strip as the graph foot.
+             * The method does not lay the pane out.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 pane.seatFoot(new Supplier<JComponent>() {
+                    /**
+                     * The method builds the closed strip and returns it.
+                     * The method does not show a window.
+                     *
+                     * @return The component is the closed strip.
+                     */
                     @Override
                     public JComponent get() {
                         strip[0] = closedStrip();
@@ -195,6 +289,12 @@ class GraphThinkSeatTest {
         worker.start();
         worker.join();
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method sizes the pane and lays it out.
+             * The method does not offer a chunk.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 pane.setSize(800, 600);
@@ -206,6 +306,12 @@ class GraphThinkSeatTest {
         assertSame(pane, strip[0].getParent());
         assertTrue(strip[0].getHeight() == 0);
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method validates the pane and offers {@code alpha}.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 pane.validate();
@@ -221,16 +327,29 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A graph pane is born off the event thread.
-     * The load seats a closed thinking pane, then lays the graph out while that pane is hidden.
-     * A render chunk is the same band again.
-     * One validate after that chunk gives the south a height.
-     * The chunk text is in the pane.
+     * The method checks that a render chunk lifts the south after the graph is laid out.
+     * A thread named {@code graph-load} builds a pane named {@code f406-render}.
+     * A second thread of that name seats a closed strip as the foot.
+     * On the event thread the pane sits in the center of a host sized {@code 800} by {@code 600}, and the host is validated.
+     * The strip is hidden and its height is {@code 0}.
+     * A later event-thread pass calls {@link GraphPane#foot} with that strip, offers {@code alpha}, and records the preferred height.
+     * {@link #awaitOpen} returns. The strip is visible, not shut, taller than {@code 0}, parented on the pane, and the text contains {@code alpha}.
+     * A second offer of {@code beta} plus {@link JPanel#validate} leaves the height equal to the open height. The text contains {@code beta}.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     @Test
     void aRenderChunkLiftsTheSouthAfterTheGraphIsLaidOut() throws Exception {
         final GraphPane[] held = new GraphPane[1];
         Thread born = new Thread(new Runnable() {
+            /**
+             * The method builds the graph pane off the event thread.
+             * The method does not show a window.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 held[0] = new GraphPane(new GraphModel("f406-render"));
@@ -241,9 +360,21 @@ class GraphThinkSeatTest {
         final GraphPane pane = held[0];
         final ThinkStrip[] strip = new ThinkStrip[1];
         Thread seat = new Thread(new Runnable() {
+            /**
+             * The method seats a closed strip as the graph foot.
+             * The method does not lay the pane out.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 pane.seatFoot(new Supplier<JComponent>() {
+                    /**
+                     * The method builds the closed strip and returns it.
+                     * The method does not show a window.
+                     *
+                     * @return The component is the closed strip.
+                     */
                     @Override
                     public JComponent get() {
                         strip[0] = closedStrip();
@@ -256,6 +387,12 @@ class GraphThinkSeatTest {
         seat.join();
         final JPanel host = new JPanel(new BorderLayout());
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method seats the pane in the host and validates the host.
+             * The method does not offer a chunk.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 host.add(pane, BorderLayout.CENTER);
@@ -268,6 +405,12 @@ class GraphThinkSeatTest {
         assertEquals(0, strip[0].getHeight());
         final int[] pref = new int[1];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method seats the strip, offers {@code alpha}, and records the preferred height.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 pane.foot(strip[0]);
@@ -290,6 +433,12 @@ class GraphThinkSeatTest {
         assertTrue(strip[0].text().contains("alpha"));
         final int open = strip[0].getHeight();
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method offers {@code beta} and validates the host.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 new ThinkStream().offer(strip[0], "graph", "grok", "beta");
@@ -301,15 +450,27 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A render chunk arrives before the thinking pane has a parent.
-     * The load then seats that same pane and lays the graph out once.
-     * The south takes a height.
-     * The chunk text is in the pane.
+     * The method checks that a chunk offered before the strip has a parent still opens the south.
+     * A thread named {@code graph-load} builds a pane named {@code f406-early}.
+     * On the event thread the method builds a closed strip and offers {@code early}.
+     * The strip is visible and its parent is null.
+     * A later event-thread pass sizes the pane to {@code 800} by {@code 600} and calls {@link GraphPane#foot}.
+     * {@link #awaitOpen} returns a height above {@code 0}. The parent is the pane. The text contains {@code early}.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     @Test
     void aChunkBeforeTheSouthIsSeatedStillOpens() throws Exception {
         final GraphPane[] held = new GraphPane[1];
         Thread born = new Thread(new Runnable() {
+            /**
+             * The method builds the graph pane off the event thread.
+             * The method does not show a window.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 held[0] = new GraphPane(new GraphModel("f406-early"));
@@ -320,6 +481,12 @@ class GraphThinkSeatTest {
         final GraphPane pane = held[0];
         final ThinkStrip[] strip = new ThinkStrip[1];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method builds a closed strip and offers {@code early}.
+             * The method does not seat the strip.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 strip[0] = closedStrip();
@@ -329,6 +496,12 @@ class GraphThinkSeatTest {
         assertTrue(strip[0].isVisible());
         assertTrue(strip[0].getParent() == null);
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method sizes the pane and seats the strip.
+             * The method does not offer another chunk.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 pane.setSize(800, 600);
@@ -345,9 +518,14 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A closed pane that has started its rise is still flat.
-     * A render chunk clears that rise and opens the pane.
-     * The south takes a height.
+     * The method checks that a closed pane that has started its rise still opens when a chunk arrives.
+     * On the event thread the method builds a pane named {@code f406-flat}, seats a closed strip, and validates a host sized {@code 800} by {@code 600}.
+     * {@link ThinkStrip#revealFromMenu} starts the rise. The offer is {@code rise}.
+     * {@link #awaitShown} returns. The strip is visible, still shut, taller than {@code 0}, and the text contains {@code rise}.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     @Test
     void aFlatRiseOpensWhenTheRenderChunkArrives() throws Exception {
@@ -355,6 +533,12 @@ class GraphThinkSeatTest {
         final ThinkStrip[] strip = new ThinkStrip[1];
         final JPanel host = new JPanel(new BorderLayout());
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method seats the closed strip, starts the rise, and offers {@code rise}.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 strip[0] = closedStrip();
@@ -376,10 +560,16 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A thinking pane that already rose is closed by the user.
-     * The next turn's reasoning chunk opens that same pane.
-     * The south takes a height again.
-     * The new chunk is in the pane.
+     * The method checks that a pane the user closed rises again when the next turn thinks.
+     * On the event thread the method builds a pane named {@code f409-rise}, seats a closed strip in a host sized {@code 800} by {@code 600}, and offers {@code alpha}.
+     * {@link #awaitOpen} returns. The strip is visible and taller than {@code 0}.
+     * The method clicks Close and waits up to {@code 2} seconds, sleeping {@code 20} milliseconds, until the strip is hidden and its height is {@code 0}.
+     * A later event-thread pass finishes the stream and offers {@code beta}, recording visibility, height, and preferred height.
+     * {@link #awaitOpen} returns. The strip is visible, not shut, taller than {@code 0}, and the text contains {@code beta}.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     @Test
     void aClosedPaneRisesWhenTheNextTurnThinks() throws Exception {
@@ -387,6 +577,12 @@ class GraphThinkSeatTest {
         final ThinkStrip[] strip = new ThinkStrip[1];
         final JPanel host = new JPanel(new BorderLayout());
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method seats the closed strip and offers {@code alpha}.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 strip[0] = closedStrip();
@@ -403,6 +599,12 @@ class GraphThinkSeatTest {
         assertTrue(strip[0].getHeight() > 0);
         final JButton[] close = new JButton[1];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method clicks Close.
+             * The method does not offer a chunk.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 close[0] = findClose(strip[0]);
@@ -418,6 +620,12 @@ class GraphThinkSeatTest {
                 + " shut " + strip[0].shut());
         final int[] seen = new int[3];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method finishes the stream, offers {@code beta}, and records the strip size.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 ThinkStream stream = new ThinkStream();
@@ -438,11 +646,16 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A thinking pane is open while a chunk is showing.
-     * Close starts the slide shut.
-     * The next chunk arrives before that slide finishes.
-     * The pane rises to the height it had.
-     * The new chunk is in the pane.
+     * The method checks that a pane sliding shut rises when the next chunk arrives.
+     * On the event thread the method builds a pane named {@code f409-slide}, seats a closed strip in a host sized {@code 800} by {@code 600}, and offers {@code alpha}.
+     * {@link #awaitOpen} returns a height above {@code 1}.
+     * The method clicks Close and polls the preferred height on the event thread, sleeping {@code 16} milliseconds, until that height is above {@code 0} and below the open height, or {@code 2} seconds pass.
+     * The mid height is in that range. The method then offers {@code beta}.
+     * {@link #awaitOpen} returns. The strip is visible, not shut, the height equals the open height, and the text contains {@code beta}.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     @Test
     void aClosingPaneRisesWhenTheNextChunkArrives() throws Exception {
@@ -451,6 +664,12 @@ class GraphThinkSeatTest {
         final JPanel host = new JPanel(new BorderLayout());
         final int[] open = new int[1];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method seats the closed strip and offers {@code alpha}.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 strip[0] = closedStrip();
@@ -465,6 +684,12 @@ class GraphThinkSeatTest {
         open[0] = awaitOpen(strip[0], host);
         assertTrue(open[0] > 1);
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method clicks Close.
+             * The method does not offer a chunk.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 findClose(strip[0]).doClick();
@@ -474,6 +699,13 @@ class GraphThinkSeatTest {
         final int[] mid = new int[1];
         while (System.currentTimeMillis() < deadline) {
             SwingUtilities.invokeAndWait(new Runnable() {
+                /**
+                 * The method records the preferred height while the strip is visible.
+                 * A hidden strip records {@code -1}.
+                 * The method does not click a button.
+                 *
+                 * @return The method returns nothing.
+                 */
                 @Override
                 public void run() {
                     if (!strip[0].isVisible()) {
@@ -491,6 +723,12 @@ class GraphThinkSeatTest {
         assertTrue(mid[0] > 0 && mid[0] < open[0],
                 "slide " + mid[0] + " open " + open[0]);
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method offers {@code beta}.
+             * The method does not click Close.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 new ThinkStream().offer(strip[0], "graph", "grok", "beta");
@@ -505,9 +743,15 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * A folded pane stays folded when the next chunk arrives.
-     * The chunk is in the pane.
-     * The fold mark stays the fold mark.
+     * The method checks that a folded pane stays folded when the next chunk arrives.
+     * On the event thread the method builds a pane named {@code f410-fold}, seats a closed strip in a host sized {@code 800} by {@code 600}, and offers {@code alpha}.
+     * {@link #awaitOpen} returns. The method records the height, clicks the button whose text is {@code v}, and validates the host.
+     * A button whose text is {@code ^} is present. The height is below the open height.
+     * A later offer of {@code beta} plus a host validate leaves the {@code ^} button in place and the height below the open height. The text contains {@code beta}.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     @Test
     void aFoldedStripStaysFoldedWhenTheNextChunkArrives() throws Exception {
@@ -515,6 +759,12 @@ class GraphThinkSeatTest {
         final ThinkStrip[] strip = new ThinkStrip[1];
         final JPanel host = new JPanel(new BorderLayout());
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method seats the closed strip and offers {@code alpha}.
+             * The method does not click the fold button.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 strip[0] = closedStrip();
@@ -529,6 +779,12 @@ class GraphThinkSeatTest {
         awaitOpen(strip[0], host);
         final int[] open = new int[1];
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method records the open height and clicks the button whose text is {@code v}.
+             * The method does not offer a chunk.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 open[0] = strip[0].getHeight();
@@ -540,6 +796,12 @@ class GraphThinkSeatTest {
         assertTrue(findMark(strip[0], "^") != null);
         assertTrue(strip[0].getHeight() < open[0]);
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method offers {@code beta} and validates the host.
+             * The method does not click the fold button.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 new ThinkStream().offer(strip[0], "graph", "grok", "beta");
@@ -552,18 +814,29 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * The graph host lays the parent out.
+     * The method checks that the graph host lifts the south when a chunk arrives.
+     * On the event thread the method builds a pane named {@code f415-revalidate}, seats {@link #graphHostStrip}, and validates a host sized {@code 800} by {@code 600}.
+     * The strip is hidden and its height is {@code 0}.
+     * The method offers {@code alpha} and polls the height on the event thread for up to {@code 1500} milliseconds, sleeping {@code 20} milliseconds, until the strip is visible and the height is above {@code 1}.
+     * The height is above {@code 1}. The text contains {@code alpha}.
      * The waiter does not lay the pane out.
-     * A chunk gives the south a height.
-     * The chunk text is in the pane.
+     * The method does not open a window.
+     *
+     * @return The method returns nothing.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-415.001.md FINESSE:f-415
     @Test
     void aGraphHostLiftsTheSouthWhenTheChunkArrives() throws Exception {
         final GraphPane pane = new GraphPane(new GraphModel("f415-revalidate"));
         final ThinkStrip[] strip = new ThinkStrip[1];
         final JPanel host = new JPanel(new BorderLayout());
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method seats the graph-host strip and validates the host.
+             * The method does not offer a chunk.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 strip[0] = graphHostStrip();
@@ -577,6 +850,12 @@ class GraphThinkSeatTest {
         assertFalse(strip[0].isVisible());
         assertEquals(0, strip[0].getHeight());
         SwingUtilities.invokeAndWait(new Runnable() {
+            /**
+             * The method offers {@code alpha}.
+             * The method does not lay the host out.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void run() {
                 new ThinkStream().offer(strip[0], "graph", "grok", "alpha");
@@ -587,6 +866,12 @@ class GraphThinkSeatTest {
         while (System.currentTimeMillis() < deadline) {
             final int[] seen = new int[1];
             SwingUtilities.invokeAndWait(new Runnable() {
+                /**
+                 * The method reads the strip height.
+                 * The method does not lay the host out.
+                 *
+                 * @return The method returns nothing.
+                 */
                 @Override
                 public void run() {
                     seen[0] = strip[0].getHeight();
@@ -607,13 +892,18 @@ class GraphThinkSeatTest {
 
     /**
      * The method waits until a rising pane has settled.
-     * The parent is validated on each look.
-     * A height that stays above 1 for three looks is the open height.
+     * Each look runs on the event thread. When the strip has a parent, that parent is laid out, and the height is read.
+     * A visible strip that is not shut, with a height above {@code 1} that matches the previous look, counts as one steady look.
+     * Three steady looks return that height.
+     * The wait sleeps {@code 20} milliseconds between looks and stops after {@code 3} seconds.
+     * A timeout throws {@link AssertionError} with the last height, the visible flag, the shut flag, the preferred height, and the natural height.
+     * The {@code lay} argument is not used.
+     * The method does not clear the shut mark.
      *
-     * @param strip the pane
-     * @param lay the parent to validate
-     * @return the settled height
-     * @throws Exception The method throws this exception when the wait is interrupted.
+     * @param strip The strip is the thinking pane.
+     * @param lay The container is unused.
+     * @return The height is the settled open height.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     private static int awaitOpen(final ThinkStrip strip, final Container lay) throws Exception {
         long deadline = System.currentTimeMillis() + 3000;
@@ -622,6 +912,12 @@ class GraphThinkSeatTest {
         while (System.currentTimeMillis() < deadline) {
             final int[] height = new int[1];
             SwingUtilities.invokeAndWait(new Runnable() {
+                /**
+                 * The method lays the strip's parent out and reads the height.
+                 * A strip with no parent is left unlaid.
+                 *
+                 * @return The method returns nothing.
+                 */
                 @Override
                 public void run() {
                     Container parent = strip.getParent();
@@ -650,12 +946,18 @@ class GraphThinkSeatTest {
 
     /**
      * The method waits until a pane that is already rising has a height.
+     * Each look runs on the event thread. When the strip has a parent, that parent is laid out, and the height is read.
+     * A visible strip with a height above {@code 1} that matches the previous look counts as one steady look.
+     * Three steady looks return that height.
+     * The wait sleeps {@code 20} milliseconds between looks and stops after {@code 3} seconds.
+     * A timeout throws {@link AssertionError} with the last height and the visible flag.
+     * The {@code lay} argument is not used.
      * The stored shut mark is left as it stands.
      *
-     * @param strip the pane
-     * @param lay the parent to validate
-     * @return the settled height
-     * @throws Exception The method throws this exception when the wait is interrupted.
+     * @param strip The strip is the thinking pane.
+     * @param lay The container is unused.
+     * @return The height is the settled height.
+     * @throws Exception The method declares {@link Exception} because {@link SwingUtilities#invokeAndWait} declares a checked failure.
      */
     private static int awaitShown(final ThinkStrip strip, final Container lay) throws Exception {
         long deadline = System.currentTimeMillis() + 3000;
@@ -664,6 +966,13 @@ class GraphThinkSeatTest {
         while (System.currentTimeMillis() < deadline) {
             final int[] height = new int[1];
             SwingUtilities.invokeAndWait(new Runnable() {
+                /**
+                 * The method lays the strip's parent out and reads the height.
+                 * A strip with no parent is left unlaid.
+                 * The method does not read the shut mark.
+                 *
+                 * @return The method returns nothing.
+                 */
                 @Override
                 public void run() {
                     Container parent = strip.getParent();
@@ -688,10 +997,12 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * The method finds Close on a thinking pane.
+     * The method finds the button whose text is {@code Close}.
+     * The method walks the component tree through {@link #findMark}.
+     * The method does not click the button.
      *
-     * @param node the pane
-     * @return the button, or null
+     * @param node The node is the root of the walk.
+     * @return The button is the Close button, or null when none is present.
      */
     private static JButton findClose(Component node) {
         return findMark(node, "Close");
@@ -699,10 +1010,14 @@ class GraphThinkSeatTest {
 
     /**
      * The method finds a button by its text.
+     * A {@link JButton} whose text equals {@code mark} is returned.
+     * A container is walked through its children, depth first.
+     * The first match is returned. No match returns null.
+     * The method does not click the button.
      *
-     * @param node the pane
-     * @param mark the button text
-     * @return the button, or null
+     * @param node The node is the root of the walk.
+     * @param mark The mark is the button text.
+     * @return The button is the first match, or null.
      */
     private static JButton findMark(Component node, String mark) {
         if (node instanceof JButton && mark.equals(((JButton) node).getText())) {
@@ -722,18 +1037,33 @@ class GraphThinkSeatTest {
 
     /**
      * The method builds a closed thinking pane.
-     * A stored log stays hidden.
+     * The host height cap is {@code 480}. A layout request lays the parent out when the strip has one.
+     * The stored log is the grok rule line and {@code kept}.
+     * The strip is born shut, loads that log, and is returned.
+     * The method does not show a window.
      *
-     * @return the pane
+     * @return The strip is the closed pane.
      */
     private static ThinkStrip closedStrip() {
         final ThinkStrip[] born = new ThinkStrip[1];
         ThinkStrip.Host host = new ThinkStrip.Host() {
+            /**
+             * The method returns the height cap.
+             * The method does not read the strip.
+             *
+             * @return The height is {@code 480}.
+             */
             @Override
             public int maxHeight() {
                 return 480;
             }
 
+            /**
+             * The method lays the strip's parent out when both the strip and the parent are present.
+             * A missing strip or a missing parent is left alone.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void relayout() {
                 ThinkStrip pane = born[0];
@@ -742,27 +1072,68 @@ class GraphThinkSeatTest {
                 }
             }
 
+            /**
+             * The method ignores the log text.
+             * The method does not write a file.
+             *
+             * @param text The text is the log the strip offered.
+             * @return The method returns nothing.
+             */
             @Override
             public void saveLog(String text) {
             }
 
+            /**
+             * The method returns the stored grok log.
+             * The method does not read a file.
+             *
+             * @return The text is the grok rule line and {@code kept}.
+             */
             @Override
             public String loadLog() {
                 return "\u2500\u2500 grok \u2500\u2500\nkept\n";
             }
 
+            /**
+             * The method ignores the chrome note.
+             * The method does not write a file.
+             *
+             * @param closed The flag is the shut mark.
+             * @param height The height is the chrome height.
+             * @return The method returns nothing.
+             */
             @Override
             public void noteChrome(boolean closed, int height) {
             }
 
+            /**
+             * The method ignores the chrome save.
+             * The method does not write a file.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void saveChrome() {
             }
 
+            /**
+             * The method ignores the clear.
+             * The method does not change the shut mark.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void cleared() {
             }
 
+            /**
+             * The method ignores the seat note.
+             * The method does not change the shut mark.
+             *
+             * @param closed The flag is the shut mark.
+             * @param folded The flag is the fold mark.
+             * @return The method returns nothing.
+             */
             @Override
             public void noteSeat(boolean closed, boolean folded) {
             }
@@ -775,46 +1146,101 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * The method builds a closed thinking pane.
-     * The host lays the parent out the way the graph host does.
-     * The waiter does not lay the pane out.
+     * The method builds a closed thinking pane whose host lifts the parent.
+     * The height cap is {@code 480}. A layout request calls {@link ThinkStrip#liftParent}.
+     * The stored log is the grok rule line and {@code kept}.
+     * The strip is born shut and loads that log.
+     * The method does not show a window. The waiter does not lay the pane out.
      *
-     * @return the pane
+     * @return The strip is the closed pane.
      */
     private static ThinkStrip graphHostStrip() {
         final ThinkStrip[] born = new ThinkStrip[1];
         ThinkStrip.Host host = new ThinkStrip.Host() {
+            /**
+             * The method returns the height cap.
+             * The method does not read the strip.
+             *
+             * @return The height is {@code 480}.
+             */
             @Override
             public int maxHeight() {
                 return 480;
             }
 
+            /**
+             * The method asks the strip to lift its parent.
+             * The method does not call {@code doLayout} itself.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void relayout() {
                 ThinkStrip.liftParent(born[0]);
             }
 
+            /**
+             * The method ignores the log text.
+             * The method does not write a file.
+             *
+             * @param text The text is the log the strip offered.
+             * @return The method returns nothing.
+             */
             @Override
             public void saveLog(String text) {
             }
 
+            /**
+             * The method returns the stored grok log.
+             * The method does not read a file.
+             *
+             * @return The text is the grok rule line and {@code kept}.
+             */
             @Override
             public String loadLog() {
                 return "\u2500\u2500 grok \u2500\u2500\nkept\n";
             }
 
+            /**
+             * The method ignores the chrome note.
+             * The method does not write a file.
+             *
+             * @param closed The flag is the shut mark.
+             * @param height The height is the chrome height.
+             * @return The method returns nothing.
+             */
             @Override
             public void noteChrome(boolean closed, int height) {
             }
 
+            /**
+             * The method ignores the chrome save.
+             * The method does not write a file.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void saveChrome() {
             }
 
+            /**
+             * The method ignores the clear.
+             * The method does not change the shut mark.
+             *
+             * @return The method returns nothing.
+             */
             @Override
             public void cleared() {
             }
 
+            /**
+             * The method ignores the seat note.
+             * The method does not change the shut mark.
+             *
+             * @param closed The flag is the shut mark.
+             * @param folded The flag is the fold mark.
+             * @return The method returns nothing.
+             */
             @Override
             public void noteSeat(boolean closed, boolean folded) {
             }
@@ -827,10 +1253,13 @@ class GraphThinkSeatTest {
     }
 
     /**
-     * The method deletes a temporary directory.
-     * A missing file is skipped.
+     * The method deletes a temporary directory and the files inside it.
+     * A null directory returns. A missing directory returns.
+     * Children are deleted before the directory. {@link File#delete} ignores a failed delete.
+     * The method does not open a window.
      *
-     * @param dir the directory
+     * @param dir The directory is the seat root.
+     * @return The method returns nothing.
      */
     private static void deleteTree(File dir) {
         if (dir == null || !dir.exists()) {
@@ -845,3 +1274,6 @@ class GraphThinkSeatTest {
         dir.delete();
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphThinkSeatTest.java 122026
+ ****************************************************************************************/

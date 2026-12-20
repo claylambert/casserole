@@ -5,8 +5,8 @@
 **Source** `rust/aetheris/aetheris-client/src/graph/inspector.rs`
 
 The inspector list. The pending row sits south of the scroll.
-The row wears the intent-label ground. A one-pixel rule sits above that fill.
-The face is the control-bar size.
+The row wears the intent-label ground. A one-pixel rule sits above that fill. The face is the control-bar size.
+It paints the names it is given. It does not change the model and it does not scroll the picture.
 
 ## Type Summary
 

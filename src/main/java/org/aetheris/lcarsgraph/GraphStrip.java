@@ -70,14 +70,6 @@ import javax.swing.plaf.basic.BasicButtonUI;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-// @aa-sdd L40 aetheris-plan-f-308.001.md FINESSE:f-308
-// @aa-sdd L40 aetheris-plan-f-315.001.md FINESSE:f-315
-// @aa-sdd L40 aetheris-plan-f-323.001.md FINESSE:f-323
-// @aa-sdd L40 aetheris-plan-f-329.001.md FINESSE:f-329
-// @aa-sdd L40 aetheris-plan-f-330.001.md FINESSE:f-330
-// @aa-sdd L40 aetheris-plan-f-333.001.md FINESSE:f-333
-// @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-// @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
 public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-1509 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
 
     private static final int CORNER = 12;
@@ -119,7 +111,6 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         return deepen(deepen(new Color(0x3A78C2)));
     }
 
-    // @aa-sdd L40 aetheris-plan-f-374.001.md FINESSE:f-374
     private static final String[] ACTS = {"PIN", "SPLIT", "MERGE", "REJECT", "PROMOTE", "DEMOTE"};
     private static final String[] LAYOUTS = {"LAYERED", "FORCE", "RADIAL"};
 
@@ -142,6 +133,18 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
     private boolean toolsOpen = false;
     private boolean usersAdjusting;
 
+    /**
+     * The constructor builds the two bars on one pane.
+     * The strip is a border layout and is not opaque. BB1 and BB2 are rows. BB2 starts hidden.
+     * The parent mark folds both bars. The tools mark shows or hides BB2.
+     * BB1 receives the filter, load, fast, palette, and layout controls, then the tools mark.
+     * BB2 receives reset, the zoom dial, the bridge, and the act buttons.
+     * The user pull-down is built, kept off the bars, and left hidden until both bars are open.
+     * The folded line is built and hidden. The open body and that line are added, then both marks are seated.
+     * Choices are not saved. The model is not edited.
+     *
+     * @param pane The pane receives the control presses, the user pick, and the fast switch.
+     */
     public GraphStrip(GraphPane pane) {
         super(new BorderLayout());
         this.pane = pane;
@@ -157,6 +160,13 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         parentMark = mark("graph-bb1-fold");
         toolsMark = mark("graph-bb2-fold");
         parentMark.addActionListener(new ActionListener() {
+            /**
+             * The method toggles both graph bars.
+             * The open flag is flipped and the parent mark is seated again.
+             * The tools flag is not changed. The choice is not saved.
+             *
+             * @param event The event is the parent mark press.
+             */
             @Override
             public void actionPerformed(ActionEvent event) {
                 barsOpen = !barsOpen;
@@ -164,6 +174,13 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             }
         });
         toolsMark.addActionListener(new ActionListener() {
+            /**
+             * The method toggles BB2.
+             * The tools flag is flipped and the tools mark is seated again.
+             * The parent fold is not changed. The choice is not saved.
+             *
+             * @param event The event is the tools mark press.
+             */
             @Override
             public void actionPerformed(ActionEvent event) {
                 toolsOpen = !toolsOpen;
@@ -174,7 +191,6 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         button("WHOLE", "WHOLE. Show every intent.", bb1);
         button("REICHENBACH", "REICHENBACH. Show the intents the sink allows.", bb1);
         button("MODEL", "MODEL. Leave the filter as it is.", bb1);
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         button("LOAD", "LOAD. Clear this graph and infer the conversation again.", bb1);
         button("STOP", "STOP. Stop this graph load.", bb1);
         fastSwitch = new FastSwitch();
@@ -201,11 +217,23 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         zoom = new ZoomDial(pane);
         bb2.add(zoom);
         bridge = new JComponent() {
+            /**
+             * The method returns the bridge's preferred size.
+             * The width is 8 and the height is 18. The parent is not measured.
+             *
+             * @return The return value is that size.
+             */
             @Override
             public Dimension getPreferredSize() {
                 return new Dimension(8, 18);
             }
 
+            /**
+             * The method paints the bridge as a two-pixel vertical mark.
+             * The mark is gray and starts at x 3. The buttons are not painted here.
+             *
+             * @param graphics The graphics Swing passed for the bridge.
+             */
             @Override
             protected void paintComponent(Graphics graphics) {
                 graphics.setColor(new Color(0x8A8A8A));
@@ -214,20 +242,26 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         };
         bridge.setToolTipText("Divider. The mark separates the layout icons from the act buttons.");
         bb2.add(bridge);
-        // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
         button("PIN", "PIN. Store or clear the pin on each selected intent.", bb2);
         button("SPLIT", "SPLIT. Split each selected meat word.", bb2);
         button("MERGE", "MERGE. Merge the selected meat words.", bb2);
         button("REJECT", "REJECT. Store or clear the reject on each selected intent.", bb2);
         button("PROMOTE", "PROMOTE. Promote each selected meat word.", bb2);
         button("DEMOTE", "DEMOTE. Turn each selected intent into a meat word of every intent it joins.", bb2);
-        // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
         userCombo = new JComboBox<String>();
         userCombo.setName("graph-user");
         userCombo.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 20));
         userCombo.setToolTipText(userTip(""));
         seatUserSize();
         userCombo.addActionListener(new ActionListener() {
+            /**
+             * The method switches the graph to the chosen user.
+             * A fill still in progress returns and does not pick.
+             * A missing selected item returns. Any other item becomes text, the tooltip is set, and the pane picks that user.
+             * The choice is not saved by this listener.
+             *
+             * @param event The event is the pull-down change.
+             */
             @Override
             public void actionPerformed(ActionEvent event) {
                 if (usersAdjusting) {
@@ -242,7 +276,6 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
                 pane.pickUser(name);
             }
         });
-        // @aa-sdd L40 aetheris-plan-f-379.001.md FINESSE:f-379
         userSeat = new JPanel(new GridBagLayout());
         userSeat.setName("graph-user-seat");
         userSeat.setOpaque(false);
@@ -259,6 +292,13 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         stack.add(bb2, BorderLayout.SOUTH);
         openBody.add(stack, BorderLayout.CENTER);
         foldLine = new JPanel(new BorderLayout()) {
+            /**
+             * The method returns the folded line's preferred size.
+             * The height starts at 1 and grows to the parent mark's preferred height when that height is larger.
+             * The width is 120. The bars are not shown by this size.
+             *
+             * @return The return value is that size.
+             */
             @Override
             public Dimension getPreferredSize() {
                 int height = 1;
@@ -269,17 +309,37 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
                 return new Dimension(120, height);
             }
 
+            /**
+             * The method returns the folded line's minimum size.
+             * It returns the preferred size. No second measurement is made.
+             *
+             * @return The return value is that size.
+             */
             @Override
             public Dimension getMinimumSize() {
                 return getPreferredSize();
             }
 
+            /**
+             * The method returns the folded line's maximum size.
+             * The width is the largest int. The height is the preferred height.
+             *
+             * @return The return value is that size.
+             */
             @Override
             public Dimension getMaximumSize() {
                 Dimension preferred = getPreferredSize();
                 return new Dimension(Integer.MAX_VALUE, preferred.height);
             }
 
+            /**
+             * The method paints the folded line beside the parent mark.
+             * When the parent mark is not on this line, nothing is drawn.
+             * Otherwise a gray horizontal line is drawn at mid-height, from just after the mark to 16 pixels before the right edge.
+             * A right edge that is not past the left edge draws nothing. The bars are not painted.
+             *
+             * @param graphics The graphics Swing passed for the folded line.
+             */
             @Override
             protected void paintComponent(Graphics graphics) {
                 if (parentMark.getParent() != this) {
@@ -303,14 +363,36 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         seatTools();
     }
 
+    /**
+     * The method sends one control name to the pane.
+     * The pane's control handler is called with that name. This strip does not branch on the name.
+     * The model is not edited here.
+     *
+     * @param name The name is the button label.
+     */
     public void press(String name) {
         pane.onControl(name);
     }
 
+    /**
+     * The method asks the pane to store one ink on a group.
+     * The pane's store is called with the group and the ink. This strip does not write a file.
+     *
+     * @param group The group is the store key.
+     * @param ink The ink is the color being stored.
+     */
     public void store(String group, String ink) {
         pane.store(group, ink);
     }
 
+    /**
+     * The method returns the fill stored for one button.
+     * A name with no stored fill returns the purple fill. Any other name returns the color last painted.
+     * The button is not repainted.
+     *
+     * @param name The name is the button label.
+     * @return The return value is that fill.
+     */
     public Color fill(String name) {
         Color color = fills.get(name);
         if (color == null) {
@@ -319,6 +401,14 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         return color;
     }
 
+    /**
+     * The method returns the word color of one button.
+     * A missing button returns the white button ink. Any other button returns its foreground.
+     * The button is not repainted.
+     *
+     * @param name The name is the button label.
+     * @return The return value is that color.
+     */
     public Color ink(String name) {
         JButton button = buttons.get(name);
         if (button == null) {
@@ -327,6 +417,14 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         return button.getForeground();
     }
 
+    /**
+     * The method returns the tooltip of one button.
+     * A missing button returns null. Any other button returns its tooltip text.
+     * The tooltip is not changed.
+     *
+     * @param name The name is the button label.
+     * @return The return value is that text, or null when the button is absent.
+     */
     public String tip(String name) {
         JButton button = buttons.get(name);
         if (button == null) {
@@ -335,18 +433,34 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         return button.getToolTipText();
     }
 
+    /**
+     * The method reports whether one button is on screen.
+     * A missing button returns false. A button that is present returns its visible flag.
+     * The flag is not changed.
+     *
+     * @param name The name is the button label.
+     * @return The return value is true when that button is visible.
+     */
     public boolean visible(String name) {
         JButton button = buttons.get(name);
         return button != null && button.isVisible();
     }
 
+    /**
+     * The method reports whether the bridge between the layout icons and the act buttons is visible.
+     * The bridge's visible flag is returned. It is not changed.
+     *
+     * @return The return value is true when the bridge is visible.
+     */
     public boolean bridgeVisible() {
         return bridge.isVisible();
     }
 
     /**
      * The method seats one point size on every strip button.
-     * The user pull-down takes that size.
+     * A plain sans serif font of that size is built. Each named button, both marks, the zoom dial, and the fast word take it.
+     * The user pull-down takes that size, then its preferred width is seated again.
+     * The strip revalidates and repaints. The model is not edited.
      *
      * @param size The size is the seated point size.
      */
@@ -359,7 +473,6 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         toolsMark.setFont(font);
         zoom.seatFont(font);
         fastWord.setFont(font);
-        // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
         userCombo.setFont(font);
         seatUserSize();
         revalidate();
@@ -368,16 +481,16 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
 
     /**
      * The method fills the user pull-down.
-     * A null name is skipped.
-     * An empty name is skipped.
-     * A null selection clears the pull-down.
-     * An empty selection clears the pull-down.
+     * The adjusting flag is set first, so the pull-down listener does not pick a user.
+     * The items are cleared. A null name list adds nothing. A null name is skipped. An empty name is skipped.
+     * A null selection clears the pull-down. An empty selection clears the pull-down.
+     * Any other selection is selected, and a selection the list does not hold is cleared.
+     * The tooltip follows the selection text. The adjusting flag is cleared before the method returns.
      * The fill does not choose a user.
      *
-     * @param names The names are the connected users.
-     * @param selected The selected name is the focused user.
+     * @param names The names are the connected users. A null list leaves the pull-down empty.
+     * @param selected The selected name is the focused user. A null selection clears the pull-down.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     void showUsers(List<String> names, String selected) {
         usersAdjusting = true;
         try {
@@ -407,22 +520,21 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
     }
 
     /**
-     * The method reports the user pull-down.
+     * The method returns the user pull-down.
+     * The combo is returned as held. Its items are not filled and its selection is not changed.
      *
      * @return The return value is that pull-down.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     JComboBox<String> userCombo() {
         return userCombo;
     }
 
     /**
-     * The method reports the seat under the intent label.
-     * The seat holds the user pull-down.
+     * The method returns the seat under the intent label.
+     * The seat holds the user pull-down. Visibility is not changed and the pull-down is not filled.
      *
      * @return The return value is that seat.
      */
-    // @aa-sdd L40 aetheris-plan-f-379.001.md FINESSE:f-379
     JPanel userSeat() {
         return userSeat;
     }
@@ -436,7 +548,6 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
      * @param name The name is the focused user, or empty when none is focused.
      * @return The return value is that hover text.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     private static String userTip(String name) {
         if (name == null || name.isEmpty()) {
             return "No user is selected. Choosing a name switches the graph to that connected user.";
@@ -446,10 +557,11 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
 
     /**
      * The method keeps the pull-down one hundred sixty pixels wide.
-     * The height follows the seated font.
-     * The pull-down does not grow past one hundred eighty pixels.
+     * The preferred size and the maximum size are cleared, then the preferred size is measured.
+     * A missing measurement or a height below 1 uses a height of 24. The height follows the seated font.
+     * The preferred size becomes 160 by that height. The maximum size becomes 180 by that height.
+     * The pull-down does not grow past one hundred eighty pixels. The items are not changed.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     private void seatUserSize() {
         userCombo.setPreferredSize(null);
         userCombo.setMaximumSize(null);
@@ -461,8 +573,10 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
 
     /**
      * The method applies the percent typed in the zoom field.
+     * It calls the dial to stop the timer and apply the field at once.
      * A blank field restores the current percent.
      * A value that is not an integer restores the current percent.
+     * The percent is not stored.
      */
     void applyZoomText() {
         zoom.finishTyped();
@@ -470,10 +584,11 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
 
     /**
      * The method reads the point size of one named button.
-     * A missing name returns 0.
+     * A missing name returns 0. A button with no font returns 0.
+     * Any other button returns its font size. The font is not changed.
      *
      * @param name The name is the button label.
-     * @return The return value is that point size.
+     * @return The return value is that point size, or 0 when the button or the font is absent.
      */
     public int buttonPoints(String name) {
         JButton button = buttons.get(name);
@@ -490,12 +605,21 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
      *
      * @param on The flag is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     void showFast(boolean on) {
         fastSwitch.setOn(on);
         fastWord.setText(on ? "Fast" : "Deep");
     }
 
+    /**
+     * The method matches the buttons to the pane's page.
+     * Pages 10 through 13 show the layout buttons. Pages 1 through 8, and those layout pages, show the act buttons.
+     * The bridge shows only when both of those sets are on. Other pages hide the layout buttons, and a page outside both ranges hides the acts.
+     * WHOLE and REICHENBACH take the selected fill when the filter matches that name. MODEL, LOAD, STOP, PALETTE, and EVERYTHING stay idle.
+     * LAYERED, FORCE, and RADIAL take the selected fill when the pane has marked that layout.
+     * RESET LAYOUT is painted red. Each act is painted from the picked intents.
+     * The zoom field shows the current percent. The strip then revalidates and repaints.
+     * The model is not edited.
+     */
     public void sync() {
         int page = pane.page();
         boolean layoutPages = page >= 10 && page <= 13;
@@ -517,7 +641,6 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         paintIdle("STOP", false);
         paintIdle("PALETTE", false);
         paintIdle("EVERYTHING", false);
-        // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
         paintIdle("LAYERED", pane.layoutMarked("LAYERED"));
         paintIdle("FORCE", pane.layoutMarked("FORCE"));
         paintIdle("RADIAL", pane.layoutMarked("RADIAL"));
@@ -532,10 +655,10 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
 
     /**
      * The method places the parent fold around both graph bars.
-     * An open bar shows v and keeps the mark at the left of BB1.
-     * A folded bar shows ^ and keeps that mark on the line.
-     * BB2 keeps the open or hidden state it already had.
-     * The user pull-down stays with BB2.
+     * An open bar shows v, sets the fold tooltip, hides the folded line, shows the open body, and puts the mark at the left of BB1.
+     * A folded bar shows ^, sets the show tooltip, hides the open body, shows the folded line, and puts the mark on the west of that line.
+     * The mark is removed from its previous parent first. BB2 keeps the open or hidden state it already had.
+     * The user pull-down stays with BB2. The strip then revalidates and repaints. The choice is not saved.
      */
     private void seatParent() {
         if (barsOpen) {
@@ -571,9 +694,10 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
 
     /**
      * The method shows or hides BB2 under BB1.
-     * An open bar shows ^ and a closed bar shows v.
-     * The user pull-down shows while BB2 is on screen.
-     * The choice is not saved.
+     * An open bar shows ^ and the hide tooltip. A closed bar shows v and the show tooltip.
+     * BB2's visible flag becomes the tools flag. The parent fold is not changed.
+     * The user pull-down shows while BB2 is on screen and the graph bar is open.
+     * The strip then revalidates and repaints. The choice is not saved.
      */
     private void seatTools() {
         if (toolsOpen) {
@@ -602,11 +726,18 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
      * A folded BB2 hides the pull-down.
      * A folded graph bar hides the pull-down.
      */
-    // @aa-sdd L40 aetheris-plan-f-379.001.md FINESSE:f-379
     private void seatUser() {
         userSeat.setVisible(barsOpen && toolsOpen);
     }
 
+    /**
+     * The method builds one left-to-right button row.
+     * The layout gap is the button gap on both axes. The row is named, and it is not opaque.
+     * No button is added here.
+     *
+     * @param name The name is the component name.
+     * @return The return value is that row.
+     */
     private JPanel row(String name) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, BUTTON_GAP, BUTTON_GAP));
         row.setName(name);
@@ -614,13 +745,34 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         return row;
     }
 
+    /**
+     * The method builds one vertical divider mark.
+     * The preferred size is 8 by 18. The paint is a gray rectangle two pixels wide at x 3.
+     * The component is named and its tooltip says the mark separates the graph controls.
+     * No button is moved.
+     *
+     * @param name The name is the component name.
+     * @return The return value is that mark.
+     */
     private JComponent rail(String name) {
         JComponent rail = new JComponent() {
+            /**
+             * The method returns the rail's preferred size.
+             * The width is 8 and the height is 18. The parent is not measured.
+             *
+             * @return The return value is that size.
+             */
             @Override
             public Dimension getPreferredSize() {
                 return new Dimension(8, 18);
             }
 
+            /**
+             * The method paints the rail as a two-pixel vertical mark.
+             * The mark is gray and starts at x 3. The buttons are not painted here.
+             *
+             * @param graphics The graphics Swing passed for the rail.
+             */
             @Override
             protected void paintComponent(Graphics graphics) {
                 graphics.setColor(new Color(0x8A8A8A));
@@ -632,6 +784,14 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         return rail;
     }
 
+    /**
+     * The method builds one fold mark.
+     * The label starts as v. The button is named and receives the purple round face.
+     * No listener is added here.
+     *
+     * @param name The name is the component name.
+     * @return The return value is that mark.
+     */
     private JButton mark(String name) {
         JButton button = new JButton("v");
         button.setName(name);
@@ -639,11 +799,19 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         return button;
     }
 
+    /**
+     * The method paints one act button.
+     * PIN and REJECT look at the picked intents that the model still holds.
+     * When every such intent is already pinned, or already rejected, the button uses the deep red fill.
+     * An empty pick, or a pick that is not all on, uses the ordinary red fill.
+     * SPLIT, MERGE, PROMOTE, and DEMOTE use the ordinary red fill. The model is not edited.
+     *
+     * @param name The name is the act button.
+     */
     private void paintAct(String name) {
         JButton button = buttons.get(name);
         boolean deep = false;
         if ("PIN".equals(name) || "REJECT".equals(name)) {
-            // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
             boolean any = false;
             boolean all = true;
             for (String id : pane.pickedIds()) {
@@ -667,6 +835,15 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         paint(button, name, RED_FILL, BUTTON_INK, RED_EDGE);
     }
 
+    /**
+     * The method paints one filter or layout button.
+     * A selected button uses the selected fill and the red edge.
+     * Any other button uses the purple fill and the purple edge.
+     * The word color stays the button ink. The model is not edited.
+     *
+     * @param name The name is the button label.
+     * @param selected The selected flag chooses the selected fill.
+     */
     private void paintIdle(String name, boolean selected) {
         JButton button = buttons.get(name);
         if (selected) {
@@ -676,6 +853,18 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         paint(button, name, PURPLE_FILL, BUTTON_INK, PURPLE_EDGE);
     }
 
+    /**
+     * The method stores one button's colors.
+     * The fill is kept under the name. The background, the foreground, and the edge property are set.
+     * The border is the text pad above and below and the side pad on each side.
+     * The button is not rebuilt and the model is not edited.
+     *
+     * @param button The button receives the colors.
+     * @param name The name is the fill key.
+     * @param fill The fill is the button ground.
+     * @param ink The ink is the word color.
+     * @param edge The edge is the one-pixel stroke.
+     */
     private void paint(JButton button, String name, Color fill, Color ink, Color edge) {
         fills.put(name, fill);
         button.setBackground(fill);
@@ -686,9 +875,13 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
 
     /**
      * The method seats the round face on one graph button.
-     * The client property {@code aetheris.graph} keeps the plate face off this button.
+     * The client property {@code aetheris.graph} is set, so the plate face stays off this button.
+     * The round face is installed. The button is not opaque, does not fill its content area, and does not paint a focus ring.
+     * Rollover is on. The margin is zero. The font is plain sans serif at 20.
+     * The background, the foreground, and the edge property are set.
      * The corner arc is {@link #CORNER}.
-     * The empty border keeps {@link #TEXT_PAD} above the text and below the text.
+     * The empty border keeps {@link #TEXT_PAD} above the text and below the text, and the side pad on each side.
+     * The model is not edited.
      *
      * @param button The button is the control that wears the face.
      * @param fill The fill is the button ground.
@@ -710,6 +903,17 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         button.setBorder(new EmptyBorder(TEXT_PAD, SIDE_PAD, TEXT_PAD, SIDE_PAD));
     }
 
+    /**
+     * The method adds one named button to a row.
+     * A button on BB1 receives the purple face. A button on any other row receives the red face.
+     * The fill is stored under the name. The tooltip is set.
+     * A press sends that name through {@link #press(String)}. The button is mapped and added to the row.
+     * The model is not edited.
+     *
+     * @param name The name is the button label.
+     * @param tip The tip is the hover text.
+     * @param row The row receives the button.
+     */
     private void button(final String name, String tip, JPanel row) {
         JButton button = new JButton(name);
         if (row == bb1) {
@@ -721,6 +925,13 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         }
         button.setToolTipText(tip);
         button.addActionListener(new ActionListener() {
+            /**
+             * The method sends this button's name to the pane.
+             * {@link #press(String)} is called with the name captured for this button.
+             * The strip does not branch on the name.
+             *
+             * @param event The event is the button press.
+             */
             @Override
             public void actionPerformed(ActionEvent event) {
                 press(name);
@@ -748,6 +959,15 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         private final Timer timer;
         private boolean suppress;
 
+        /**
+         * The constructor builds the zoom unit on one pane.
+         * The label, the minus button, the field, and the plus button are created in that order.
+         * The field starts as the picture's current percent. A one-shot timer of 800 milliseconds applies a typed percent.
+         * Minus steps by -25. Plus steps by 25. An edit of the field schedules that timer.
+         * The percent is not stored. The model is not edited.
+         *
+         * @param pane The pane owns the picture whose zoom changes.
+         */
         private ZoomDial(GraphPane pane) {
             super(new FlowLayout(FlowLayout.LEFT, 4, 0));
             this.pane = pane;
@@ -768,6 +988,12 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             field.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 20));
             field.setToolTipText("Zoom percent. Type a percent. The scale stays 25 through 400.");
             timer = new Timer(800, new ActionListener() {
+                /**
+                 * The method applies the typed percent when the timer fires.
+                 * {@link #applyTyped()} runs. The timer does not repeat.
+                 *
+                 * @param event The event is the timer fire.
+                 */
                 @Override
                 public void actionPerformed(ActionEvent event) {
                     applyTyped();
@@ -775,28 +1001,58 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             });
             timer.setRepeats(false);
             minusButton.addActionListener(new ActionListener() {
+                /**
+                 * The method zooms out by 25.
+                 * {@link #step(int)} is called with -25. The percent is not stored.
+                 *
+                 * @param event The event is the minus press.
+                 */
                 @Override
                 public void actionPerformed(ActionEvent event) {
                     step(-25);
                 }
             });
             plusButton.addActionListener(new ActionListener() {
+                /**
+                 * The method zooms in by 25.
+                 * {@link #step(int)} is called with 25. The percent is not stored.
+                 *
+                 * @param event The event is the plus press.
+                 */
                 @Override
                 public void actionPerformed(ActionEvent event) {
                     step(25);
                 }
             });
             field.getDocument().addDocumentListener(new DocumentListener() {
+                /**
+                 * The method schedules the typed percent after an insert.
+                 * {@link #schedule()} restarts the timer unless a show is writing the field.
+                 *
+                 * @param event The event is the insert.
+                 */
                 @Override
                 public void insertUpdate(DocumentEvent event) {
                     schedule();
                 }
 
+                /**
+                 * The method schedules the typed percent after a delete.
+                 * {@link #schedule()} restarts the timer unless a show is writing the field.
+                 *
+                 * @param event The event is the delete.
+                 */
                 @Override
                 public void removeUpdate(DocumentEvent event) {
                     schedule();
                 }
 
+                /**
+                 * The method schedules the typed percent after an attribute change.
+                 * {@link #schedule()} restarts the timer unless a show is writing the field.
+                 *
+                 * @param event The event is the attribute change.
+                 */
                 @Override
                 public void changedUpdate(DocumentEvent event) {
                     schedule();
@@ -808,6 +1064,12 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             add(plusButton);
         }
 
+        /**
+         * The method seats one font on the zoom label, both step buttons, and the field.
+         * The percent is not changed and the timer is not touched.
+         *
+         * @param font The font is the seated face.
+         */
         private void seatFont(Font font) {
             label.setFont(font);
             minusButton.setFont(font);
@@ -815,17 +1077,34 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             plusButton.setFont(font);
         }
 
+        /**
+         * The method applies the field without waiting for the timer.
+         * The timer is stopped, then the typed text is applied.
+         * The percent is not stored.
+         */
         private void finishTyped() {
             timer.stop();
             applyTyped();
         }
 
+        /**
+         * The method steps the zoom by one delta.
+         * The timer is stopped. The picture seats the current percent plus the delta.
+         * The strip syncs, which writes the field back. The percent is not stored.
+         *
+         * @param delta The delta is the percent step, negative to zoom out.
+         */
         private void step(int delta) {
             timer.stop();
             pane.picture().seatZoom(pane.picture().zoomPercent() + delta);
             pane.strip().sync();
         }
 
+        /**
+         * The method restarts the type timer.
+         * A show that is writing the field returns and does not restart the timer.
+         * Any other edit restarts the 800 millisecond wait. The picture is not changed yet.
+         */
         private void schedule() {
             if (suppress) {
                 return;
@@ -833,6 +1112,14 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             timer.restart();
         }
 
+        /**
+         * The method seats a typed percent.
+         * The timer is stopped. A null field is read as empty, then the text is trimmed.
+         * An empty field restores the current percent and returns. The picture is not changed in that case.
+         * A text that is not an integer restores the current percent and returns.
+         * Any other text is parsed and seated on the picture, then the strip syncs.
+         * The percent is not stored.
+         */
         private void applyTyped() {
             timer.stop();
             String text = field.getText();
@@ -853,6 +1140,12 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             pane.strip().sync();
         }
 
+        /**
+         * The method writes the picture's percent into the field.
+         * When the field already shows that text, it returns and the suppress flag stays clear.
+         * Otherwise the suppress flag blocks the document listener, the text is set, and the flag is cleared.
+         * The picture is not changed.
+         */
         private void showPercent() {
             String text = Integer.toString(pane.picture().zoomPercent());
             if (text.equals(field.getText())) {
@@ -863,6 +1156,14 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             suppress = false;
         }
 
+        /**
+         * The method builds one zoom step button.
+         * The button is named and receives the red round face. No listener is added here.
+         *
+         * @param name The name is the component name.
+         * @param text The text is the button label.
+         * @return The return value is that button.
+         */
         private JButton stepButton(String name, String text) {
             JButton button = new JButton(text);
             button.setName(name);
@@ -934,17 +1235,30 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
      * On sits the green knob on the right. Off sits the red knob on the left.
      * A disabled knob is grey.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     private final class FastSwitch extends JComponent {
 
         private boolean on;
 
+        /**
+         * The constructor builds the fast switch.
+         * The name, the hand cursor, and the tooltip are set. The component is not opaque.
+         * A click asks the pane to flip the fast flag when the switch is enabled.
+         * The on flag starts false. The model is not edited.
+         */
         private FastSwitch() {
             setName("graph-fast-switch");
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setOpaque(false);
             setToolTipText("Fast sends the fast preamble. Deep sends the deep preamble.");
             addMouseListener(new MouseAdapter() {
+                /**
+                 * The method flips the fast flag on a click.
+                 * A disabled switch returns and the pane is not asked.
+                 * An enabled switch asks the pane to seat the opposite of the current flag.
+                 * This method does not paint the knob itself.
+                 *
+                 * @param event The event is the click.
+                 */
                 @Override
                 public void mouseClicked(MouseEvent event) {
                     if (!isEnabled()) {
@@ -955,6 +1269,13 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             });
         }
 
+        /**
+         * The method enables or disables the switch.
+         * The superclass flag is set. An enabled switch uses the hand cursor. A disabled switch uses the default cursor.
+         * The switch repaints. The on flag is not changed.
+         *
+         * @param enabled The enabled flag is true when a click may flip the switch.
+         */
         @Override
         public void setEnabled(boolean enabled) {
             super.setEnabled(enabled);
@@ -963,26 +1284,61 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
             repaint();
         }
 
+        /**
+         * The method stores the on flag and repaints.
+         * The pane is not asked. A true flag is the fast side. A false flag is the deep side.
+         *
+         * @param value The value is true when the knob sits on the right.
+         */
         private void setOn(boolean value) {
             on = value;
             repaint();
         }
 
+        /**
+         * The method returns the switch size.
+         * The width is 36 and the height is 22. The parent is not measured.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(36, 22);
         }
 
+        /**
+         * The method returns the switch minimum size.
+         * It returns the preferred size. No second measurement is made.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getMinimumSize() {
             return getPreferredSize();
         }
 
+        /**
+         * The method returns the switch maximum size.
+         * It returns the preferred size, so the switch does not grow.
+         *
+         * @return The return value is that size.
+         */
         @Override
         public Dimension getMaximumSize() {
             return getPreferredSize();
         }
 
+        /**
+         * The method paints the track and the knob.
+         * A copy of the graphics is taken and antialiasing is turned on.
+         * A width or height below 4 returns before any fill, and the copy is still disposed.
+         * A translucent white round track is filled, inset from the top and shortened by 4.
+         * The knob diameter is the height minus 6. On sits it at the right. Off sits it at the left.
+         * A disabled knob is grey. An enabled on knob is green. An enabled off knob is red.
+         * The oval is filled and the graphics copy is disposed. The on flag is not changed.
+         *
+         * @param g The graphics Swing passed for this switch.
+         */
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -1013,3 +1369,6 @@ public final class GraphStrip extends JPanel { // @aa-sdd PK-1482 PK-1507 PK-150
         }
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphStrip.java 122026
+ ****************************************************************************************/

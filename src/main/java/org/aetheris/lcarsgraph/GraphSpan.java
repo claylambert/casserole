@@ -16,8 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The span is the gap a fresh layout leaves between nodes.
- * The box covers the glyph and the letters at the seated point size.
+ * The span measures one node and the gap a layout keeps around it.
+ * A box is the left, right, up, and down extents of the glyph and the letters.
+ * The measures do not store a seat and do not edit the model.
  *
  * @author clayl (2026-11-24)
  */
@@ -27,6 +28,10 @@ final class GraphSpan {
         "supports", "refines", "contains", "pulls against", "sits", "heads", "founded", "parent", "partner"
     };
 
+    /**
+     * The constructor blocks an instance.
+     * Every measure is static. No span is stored and the model is not read.
+     */
     private GraphSpan() {
     }
 
@@ -34,13 +39,13 @@ final class GraphSpan {
 
     /**
      * The method returns the letter face for a seated size.
-     * The hundred view paints that face at half the zoom basis, half again the prior face.
-     * A size below 1 is read as 1.
+     * A size below 1 is read as 1. Any other size is kept.
+     * The face is that size times 3, divided by 2 in integer arithmetic.
+     * The argument is not stored. No box is built.
      *
      * @param points The points are the seated font size.
      * @return The return value is the letter face.
      */
-    // @aa-sdd L40 aetheris-plan-f-460.001.md FINESSE:f-460
     static int letterFace(int points) { // @aa-sdd PK-1518 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int size = points < 1 ? 1 : points;
         return size * 3 / 2;
@@ -48,12 +53,16 @@ final class GraphSpan {
 
     /**
      * The method returns the widest box in this model.
-     * A fresh layout does not use this width as its gap.
-     * A point size below 1 is read as 1.
+     * A point size below 1 is read as 1. The four extents start at 1.
+     * A null model returns the sum of the starting left and right, which is 2.
+     * Each intent box is measured, then each of its meat words is measured as a meat box.
+     * Any larger left, right, up, or down replaces the extent kept so far.
+     * The width is left plus right. The height is up plus down.
+     * The larger of those two is returned. No seat is stored and the model is not edited.
      *
-     * @param model The model supplies the ids.
+     * @param model The model supplies the ids. A null model skips the walk.
      * @param points The points are the seated font size.
-     * @return The return value is that width.
+     * @return The return value is that width, or the height when the height is larger.
      */
     static int step(GraphModel model, int points) {
         int size = points < 1 ? 1 : points;
@@ -107,11 +116,17 @@ final class GraphSpan {
 
     /**
      * The method returns the extents around one center.
-     * The order is left, right, up, down.
+     * The letter face is taken from the point size. A null id contributes no letters.
+     * Any other id contributes the face times the character count.
+     * An intent uses the stone for the reached count. A meat word uses a glyph of 28.
+     * The radius is half that glyph, in integer arithmetic.
+     * Left is the radius. Right is the radius plus 8 plus the letters.
+     * Up is the radius plus 8 plus the face. Down is the radius.
+     * The order is left, right, up, down. No seat is stored.
      *
-     * @param id The id is the painted name.
+     * @param id The id is the painted name. A null id has no letters.
      * @param intent The intent flag selects the intent glyph.
-     * @param reached The reached count widens an intent.
+     * @param reached The reached count widens an intent. A meat word ignores it.
      * @param points The points are the seated font size.
      * @return The return value is those four extents.
      */
@@ -121,7 +136,6 @@ final class GraphSpan {
         if (id != null) {
             letters = size * id.length();
         }
-        // @aa-sdd L40 aetheris-plan-f-462.001.md FINESSE:f-462
         int glyph = intent ? stone(reached) : 28;
         int radius = glyph / 2;
         return new int[] {
@@ -134,14 +148,13 @@ final class GraphSpan {
 
     /**
      * The method returns the intent stone for a reached count.
-     * A lone intent is 48.
-     * The growth follows the square root of the count.
-     * A short talk stays near the lone stone.
+     * A count below 0 is read as 0. The integer square root of that count is taken.
+     * The diameter is 48 plus 12 times that root. A count of 0 is 48.
+     * No box is built.
      *
      * @param reached The reached count is the gathered intents.
      * @return The return value is the stone diameter.
      */
-    // @aa-sdd L40 aetheris-plan-f-462.001.md FINESSE:f-462
     static int stone(int reached) { // @aa-sdd PK-1521 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int count = reached < 0 ? 0 : reached;
         return 48 + 12 * root(count);
@@ -150,6 +163,9 @@ final class GraphSpan {
     /**
      * The method returns the integer square root.
      * A value below 1 returns 0.
+     * The guess starts at 0 and steps by 1 while the guess is below 46340.
+     * The next guess is tried as a long. When its square is greater than the value, the current guess returns.
+     * A guess that reaches 46340 returns 46340. No table is stored.
      *
      * @param value The value is the reached count.
      * @return The return value is the greatest integer whose square fits in the value.
@@ -171,10 +187,15 @@ final class GraphSpan {
 
     /**
      * The method counts the intents reached from one start.
+     * A null model or a null start returns 0.
+     * The start is marked seen and queued, and it is not itself counted.
+     * Each queued intent is removed from the front.
+     * Its nine relations are walked in fixed order, and each new target is marked seen, queued, and counted.
+     * A target already seen is skipped. The model is not edited.
      *
-     * @param model The model holds the relations.
-     * @param start The start is one intent id.
-     * @return The return value is that count.
+     * @param model The model holds the relations. A null model returns 0.
+     * @param start The start is one intent id. A null start returns 0.
+     * @return The return value is that count, not including the start.
      */
     static int gather(GraphModel model, String start) {
         if (model == null || start == null) {
@@ -205,9 +226,14 @@ final class GraphSpan {
 
     /**
      * The method returns the spiral cell for one index.
-     * Index 0 is the origin.
+     * The walk starts at the origin, facing east, with a leg of 1.
+     * An index below 0 is read as 0, and that index returns the origin without a step.
+     * Each step moves one cell, and the step count advances.
+     * When the steps in the current leg are done, the facing becomes the pair (-dy, dx) and the turn count advances.
+     * Every second turn lengthens the next leg by 1.
+     * The walk stops when the step count reaches the index. No grid is stored.
      *
-     * @param index The index is the cell number.
+     * @param index The index is the cell number. A negative index is read as 0.
      * @return The return value is the column and the row.
      */
     static int[] spiral(int index) {
@@ -244,11 +270,17 @@ final class GraphSpan {
 
     /**
      * The method seats meat words in one row under the intent.
-     * The row is centered on the intent.
-     * The gap is the facing extents plus the pad.
+     * A null word array is read as no words. The result has one pair per word, starting at 0, 0.
+     * No words, or a null intent box, returns those zeros and does not read a box.
+     * The row width is each word's left plus right, plus the pad between words.
+     * The drop is the largest of the intent's down extent plus that word's up extent plus the pad.
+     * The cursor starts at half the row width to the left of the intent, negated.
+     * Each word's horizontal shift is the cursor plus its left extent, and its vertical shift is that drop.
+     * The cursor then advances by the word's right extent plus the pad.
+     * The boxes are not edited.
      *
-     * @param intentBox The intent box is left, right, up, down.
-     * @param wordBoxes Each word box uses that same order.
+     * @param intentBox The intent box is left, right, up, down. A null box returns zeros.
+     * @param wordBoxes Each word box uses that same order. A null array is no words.
      * @return Each row is the horizontal and vertical shift.
      */
     static int[][] wordSeats(int[] intentBox, int[][] wordBoxes) {
@@ -281,8 +313,11 @@ final class GraphSpan {
 
     /**
      * The method returns the boxes of the meat words.
+     * A null list is read as no words and returns an empty array.
+     * Each word is measured as a meat box at the point size, with a reached count of 0.
+     * The word list is not edited. No seat is stored.
      *
-     * @param words The words are the meat ids.
+     * @param words The words are the meat ids. A null list is no words.
      * @param points The points are the seated font size.
      * @return Each row is left, right, up, down.
      */
@@ -297,11 +332,16 @@ final class GraphSpan {
 
     /**
      * The method returns the cluster around one intent center.
+     * The cluster starts as the intent's own edges: left negated, right, up negated, and down.
+     * A null word array returns that intent cluster and does not read the seats.
+     * Each word's edges are its seat plus or minus the word box.
+     * A word edge past the cluster replaces that side.
      * The order is minimum x, maximum x, minimum y, maximum y.
+     * The arrays are not edited.
      *
      * @param intentBox The intent box is left, right, up, down.
-     * @param wordBoxes The word boxes use that same order.
-     * @param seats The seats are the word shifts.
+     * @param wordBoxes The word boxes use that same order. A null array keeps the intent cluster.
+     * @param seats The seats are the word shifts, one pair per word box.
      * @return The return value is that cluster.
      */
     static int[] bounds(int[] intentBox, int[][] wordBoxes, int[][] seats) {
@@ -335,14 +375,19 @@ final class GraphSpan {
 
     /**
      * The method walks one compass ray until the cluster clears.
-     * East, south, west, and north are directions 0 through 3.
+     * Direction 0 steps east. Direction 1 steps south. Direction 2 steps west. Any other direction steps north.
+     * The center starts at the anchor. Up to 64 passes measure the deepest overlap with a placed cluster.
+     * A pass with no overlap returns that center.
+     * Any overlap moves the center by that depth along the ray, and the pass repeats.
+     * After 64 passes the center returns even if a cluster still overlaps.
+     * The placed list and the bounds are not edited.
      *
      * @param ox The ox is the anchor.
      * @param oy The oy is the anchor.
-     * @param dir The dir selects the ray.
+     * @param dir The dir selects the ray. Values other than 0, 1, and 2 step north.
      * @param bounds The bounds are the cluster being seated.
      * @param placed Each placed row is the center and its bounds.
-     * @return The return value is the clear center.
+     * @return The return value is the clear center, or the center after 64 pushes.
      */
     static int[] ray(int ox, int oy, int dir, int[] bounds, List<int[]> placed) {
         int sx = 0;
@@ -377,6 +422,26 @@ final class GraphSpan {
         return new int[] {cx, cy};
     }
 
+    /**
+     * The method returns how far one cluster still overlaps another along a ray.
+     * The moving edges are the center plus the cluster bounds.
+     * The other edges are that row's center plus its own bounds.
+     * The pad is added on every side of the test.
+     * No overlap on both axes returns 0.
+     * An east ray returns the distance from this left edge to the other's right edge plus the pad.
+     * A west ray returns the distance from the other's left edge minus the pad to this right edge.
+     * A south ray returns the distance from this top to the other's bottom plus the pad.
+     * A north ray returns the distance from the other's top minus the pad to this bottom.
+     * Neither rectangle is moved.
+     *
+     * @param cx The cx is the moving center.
+     * @param cy The cy is the moving center.
+     * @param bounds The bounds are the moving cluster.
+     * @param other The other row is a placed center and its bounds.
+     * @param sx The sx is the horizontal step, -1, 0, or 1.
+     * @param sy The sy is the vertical step, -1, 0, or 1.
+     * @return The return value is that depth, or 0 when the clusters are clear.
+     */
     private static int penetration(int cx, int cy, int[] bounds, int[] other, int sx, int sy) {
         int thisLeft = cx + bounds[0];
         int thisRight = cx + bounds[1];
@@ -403,3 +468,6 @@ final class GraphSpan {
         return thisBot - (otherTop - PAD);
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphSpan.java 122026
+ ****************************************************************************************/

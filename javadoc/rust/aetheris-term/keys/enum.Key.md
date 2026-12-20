@@ -8,7 +8,7 @@
 pub enum Key
 ```
 
-The [`Key`](enum.Key.md) enum is one key the window has already classified. // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+The [`Key`](enum.Key.md) enum is one key the window has already classified.
 `encode` turns that value into the bytes the library writes. The library does not time `Esc`.
 
 | | |

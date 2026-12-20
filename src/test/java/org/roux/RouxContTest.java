@@ -50,6 +50,7 @@ import org.roux.toon.ToonCodec;
 /**
  * The class checks a message that is cut into chunks.
  * The reader joins the payloads and decodes once.
+ * The test does not open a socket.
  *
  * @author clayl (2026-11-22)
  */
@@ -73,7 +74,12 @@ class RouxContTest {
 
     /**
      * The method closes every engine the test opened and deletes the temporary directories.
+     * The method shuts each engine down with force and then clears the engine list.
+     * The method deletes each recorded directory and then clears that list.
+     * An empty list deletes nothing.
+     * The method does not open a socket.
      *
+     * @return The method returns nothing.
      * @throws IOException The directory delete can fail.
      */
     @AfterEach
@@ -90,8 +96,14 @@ class RouxContTest {
 
     /**
      * The method checks that one frame stores chunk word 1.
+     * The method opens a wide region, appends {@code hi}, and peeks the frame.
+     * The chunk word is {@code 1}. The read is {@code hi}.
+     * The engine shuts down. {@link #rewrite} with a zero chunk word stores {@code 0}.
+     * A restored engine still reads {@code hi}.
      * A stored 0 on that message still reads as one frame.
+     * The method does not open a socket.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack rewrite can fail.
      */
     @Test
@@ -113,7 +125,15 @@ class RouxContTest {
 
     /**
      * The method checks that two chunks share one sequence.
+     * The method opens a wide region with a 120-byte frame cap and appends a two-chunk body.
+     * The last id is {@code 1}. The first frame is {@code MSG} with chunk word {@code 2}.
+     * The following frame is {@code CONT} with chunk word {@code 1}. The message id, the role, and both identity halves match.
+     * The read equals the text.
+     * An edit of {@code hi} into that body keeps sequence {@code 1}, reads the text, and stores chunk word {@code 2}.
      * An edit into two chunks keeps that sequence.
+     * The method does not open a second sequence.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void p4_02_sequenceAdvancesOnce() {
@@ -157,9 +177,12 @@ class RouxContTest {
 
     /**
      * The method checks that a continuation leaves the one row.
-     * A next-id continuation stops the page.
-     * A present identity that differs stops the page.
+     * A restored two-chunk message keeps the offset, the type {@code MSG}, last id {@code 1}, and the text.
+     * A next-id continuation stops the page. After that plant the last id stays {@code 1} and sequence {@code 2} reads null.
+     * A present identity that differs stops the page. The last id stays {@code 1}, sequence {@code 1} still reads {@code one}, and sequence {@code 2} reads null.
+     * The method does not add a second live row.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack plant can fail.
      */
     @Test
@@ -202,7 +225,13 @@ class RouxContTest {
 
     /**
      * The method checks that a read joins chunks across a page boundary.
+     * The method opens a tight page with a 120-byte frame cap and appends a two-chunk body.
+     * The read equals the text. The page header names a next page that is not {@code 0}.
+     * The continuation sits at the next page header. The two payloads joined equal {@link org.roux.toon.ToonCodec#encode} of the text.
      * The joined bytes are the one encoding.
+     * The method does not drop a chunk.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void p4_04_readJoinsAcrossThePage() {
@@ -235,7 +264,12 @@ class RouxContTest {
 
     /**
      * The method checks that a bad walk returns null and leaves the row.
+     * The kinds are a short chunk word, a flipped payload bit, a type byte {@code 9}, a foreign identity, and a continuation chunk word {@code 9}.
+     * Each restored read is null. The offset, the type {@code MSG}, and last id {@code 1} stay.
+     * The checksum kind counts one dirty frame. The other kinds count zero.
+     * The method does not repair the row.
      *
+     * @return The method returns nothing.
      * @throws IOException The pack rewrite can fail.
      */
     @Test
@@ -269,7 +303,12 @@ class RouxContTest {
 
     /**
      * The method checks the stored last page id.
+     * A wide page stores last page {@code 0}.
      * Zero means the chunks share the page the row names.
+     * A tight page stores the next-page id from the header, and that id differs from the row page.
+     * The method does not join the payloads.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void p4_06_lastPage() {
@@ -294,7 +333,12 @@ class RouxContTest {
 
     /**
      * The method checks that 33 chunks are refused before any byte of that message.
+     * The used-byte count on page {@code 0} is unchanged. The status is {@link org.roux.model.OperationStatus#CORRUPTED_SEGMENT}.
+     * The message is {@code more than 32 chunks}. The last id stays {@code 0}.
      * A message of 32 chunks is written and reads back.
+     * The method does not keep the refused message.
+     *
+     * @return The method returns nothing.
      */
     @Test
     void p4_07_capRefusesThirtyThree() {
@@ -325,6 +369,9 @@ class RouxContTest {
     /**
      * The method builds a body whose encoding needs the given chunk count.
      * The room is the payload cap of one chunk.
+     * The method appends {@code a} until the encoding reaches the low bound.
+     * An encoding past the high bound throws {@link AssertionError} with {@code chunk size}.
+     * The method does not append the text to an engine.
      *
      * @param chunks The count is the number of chunks.
      * @param room The room is the most payload bytes in one chunk.
@@ -347,6 +394,8 @@ class RouxContTest {
 
     /**
      * The method returns the chunk word stored in a heap frame.
+     * The method reads a little-endian int at {@link FrameHeader#OFF_CHUNK}.
+     * The method does not copy the frame.
      *
      * @param frame The frame is the bytes on the heap.
      * @return The word is the little-endian int at byte 36.
@@ -357,6 +406,8 @@ class RouxContTest {
 
     /**
      * The method returns the message id stored in a heap frame.
+     * The method reads a little-endian long at {@link FrameHeader#OFF_MESSAGE_ID}.
+     * The method does not copy the frame.
      *
      * @param frame The frame is the bytes on the heap.
      * @return The id is the message id.
@@ -367,6 +418,8 @@ class RouxContTest {
 
     /**
      * The method returns the high identity long stored in a heap frame.
+     * The method reads a little-endian long at {@link FrameHeader#OFF_ID_HI}.
+     * The method does not copy the frame.
      *
      * @param frame The frame is the bytes on the heap.
      * @return The long is the high half of the identity.
@@ -377,6 +430,8 @@ class RouxContTest {
 
     /**
      * The method returns the low identity long stored in a heap frame.
+     * The method reads a little-endian long at {@link FrameHeader#OFF_ID_LO}.
+     * The method does not copy the frame.
      *
      * @param frame The frame is the bytes on the heap.
      * @return The long is the low half of the identity.
@@ -387,6 +442,8 @@ class RouxContTest {
 
     /**
      * The method reports whether two arrays hold the same bytes.
+     * A different length returns false. Each later byte is compared in order.
+     * The method does not copy the arrays.
      *
      * @param left The left array is the joined payload.
      * @param right The right array is the one encoding.
@@ -406,10 +463,16 @@ class RouxContTest {
 
     /**
      * The method writes one continuation and one later message onto the closed pack.
+     * The method reads {@code pages.bin}, copies one page into a confined arena, and appends a {@code CONT} frame and a {@code MSG} frame.
+     * A true {@code nextId} uses sequences {@code 2} and {@code 3} and a null continuation identity.
+     * A false flag uses sequences {@code 1} and {@code 2} and identity {@code 9, 9}.
+     * The used bytes and the frame count grow by the two frames. The page checksum is rewritten.
+     * The method does not open an engine.
      *
      * @param dir The directory is the spill root.
      * @param pageBytes The page size is the slot length.
      * @param nextId The flag plants a next-id continuation when it is true.
+     * @return The method returns nothing.
      * @throws IOException The pack read or write can fail.
      */
     private static void plant(Path dir, int pageBytes, boolean nextId) throws IOException {
@@ -442,10 +505,15 @@ class RouxContTest {
 
     /**
      * The method changes one frame on the closed pack and rewrites the page checksum.
+     * A zero or short kind writes chunk word {@code 0} or {@code 3} on the first frame.
+     * A checksum kind flips one payload bit of the next frame. A type kind writes byte {@code 9}.
+     * An identity kind writes {@code 4, 5}. A place kind writes chunk word {@code 9} on the next frame.
+     * The method does not open an engine.
      *
      * @param dir The directory is the spill root.
      * @param pageBytes The page size is the slot length.
      * @param kind The kind selects the byte that changes.
+     * @return The method returns nothing.
      * @throws IOException The pack read or write can fail.
      */
     private static void rewrite(Path dir, int pageBytes, int kind) throws IOException {
@@ -482,6 +550,8 @@ class RouxContTest {
 
     /**
      * The method returns the offset of the frame after the frame at the given offset.
+     * The step is {@link FrameHeader#length} at that offset.
+     * The method does not read the payload.
      *
      * @param seg The segment is the page.
      * @param offset The offset is the first byte of the current frame.
@@ -494,6 +564,11 @@ class RouxContTest {
 
     /**
      * The method writes one page back into the pack file.
+     * A file at least one page long keeps the bytes after that page.
+     * A shorter file is replaced by the page.
+     * The method does not open an engine.
+     *
+     * @return The method returns nothing.
      *
      * @param pages The path is the pack file.
      * @param file The file is the previous pack bytes.
@@ -514,6 +589,8 @@ class RouxContTest {
 
     /**
      * The method opens a restored region.
+     * The counters are a fresh {@link RouxCounters}.
+     * The method does not append a message.
      *
      * @param dir The directory is the spill root.
      * @param pageBytes The page size is the slot length.
@@ -526,6 +603,8 @@ class RouxContTest {
 
     /**
      * The method opens a restored region on a caller-owned counter.
+     * {@link RouxEngine#openRegion} is {@link OpenResult#RESTORED}.
+     * The method does not append a message.
      *
      * @param dir The directory is the spill root.
      * @param pageBytes The page size is the slot length.
@@ -542,8 +621,11 @@ class RouxContTest {
 
     /**
      * The method opens a new username region.
+     * {@link RouxEngine#openRegion} is {@link OpenResult#NEW}.
+     * The method does not append a message.
      *
      * @param engine The engine receives the region.
+     * @return The method returns nothing.
      */
     private static void open(RouxEngine engine) {
         OpenResult opened = engine.openRegion(USER);
@@ -552,6 +634,10 @@ class RouxContTest {
 
     /**
      * The method creates a temporary spill directory.
+     * The prefix is {@code roux-cont-} plus the suffix.
+     * An {@link IOException} becomes {@link IllegalStateException}.
+     * The directory is recorded for cleanup.
+     * The method does not open a region.
      *
      * @param name The name is the directory suffix.
      * @return The directory is empty.
@@ -569,6 +655,10 @@ class RouxContTest {
 
     /**
      * The method builds a disk engine over a directory the test already owns.
+     * Resident pages are {@code 8}. Durability is {@code commit}. Spill, persist, and restore are on.
+     * A max frame above zero is stored. Zero leaves the page cap.
+     * The engine is recorded for cleanup.
+     * The method does not open the region.
      *
      * @param dir The directory is the spill root.
      * @param pageBytes The page size is the slot length.
@@ -596,6 +686,11 @@ class RouxContTest {
 
     /**
      * The method deletes a temporary directory and the files inside it.
+     * A null directory returns. A missing directory returns.
+     * Children are deleted before the directory.
+     * The method does not open a socket.
+     *
+     * @return The method returns nothing.
      *
      * @param dir The directory is the spill root.
      * @throws IOException A file delete can fail.
@@ -617,3 +712,6 @@ class RouxContTest {
         Files.deleteIfExists(dir);
     }
 }
+/*****************************************************************************************
+ * End of Class: RouxContTest.java 122026
+ ****************************************************************************************/

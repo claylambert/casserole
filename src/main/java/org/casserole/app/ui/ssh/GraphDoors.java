@@ -41,13 +41,22 @@ final class GraphDoors {
     private static LaminaEngine engine;
     private static PoolChat chat;
 
+    /**
+     * The constructor blocks instances.
+     * The shared chat and the shared engine stay as they are.
+     * No door is opened.
+     */
     private GraphDoors() {
     }
 
     /**
      * The method reports whether the engine word is pool.
+     * A null word returns false.
      * The compare is lowercase after trim.
+     * The word pool returns true.
      * A word that starts with {@code pool/} is pool.
+     * Any other word returns false.
+     * The engine word stays.
      *
      * @param engineWord The engine is the card's execution target.
      * @return The return value is true when the word is pool.
@@ -65,14 +74,16 @@ final class GraphDoors {
 
     /**
      * The method reports whether the engine word is llama-openapi.
-     * The family is the text before the slash.
+     * A null word returns false.
+     * An empty word after trim returns false.
+     * The family is the text before the slash, or the whole word when there is no slash.
      * The compare is lowercase after trim.
      * The bare word llama is not this family.
+     * The engine word stays.
      *
      * @param engineWord The engine is the card's execution target.
      * @return The return value is true when the family is llama-openapi.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     static boolean llamaWord(String engineWord) {
         if (engineWord == null) {
             return false;
@@ -88,14 +99,16 @@ final class GraphDoors {
 
     /**
      * The method reports whether the engine word is ollama.
-     * The family is the text before the slash.
+     * A null word returns false.
+     * An empty word after trim returns false.
+     * The family is the text before the slash, or the whole word when there is no slash.
      * The compare is lowercase after trim.
      * The bare word ollama is this family.
+     * The engine word stays.
      *
      * @param engineWord The engine is the card's execution target.
      * @return The return value is true when the family is ollama.
      */
-    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     static boolean ollamaWord(String engineWord) {
         if (engineWord == null) {
             return false;
@@ -128,11 +141,9 @@ final class GraphDoors {
         if (poolWord(engineWord)) {
             return new GraphPoolDoor(null, true, user, thinking, sink, end, "");
         }
-        // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
         if (llamaWord(engineWord)) {
             return llama(engineWord, user, thinking, sink, end, null, null);
         }
-        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
         if (ollamaWord(engineWord)) {
             return ollama(engineWord, user, thinking, sink, end, null, "");
         }
@@ -159,11 +170,9 @@ final class GraphDoors {
         if (poolWord(engineWord)) {
             return new GraphPoolDoor(injected, false, user, thinking, sink, end, "");
         }
-        // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
         if (llamaWord(engineWord)) {
             return llama(engineWord, user, thinking, sink, end, null, null);
         }
-        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
         if (ollamaWord(engineWord)) {
             return ollama(engineWord, user, thinking, sink, end, null, "");
         }
@@ -186,7 +195,6 @@ final class GraphDoors {
      * @param llamaOptions The options are the stored llama fields. The value may be null.
      * @return The door for this walk.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     static GraphDoor open(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, GraphLlamaDoor.Wire wire,
             LlamaCppCallOptions llamaOptions) {
@@ -196,7 +204,6 @@ final class GraphDoors {
         if (llamaWord(engineWord)) {
             return llama(engineWord, user, thinking, sink, end, wire, llamaOptions);
         }
-        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
         if (ollamaWord(engineWord)) {
             return ollama(engineWord, user, thinking, sink, end, null, "");
         }
@@ -219,7 +226,6 @@ final class GraphDoors {
      * @param think The think text is the level, the word true, or empty.
      * @return The door for this walk.
      */
-    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     static GraphDoor open(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, GraphOllamaDoor.Wire wire, String think) {
         if (poolWord(engineWord)) {
@@ -251,27 +257,22 @@ final class GraphDoors {
      * @param ollamaThink The think text is the level, the word true, or empty.
      * @return The door for this walk.
      */
-    // @aa-sdd L40 aetheris-plan-f-324.001.md FINESSE:f-324
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     static GraphDoor openSeated(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, GrokCallOptions options,
             LlamaCppCallOptions llamaOptions, String ollamaThink) {
         if (poolWord(engineWord)) {
-            // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
             String level = options == null ? "" : options.reasoningEffort;
             return new GraphPoolDoor(null, true, user, thinking, sink, end, level);
         }
         if (llamaWord(engineWord)) {
             return llama(engineWord, user, thinking, sink, end, null, llamaOptions);
         }
-        // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
         if (ollamaWord(engineWord)) {
             return ollama(engineWord, user, thinking, sink, end, null, ollamaThink);
         }
         GraphGrokDoor door = thinking
                 ? new GraphGrokDoor(engineWord, sink, end, options)
                 : new GraphGrokDoor(engineWord, null, null, options);
-        // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
         door.seatUser(user);
         return door;
     }
@@ -384,7 +385,6 @@ final class GraphDoors {
      * @param llamaOptions The options are the stored llama fields. The value may be null.
      * @return The llama door.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     private static GraphDoor llama(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, GraphLlamaDoor.Wire wire,
             LlamaCppCallOptions llamaOptions) {
@@ -408,7 +408,6 @@ final class GraphDoors {
      * @param think The think text is the level, the word true, or empty.
      * @return The ollama door.
      */
-    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     private static GraphDoor ollama(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, GraphOllamaDoor.Wire wire, String think) {
         if (thinking) {
@@ -440,7 +439,15 @@ final class GraphDoors {
 
     /**
      * The method reads {@code casserole.pool} from the classpath yaml.
+     * A new properties object and a new pool block are built first.
+     * A missing resource stores that pool and returns.
+     * The yaml root is loaded from the stream.
+     * A pool map copies a string host, a string secret, and a string cwd.
+     * A present port key stores the integer, or 0 when the value is not a number.
+     * A present cap key stores the integer, or 4 when the value is not a number.
      * A missing block keeps the local child.
+     * A runtime failure while reading still returns the pool built so far.
+     * The stream is closed. A close failure is ignored.
      * The serve token is not written to a log.
      *
      * @return The return value is the properties the pool chat reads.
@@ -491,6 +498,11 @@ final class GraphDoors {
 
     /**
      * The method reads the pool map.
+     * A root that is not a map returns null.
+     * A casserole value that is not a map returns null.
+     * A pool value that is not a map returns null.
+     * The pool map is returned.
+     * The loaded value stays.
      *
      * @param loaded The loaded value is the yaml root.
      * @return The return value is the pool map, or null.
@@ -512,7 +524,11 @@ final class GraphDoors {
 
     /**
      * The method reads an integer.
-     * A value that is not a number returns the fallback.
+     * A number returns its int value.
+     * A string is trimmed and parsed.
+     * A string that is not an integer returns the fallback.
+     * A value that is not a number and not a string returns the fallback.
+     * The value stays.
      *
      * @param value The value is the yaml field.
      * @param fallback The fallback is used when the field is not a number.
@@ -532,3 +548,6 @@ final class GraphDoors {
         return fallback;
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphDoors.java 122026
+ ****************************************************************************************/

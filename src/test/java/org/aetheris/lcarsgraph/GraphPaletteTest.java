@@ -44,6 +44,13 @@ import org.junit.jupiter.api.Test;
  */
 class GraphPaletteTest {
 
+    /**
+     * House wears slot zero and bird wears #ABCDEF. The palette holds one hundred slots.
+     * Slot zero starts as #6B93FF. Slot six is the generated ink for that index.
+     * Recoloring slot zero to 112233 paints the slot, house, and the owned map. Bird stays.
+     * A short hex and a word that is not hex do not normalize.
+     * The test does not open a window.
+     */
     @Test
     void aPaletteBarRecolorsTheNodes() {
         GraphModel model = new GraphModel("palette");
@@ -66,6 +73,12 @@ class GraphPaletteTest {
         assertNull(GraphPalette.normalize("nothex"));
     }
 
+    /**
+     * An empty house reads slot zero. Recoloring that slot to 112233 and inking house stores the color.
+     * Bird is then set to #ABCDEF. A second recolor to 445566 updates house and the slot. Bird stays.
+     * The palette control runs the open listener once. The model control does not run it again.
+     * The test does not open a window.
+     */
     @Test
     void aSealReadsTheChangedSlot() {
         GraphModel model = new GraphModel("palette-seal");
@@ -94,6 +107,16 @@ class GraphPaletteTest {
         assertEquals(1, hits[0]);
     }
 
+    /**
+     * Ada's palette file is written under a temporary home when slot zero changes to 112233.
+     * The file is version one and names that slot. House on the writer takes the color.
+     * A second pane for ada reads the slot and leaves a house that still wears #6B93FF.
+     * Slot six stays the generated ink.
+     * Restoring the generated color for slot zero deletes ada's file. A new pane reads the generated slot.
+     * Bob's change of slot six to #AABBCC writes bob's file and does not write ada's file or change ada's slot six.
+     * The temporary home is deleted.
+     * The test does not open a window.
+     */
     @Test
     void aPaletteOverrideStaysWithTheUser() throws Exception {
         File home = Files.createTempDirectory("aetheris-palette-ada").toFile();
@@ -144,6 +167,14 @@ class GraphPaletteTest {
         }
     }
 
+    /**
+     * Ada's file is version two and names slot zero as 112233.
+     * Binding ada leaves slot zero on the generated ink and leaves house on #6B93FF.
+     * A recolor of slot one to #AABBCC is kept in memory.
+     * The file still starts with version two.
+     * The temporary home is deleted.
+     * The test does not open a window.
+     */
     @Test
     void aBlockedPaletteFileStaysUnread() throws Exception {
         File home = Files.createTempDirectory("aetheris-palette-block").toFile();
@@ -359,7 +390,11 @@ class GraphPaletteTest {
     }
 
     /**
-     * The selection ring is two screen pixels and the stroke is round.
+     * Harbor is the only intent. The selection stroke width is four.
+     * The mark is painted on an ellipse over a black image, scaled by the zoom.
+     * The bright run along the top of that ellipse is between two and five pixels.
+     * That run includes a softer pixel, so the stroke is round.
+     * The test does not open a window.
      */
     @Test
     void theSelectionRingIsTwoPixels() {
@@ -525,6 +560,12 @@ class GraphPaletteTest {
         }
     }
 
+    /**
+     * The method deletes the children of a directory, then the directory.
+     * A child directory is cleared the same way.
+     *
+     * @param dir The directory to remove.
+     */
     private static void deleteTree(File dir) {
         File[] kids = dir.listFiles();
         if (kids != null) {
@@ -540,3 +581,6 @@ class GraphPaletteTest {
         dir.delete();
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphPaletteTest.java 122026
+ ****************************************************************************************/

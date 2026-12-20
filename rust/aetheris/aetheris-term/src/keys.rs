@@ -15,8 +15,9 @@
 //! @author clayl (2026-10-23)
 
 /// @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
-/// The [`Key`] enum is one key the window has already classified. // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+/// The [`Key`] enum is one key the window has already classified.
 /// `encode` turns that value into the bytes the library writes. The library does not time `Esc`.
+// @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
     Enter,
@@ -174,3 +175,6 @@ mod tests {
         assert_eq!(raw.len(), PASTE_CAP);
     }
 }
+/*****************************************************************************************
+ * End of Class: keys.rs 122026
+ ****************************************************************************************/

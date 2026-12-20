@@ -129,3 +129,6 @@ class InspectorHeaderTest {
         assertEquals(62, AetherisNotebookPanel.snappedRowHeight(120, 8, 4, widths, heights));
     }
 }
+/*****************************************************************************************
+ * End of Class: InspectorHeaderTest.java 122026
+ ****************************************************************************************/

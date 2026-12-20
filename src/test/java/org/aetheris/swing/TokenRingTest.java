@@ -27,7 +27,7 @@ import org.aetheris.swing.AetherisNotebookPanel.TokenModel;
 import org.aetheris.swing.AetherisNotebookPanel.TokenRing;
 import org.junit.jupiter.api.Test;
 
-// @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md FINESSE:f-207
+// @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
 /**
  * The class checks the token window under the inspector in {@link AetherisNotebookPanel}.
  * The test does not open a window.
@@ -502,3 +502,6 @@ class TokenRingTest {
         assertEquals("", AetherisNotebookPanel.llamaShownId("", "Falcon3-3B"));
     }
 }
+/*****************************************************************************************
+ * End of Class: TokenRingTest.java 122026
+ ****************************************************************************************/

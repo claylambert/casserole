@@ -27,10 +27,10 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 
-// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md FINESSE:f-185
-// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md FINESSE:f-187
-// @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md FINESSE:f-196
-// @aa-sdd PK-1083 docs/specs/common/formal-plan.spec.md FINESSE:f-198
+// @aa-sdd PK-1094 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1083 docs/specs/common/formal-plan.spec.md
 /**
  * The class checks {@link MoodDesk}.
  * One desk builds the canvas prefix, the shell announce, and the stored transcript.
@@ -507,3 +507,6 @@ class MoodDeskTest {
         return count;
     }
 }
+/*****************************************************************************************
+ * End of Class: MoodDeskTest.java 122026
+ ****************************************************************************************/

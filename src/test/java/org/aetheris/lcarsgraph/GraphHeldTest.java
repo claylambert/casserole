@@ -115,7 +115,9 @@ class GraphHeldTest {
     }
 
     /**
-     * The method builds one graph pane on the event thread.
+     * The method builds one graph pane on the event thread and waits for that build.
+     * The model name is the conversation name.
+     * The method does not open a window and does not seat the desk.
      *
      * @param name The name is the conversation.
      * @return The pane.
@@ -132,3 +134,6 @@ class GraphHeldTest {
         return held[0];
     }
 }
+/*****************************************************************************************
+ * End of Class: GraphHeldTest.java 122026
+ ****************************************************************************************/
