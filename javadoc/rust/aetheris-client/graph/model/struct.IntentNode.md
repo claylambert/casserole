@@ -15,6 +15,7 @@ pub struct IntentNode
 | String | [`pub`](#member-pub) |  |
 | String | [`pub`](#member-pub) | `stated` or `inferred`. A new aim starts stated. |
 | bool | [`pub`](#member-pub) |  |
+| bool | [`pub`](#member-pub) | Quiet that reject owns. Clearing that reject restores the previous loud mark. |
 | bool | [`pub`](#member-pub) |  |
 | bool | [`pub`](#member-pub) |  |
 | bool | [`pub`](#member-pub) |  |
@@ -51,6 +52,16 @@ pub mark: String
 ```rust
 pub quiet: bool
 ```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub quiet_by_reject: bool
+```
+
+Quiet that reject owns. Clearing that reject restores the previous loud mark.
 
 ### pub
 

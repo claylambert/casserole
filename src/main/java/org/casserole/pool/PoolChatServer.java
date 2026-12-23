@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.aetheris.config.AetherisYaml;
 import org.casserole.config.CasseroleProperties;
 import org.casserole.lamina.Lamina;
 import org.casserole.lamina.LaminaTask;
@@ -45,7 +46,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * Stdout and stderr run on {@link Lane#POOL_IO}. {@link #prompt} blocks the caller until the turn finishes.
  * A blank {@code casserole.pool.host} keeps the local child. The working directory is {@code ~/.casserole/pool-cwd}. Windows starts {@code cmd.exe /c grok agent stdio}. Any other operating system starts {@code grok agent stdio}. The child environment does not receive {@code XAI_API_KEY}.
  * A set host dials {@code ws://host:port/ws} on {@code grok agent serve}. The JSON-RPC lines stay the same. The serve token is not logged.
- * An idle child is destroyed after 15 minutes. One stdout line is capped at 1 MiB.
+ * An idle child is destroyed after 15 minutes. One stdout line is capped at {@code pool.line-cap}. A missing key uses 8 mebibytes.
+ * // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
  *
  * @author clayl (2026-10-22)
  */
@@ -84,7 +86,6 @@ public final class PoolChatServer implements PoolChat {
     private static final long IDLE_MS = 15L * 60L * 1000L;
     /** The field is the quiet tail after the prompt result. A tool call inside it keeps the seat open. */
     private static final long QUIET_MS = 1000L;
-    private static final int LINE_CAP = 1024 * 1024;
     private static final int QUOTE_CAP = 80;
     private static final int MESSAGE_CAP = 240;
 
@@ -95,6 +96,8 @@ public final class PoolChatServer implements PoolChat {
     private final PoolAddress address;
     private final ConcurrentHashMap<String, Child> children;
     private final int loginCap;
+    /** The field is {@code pool.line-cap} in bytes. The reader refuses a longer stdout line. */
+    private final int lineCap;
     private final Object capLock;
     private final ConcurrentHashMap<String, AtomicInteger> seatEpochs = new ConcurrentHashMap<String, AtomicInteger>();
     private final java.util.Timer idleTimer;
@@ -118,6 +121,8 @@ public final class PoolChatServer implements PoolChat {
         this.cwd = new File(new File(home, ".casserole"), "pool-cwd");
         this.agentCwd = pool == null || pool.getCwd() == null ? "" : pool.getCwd().trim();
         this.loginCap = pool == null ? DEFAULT_CAP : pool.getCap();
+        // @aa-sdd L40 aetheris-plan-f-482.001.md FINESSE:f-482
+        this.lineCap = AetherisYaml.lineCap();
         this.children = new ConcurrentHashMap<String, Child>();
         this.capLock = new Object();
         this.idleTimer = new java.util.Timer("pool-idle", true);
@@ -144,7 +149,7 @@ public final class PoolChatServer implements PoolChat {
      * @param seat The seat is {@link PoolChat.Seat#SSH} or {@link PoolChat.Seat#CANVAS}.
      * @return The return value is the map key.
      */
-    static String seatKey(String user, PoolChat.Seat seat) { // @aa-sdd PK-1460 docs/specs/java/org/casserole/pool/pool.spec.md
+    static String seatKey(String user, PoolChat.Seat seat) {
         String name = user == null ? "" : user;
         PoolChat.Seat which = seat == null ? PoolChat.Seat.SSH : seat;
         return name + "\0" + which.name();
@@ -531,7 +536,7 @@ public final class PoolChatServer implements PoolChat {
             return;
         }
         String answer = assembled(child);
-        if (answer.length() == 0) { // @aa-sdd PK-1463 docs/specs/java/org/casserole/pool/pool.spec.md
+        if (answer.length() == 0) {
             releaseSession(child);
             if (extend) {
                 if (!openSession(child, full, boot)) {
@@ -635,12 +640,56 @@ public final class PoolChatServer implements PoolChat {
     }
 
     /**
+     * The {@code responseFate} method names what one JSON-RPC response does.
+     * A cancel id is ignored only when that id was sent. A missing id of {@code -1} is not that idle sentinel. A retired id is ignored.
+     * An id other than the expected id is a note during {@code session/prompt} and {@code session/set_config_option}. The same id fails on any other step.
+     * The expected id with an error fails. The expected id without an error is accepted.
+     * // @aa-sdd L40 aetheris-plan-f-481.001.md FINESSE:f-481
+     *
+     * @param step The step is the outstanding method.
+     * @param id The id is the response id. A missing id is {@code -1}.
+     * @param expectId The expectId is the id this child issued.
+     * @param cancelId The cancelId is the id of a sent cancel, or {@code -1} before the first cancel.
+     * @param retired The flag is true when this id was already retired.
+     * @param error The flag is true when the response carries a non-null error.
+     * @return The return value is {@code ignore}, {@code note}, {@code fail}, {@code error}, or {@code ok}.
+     */
+    static String responseFate(String step, int id, int expectId, int cancelId, boolean retired, boolean error) {
+        boolean cancel = cancelId > 0 && id == cancelId;
+        if (cancel || retired) {
+            return "ignore";
+        }
+        if (id != expectId) {
+            if (strangerStaysANote(step)) {
+                return "note";
+            }
+            return "fail";
+        }
+        if (error) {
+            return "error";
+        }
+        return "ok";
+    }
+
+    /**
+     * The {@code strangerStaysANote} method reports a step that keeps a stranger response as a note.
+     * The steps are {@code session/prompt} and {@code session/set_config_option}. {@code initialize} and {@code session/new} fail on a stranger id.
+     * // @aa-sdd L40 aetheris-plan-f-481.001.md FINESSE:f-481
+     *
+     * @param step The step is the outstanding method.
+     * @return The return value is true when a stranger id stays a note.
+     */
+    static boolean strangerStaysANote(String step) {
+        return "session/prompt".equals(step) || "session/set_config_option".equals(step);
+    }
+
+    /**
      * The {@code releaseSession} method cancels the held remote session and clears the local hold.
      * {@link #sendCancel} runs while the session id is still set. {@link #dropHold} then clears that id. The cancel-sent flag is cleared so a later turn can cancel the next session.
      *
      * @param child The child loses its remote session and its hold.
      */
-    private void releaseSession(Child child) { // @aa-sdd PK-1463 docs/specs/java/org/casserole/pool/pool.spec.md
+    private void releaseSession(Child child) {
         sendCancel(child);
         dropHold(child);
         child.cancelSent = false;
@@ -650,7 +699,7 @@ public final class PoolChatServer implements PoolChat {
      * The {@code canExtend} method reports whether this prompt may send only the tail.
      * The hold must be valid. The boot must be non-empty and equal the held boot. {@link #rulesHold} must match. The process must be initialized, alive, and still running. The session id must be set. {@link #cwdHolds} must match the directory that session id was opened in. The held text must be non-empty. The full text must start with that held text and be longer.
      * A different rules string, including a change to empty, returns false, so the whole working set is sent once. The next success with the same rules may send the tail again.
-     * @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
+     * // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
      *
      * @param child The child is the process that may already hold a session.
      * @param full The full text is the whole working set.
@@ -685,7 +734,7 @@ public final class PoolChatServer implements PoolChat {
     /**
      * The {@code rulesHold} method reports whether the held rules still match this prompt.
      * A null held value returns false, because that hold does not remember rules. A null next value is compared as an empty string. An empty next matches an empty hold. A different string does not extend.
-     * @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
+     * // @aa-sdd PK-1089 docs/specs/common/formal-plan.spec.md
      *
      * @param held The held text is the rules stored when this session opened, or null.
      * @param next The next text is the rules for this prompt. An empty string is the off value.
@@ -749,6 +798,7 @@ public final class PoolChatServer implements PoolChat {
      * @param child The child supplies the clock.
      * @return The return value is the new epoch.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     private int epochBump(Child child) {
         AtomicInteger clock = seatEpochs.computeIfAbsent(clockKey(child), key -> new AtomicInteger());
         return clock.incrementAndGet();
@@ -763,6 +813,7 @@ public final class PoolChatServer implements PoolChat {
      * @param child The child carries the map key.
      * @return The return value is the clock name.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     private static String clockKey(Child child) {
         if (seatOf(child) == PoolChat.Seat.DSL) {
             return child.user == null ? "" : child.user;
@@ -1391,6 +1442,7 @@ public final class PoolChatServer implements PoolChat {
      * @param raw The raw text is the stored level.
      * @return The return value is the level, or empty.
      */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     public static String poolLevel(String raw) {
         if (raw == null) {
             return "";
@@ -1414,6 +1466,7 @@ public final class PoolChatServer implements PoolChat {
      * @param level The level is the effort word.
      * @return The return value is the parameters object.
      */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     public static ObjectNode effortParams(ObjectMapper mapper, String sessionId, String level) {
         ObjectNode params = mapper.createObjectNode();
         params.put("sessionId", sessionId == null ? "" : sessionId);
@@ -1437,6 +1490,7 @@ public final class PoolChatServer implements PoolChat {
      * @return The return value is the outcome the prompt should honor.
      * @throws Exception The method throws this exception when the child call fails.
      */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     private Outcome seatEffort(Child child) throws Exception {
         String level = poolLevel(child.effort);
         if (level.length() == 0) {
@@ -1570,7 +1624,7 @@ public final class PoolChatServer implements PoolChat {
      */
     private PoolLink openLink(File dir) throws IOException {
         if (address != null && address.remote) {
-            return PoolLink.remote(address.websocketUrl, address.secret);
+            return PoolLink.remote(address.websocketUrl, address.secret, lineCap);
         }
         return PoolLink.local(startProcess(dir));
     }
@@ -1693,8 +1747,10 @@ public final class PoolChatServer implements PoolChat {
 
     /**
      * The {@code onResponse} method records one JSON-RPC response.
-     * A missing id is read as {@code -1}. The cancel id is ignored. A retired id is ignored. An id other than the expected id fails with reason {@code pool payload} and detail {@code id}. A non-null error goes to {@link #onErrorLocked}.
-     * A {@code session/new} result with an empty session id fails with place {@code session/new} and detail {@code sessionId}. Any other accepted result stores {@link Outcome#OK} and wakes the waiter.
+     * A missing id is read as {@code -1}. A cancel id is ignored only after a cancel has been sent. A retired id is ignored.
+     * During {@code session/prompt} and {@code session/set_config_option}, an id other than the expected id increments the note count and leaves the wait in place. During {@code initialize} and {@code session/new}, that id fails with reason {@code pool payload} and detail {@code id}.
+     * A non-null error on the expected id goes to {@link #onErrorLocked}. A {@code session/new} result with an empty session id fails with place {@code session/new} and detail {@code sessionId}. Any other accepted result stores {@link Outcome#OK} and wakes the waiter.
+     * // @aa-sdd L40 aetheris-plan-f-481.001.md FINESSE:f-481
      *
      * @param child The child stores the outcome.
      * @param node The node is the response object.
@@ -1702,14 +1758,20 @@ public final class PoolChatServer implements PoolChat {
     private void onResponse(Child child, JsonNode node) {
         int id = node.get("id").asInt(-1);
         synchronized (child.io) {
-            if (id == child.cancelId || child.retired.contains(id)) { // @aa-sdd PK-995 docs/specs/java/org/casserole/pool/pool.spec.md
+            boolean error = node.has("error") && !node.get("error").isNull();
+            String fate = responseFate(child.step, id, child.expectId, child.cancelId, child.retired.contains(id), error);
+            if ("ignore".equals(fate)) {
                 return;
             }
-            if (id != child.expectId) {
+            if ("note".equals(fate)) {
+                child.notes = child.notes + 1;
+                return;
+            }
+            if ("fail".equals(fate)) {
                 failLocked(child, "pool payload", child.step, "id");
                 return;
             }
-            if (node.has("error") && !node.get("error").isNull()) {
+            if ("error".equals(fate)) {
                 onErrorLocked(child, node.get("error"));
                 return;
             }
@@ -2183,8 +2245,8 @@ public final class PoolChatServer implements PoolChat {
     }
 
     /**
-     * The {@code readCapped} method reads one stdout line with a 1 MiB cap.
-     * Carriage return is skipped. A zero byte marks the line, clears the buffer, and drops the rest of the line. A buffer that reaches 1 MiB marks the line over size, clears the buffer, and drops the rest. End of stream with an empty clean buffer returns an eof line. Any other end returns the bytes read so far.
+     * The {@code readCapped} method reads one stdout line with the seated line cap.
+     * Carriage return is skipped. A zero byte marks the line, clears the buffer, and drops the rest of the line. A buffer that reaches the line cap marks the line over size, clears the buffer, and drops the rest. End of stream with an empty clean buffer returns an eof line. Any other end returns the bytes read so far.
      *
      * @param in The stream is the child stdout.
      * @return The return value is the line record.
@@ -2221,7 +2283,7 @@ public final class PoolChatServer implements PoolChat {
             if (nul || over) {
                 continue;
             }
-            if (buf.size() >= LINE_CAP) {
+            if (buf.size() >= lineCap) {
                 over = true;
                 buf.reset();
                 continue;
@@ -2235,6 +2297,7 @@ public final class PoolChatServer implements PoolChat {
         return line;
     }
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code Outcome} enum is the result of one JSON-RPC wait.
      * {@code NONE} is the value before a reply. {@code OK} is a result. {@code FAIL} is an error or a bad frame. {@code DEAD} means the process is gone. {@code STOP} means cancel, shutdown, or a skipped done.
@@ -2248,9 +2311,10 @@ public final class PoolChatServer implements PoolChat {
         STOP
     }
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code Line} class is one stdout read.
-     * The text is the decoded line. The nul flag means a zero byte was seen. The over flag means the line passed 1 MiB. The eof flag means the stream ended before a line.
+     * The text is the decoded line. The nul flag means a zero byte was seen. The over flag means the line passed the line cap. The eof flag means the stream ended before a line.
      */
     private static final class Line {
         private String text = "";
@@ -2338,6 +2402,7 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code StdoutWork} class reads one generation of child stdout.
      * End of stream, a read error, or a zero byte and an over-long line are reported back to the server.
@@ -2362,7 +2427,7 @@ public final class PoolChatServer implements PoolChat {
 
         /**
          * The {@code run} method reads stdout until the generation ends.
-         * A null process marks the child dead and returns. End of stream and a read error do the same. A generation change returns. A zero byte fails with detail {@code NUL}. A line over 1 MiB fails with detail {@code line over 1 MiB}. Any other line is dispatched.
+         * A null process marks the child dead and returns. End of stream and a read error do the same. A generation change returns. A zero byte fails with detail {@code NUL}. A line over the cap fails with detail {@code line over} and the cap in bytes. Any other line is dispatched.
          */
         @Override
         public void run() {
@@ -2387,7 +2452,7 @@ public final class PoolChatServer implements PoolChat {
                         continue;
                     }
                     if (line.over) {
-                        server.fail(child, "pool parse", "stdout", "line over 1 MiB");
+                        server.fail(child, "pool parse", "stdout", "line over " + server.lineCap);
                         continue;
                     }
                     server.dispatch(child, generation, line.text);
@@ -2398,6 +2463,7 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code StderrWork} class counts bytes on one generation of child stderr.
      * It does not parse the bytes.
@@ -2443,6 +2509,7 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code IdleReap} class destroys one idle child when its token still matches.
      */
@@ -2482,6 +2549,7 @@ public final class PoolChatServer implements PoolChat {
         }
     }
 
+    // @aa-sdd L40 aa-sdd-source-prose.md#PoolChatServer
     /**
      * The {@code ShutdownWork} class runs {@link PoolChatServer#shutdown} from the runtime hook.
      */

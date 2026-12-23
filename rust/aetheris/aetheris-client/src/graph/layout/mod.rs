@@ -5,7 +5,7 @@ mod span;
 
 use crate::graph::model::{GraphModel, RELATIONS};
 
-pub use span::{box_of, gather, TYPE_POINTS};
+pub use span::{box_of, gather, letter_face, stone, TYPE_POINTS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayoutKind {
@@ -48,13 +48,13 @@ pub struct Seat {
 }
 
 /// The `place` function places every painted id.
-/// `kind` of layered calls `place_layered` with `model` and 20 points. Force calls `place_force` with `model`, an anchor of 0 and 0, and 20 points. Radial calls `place_radial` with `model`, `focus`, and 20 points. Force anchors at the origin. Radial with no selected intent keeps no new seats.
+/// `kind` of layered calls `place_layered` with `model` and `points`. Force calls `place_force` with `model`, an anchor of 0 and 0, and `points`. Radial calls `place_radial` with `model`, `focus`, and `points`. Force anchors at the origin. Radial with no selected intent keeps no new seats.
 /// It does not change `model`. It returns the seats from the chosen placer.
-pub fn place(kind: LayoutKind, model: &GraphModel, focus: Option<&str>) -> Vec<Seat> {
+pub fn place(kind: LayoutKind, model: &GraphModel, focus: Option<&str>, points: i32) -> Vec<Seat> {
     match kind {
-        LayoutKind::Layered => place_layered(model, TYPE_POINTS),
-        LayoutKind::Force => place_force(model, 0, 0, TYPE_POINTS),
-        LayoutKind::Radial => place_radial(model, focus, TYPE_POINTS),
+        LayoutKind::Layered => place_layered(model, points),
+        LayoutKind::Force => place_force(model, 0, 0, points),
+        LayoutKind::Radial => place_radial(model, focus, points),
     }
 }
 
@@ -664,26 +664,57 @@ mod tests {
             .join(" ")
     }
 
+    /// The `a_heavy_intent_box_uses_the_root_stone` test sizes the layout box from the same stone the picture paints.
+    /// A lone house has radius 24. A house of reach 16 has the radius of that stone. A meat word stays radius 14.
+    /// It does not place a layout. It returns nothing.
+    #[test]
+    fn a_heavy_intent_box_uses_the_root_stone() {
+        assert_eq!(box_of("house", true, 0, 20)[0], stone(0) / 2);
+        assert_eq!(box_of("house", true, 16, 20)[0], 48);
+        assert_eq!(stone(16), 96);
+        assert_eq!(box_of("bird", false, 16, 20)[0], 14);
+    }
+
+    /// The `letter_face_is_half_again` test checks the letter size a fresh layout measures.
+    /// A size of 20 is 30. A size of 0 is 1. A size of 1 is 1.
+    /// A house box at 20 points keeps the stone radius on the left and grows the right and the up by the face. The down stays the radius.
+    /// It does not place a layout. It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+    #[test]
+    fn letter_face_is_half_again() {
+        assert_eq!(letter_face(20), 30);
+        assert_eq!(letter_face(0), 1);
+        assert_eq!(letter_face(1), 1);
+        let house = box_of("house", true, 0, 20);
+        assert_eq!(house[0], stone(0) / 2);
+        assert_eq!(house[1], house[0] + 8 + 30 * 5);
+        assert_eq!(house[2], house[0] + 8 + 30);
+        assert_eq!(house[3], house[0]);
+        let reach = box_of("house", true, 16, 20);
+        assert_eq!(reach[0], 48);
+        assert_eq!(reach[2], 48 + 8 + 30);
+    }
+
     /// The `l1_three_position_sets_keep_the_nodes` test places the fixture three ways and checks that the intents remain.
-    /// Layered seats are `house 0,0 bird 28,172 lane 176,-4 home -44,86`. Force from 10, 20 seats are `house 10,20 bird 190,20 lane 10,188 home -34,106`. Radial around `bird` seats are `house 0,-268 bird 0,0 lane 0,-524 home 0,-354`. The model still has 3 intents.
+    /// Layered seats are `house 0,0 bird 30,196 lane 228,-6 home -64,98`. Force from 10, 20 seats are `house 10,20 bird 244,20 lane 10,210 home -54,118`. Radial around `bird` seats are `house 0,-362 bird 0,0 lane 0,-680 home 0,-460`. The model still has 3 intents.
     /// It does not add an intent. It returns nothing.
     #[test]
     fn l1_three_position_sets_keep_the_nodes() {
         let model = fixture();
-        let layered = place(LayoutKind::Layered, &model, None);
+        let layered = place(LayoutKind::Layered, &model, None, TYPE_POINTS);
         let force = place_force(&model, 10, 20, TYPE_POINTS);
-        let radial = place(LayoutKind::Radial, &model, Some("bird"));
+        let radial = place(LayoutKind::Radial, &model, Some("bird"), TYPE_POINTS);
         assert_eq!(
             picture(&layered, &["house", "bird", "lane", "home"]),
-            "house 0,0 bird 28,172 lane 176,-4 home -44,86"
+            "house 0,0 bird 30,196 lane 228,-6 home -64,98"
         );
         assert_eq!(
             picture(&force, &["house", "bird", "lane", "home"]),
-            "house 10,20 bird 190,20 lane 10,188 home -34,106"
+            "house 10,20 bird 244,20 lane 10,210 home -54,118"
         );
         assert_eq!(
             picture(&radial, &["house", "bird", "lane", "home"]),
-            "house 0,-268 bird 0,0 lane 0,-524 home 0,-354"
+            "house 0,-362 bird 0,0 lane 0,-680 home 0,-460"
         );
         assert_eq!(model.intent_count(), 3);
     }
@@ -694,8 +725,8 @@ mod tests {
     #[test]
     fn l5_radial_without_a_selection_keeps_a_center() {
         let model = fixture();
-        assert!(place(LayoutKind::Radial, &model, None).is_empty());
-        let seats = place(LayoutKind::Radial, &model, Some("bird"));
+        assert!(place(LayoutKind::Radial, &model, None, TYPE_POINTS).is_empty());
+        let seats = place(LayoutKind::Radial, &model, Some("bird"), TYPE_POINTS);
         let bird = seats.iter().find(|seat| seat.id == "bird").unwrap();
         assert_eq!((bird.x, bird.y), (0, 0));
     }
@@ -706,7 +737,7 @@ mod tests {
     #[test]
     fn the_open_force_anchors_at_the_origin() {
         let model = fixture();
-        let seats = place(LayoutKind::Force, &model, None);
+        let seats = place(LayoutKind::Force, &model, None, TYPE_POINTS);
         let house = seats.iter().find(|seat| seat.id == "house").unwrap();
         assert_eq!((house.x, house.y), (0, 0));
     }
@@ -717,7 +748,7 @@ mod tests {
     #[test]
     fn nudge_moves_one_seat() {
         let model = fixture();
-        let mut seats = place(LayoutKind::Force, &model, None);
+        let mut seats = place(LayoutKind::Force, &model, None, TYPE_POINTS);
         let id = seats[0].id.clone();
         let before = seats[0].x;
         assert!(nudge(&mut seats, &id, 4, 0));

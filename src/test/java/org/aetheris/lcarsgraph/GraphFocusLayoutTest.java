@@ -175,6 +175,7 @@ class GraphFocusLayoutTest {
      * Everything clears the focus and returns page 12 with the force name and the stored seats.
      * A radial press after that writes the open radial layout and leaves the focus empty.
      */
+    // @aa-sdd L40 aetheris-plan-f-426.001.md FINESSE:f-426
     @Test
     void aCloserPictureFromTheWorkingPageKeepsTheLayoutButtons() throws Exception {
         GraphModel model = new GraphModel("focus-page");
@@ -230,6 +231,79 @@ class GraphFocusLayoutTest {
         assertEquals(null, pane.focusId());
         assertEquals("radial", pane.layoutName());
         assertEquals(13, pane.page());
+    }
+
+    /**
+     * Reset Layout in the closer picture lays that picture again.
+     * Page 11 nudges bird, focuses house, and sets the zoom to 150.
+     * A drag of bird on the opening ring returns. The focus stays house. The zoom stays 150. The stored seats stay.
+     * Layered then lays the closer picture. A drag of bird returns to that layout.
+     * The stored seats stay and the zoom stays 150.
+     * The window stayed closed.
+     */
+    // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
+    @Test
+    void resetLayoutInTheCloserPictureKeepsTheZoom() throws Exception {
+        GraphModel model = new GraphModel("focus-reset");
+        model.addIntent("house");
+        model.addIntent("bird");
+        model.addIntent("lane");
+        model.relate("supports", "house", "bird", "lane");
+        model.takeWords("house", "home");
+        final GraphPane pane = new GraphPane(model);
+        pane.showPage(11);
+        pane.nudge("bird", 900, 0);
+        final int houseX = pane.layoutX("house");
+        final int houseY = pane.layoutY("house");
+        final int birdX = pane.layoutX("bird");
+        final int birdY = pane.layoutY("bird");
+        final int laneX = pane.layoutX("lane");
+        final int laneY = pane.layoutY("lane");
+        final int homeX = pane.layoutX("home");
+        final int homeY = pane.layoutY("home");
+        SwingUtilities.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                pane.focusIntent("house");
+            }
+        });
+        GraphPicture picture = pane.picture();
+        picture.seatZoom(150);
+        int ringX = picture.closeX("bird");
+        int ringY = picture.closeY("bird");
+        picture.shiftClose("bird", 80, 40);
+        assertEquals(ringX + 80, picture.closeX("bird"));
+        assertEquals(ringY + 40, picture.closeY("bird"));
+        press(pane, "RESET LAYOUT");
+        assertEquals("house", pane.focusId());
+        assertEquals(150, picture.zoomPercent());
+        assertEquals(11, pane.page());
+        assertEquals("layered", pane.openLayout());
+        assertEquals(ringX, picture.closeX("bird"));
+        assertEquals(ringY, picture.closeY("bird"));
+        assertEquals(houseX, pane.layoutX("house"));
+        assertEquals(houseY, pane.layoutY("house"));
+        assertEquals(birdX, pane.layoutX("bird"));
+        assertEquals(birdY, pane.layoutY("bird"));
+        assertEquals(laneX, pane.layoutX("lane"));
+        assertEquals(laneY, pane.layoutY("lane"));
+        assertEquals(homeX, pane.layoutX("home"));
+        assertEquals(homeY, pane.layoutY("home"));
+        press(pane, "LAYERED");
+        waitFor(picture, "house", pane.shownCopy(), "layered");
+        assertEquals("layered", pane.layoutName());
+        assertEquals(150, picture.zoomPercent());
+        picture.shiftClose("bird", 120, -30);
+        press(pane, "RESET LAYOUT");
+        waitFor(picture, "house", pane.shownCopy(), "layered");
+        assertEquals("house", pane.focusId());
+        assertEquals(150, picture.zoomPercent());
+        assertEquals("layered", pane.layoutName());
+        assertEquals("layered", pane.openLayout());
+        assertEquals(houseX, pane.layoutX("house"));
+        assertEquals(birdX, pane.layoutX("bird"));
+        assertEquals(laneX, pane.layoutX("lane"));
+        assertEquals(homeX, pane.layoutX("home"));
     }
 
     /**

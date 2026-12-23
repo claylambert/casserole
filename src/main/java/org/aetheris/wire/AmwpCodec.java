@@ -23,6 +23,7 @@ import java.util.zip.CRC32C;
  * AMWP is the framed protocol on the connection.
  * A multi-byte integer is little-endian.
  * The class does not decode the framed stream as UTF-8.
+ * // @aa-sdd G-07 G-18 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-09-02)
  */
@@ -56,7 +57,7 @@ public final class AmwpCodec {
     /**
      * The method builds one frame as a header plus the payload.
      * A null payload is encoded as an empty body.
-     * A body longer than {@link AmwpConstants#MAX_PAYLOAD} throws {@link IllegalArgumentException}.
+     * A body longer than {@link org.aetheris.config.AetherisYaml#lineCap()} throws {@link IllegalArgumentException}.
      * The header is 16 bytes.
      * Byte 0 is the magic value.
      * Byte 1 is the version.
@@ -72,12 +73,13 @@ public final class AmwpCodec {
      * @param flags The flags are the frame flag byte.
      * @param payload The payload is the body octets, and it may be null.
      * @return The return value is the 16-byte header followed by the payload.
-     * @throws IllegalArgumentException The method throws this when the payload is longer than 1 mebibyte.
+     * @throws IllegalArgumentException The method throws this when the payload is longer than the seated line cap.
      */
     public static byte[] encode(int channel, int type, int flags, byte[] payload) {
         byte[] body = payload == null ? new byte[0] : payload;
-        if (body.length > AmwpConstants.MAX_PAYLOAD) {
-            throw new IllegalArgumentException("AMWP payload exceeds 1 MiB");
+        // @aa-sdd L40 aetheris-plan-f-482.001.md FINESSE:f-482
+        if (body.length > org.aetheris.config.AetherisYaml.lineCap()) {
+            throw new IllegalArgumentException("AMWP payload exceeds the line cap");
         }
         byte[] out = new byte[AmwpConstants.HEADER_BYTES + body.length];
         out[0] = (byte) AmwpConstants.MAGIC;
@@ -143,7 +145,7 @@ public final class AmwpCodec {
      * A header shorter than 16 bytes throws {@link IOException}.
      * A magic byte other than {@code 0xAE} throws {@link IOException}.
      * A version other than {@code 1} throws {@link IOException}.
-     * A payload length below 0 or above {@link AmwpConstants#MAX_PAYLOAD} throws {@link IOException}.
+     * A payload length below 0 or above {@link org.aetheris.config.AetherisYaml#lineCap()} throws {@link IOException}.
      * A CRC32C that does not match the header throws {@link IOException}.
      * The checksum covers the first 12 header bytes and the payload.
      *
@@ -168,7 +170,7 @@ public final class AmwpCodec {
         int type = header[4] & 0xFF;
         int flags = header[5] & 0xFF;
         int length = getU32(header, 8);
-        if (length < 0 || length > AmwpConstants.MAX_PAYLOAD) {
+        if (length < 0 || length > org.aetheris.config.AetherisYaml.lineCap()) {
             throw new IOException("AMWP payload length " + length);
         }
         byte[] payload = new byte[length];
@@ -236,12 +238,12 @@ public final class AmwpCodec {
      * The method does not call {@link #encode}, so it does not throw for a long body.
      *
      * @param body The body is the reply bytes without the fragment prefix, and it may be null.
-     * @return The return value is true when that total is at most {@link AmwpConstants#MAX_PAYLOAD}.
+     * @return The return value is true when that total is at most {@link org.aetheris.config.AetherisYaml#lineCap()}.
      */
     public static boolean fits(byte[] body) {
         int n = body == null ? 0 : body.length;
         long total = (long) AmwpConstants.FRAG_PREFIX_BYTES + (long) n;
-        return total <= (long) AmwpConstants.MAX_PAYLOAD;
+        return total <= (long) org.aetheris.config.AetherisYaml.lineCap();
     }
 
     /**

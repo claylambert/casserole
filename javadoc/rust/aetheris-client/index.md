@@ -10,6 +10,7 @@ The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crat
 
 | | |
 | --- | --- |
+| **Specification** | L37 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-23) |
 
 ## Type Summary
@@ -30,6 +31,7 @@ The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crat
 | module | [`graph`](graph.md) | The module stores one local vault for one SSH user. |
 | module | [`vault`](vault.md) |  |
 | module | [`vault_lane`](vault_lane.md) | The module owns the vault runtime off the paint thread. |
+| module | [`line_cap_tests`](line_cap_tests.md) |  |
 
 ## Constant Summary
 
@@ -42,7 +44,9 @@ The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crat
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
 | fn | [`ensure_home_yaml`](#function-ensure_home_yaml) | The `ensure_home_yaml` function writes `.aetheris.yaml` in the home directory when that file is absent. |
-| fn | [`main`](#function-main) | The `main` function writes the home file when it is absent, then opens the window by calling `chrome::run`. |
+| fn | [`parse_line_cap`](#function-parse_line_cap) | The `parse_line_cap` function reads `pool.line-cap` from one yaml text. |
+| fn | [`seat_line_cap`](#function-seat_line_cap) | The `seat_line_cap` function reads the same three paths the Java loader uses and seats the AMWP cap. |
+| fn | [`main`](#function-main) | The `main` function writes the home file when it is absent, seats the line cap, then opens the window by calling `chrome::run`. |
 
 ## Constant Detail
 
@@ -65,6 +69,9 @@ aetheris:\n\
     air-gap: true\n\
   amwp:\n\
     enabled: true\n\
+  # line-cap is one ACP stdout line and one AMWP payload, in bytes. A missing key uses 8388608.\n\
+  pool:\n\
+    line-cap: 8388608\n\
   # mood-shape holds the shaper id. Empty means the Ollama model in use.\n\
   # burner-key allows a burner to hop to a cloud target. Missing or false denies.\n\
   notebook:\n\
@@ -92,6 +99,36 @@ The home directory is `USERPROFILE` or else `HOME`. An existing file is left as 
 A file created by another start is left as it stands. A missing home directory returns without a write.
 A write error prints `Unable to write` plus the path.
 
+### parse_line_cap
+
+<a id="function-parse_line_cap"></a>
+
+```rust
+fn parse_line_cap(text: &str) -> usize
+```
+
+The `parse_line_cap` function reads `pool.line-cap` from one yaml text.
+The count is bytes. A missing key, a value below 1, or a value that is not an integer returns `amwp::MAX_PAYLOAD`.
+A tab in the text returns that same default.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-482.001.md FINESSE:f-482 |
+
+### seat_line_cap
+
+<a id="function-seat_line_cap"></a>
+
+```rust
+fn seat_line_cap()
+```
+
+The `seat_line_cap` function reads the same three paths the Java loader uses and seats the AMWP cap.
+The first path is the file after `--aetheris-yaml` when that argument is present and the file exists.
+The second path is `aetheris.yaml` in the working directory.
+The third path is `.aetheris.yaml` in `USERPROFILE` or else `HOME`.
+A missing file keeps `amwp::MAX_PAYLOAD`.
+
 ### main
 
 <a id="function-main"></a>
@@ -100,7 +137,7 @@ A write error prints `Unable to write` plus the path.
 fn main()
 ```
 
-The `main` function writes the home file when it is absent, then opens the window by calling `chrome::run`.
+The `main` function writes the home file when it is absent, seats the line cap, then opens the window by calling `chrome::run`.
 
 ---
 

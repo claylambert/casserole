@@ -65,7 +65,7 @@ pub(crate) enum VaultNote {
     Opened {
         epoch: u64,
         user: String,
-        canvas: CanvasRow,
+        canvases: Vec<CanvasRow>,
     },
     OpenEmpty {
         epoch: u64,
@@ -95,6 +95,9 @@ pub(crate) enum VaultNote {
         epoch: u64,
         stamp: u64,
         ok: bool,
+        canvas: String,
+        disabled: Vec<String>,
+        removed: Vec<String>,
     },
     Searched {
         epoch: u64,
@@ -190,7 +193,7 @@ impl Retry {
 }
 
 /// The `worker` function owns the open vaults and runs each job on its runtime.
-/// It builds a current-thread runtime with every driver enabled. A failed build sends `done` and returns. The open map starts empty and the retry starts empty. `next_job` waits for `rx` or for a due retry. A closed channel ends the loop. `Shutdown` clears the open map, sends `done`, and breaks. `Open` clears the retry, opens `path` for `user`, and loads or creates canvases. The first canvas sends `Opened`. Later canvases are not sent. No canvas sends `OpenEmpty`. A failed open or load arms an open retry. `Touch` of a user already open clears the retry and waits for the next job. Any other touch opens `path` and stores the vault, or arms a touch retry. `Pour` of an open user loads the graph. Success clears the retry and sends `Poured`. A failed load arms a pour retry unless an open or touch retry is already waiting. A pour for a user that is not open leaves the retry and sends nothing. `SaveGraph` for a missing user sends `GraphSaved` with ok false. A successful save sends `GraphSaved` with ok true. A failed save reloads the graph and sends `Recalled`, or sends `GraphSaved` with ok false when the reload also fails. `Sync` calls `sync_deck` when the user is open and sends `Synced` with `stamp` and that result. `Search` sends `Searched` with the hits, or with an error when the user is missing or the search fails. `Clear` sends `Cleared` with the result of `clear_graph`, or with ok false when the user is missing.
+/// It builds a current-thread runtime with every driver enabled. A failed build sends `done` and returns. The open map starts empty and the retry starts empty. `next_job` waits for `rx` or for a due retry. A closed channel ends the loop. `Shutdown` clears the open map, sends `done`, and breaks. `Open` clears the retry, opens `path` for `user`, and loads or creates canvases. Every canvas sends `Opened`, oldest first. An empty list sends `OpenEmpty`. A failed open or load arms an open retry. `Touch` of a user already open clears the retry and waits for the next job. Any other touch opens `path` and stores the vault, or arms a touch retry. `Pour` of an open user loads the graph. Success clears the retry and sends `Poured`. A failed load arms a pour retry unless an open or touch retry is already waiting. A pour for a user that is not open leaves the retry and sends nothing. `SaveGraph` for a missing user sends `GraphSaved` with ok false. A successful save sends `GraphSaved` with ok true. A failed save reloads the graph and sends `Recalled`, or sends `GraphSaved` with ok false when the reload also fails. `Sync` calls `sync_deck` when the user is open and sends `Synced` with `stamp` and that result. `Search` sends `Searched` with the hits, or with an error when the user is missing or the search fails. `Clear` sends `Cleared` with the result of `clear_graph`, or with ok false when the user is missing.
 /// It does not run on the paint thread. It returns nothing.
 fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
     let rt = match tokio::runtime::Builder::new_current_thread()
@@ -222,12 +225,15 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                 match rt.block_on(Vault::open(&path, &user)) {
                     Ok(vault) => match rt.block_on(vault.load_or_create()) {
                         Ok(canvases) => {
-                            let canvas = canvases.into_iter().next();
                             open.insert(user.clone(), vault);
-                            if let Some(canvas) = canvas {
-                                let _ = notes.send(VaultNote::Opened { epoch, user, canvas });
-                            } else {
+                            if canvases.is_empty() {
                                 let _ = notes.send(VaultNote::OpenEmpty { epoch, user });
+                            } else {
+                                let _ = notes.send(VaultNote::Opened {
+                                    epoch,
+                                    user,
+                                    canvases,
+                                });
                             }
                         }
                         Err(_) => retry = Some(arm_open(prior, epoch, user, path)),
@@ -333,11 +339,21 @@ fn worker(rx: Receiver<VaultJob>, notes: Sender<VaultNote>, done: Sender<()>) {
                 hold,
                 stamp,
             } => {
-                let ok = match open.get(&user) {
-                    Some(vault) => rt.block_on(vault.sync_deck(&canvas, &cells, &hold)).is_ok(),
-                    None => false,
+                let (ok, disabled, removed) = match open.get(&user) {
+                    Some(vault) => match rt.block_on(vault.sync_deck(&canvas, &cells, &hold)) {
+                        Ok(note) => (true, note.disabled, note.removed),
+                        Err(_) => (false, Vec::new(), Vec::new()),
+                    },
+                    None => (false, Vec::new(), Vec::new()),
                 };
-                let _ = notes.send(VaultNote::Synced { epoch, stamp, ok });
+                let _ = notes.send(VaultNote::Synced {
+                    epoch,
+                    stamp,
+                    ok,
+                    canvas,
+                    disabled,
+                    removed,
+                });
             }
             VaultJob::Search {
                 epoch,
@@ -505,8 +521,9 @@ mod tests {
             .unwrap();
         let note = lane.notes.recv_timeout(Duration::from_secs(8)).unwrap();
         match note {
-            VaultNote::Opened { user, canvas, .. } => {
+            VaultNote::Opened { user, canvases, .. } => {
                 assert_eq!(user, "ada");
+                let canvas = canvases.first().expect("canvas");
                 assert!(!canvas.id.is_empty());
                 assert!(!canvas.cells.is_empty());
             }
@@ -530,7 +547,11 @@ mod tests {
             })
             .unwrap();
         let canvas = match lane.notes.recv_timeout(Duration::from_secs(8)).unwrap() {
-            VaultNote::Opened { canvas, .. } => canvas.id,
+            VaultNote::Opened { canvases, .. } => canvases
+                .into_iter()
+                .next()
+                .expect("canvas")
+                .id,
             other => panic!("open note {other:?}"),
         };
         let mut model = GraphModel::new("vault");

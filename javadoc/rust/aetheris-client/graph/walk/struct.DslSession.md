@@ -23,6 +23,7 @@ A quiet ask leaves a stored mood block off the hold. An ask that carries the blo
 | bool | [`flying`](#member-flying) |  |
 | bool | [`grammar_set`](#member-grammar_set) | Deep is the grammar until a walk selects Fast. A later ask of this session keeps that choice. |
 | bool | [`fast_grammar`](#member-fast_grammar) |  |
+| Vec<(String, String)> | [`rounds`](#member-rounds) | Finished asks and replies. The ask still in flight is not here. |
 
 ## Method Summary
 
@@ -33,6 +34,9 @@ A quiet ask leaves a stored mood block off the hold. An ask that carries the blo
 | fn | [`compose`](#method-compose) | The `compose` method builds the text for one ask and marks that ask in flight. |
 | fn | [`context`](#method-context) | The `context` method returns the DSL window. |
 | fn | [`land`](#method-land) | The `land` method keeps a finished ask in the hold. |
+| fn | [`fast`](#method-fast) | The `fast` method reports the grammar this session has chosen. |
+| fn | [`rounds`](#method-rounds) | The `rounds` method returns the finished asks and replies. |
+| fn | [`quiet_rounds`](#method-quiet_rounds) | The `quiet_rounds` method leaves a stored mood block off each finished ask. |
 
 ## Field Detail
 
@@ -93,6 +97,16 @@ Deep is the grammar until a walk selects Fast. A later ask of this session keeps
 ```rust
 fast_grammar: bool
 ```
+
+### rounds
+
+<a id="member-rounds"></a>
+
+```rust
+rounds: Vec<(String, String)>
+```
+
+Finished asks and replies. The ask still in flight is not here.
 
 ## Method Detail
 
@@ -170,6 +184,41 @@ A quiet ask leaves a stored mood block off the hold.
 The hold becomes the prefix, the kept ask, and the assistant block.
 The session becomes warm, the in-flight mark clears, and the sent text clears.
 The pending ask and the grammar choice stay. The model stays. A thrown ask does not call this method.
+
+### fast
+
+<a id="method-fast"></a>
+
+```rust
+pub fn fast(&self) -> bool
+```
+
+The `fast` method reports the grammar this session has chosen.
+True is the fast preamble. False is the deep preamble.
+A new session is deep. The hold stays. The return is that flag.
+
+### rounds
+
+<a id="method-rounds"></a>
+
+```rust
+pub fn rounds(&self) -> Vec<(String, String)>
+```
+
+The `rounds` method returns the finished asks and replies.
+Each pair is the kept ask, then the reply. The ask in flight is not included.
+The session stays. The return is a copy of those pairs.
+
+### quiet_rounds
+
+<a id="method-quiet_rounds"></a>
+
+```rust
+fn quiet_rounds(&mut self)
+```
+
+The `quiet_rounds` method leaves a stored mood block off each finished ask.
+The reply on that round stays. A round whose ask has no mood block is copied back the same.
 
 ## impl Default for DslSession
 

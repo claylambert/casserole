@@ -19,12 +19,6 @@ pub const GEOM_NUM: i32 = 3;
 pub const GEOM_DEN: i32 = 4;
 
 pub const LETTER: [u8; 3] = [0xE0, 0xF4, 0xFF];
-/// Intent name, in layout units. Screen points are this times the zoom scale.
-/// The hundred view paints ten points.
-const INTENT_LETTER: f32 = 20.0;
-/// Meat word, in layout units. The stone stays twenty-eight.
-/// The hundred view paints eight points.
-const MEAT_LETTER: f32 = 16.0;
 pub const SELECT: [u8; 3] = [0x00, 0xD7, 0xFF];
 pub const JOIN: [u8; 3] = [0xFF, 0xC1, 0x4D];
 const RING: [&str; 6] = [
@@ -33,9 +27,9 @@ const RING: [&str; 6] = [
 const PALETTE_CAP: i32 = 100;
 pub const REFERENT: [u8; 3] = [0xE7, 0xE1, 0xFF];
 
-/// The letter scale for one displayed zoom. The letter constants carry the hundred face.
+/// The letter scale for one displayed zoom.
 /// `zoom` below 1 is read as 1. That value is divided by [`ZOOM_BASIS`] as a float.
-/// The letter constants stay, and `zoom` is not stored.
+/// The letter face stays in layout units, and `zoom` is not stored.
 /// Returns the scale that paints letters.
 pub fn scale_of(zoom: i32) -> f32 {
     zoom.max(1) as f32 / ZOOM_BASIS as f32
@@ -46,7 +40,7 @@ pub fn scale_of(zoom: i32) -> f32 {
 /// Displayed 100 paints at three quarters of [`scale_of`]. Letters stay on [`scale_of`].
 /// `zoom` is not stored.
 /// Returns that geometry scale.
-pub fn geom_of(zoom: i32) -> f32 { // @aa-sdd PK-1517 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+pub fn geom_of(zoom: i32) -> f32 {
     scale_of(zoom) * (GEOM_NUM as f32 / GEOM_DEN as f32)
 }
 
@@ -65,6 +59,15 @@ pub fn screen_of(layout: i32, zoom: i32) -> i32 {
 /// Returns that layout face.
 fn face_layout(face: f32) -> f32 {
     face * (GEOM_DEN as f32) / (GEOM_NUM as f32)
+}
+
+/// The letter face in layout units for a seated size.
+/// `points` is passed to [`crate::graph::layout::letter_face`]. Intent names and meat words share it.
+/// No font is read, and nothing is painted.
+/// Returns that face.
+// @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+fn letter_units(points: i32) -> f32 {
+    crate::graph::layout::letter_face(points) as f32
 }
 
 /// Integer division from a component pixel back to a layout coordinate on the geometry scale.
@@ -185,11 +188,68 @@ pub fn chip_size() -> (i32, i32) {
     (56, 32)
 }
 
+/// The layout span that paints as 32 screen pixels on the Java picture scale.
+/// `zoom` below 1 is read as 1. The span is 32 times [`ZOOM_BASIS`], rounded up by `zoom`.
+/// `zoom` is not stored.
+/// Returns that span.
+pub fn legible_floor(zoom: i32) -> i32 {
+    let zoom = zoom.max(1);
+    (32 * ZOOM_BASIS + zoom - 1) / zoom
+}
+
+/// Seventy-nine percent of a lifted span, in integer arithmetic.
+/// `span` below 1 stays. A positive span stays at least 1.
+/// `span` is not stored.
+/// Returns that span.
+pub fn kept_span(span: i32) -> i32 {
+    if span < 1 {
+        return span;
+    }
+    let next = span * 79 / 100;
+    if next < 1 { 1 } else { next }
+}
+
+/// The painted meat span for a tethered word, in layout units.
+/// A closer picture, and any page outside 10 through 13, starts from the chip, 56 by 32.
+/// Pages 10 through 13 on the wide picture start from the circle, 32 by 32.
+/// The smaller side is lifted to [`legible_floor`] when it is below that floor.
+/// Each side then keeps seventy-nine percent.
+/// A square span paints as a disc. Any other span paints as a round rectangle.
+/// `zoom`, `focused`, and `page` are not stored.
+/// Returns the width and the height.
+// @aa-sdd L40 aetheris-plan-f-469.001.md FINESSE:f-469
+pub fn meat_span(zoom: i32, focused: bool, page: i32) -> (i32, i32) {
+    let (raw_w, raw_h) = if focused || !(10..=13).contains(&page) {
+        chip_size()
+    } else {
+        (32, 32)
+    };
+    let floor = legible_floor(zoom);
+    let small = raw_w.min(raw_h);
+    let (wide, high) = if small >= floor || small < 1 {
+        (raw_w, raw_h)
+    } else {
+        let mut wide = raw_w * floor / small;
+        let mut high = raw_h * floor / small;
+        if wide < 1 {
+            wide = 1;
+        }
+        if high < 1 {
+            high = 1;
+        }
+        (wide, high)
+    };
+    (kept_span(wide), kept_span(high))
+}
+
 /// The intent-ring diameter for one reach count.
-/// `reach` is multiplied by 8 and added to 48. It is not clamped and not stored.
+/// A count below 0 is read as 0. The integer square root of that count is taken.
+/// The diameter is 48 plus 12 times that root. A count of 0 is 48.
+/// `reach` is not stored.
 /// Returns that diameter.
+// @aa-sdd L40 aetheris-plan-f-471.001.md FINESSE:f-471
 pub fn intent_diameter(reach: i32) -> i32 {
-    48 + 8 * reach
+    crate::graph::layout::stone(reach)
 }
 
 /// A content stamp for one model. A later model drops an older measure.
@@ -231,6 +291,8 @@ struct CloseNode {
 
 pub struct GraphPicture {
     pub zoom: i32,
+    /// The seated type size. An unseated picture is 20. Intent names and meat words share its letter face.
+    pub type_points: i32,
     pub pan_x: i32,
     pub pan_y: i32,
     /// Pulls a node that crossed the top or the left back into the virtual space.
@@ -256,6 +318,8 @@ pub struct GraphPicture {
     coast_at: f64,
     /// The intent the closer picture is seated on.
     close_for: Option<String>,
+    /// The strip page. Pages 10 through 13 paint a wide-view meat word as a disc.
+    page: i32,
     close: Vec<CloseNode>,
     frame_held: bool,
     held_pan_x: i32,
@@ -319,6 +383,7 @@ impl Default for GraphPicture {
     fn default() -> Self {
         Self {
             zoom: 100,
+            type_points: 20,
             pan_x: 0,
             pan_y: 0,
             shift_x: 0,
@@ -338,6 +403,7 @@ impl Default for GraphPicture {
             coast_dy: 0,
             coast_at: 0.0,
             close_for: None,
+            page: 12,
             close: Vec::new(),
             frame_held: false,
             held_pan_x: 0,
@@ -814,6 +880,7 @@ impl GraphPicture {
         let scale = geom_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
+        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
         // The posted list names the intent. This thread does not walk the model.
         if self.posted_reads() {
             return self.posted_node(x, y, true);
@@ -829,7 +896,7 @@ impl GraphPicture {
             let d = self.glyph_span(model, &node);
             let reach = d as f32 / 2.0 + 5.0;
             let on_glyph = (x - sx).abs() <= reach && (y - sy).abs() <= reach;
-            let on_name = Self::intent_name_hits(sx, sy, &node, x, y);
+            let on_name = Self::intent_name_hits(sx, sy, &node, x, y, letter_units(self.type_points));
             if on_glyph || on_name {
                 let area = d * d;
                 if found.as_ref().is_none_or(|(_, prior)| area < *prior) {
@@ -861,6 +928,7 @@ impl GraphPicture {
         (x * scale, y * scale)
     }
 
+    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     /// The canvas is at least the viewport and at least the seats. It does not shrink below the grown size.
     /// A stamp of `model`, `seats`, `view`, and the current pan, shift, zoom, and close ring is compared with the last fit. The same inputs keep the canvas already fitted, and the function returns.
     /// When the close focus is unset and the close list is empty, the wide picture is read. Each seat is read once there, and the first row wins a repeated id. Any other close state reads the places the picture would draw.
@@ -968,9 +1036,10 @@ impl GraphPicture {
 
     /// One seat grows the four fit bounds.
     /// `name` is a character count. The name width is `name` times 12. The center is the origin plus the pan plus `x` and `y`.
-    /// The left and top sit half of `d` before that center. The right adds half of `d`, plus 8, plus the name width. The bottom adds half of `d`, plus 24.
+    /// The left sits half of `d` before that center. The top sits half of `d`, plus 8, plus the letter face in layout units, above that center. The right adds half of `d`, plus 8, plus the name width. The bottom adds half of `d`, plus 24.
     /// `min_left`, `min_top`, `max_right`, and `max_bottom` move only when this seat is farther out.
-    /// The picture's pan is read and not written. There is no returned value.
+    /// The picture's pan and the seated size are read and not written. There is no returned value.
+    // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
     fn grow_bounds(
         &self,
         name: i32,
@@ -982,11 +1051,13 @@ impl GraphPicture {
         max_right: &mut i32,
         max_bottom: &mut i32,
     ) {
+        let units = letter_units(self.type_points);
+        let up = (d / 2) as f32 + 8.0 + face_layout(units);
         let wide = name * 12;
         let sx = ORIGIN_X as i32 + self.pan_x + x;
         let sy = ORIGIN_Y as i32 + self.pan_y + y;
         let left = sx - d / 2;
-        let top = sy - d / 2;
+        let top = (sy as f32 - up).floor() as i32;
         let right = sx + d / 2 + 8 + wide;
         let bottom = sy + d / 2 + 24;
         if left < *min_left {
@@ -1023,13 +1094,14 @@ impl GraphPicture {
     }
 
     /// The inputs that decide whether the canvas is already fitted.
-    /// The hash mixes the edit stamp of `model` with the reach stamp, then the zoom, both pans, both shifts, the bits of `view` x and y, and the close focus.
+    /// The hash mixes the edit stamp of `model` with the reach stamp, then the zoom, the seated size, both pans, both shifts, the bits of `view` x and y, and the close focus.
     /// Each close row mixes its id, x, and y. The held flag is not mixed. Each seat in `seats` mixes its id, x, and y.
     /// The picture, `model`, and `seats` are not changed.
     /// Returns that hash.
     fn fit_stamp(&self, model: &GraphModel, seats: &[Seat], view: egui::Vec2) -> u64 {
         let mut hash = mix(model.edited(), self.reach_stamp);
         hash = mix_i(hash, self.zoom);
+        hash = mix_i(hash, self.type_points);
         hash = mix_i(hash, self.pan_x);
         hash = mix_i(hash, self.pan_y);
         hash = mix_i(hash, self.shift_x);
@@ -1054,7 +1126,7 @@ impl GraphPicture {
     /// `before` is the screen spot after the nudge and before this fit. `after` is the screen spot after the fit.
     /// The scroll starts at `offset` plus the difference from `before` to `after`.
     /// When `view` is under 1 on either axis, `offset` is returned and the canvas stays.
-    /// A 4-pixel edge is kept. On an axis whose viewport is wider than twice that edge, the scroll moves so the `after` spot stays inside the edge.
+    /// A 4-pixel edge is kept. The top edge also keeps the letter face, so the name stays inside that edge. On an axis whose viewport is wider than twice the 4-pixel edge, the scroll moves so the `after` spot stays inside its edge.
     /// The canvas then grows to cover the scroll plus `view`, and a negative scroll is cleared.
     /// The grown size advances to the ceiled width and height when those are larger. The canvas becomes the larger of itself and the grown size. It does not shrink.
     /// The scroll is then clamped to the canvas minus `view`.
@@ -1075,6 +1147,11 @@ impl GraphPicture {
             return offset;
         }
         let edge = 4.0;
+        // The name sits above the stone. The top edge keeps that face inside the viewport.
+        // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+        let units = letter_units(self.type_points);
+        let above = (8.0 + face_layout(units)) * geom_of(self.zoom);
+        let top_edge = edge + above;
         let screen_x = after.0 - vx;
         let screen_y = after.1 - vy;
         if vpw > edge * 2.0 {
@@ -1085,8 +1162,8 @@ impl GraphPicture {
             }
         }
         if vph > edge * 2.0 {
-            if screen_y < edge {
-                vy = after.1 - edge;
+            if screen_y < top_edge {
+                vy = after.1 - top_edge;
             } else if screen_y > vph - edge {
                 vy = after.1 - (vph - edge);
             }
@@ -1147,10 +1224,12 @@ impl GraphPicture {
         let wide = self.canvas_wide.max(1) as f32;
         let high = self.canvas_high.max(1) as f32;
         let (rect, response) = ui.allocate_exact_size(egui::vec2(wide, high), egui::Sense::click_and_drag());
+        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         // The egui thread paints the field. A plate image is not the field.
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, rgb(GROUND));
         painter.rect_filled(rect.shrink(8.0), FRAME_RADIUS, rgb(FIELD));
+        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
         // The quiet show paints the keep. A new stamp walks the field once.
         let clip = painter.clip_rect();
         let stamp = self.field_stamp(model, seats, picked, rect, clip);
@@ -1166,8 +1245,11 @@ impl GraphPicture {
                 }
             }
         } else if self.defer_field && crate::lane::on_ui() {
+            // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
             // A stamp miss paints the last plate. The field lane walks. This thread emits.
+            // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
             // A view move shifts that plate. The lane walks when the field changes.
+            // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
             // A node drag shifts the marks it owns. The lane walks when the drag ends.
             let same = self.field_plate.as_ref().is_some_and(|plate| plate.stamp == stamp);
             let dragged = self.drag_plate(model, seats, picked, rect, clip);
@@ -1198,12 +1280,14 @@ impl GraphPicture {
             self.keep_at = rect.min;
             self.keep_shapes = Some(harvest_shapes(&painter, before));
         }
+        // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
         // The lost ring is read when the picture paints. It stays off the kept plate.
         self.paint_lost(&painter, rect, model, seats, picked);
         let mut nudge = None;
         let mut pan = None;
         let mut dragged = false;
         let mut keep = false;
+        // @aa-sdd L40 aetheris-plan-f-413.001.md FINESSE:f-413
         // Java keeps one listener on the picture. The canvas is that sensor.
         // A glyph is a painted disk. It is not its own drag widget.
         let active = response;
@@ -1216,6 +1300,7 @@ impl GraphPicture {
                 _ => false,
             }
         });
+        // @aa-sdd L40 aetheris-plan-f-412.001.md FINESSE:f-412
         // Java records the press hit and follows that node.
         // A widget that takes the drag is not that hit, so the picture reads the pointer.
         if !self.armed && primary_down && (primary_pressed || still_on_press) {
@@ -1265,6 +1350,7 @@ impl GraphPicture {
             let canvas = self.canvas_hold;
             dragged = self.armed;
             self.stop_coast();
+            // @aa-sdd L40 aetheris-plan-f-416.001.md FINESSE:f-416
             keep = dragged && node && !canvas;
             self.drag_id = None;
             self.press_seen = false;
@@ -1272,7 +1358,9 @@ impl GraphPicture {
             self.travel = 0.0;
             self.armed = false;
         }
-        let more = ui.input(|input| input.modifiers.ctrl || input.modifiers.command);
+        // Java add-or-remove is Control. A command click replaces the selection.
+        // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+        let more = ui.input(|input| input.modifiers.ctrl);
         let pointer = active.interact_pointer_pos();
         // Java mousePressed focuses when clickCount is 2 or more. egui splits that into double and triple.
         let focus_name = if active.double_clicked() || active.triple_clicked() {
@@ -1417,13 +1505,14 @@ impl GraphPicture {
     /// `pos` is converted from `rect` into layout units with the geometry scale, the origin, the pan, and the shift.
     /// When the posted hit list is the read for this thread, that list is searched for an intent and then a meat word.
     /// Otherwise each shown intent is tested. The glyph reach is half the diameter plus 5. The painted name is tested as well. The smallest glyph area wins.
-    /// When no intent contains the point, each meat word is tested. The stone is 24 by 16 around its seat, and the letters have their own box. The first hit is kept.
+    /// When no intent contains the point, each meat word is tested. The stone box is the painted width and height around its seat, and the letters have their own box. The first hit is kept.
     /// The picture, `model`, and `seats` are not changed.
     /// Returns that id, or none.
     fn node_tip(&self, rect: egui::Rect, pos: egui::Pos2, model: &GraphModel, seats: &[Seat]) -> Option<String> {
         let scale = geom_of(self.zoom);
         let x = (pos.x - rect.min.x) / scale - ORIGIN_X - self.pan_x as f32 - self.shift_x as f32;
         let y = (pos.y - rect.min.y) / scale - ORIGIN_Y - self.pan_y as f32 - self.shift_y as f32;
+        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
         // The posted list names the glyph. This thread does not walk the model.
         if self.posted_reads() {
             return self.posted_node(x, y, false);
@@ -1437,7 +1526,7 @@ impl GraphPicture {
             // The shadow sits four layout units outside the ring, toward the lower right.
             let reach = d as f32 / 2.0 + 5.0;
             let on_glyph = (x - sx).abs() <= reach && (y - sy).abs() <= reach;
-            let on_name = Self::intent_name_hits(sx, sy, &node, x, y);
+            let on_name = Self::intent_name_hits(sx, sy, &node, x, y, letter_units(self.type_points));
             if on_glyph || on_name {
                 let area = d * d;
                 if found.as_ref().is_none_or(|(_, prior)| area < *prior) {
@@ -1456,8 +1545,9 @@ impl GraphPicture {
                 let Some((wx, wy)) = self.draw_at(model, seats, &word.word) else {
                     continue;
                 };
-                let on_stone = (x - wx).abs() <= 24.0 && (y - wy).abs() <= 16.0;
-                let on_letters = Self::meat_letter_hits(wx, wy, &word.word, x, y);
+                let (wide, high, _) = stone_of(model, &word.word, self.zoom, self.close_for.is_some(), self.page);
+                let on_stone = meat_covers(wx, wy, wide, high, x, y);
+                let on_letters = Self::meat_letter_hits(wx, wy, &word.word, x, y, wide, letter_units(self.type_points));
                 if on_stone || on_letters {
                     return Some(word.word.clone());
                 }
@@ -1502,6 +1592,7 @@ impl GraphPicture {
     /// An open tip that has been up for the hold time becomes spent. A younger open tip asks for a repaint at the remaining hold and paints the canvas hint at `pos`.
     /// An idle tip that is not yet quiet asks for a repaint at the remaining delay. A quiet idle tip opens at the current time, asks for a repaint after the hold, and paints the hint.
     /// The model and the seats stay. There is no returned value.
+    /// @aa-sdd L40 aetheris-plan-f-421.001.md FINESSE:f-421
     fn ground_hint(&mut self, ui: &mut egui::Ui, pos: egui::Pos2) {
         let delay = ui.style().interaction.tooltip_delay;
         if !(delay.is_finite() && delay < 30.0) {
@@ -1587,6 +1678,7 @@ impl GraphPicture {
         seats: &[Seat],
         picked: &[String],
     ) -> Option<String> {
+        // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
         // The posted edges name the press. This thread does not walk the model.
         if self.posted_reads() {
             return self.posted_edge(rect, pos);
@@ -1666,35 +1758,35 @@ impl GraphPicture {
     }
 
     /// Whether a layout point lands on the painted intent name.
-    /// The letters are drawn left-top at the seat, eight units right and eight up. The face is twenty layout units, widened by the geometry ratio. The box is the painted name.
-    /// `id` contributes its character count, and at least 1. The left is `sx` plus 8. The top is `sy` minus 8. The width is the face times the count. The height is the face plus 8.
+    /// The letters sit eight right and eight up from the seat, and the face sits above that baseline. `units` is the letter face. The hit face widens it by the geometry ratio so one em matches the painted height.
+    /// `id` contributes its character count, and at least 1. The left is `sx` plus 8. The top is `sy` minus 8 minus the hit face. The width is the hit face times the count. The height is the hit face plus 8, down to the seat.
     /// `x` must sit in that width and `y` in that height. The right and bottom edges are outside the box.
     /// Nothing is stored. A press there belongs to the intent.
     /// Returns true when the point is inside.
-    fn intent_name_hits(sx: f32, sy: f32, id: &str, x: f32, y: f32) -> bool {
-        let size = face_layout(INTENT_LETTER);
+    fn intent_name_hits(sx: f32, sy: f32, id: &str, x: f32, y: f32, units: f32) -> bool {
+        let size = face_layout(units.max(1.0));
         let letters = id.chars().count().max(1) as f32;
         let left = sx + 8.0;
-        let top = sy - 8.0;
+        let top = sy - 8.0 - size;
         let wide = size * letters;
         let high = size + 8.0;
         x >= left && x < left + wide && y >= top && y < top + high
     }
 
     /// Whether a layout point lands on the meat letters.
-    /// The meat letters sit eighteen units right and four down from the stone. The face is sixteen layout units, widened by the geometry ratio. The box covers those letters, including one extra em.
-    /// `word` contributes its character count, and at least 1. The left is `wx` plus 18. The top is `wy` plus 4. The width is the face times the count, plus one more face. The height is the face plus 8.
+    /// The baseline is half of `wide` plus four units to the right of the stone, and four down. `units` is the letter face. The hit face widens it by the geometry ratio. The box covers the glyphs above that baseline and eight units below it.
+    /// `word` contributes its character count, and at least 1. The left is `wx` plus half of `wide` plus 4. The top is the baseline minus the hit face. The width is the hit face times the count. The height is the hit face plus 8.
     /// `x` must sit in that width and `y` in that height. The right and bottom edges are outside the box.
     /// Nothing is stored.
     /// Returns true when the point is inside.
-    fn meat_letter_hits(wx: f32, wy: f32, word: &str, x: f32, y: f32) -> bool {
-        let size = face_layout(MEAT_LETTER);
+    fn meat_letter_hits(wx: f32, wy: f32, word: &str, x: f32, y: f32, wide: i32, units: f32) -> bool {
+        let size = face_layout(units.max(1.0));
         let letters = word.chars().count().max(1) as f32;
-        let left = wx + 18.0;
-        let top = wy + 4.0;
-        let wide = size * letters + size;
+        let left = wx + (wide / 2) as f32 + 4.0;
+        let top = wy + 4.0 - size;
+        let span = size * letters;
         let high = size + 8.0;
-        x >= left && x < left + wide && y >= top && y < top + high
+        x >= left && x < left + span && y >= top && y < top + high
     }
 
     /// The host allow-list for this frame. REICHENBACH reads it. WHOLE clears the lens.
@@ -1705,6 +1797,22 @@ impl GraphPicture {
         self.allowed = allowed;
     }
 
+    /// The strip page the meat stone reads.
+    /// `page` is stored. Zoom, seats, and the close ring stay.
+    /// There is no returned value.
+    pub(crate) fn seat_page(&mut self, page: i32) {
+        self.page = page;
+    }
+
+    /// The seated type size the field lane measures.
+    /// `points` is stored. The desk already floors a size below 8. Zoom and the seats stay.
+    /// There is no returned value.
+    // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+    pub(crate) fn seat_type(&mut self, points: i32) {
+        self.type_points = points;
+    }
+
+    // @aa-sdd L40 aetheris-plan-f-427.001.md FINESSE:f-427
     /// An orange oval three layout units outside a node the sink will not carry.
     /// When the Reichenbach lens is off, nothing is painted and the function returns.
     /// Each intent id in `model` is stroked, then each of that intent's meat words.
@@ -1737,7 +1845,7 @@ impl GraphPicture {
     /// The lost ring for one id.
     /// When `id` is in the allow-list, nothing is painted.
     /// When `lens` has no draw place for `id` in `model` and `seats`, nothing is painted.
-    /// An intent uses the lens diameter. Any other id uses 28. `scale` turns that into pixels.
+    /// An intent uses the lens diameter. Any other id uses the painted meat span. `scale` turns that into pixels.
     /// The center comes from `lens` and `rect`. Excluded and disabled nodes stay fully opaque. A quiet node uses alpha 0.28. Any other node stays fully opaque.
     /// An orange circle is stroked at half the pixel diameter plus 3 times `scale`, one pixel wide.
     /// When `picked` contains `id`, the same oval is stroked again in the selection color, two pixels wide.
@@ -1759,12 +1867,6 @@ impl GraphPicture {
         let Some((sx, sy)) = lens.draw_at(model, seats, id) else {
             return;
         };
-        let d = if model.has_intent(id) {
-            lens.glyph_span(model, id) as f32
-        } else {
-            28.0
-        };
-        let d_px = d * scale;
         let center = lens.map(rect, sx, sy);
         let alpha = if model.excluded(id) || model.disabled(id) {
             1.0
@@ -1773,19 +1875,31 @@ impl GraphPicture {
         } else {
             1.0
         };
-        let radius = d_px / 2.0 + 3.0 * scale;
-        painter.circle_stroke(
+        let (rx, ry) = if model.has_intent(id) {
+            let radius = lens.glyph_span(model, id) as f32 * scale / 2.0 + 3.0 * scale;
+            (radius, radius)
+        } else {
+            let (wide, high, _) = stone_of(model, id, lens.zoom, self.close_for.is_some(), self.page);
+            (
+                wide as f32 * scale / 2.0 + 3.0 * scale,
+                high as f32 * scale / 2.0 + 3.0 * scale,
+            )
+        };
+        let ring = egui::epaint::EllipseShape::stroke(
             center,
-            radius,
+            egui::vec2(rx, ry),
             egui::Stroke::new(1.0, with_alpha(rgb(FRAME), alpha)),
         );
+        painter.add(ring);
         if picked.iter().any(|held| held == id) {
-            painter.circle_stroke(
+            painter.add(egui::epaint::EllipseShape::stroke(
                 center,
-                radius,
+                egui::vec2(rx, ry),
                 // The ring stays two screen pixels. The circle is already smooth.
+                // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
+                // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
                 egui::Stroke::new(2.0, with_alpha(rgb(SELECT), alpha)),
-            );
+            ));
         }
     }
 
@@ -1822,8 +1936,12 @@ impl GraphPicture {
         clip: egui::Rect,
         omit: bool,
     ) -> u64 {
+        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
+        // @aa-sdd L40 aetheris-plan-f-413.001.md FINESSE:f-413
         // One pass reads the node. The quiet show does not walk mates per intent.
+        // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
         // The model portion is the generation. A quiet frame does not walk the nodes.
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         // A node drag leaves the moving coordinates out of the stamp.
         let mut hash = self.reach_stamp;
         hash = mix(hash, model.edited());
@@ -1835,6 +1953,7 @@ impl GraphPicture {
             }
         }
         hash = mix_i(hash, self.zoom);
+        hash = mix_i(hash, self.type_points);
         hash = mix_i(hash, self.pan_x);
         hash = mix_i(hash, self.pan_y);
         hash = mix_i(hash, self.shift_x);
@@ -2002,6 +2121,7 @@ impl GraphPicture {
         self.field_ask.take()
     }
 
+    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
     /// The picture lane posted this list. The UI thread reads it and does not walk the model.
     /// `hits` replaces the glyph list. `edges` replaces the edge list. The hit post is marked ready, including when both lists are empty.
     /// Seats and the model stay. There is no returned value.
@@ -2023,7 +2143,7 @@ impl GraphPicture {
     /// Intent marks are tested first. A meat mark is skipped in that pass. The glyph contains the point when `x` and `y` are within the mark's reach of its seat, and the painted name is tested as well. The smallest reach area wins.
     /// When an intent wins, that id is returned.
     /// When `intents_only` is set, meat marks are not tested and the result is none.
-    /// Otherwise the first meat mark whose stone is within 24 by 16, or whose letters contain the point, is returned.
+    /// Otherwise the first meat mark whose painted box contains the point, or whose letters contain the point, is returned.
     /// The picture is not changed.
     /// Returns that id, or none.
     fn posted_node(&self, x: f32, y: f32, intents_only: bool) -> Option<String> {
@@ -2033,7 +2153,7 @@ impl GraphPicture {
                 continue;
             }
             let on_glyph = (x - mark.x).abs() <= mark.reach && (y - mark.y).abs() <= mark.reach;
-            let on_name = Self::intent_name_hits(mark.x, mark.y, &mark.id, x, y);
+            let on_name = Self::intent_name_hits(mark.x, mark.y, &mark.id, x, y, letter_units(self.type_points));
             if on_glyph || on_name {
                 let area = (mark.reach as i32).saturating_mul(mark.reach as i32);
                 if found.as_ref().is_none_or(|(_, prior)| area < *prior) {
@@ -2051,8 +2171,8 @@ impl GraphPicture {
             if !mark.meat {
                 continue;
             }
-            let on_stone = (x - mark.x).abs() <= 24.0 && (y - mark.y).abs() <= 16.0;
-            let on_letters = Self::meat_letter_hits(mark.x, mark.y, &mark.id, x, y);
+            let on_stone = meat_covers(mark.x, mark.y, mark.wide, mark.high, x, y);
+            let on_letters = Self::meat_letter_hits(mark.x, mark.y, &mark.id, x, y, mark.wide, letter_units(self.type_points));
             if on_stone || on_letters {
                 return Some(mark.id.clone());
             }
@@ -2214,12 +2334,14 @@ impl GraphPicture {
     fn field_lens(&self) -> FieldLens {
         FieldLens {
             zoom: self.zoom,
+            type_points: self.type_points,
             pan_x: self.pan_x,
             pan_y: self.pan_y,
             shift_x: self.shift_x,
             shift_y: self.shift_y,
             reach: self.reach.clone(),
             close_for: self.close_for.clone(),
+            page: self.page,
             close: self.close.clone(),
             as_ui: crate::lane::on_ui(),
         }
@@ -2240,30 +2362,32 @@ impl GraphPicture {
     /// Returns the disk union the name box.
     fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect {
         let geom = geom_of(self.zoom);
-        let face = scale_of(self.zoom);
+        let units = letter_units(self.type_points);
+        let screen = units * scale_of(self.zoom);
         let center = self.map(rect, x, y);
         let px = span * geom;
         let disk = egui::Rect::from_center_size(center, egui::vec2(px, px));
-        let name_at = self.map(rect, x + 8.0, y - 8.0);
-        let wide = label.chars().count() as f32 * INTENT_LETTER * face;
-        let name = egui::Rect::from_min_size(name_at, egui::vec2(wide.max(1.0), (INTENT_LETTER * face).max(1.0)));
+        let name_at = self.map(rect, x + 8.0, y - 8.0 - face_layout(units));
+        let letters = label.chars().count().max(1) as f32;
+        let name = egui::Rect::from_min_size(name_at, egui::vec2((screen * letters).max(1.0), screen.max(1.0)));
         disk.union(name)
     }
 
     /// The meat stone and its letters, in screen pixels.
-    /// The stone is 28 times the geometry scale, centered on `x` and `y` mapped through `rect`.
-    /// The letters sit at `x` plus 18 and `y` plus 4. Their width is the character count of `label` times the meat letter times the letter scale, and at least 1. Their height is that letter size, and at least 1.
+    /// The stone is the tethered span for this zoom, this focus, and this page, centered on `x` and `y` mapped through `rect`.
+    /// The letters sit at `x` plus half that width plus 4, and `y` plus 4. Their width is the character count of `label` times the meat letter times the letter scale, and at least 1. Their height is that letter size, and at least 1.
     /// Nothing is painted. The picture is not changed.
     /// Returns the stone union the letter box.
     fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect {
         let geom = geom_of(self.zoom);
-        let face = scale_of(self.zoom);
+        let units = letter_units(self.type_points);
+        let screen = units * scale_of(self.zoom);
         let at = self.map(rect, x, y);
-        let word_px = 28.0 * geom;
-        let stone = egui::Rect::from_center_size(at, egui::vec2(word_px, word_px));
-        let text_at = self.map(rect, x + 18.0, y + 4.0);
-        let wide = label.chars().count() as f32 * MEAT_LETTER * face;
-        let text = egui::Rect::from_min_size(text_at, egui::vec2(wide.max(1.0), (MEAT_LETTER * face).max(1.0)));
+        let (wide, high) = meat_span(self.zoom, self.close_for.is_some(), self.page);
+        let stone = egui::Rect::from_center_size(at, egui::vec2(wide as f32 * geom, high as f32 * geom));
+        let text_at = self.map(rect, x + (wide / 2) as f32 + 4.0, y + 4.0 - face_layout(units));
+        let letters = label.chars().count().max(1) as f32;
+        let text = egui::Rect::from_min_size(text_at, egui::vec2((screen * letters).max(1.0), screen.max(1.0)));
         stone.union(text)
     }
 
@@ -2557,6 +2681,7 @@ pub fn seal_palette(model: &mut GraphModel, last: i32, span: i32) -> i32 {
     seal_palette_with(model, last, span, &[])
 }
 
+// @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
 /// Stores the next palette color. A slot table supplies the color when it holds that index.
 /// `span` is clamped into 1 through 100. The cursor starts at `last`.
 /// Each intent id in `model` is visited in model order. A mood aim is skipped and stays uncolored. An intent that already stores a non-empty color is skipped, and that color stays.
@@ -2596,6 +2721,7 @@ pub fn seal_palette_with(model: &mut GraphModel, last: i32, span: i32, inks: &[S
 /// `model` is not changed.
 /// Returns that red, green, and blue.
 fn ink_of(model: &GraphModel, id: &str) -> [u8; 3] {
+    // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
     if model.excluded(id) || model.disabled(id) {
         return [0x55, 0x55, 0x55];
     }
@@ -2732,19 +2858,491 @@ fn paint_ring(
     }
 }
 
-/// One meat stone and its gloss.
-/// `ink` is shaded, more when `chosen` is set, and `rect` is filled with the stone corner of its shorter side at `scale`.
-/// The top-left half of `rect` is filled again with a lifted `ink`. A chosen stone lifts more and keeps more alpha.
-/// `rect` and `ink` are not written. There is no returned value.
-fn paint_stone(painter: &egui::Painter, rect: egui::Rect, ink: [u8; 3], chosen: bool, scale: f32) {
+/// The glyph a meat word paints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StoneFace {
+    /// A square span. The facet is the lip and the shine.
+    Disc,
+    /// A wide span. The facet is the clipped gloss.
+    Round,
+    /// A shared referent. The mark is a diamond.
+    Diamond,
+    /// A word with no tether and no word edge. The mark is a plain oval.
+    Oval,
+}
+
+/// Whether `word` shares a referent that has two or more surfaces.
+/// A word with no referent returns false. A stored referent with fewer than two surfaces returns false.
+/// `model` is not changed.
+/// Returns true when that referent keeps at least two surfaces.
+fn shared_surface(model: &GraphModel, word: &str) -> bool {
+    let Some(referent) = model.referent_of(word) else {
+        return false;
+    };
+    model
+        .referent_rows()
+        .into_iter()
+        .any(|(id, _, surfaces)| id == referent && surfaces.len() >= 2)
+}
+
+/// The layout span and the face one meat word paints.
+/// A closer picture uses the chip, and a shared referent uses the diamond.
+/// A wide picture uses the circle on pages 10 through 13 and the chip on any other page.
+/// A word with no tether and no word edge uses the plain oval of 16, then the same lift and the same keep.
+/// A square chip or circle paints as a disc. `model` is not changed.
+/// Returns the width, the height, and the face.
+fn stone_of(model: &GraphModel, id: &str, zoom: i32, focused: bool, page: i32) -> (i32, i32, StoneFace) {
+    let loose = !focused && model.tether(id).is_none() && model.word_edges(id).is_empty();
+    let shared = shared_surface(model, id);
+    let (raw_w, raw_h) = if loose {
+        (16, 16)
+    } else if focused {
+        chip_size()
+    } else {
+        let (wide, high) = meat_span(zoom, false, page);
+        return (wide, high, if shared {
+            StoneFace::Diamond
+        } else if wide == high {
+            StoneFace::Disc
+        } else {
+            StoneFace::Round
+        });
+    };
+    let floor = legible_floor(zoom);
+    let small = raw_w.min(raw_h);
+    let (wide, high) = if small >= floor || small < 1 {
+        (raw_w, raw_h)
+    } else {
+        let mut wide = raw_w * floor / small;
+        let mut high = raw_h * floor / small;
+        if wide < 1 {
+            wide = 1;
+        }
+        if high < 1 {
+            high = 1;
+        }
+        (wide, high)
+    };
+    let wide = kept_span(wide);
+    let high = kept_span(high);
+    let face = if loose {
+        StoneFace::Oval
+    } else if shared {
+        StoneFace::Diamond
+    } else if wide == high {
+        StoneFace::Disc
+    } else {
+        StoneFace::Round
+    };
+    (wide, high, face)
+}
+
+/// Whether a layout point sits in the painted meat box.
+/// The box is centered on `sx` and `sy`. Half of `wide` and half of `high` use integer division.
+/// The right edge and the bottom edge are outside the box.
+/// Returns true when the point is inside.
+fn meat_covers(sx: f32, sy: f32, wide: i32, high: i32, x: f32, y: f32) -> bool {
+    let left = sx - (wide / 2) as f32;
+    let top = sy - (high / 2) as f32;
+    x >= left && x < left + wide as f32 && y >= top && y < top + high as f32
+}
+
+/// One color on the Java diagonal gradient.
+/// The line runs from the top-left of the box to the bottom-right.
+/// `from` is the light end. `to` is the dark end. `alpha` is the byte.
+/// The mesh color is premultiplied. The arguments are not stored.
+/// Returns that color.
+fn gradient_at(left: f32, top: f32, w: f32, h: f32, x: f32, y: f32, from: [u8; 3], to: [u8; 3], alpha: u8) -> egui::Color32 {
+    let den = w * w + h * h;
+    let t = if den < 1.0 {
+        0.0
+    } else {
+        (((x - left) * w + (y - top) * h) / den).clamp(0.0, 1.0)
+    };
+    let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round().clamp(0.0, 255.0) as u8;
+    let straight = egui::Color32::from_rgba_unmultiplied(mix(from[0], to[0]), mix(from[1], to[1]), mix(from[2], to[2]), alpha);
+    let scale = alpha as f32 / 255.0;
+    egui::Color32::from_rgba_premultiplied(
+        (straight.r() as f32 * scale) as u8,
+        (straight.g() as f32 * scale) as u8,
+        (straight.b() as f32 * scale) as u8,
+        alpha,
+    )
+}
+
+/// A filled disc whose color follows the diagonal.
+/// Forty-eight slices meet at `center`. Each rim point takes the gradient at that point.
+/// `painter` receives the mesh. There is no returned value.
+fn fill_disc(painter: &egui::Painter, center: egui::Pos2, radius: f32, left: f32, top: f32, w: f32, h: f32, from: [u8; 3], to: [u8; 3]) {
+    let steps = 48;
+    let mut mesh = egui::Mesh::default();
+    mesh.vertices.push(egui::epaint::Vertex::untextured(
+        center,
+        gradient_at(left, top, w, h, center.x, center.y, from, to, 255),
+    ));
+    for step in 0..=steps {
+        let degrees = step as f32 * 360.0 / steps as f32;
+        let (x, y) = arc_point(center.x, center.y, radius, degrees);
+        mesh.vertices.push(egui::epaint::Vertex::untextured(
+            egui::pos2(x, y),
+            gradient_at(left, top, w, h, x, y, from, to, 255),
+        ));
+    }
+    for step in 0..steps {
+        mesh.add_triangle(0, 1 + step, 2 + step);
+    }
+    painter.add(mesh);
+}
+
+/// A filled round rectangle whose color follows the diagonal.
+/// The corner radius is `arc`. The straight core is one quad. Each corner is an eight-step fan.
+/// A side whose straight run is empty is left out. `painter` receives the mesh. There is no returned value.
+fn fill_round(painter: &egui::Painter, rect: egui::Rect, arc: f32, from: [u8; 3], to: [u8; 3]) {
+    let left = rect.left();
+    let top = rect.top();
+    let right = rect.right();
+    let bottom = rect.bottom();
+    let w = rect.width().max(1.0);
+    let h = rect.height().max(1.0);
+    let r = arc.min(w * 0.5).min(h * 0.5).max(0.0);
+    let mut mesh = egui::Mesh::default();
+    let put = |mesh: &mut egui::Mesh, p: egui::Pos2| -> u32 {
+        let index = mesh.vertices.len() as u32;
+        mesh.vertices.push(egui::epaint::Vertex::untextured(
+            p,
+            gradient_at(left, top, w, h, p.x, p.y, from, to, 255),
+        ));
+        index
+    };
+    let quad = |mesh: &mut egui::Mesh, a: egui::Pos2, b: egui::Pos2, c: egui::Pos2, d: egui::Pos2| {
+        let ia = put(mesh, a);
+        let ib = put(mesh, b);
+        let ic = put(mesh, c);
+        let id = put(mesh, d);
+        mesh.add_triangle(ia, ib, ic);
+        mesh.add_triangle(ia, ic, id);
+    };
+    let il = left + r;
+    let ir = right - r;
+    let it = top + r;
+    let ib = bottom - r;
+    if ir - il > 0.5 && ib - it > 0.5 {
+        quad(&mut mesh, egui::pos2(il, it), egui::pos2(ir, it), egui::pos2(ir, ib), egui::pos2(il, ib));
+    }
+    if ir - il > 0.5 && r > 0.5 {
+        quad(&mut mesh, egui::pos2(il, top), egui::pos2(ir, top), egui::pos2(ir, it), egui::pos2(il, it));
+        quad(&mut mesh, egui::pos2(il, ib), egui::pos2(ir, ib), egui::pos2(ir, bottom), egui::pos2(il, bottom));
+    }
+    if ib - it > 0.5 && r > 0.5 {
+        quad(&mut mesh, egui::pos2(left, it), egui::pos2(il, it), egui::pos2(il, ib), egui::pos2(left, ib));
+        quad(&mut mesh, egui::pos2(ir, it), egui::pos2(right, it), egui::pos2(right, ib), egui::pos2(ir, ib));
+    }
+    let fans = [
+        (egui::pos2(il, it), std::f32::consts::PI, std::f32::consts::PI * 1.5),
+        (egui::pos2(ir, it), std::f32::consts::PI * 1.5, std::f32::consts::PI * 2.0),
+        (egui::pos2(ir, ib), 0.0, std::f32::consts::PI * 0.5),
+        (egui::pos2(il, ib), std::f32::consts::PI * 0.5, std::f32::consts::PI),
+    ];
+    let steps = 8;
+    for (center, start, end) in fans {
+        if r < 0.5 {
+            break;
+        }
+        let hub = put(&mut mesh, center);
+        let mut prior = 0;
+        for step in 0..=steps {
+            let t = step as f32 / steps as f32;
+            let angle = start + (end - start) * t;
+            let p = egui::pos2(center.x + r * angle.cos(), center.y + r * angle.sin());
+            let index = put(&mut mesh, p);
+            if step > 0 {
+                mesh.add_triangle(hub, prior, index);
+            }
+            prior = index;
+        }
+    }
+    if !mesh.vertices.is_empty() {
+        painter.add(mesh);
+    }
+}
+
+/// One gloss ellipse kept inside the round rectangle.
+/// Each one-pixel cell whose center is inside the ellipse and inside the stone adds a quad.
+/// `painter` receives that mesh. An empty overlap adds nothing. There is no returned value.
+fn fill_gloss(painter: &egui::Painter, ell: egui::Rect, color: egui::Color32, stone: egui::Rect, arc: f32) {
+    let mut mesh = egui::Mesh::default();
+    let rx = (ell.width() * 0.5).max(0.5);
+    let ry = (ell.height() * 0.5).max(0.5);
+    let cx = ell.center().x;
+    let cy = ell.center().y;
+    let step = 1.0;
+    let mut y = ell.top();
+    while y < ell.bottom() {
+        let mut x = ell.left();
+        while x < ell.right() {
+            let px = x + step * 0.5;
+            let py = y + step * 0.5;
+            let nx = (px - cx) / rx;
+            let ny = (py - cy) / ry;
+            let qx = px.clamp(stone.left() + arc, stone.right() - arc);
+            let qy = py.clamp(stone.top() + arc, stone.bottom() - arc);
+            let inside_stone = (px - qx) * (px - qx) + (py - qy) * (py - qy) <= arc * arc + 0.01;
+            if nx * nx + ny * ny <= 1.0 && inside_stone {
+                let a = mesh.vertices.len() as u32;
+                let tint = {
+                    let scale = color.a() as f32 / 255.0;
+                    egui::Color32::from_rgba_premultiplied(
+                        (color.r() as f32 * scale) as u8,
+                        (color.g() as f32 * scale) as u8,
+                        (color.b() as f32 * scale) as u8,
+                        color.a(),
+                    )
+                };
+                for corner in [
+                    egui::pos2(x, y),
+                    egui::pos2(x + step, y),
+                    egui::pos2(x + step, y + step),
+                    egui::pos2(x, y + step),
+                ] {
+                    mesh.vertices.push(egui::epaint::Vertex::untextured(corner, tint));
+                }
+                mesh.add_triangle(a, a + 1, a + 2);
+                mesh.add_triangle(a, a + 2, a + 3);
+            }
+            x += step;
+        }
+        y += step;
+    }
+    if !mesh.vertices.is_empty() {
+        painter.add(mesh);
+    }
+}
+
+/// The shadow offset, in screen pixels.
+/// A layout side below 12 drops by 1. A wider side drops by 2. A taller side drops by 3.
+/// `scale` turns the layout drop into pixels.
+/// Returns the horizontal drop and the vertical drop.
+fn stone_drop(wide: i32, high: i32, scale: f32) -> (f32, f32) {
+    let dx = if wide < 12 { 1.0 } else { 2.0 };
+    let dy = if high < 12 { 1.0 } else { 3.0 };
+    (dx * scale, dy * scale)
+}
+
+/// The corner arc of a round stone, in screen pixels.
+/// The layout arc is half the shorter side, and at least 8. It is also capped at that shorter side.
+/// `scale` turns the arc into pixels.
+/// Returns that radius.
+fn stone_arc(wide: i32, high: i32, scale: f32) -> f32 {
+    let mut arc = wide.min(high) / 2;
+    if arc < 8 {
+        arc = 8;
+    }
+    if arc > wide.min(high) {
+        arc = wide.min(high);
+    }
+    arc as f32 * scale
+}
+
+/// A plain meat oval. The fill and the stroke use `ink`.
+/// `painter` receives the ellipse. `rect` is not written. There is no returned value.
+fn paint_plain_oval(painter: &egui::Painter, rect: egui::Rect, ink: [u8; 3]) {
+    let radius = egui::vec2(rect.width() * 0.5, rect.height() * 0.5);
+    painter.add(egui::epaint::EllipseShape::filled(rect.center(), radius, rgb(ink)));
+    painter.add(egui::epaint::EllipseShape::stroke(
+        rect.center(),
+        radius,
+        egui::Stroke::new(1.0, rgb(ink)),
+    ));
+}
+
+/// The diamond a shared referent wears.
+/// A shadow sits down and to the right. The body follows the diagonal. The lip is at least two layout units.
+/// `painter` receives the shadow, the body, and the lip. There is no returned value.
+fn paint_diamond(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    ink: [u8; 3],
+    chosen: bool,
+    scale: f32,
+    wide: i32,
+    high: i32,
+) {
+    let (drop_x, drop_y) = stone_drop(wide, high, scale);
+    let hw = (rect.width() * 0.5).max(1.0);
+    let hh = (rect.height() * 0.5).max(1.0);
+    let center = rect.center();
+    let points = |cx: f32, cy: f32| -> Vec<egui::Pos2> {
+        vec![
+            egui::pos2(cx, cy - hh),
+            egui::pos2(cx + hw, cy),
+            egui::pos2(cx, cy + hh),
+            egui::pos2(cx - hw, cy),
+        ]
+    };
+    painter.add(egui::epaint::PathShape::convex_polygon(
+        points(center.x + drop_x, center.y + drop_y),
+        egui::Color32::from_black_alpha(if chosen { 145 } else { 100 }),
+        egui::Stroke::NONE,
+    ));
+    let lit = if chosen { 0.40 } else { 0.22 };
     let kept = if chosen { 0.58 } else { 0.72 };
-    let corner = stone_corner(rect.width().min(rect.height()), scale);
-    painter.rect_filled(rect, corner, rgb(shade(ink, kept)));
-    painter.rect_filled(
-        egui::Rect::from_min_size(rect.min, egui::vec2(rect.width() * 0.5, rect.height() * 0.5)),
-        corner,
-        with_alpha(rgb(lift(ink, if chosen { 0.94 } else { 0.86 })), if chosen { 0.67 } else { 0.49 }),
+    let from = lift(ink, lit);
+    let to = shade(ink, kept);
+    let mark = points(center.x, center.y);
+    let mut mesh = egui::Mesh::default();
+    let hub = egui::epaint::Vertex::untextured(
+        center,
+        gradient_at(rect.left(), rect.top(), rect.width(), rect.height(), center.x, center.y, from, to, 255),
     );
+    mesh.vertices.push(hub);
+    for point in &mark {
+        mesh.vertices.push(egui::epaint::Vertex::untextured(
+            *point,
+            gradient_at(rect.left(), rect.top(), rect.width(), rect.height(), point.x, point.y, from, to, 255),
+        ));
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    mesh.add_triangle(0, 3, 4);
+    mesh.add_triangle(0, 4, 1);
+    painter.add(mesh);
+    let lip = (2.max(wide.min(high) / 8) as f32) * scale;
+    painter.add(egui::epaint::PathShape::closed_line(
+        mark,
+        egui::Stroke::new(lip, rgb(lift(ink, if chosen { 0.94 } else { 0.82 }))),
+    ));
+}
+
+/// The faceted meat stone. `disc` selects the lip. A wide stone selects the gloss.
+/// The shadow is filled first. The body follows the diagonal. The facet is painted on the body.
+/// `painter` receives each mark. There is no returned value.
+// @aa-sdd L40 aetheris-plan-f-469.001.md FINESSE:f-469
+fn paint_faceted(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    ink: [u8; 3],
+    chosen: bool,
+    scale: f32,
+    wide: i32,
+    high: i32,
+    disc: bool,
+) {
+    let scale = scale.max(0.01);
+    let (drop_x, drop_y) = stone_drop(wide, high, scale);
+    let shadow = rect.translate(egui::vec2(drop_x, drop_y));
+    let alpha = if chosen { 145 } else { 100 };
+    let arc = stone_arc(wide, high, scale);
+    if disc {
+        painter.circle_filled(shadow.center(), rect.width().min(rect.height()) * 0.5, egui::Color32::from_black_alpha(alpha));
+    } else {
+        painter.rect_filled(shadow, arc, egui::Color32::from_black_alpha(alpha));
+    }
+    let lit = if chosen { 0.40 } else { 0.22 };
+    let kept = if chosen { 0.58 } else { 0.72 };
+    let from = lift(ink, lit);
+    let to = shade(ink, kept);
+    if disc {
+        let radius = rect.width().min(rect.height()) * 0.5;
+        fill_disc(painter, rect.center(), radius, rect.left(), rect.top(), rect.width(), rect.height(), from, to);
+        let lip = (1.max(wide.min(high) / 8) as f32) * scale;
+        let inset = lip * 0.5;
+        let iw = (rect.width() - lip).max(2.0 * scale);
+        let ih = (rect.height() - lip).max(2.0 * scale);
+        let inner = egui::pos2(rect.left() + inset + iw * 0.5, rect.top() + inset + ih * 0.5);
+        let inner_r = iw.min(ih) * 0.5;
+        painter_arc(painter, inner, inner_r, 215.0, 150.0, rgb(shade(ink, 0.30)), lip);
+        let gloss = lift(ink, if chosen { 0.94 } else { 0.82 });
+        let gloss_alpha = if chosen { 230 } else { 188 };
+        painter_arc(painter, inner, inner_r, 45.0, 140.0, with_alpha(rgb(gloss), gloss_alpha as f32 / 255.0), lip);
+        if wide.min(high) >= 12 {
+            let shine = (2.max(wide.min(high) / 6) as f32) * scale;
+            let pad = (2.max(wide.min(high) / 5) as f32) * scale;
+            let sw = rect.width() - pad * 2.0;
+            let sh = rect.height() - pad * 2.0;
+            if sw >= 4.0 * scale && sh >= 4.0 * scale {
+                let shine_c = egui::pos2(rect.left() + pad + sw * 0.5, rect.top() + pad + sh * 0.5);
+                painter_arc(
+                    painter,
+                    shine_c,
+                    sw.min(sh) * 0.5,
+                    108.0,
+                    46.0,
+                    egui::Color32::from_white_alpha(if chosen { 200 } else { 145 }),
+                    shine,
+                );
+            }
+        }
+    } else {
+        fill_round(painter, rect, arc, from, to);
+        let gloss = lift(ink, if chosen { 0.94 } else { 0.86 });
+        let gloss_color = with_alpha(rgb(gloss), if chosen { 170.0 / 255.0 } else { 125.0 / 255.0 });
+        let ow = (4.max(wide / 2) as f32) * scale;
+        let oh = (4.max(high / 2) as f32) * scale;
+        fill_gloss(
+            painter,
+            egui::Rect::from_min_size(rect.min + egui::vec2(2.0 * scale, 1.0 * scale), egui::vec2(ow, oh)),
+            gloss_color,
+            rect,
+            arc,
+        );
+        let white = egui::Color32::from_white_alpha(if chosen { 180 } else { 130 });
+        let ww = (3.max(high / 3) as f32) * scale;
+        let wh = (3.max(high / 4) as f32) * scale;
+        fill_gloss(
+            painter,
+            egui::Rect::from_min_size(rect.min + egui::vec2(4.0 * scale, 2.0 * scale), egui::vec2(ww, wh)),
+            white,
+            rect,
+            arc,
+        );
+        let deep = shade(ink, 0.28);
+        let deep_color = with_alpha(rgb(deep), if chosen { 120.0 / 255.0 } else { 90.0 / 255.0 });
+        let dw = ((wide - 2).max(1) as f32) * scale;
+        let dh = (4.max(high / 2) as f32) * scale;
+        fill_gloss(
+            painter,
+            egui::Rect::from_min_size(rect.min + egui::vec2(1.0 * scale, (high * 2 / 3) as f32 * scale), egui::vec2(dw, dh)),
+            deep_color,
+            rect,
+            arc,
+        );
+    }
+}
+
+/// A circular arc. This name reaches the faceted stone. [`paint_arc`] is the same stroke.
+fn painter_arc(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    radius: f32,
+    start: f32,
+    sweep: f32,
+    color: egui::Color32,
+    width: f32,
+) {
+    paint_arc(painter, center, radius, start, sweep, color, width);
+}
+
+/// One meat stone.
+/// A disc and a round rectangle take the Java shadow, the diagonal gradient, and the facet.
+/// A diamond takes the referent mark. An oval takes the plain fill and the plain stroke.
+/// `wide` and `high` are the layout span. `scale` turns a layout unit into screen pixels.
+/// `rect` is that span in screen pixels. `ink` and `rect` are not written. There is no returned value.
+fn paint_stone(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    ink: [u8; 3],
+    chosen: bool,
+    scale: f32,
+    wide: i32,
+    high: i32,
+    face: StoneFace,
+) {
+    match face {
+        StoneFace::Oval => paint_plain_oval(painter, rect, ink),
+        StoneFace::Diamond => paint_diamond(painter, rect, ink, chosen, scale, wide, high),
+        StoneFace::Disc => paint_faceted(painter, rect, ink, chosen, scale, wide, high, true),
+        StoneFace::Round => paint_faceted(painter, rect, ink, chosen, scale, wide, high, false),
+    }
 }
 
 /// A circular arc as a polyline.
@@ -2812,6 +3410,7 @@ pub fn rgb(c: [u8; 3]) -> egui::Color32 {
 }
 
 /// One glyph the picture lane posted. The UI thread tests the pointer against this list.
+// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
 #[derive(Clone)]
 pub(crate) struct HitMark {
     pub id: String,
@@ -2819,6 +3418,10 @@ pub(crate) struct HitMark {
     pub y: f32,
     pub reach: f32,
     pub meat: bool,
+    /// The painted meat width, in layout units. An intent stores 0.
+    pub wide: i32,
+    /// The painted meat height, in layout units. An intent stores 0.
+    pub high: i32,
 }
 
 /// One edge the picture lane posted. The ends are layout places.
@@ -2836,6 +3439,10 @@ pub(crate) struct HitEdge {
 #[derive(Clone)]
 pub(crate) struct FieldLens {
     zoom: i32,
+    /// The seated type size copied with the lens. Letters use the letter face of this size.
+    type_points: i32,
+    /// The strip page copied with the lens. Pages 10 through 13 paint a wide-view meat word as a disc.
+    page: i32,
     pan_x: i32,
     pan_y: i32,
     shift_x: i32,
@@ -2884,9 +3491,18 @@ pub(crate) enum FieldDraw {
         alpha: f32,
         seat: String,
     },
-    Select { center: egui::Pos2, radius: f32, width: f32, color: egui::Color32, seat: String },
+    Select { center: egui::Pos2, rx: f32, ry: f32, width: f32, color: egui::Color32, seat: String },
     Slash { center: egui::Pos2, w: f32, h: f32, scale: f32, seat: String },
-    Stone { rect: egui::Rect, ink: [u8; 3], chosen: bool, scale: f32, seat: String },
+    Stone {
+        rect: egui::Rect,
+        ink: [u8; 3],
+        chosen: bool,
+        scale: f32,
+        wide: i32,
+        high: i32,
+        face: StoneFace,
+        seat: String,
+    },
     Label { at: egui::Pos2, text: String, size: f32, seat: String },
 }
 
@@ -2970,30 +3586,31 @@ impl FieldLens {
     /// Returns the disk union the name box.
     fn intent_mark(&self, rect: egui::Rect, x: f32, y: f32, span: f32, label: &str) -> egui::Rect {
         let geom = geom_of(self.zoom);
-        let face = scale_of(self.zoom);
+        let units = letter_units(self.type_points);
+        let screen = units * scale_of(self.zoom);
         let center = self.map(rect, x, y);
         let px = span * geom;
         let disk = egui::Rect::from_center_size(center, egui::vec2(px, px));
-        let name_at = self.map(rect, x + 8.0, y - 8.0);
-        let wide = label.chars().count() as f32 * INTENT_LETTER * face;
-        let name = egui::Rect::from_min_size(name_at, egui::vec2(wide.max(1.0), (INTENT_LETTER * face).max(1.0)));
+        let name_at = self.map(rect, x + 8.0, y - 8.0 - face_layout(units));
+        let letters = label.chars().count().max(1) as f32;
+        let name = egui::Rect::from_min_size(name_at, egui::vec2((screen * letters).max(1.0), screen.max(1.0)));
         disk.union(name)
     }
 
     /// The meat stone and its letters, measured through this lens.
-    /// The stone is 28 times the lens geometry scale, centered on `x` and `y` mapped through `rect`.
-    /// The letters sit at `x` plus 18 and `y` plus 4. Their width is the character count of `label` times the meat letter times the lens letter scale, and at least 1. Their height is that letter size, and at least 1.
+    /// `wide` and `high` are the painted layout span. The stone is that span times the lens geometry scale, centered on `x` and `y` mapped through `rect`.
+    /// The letters sit at `x` plus half of `wide` plus 4, and `y` plus 4. Their width is the character count of `label` times the meat letter times the lens letter scale, and at least 1. Their height is that letter size, and at least 1.
     /// Nothing is painted. The lens is not changed.
     /// Returns the stone union the letter box.
-    fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect {
+    fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str, wide: i32, high: i32) -> egui::Rect {
         let geom = geom_of(self.zoom);
-        let face = scale_of(self.zoom);
+        let units = letter_units(self.type_points);
+        let screen = units * scale_of(self.zoom);
         let at = self.map(rect, x, y);
-        let word_px = 28.0 * geom;
-        let stone = egui::Rect::from_center_size(at, egui::vec2(word_px, word_px));
-        let text_at = self.map(rect, x + 18.0, y + 4.0);
-        let wide = label.chars().count() as f32 * MEAT_LETTER * face;
-        let text = egui::Rect::from_min_size(text_at, egui::vec2(wide.max(1.0), (MEAT_LETTER * face).max(1.0)));
+        let stone = egui::Rect::from_center_size(at, egui::vec2(wide as f32 * geom, high as f32 * geom));
+        let text_at = self.map(rect, x + (wide / 2) as f32 + 4.0, y + 4.0 - face_layout(units));
+        let letters = label.chars().count().max(1) as f32;
+        let text = egui::Rect::from_min_size(text_at, egui::vec2((screen * letters).max(1.0), screen.max(1.0)));
         stone.union(text)
     }
 
@@ -3022,6 +3639,7 @@ fn push_edge(edges: &mut Vec<HitEdge>, from: &str, to: &str, a: (f32, f32), b: (
     });
 }
 
+// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
 /// The hit list for one field. The picture lane builds it. The UI thread reads it.
 /// `lens` places each intent id in `model`. A hidden id is skipped. An intent mark stores the id, the place, a reach of half the diameter plus 5, and meat set false.
 /// Each meat word of each intent is placed the same way. A meat mark stores the word, the place, a reach of 16, and meat set true.
@@ -3047,6 +3665,8 @@ fn gather_hits(
             y,
             reach: d as f32 / 2.0 + 5.0,
             meat: false,
+            wide: 0,
+            high: 0,
         });
     }
     for id in model.intent_ids() {
@@ -3057,12 +3677,15 @@ fn gather_hits(
             let Some((x, y)) = lens.draw_at(model, seats, &word.word) else {
                 continue;
             };
+            let (wide, high, _) = stone_of(model, &word.word, lens.zoom, lens.close_for.is_some(), lens.page);
             hits.push(HitMark {
                 id: word.word.clone(),
                 x,
                 y,
-                reach: 16.0,
+                reach: wide.max(high) as f32 / 2.0,
                 meat: true,
+                wide,
+                high,
             });
         }
     }
@@ -3128,7 +3751,7 @@ fn gather_hits(
 /// Held edges whose from id is not an intent are kept when both ends place and the segment box meets `clip`. An excluded or disabled end darkens the relation ink. The link is solid.
 /// Each intent then posts its relation targets the same way. Each meat word posts its tether and its word edges, darkened when the far end is excluded or disabled. A node in `picked` posts a dotted referent link in the referent ink.
 /// Each intent whose ring and name meet `clip` adds a ring, a selection oval when `picked` contains it, a slash when the model rejects it, and a label. Excluded ink stays opaque. Quiet ink uses alpha 0.28. Any other ink stays opaque.
-/// Each meat word whose stone and letters meet `clip` adds a stone and a label, in the parent intent's ink.
+/// Each meat word whose stone and letters meet `clip` adds a stone and a label, in the parent intent's ink. The stone uses the Java span and the Java face. A meat word in `picked` adds a selection oval two screen pixels wide.
 /// No view mark and no held-seat mark are added. `model`, `lens`, and `seats` are not changed. Nothing is painted.
 /// Returns those marks, in that order.
 fn gather_field(
@@ -3227,7 +3850,8 @@ fn gather_field(
         };
         let d = lens.glyph_span(model, &node) as f32;
         let scale = geom_of(lens.zoom);
-        let face = scale_of(lens.zoom);
+        let units = letter_units(lens.type_points);
+        let screen = units * scale_of(lens.zoom);
         let center = lens.map(rect, sx, sy);
         let d_px = d * scale;
         let ink = ink_of(model, &node);
@@ -3254,10 +3878,14 @@ fn gather_field(
                 seat: node.clone(),
             });
             if chosen {
+                let radius = d_px / 2.0 + 3.0 * scale;
                 draws.push(FieldDraw::Select {
                     center,
-                    radius: d_px / 2.0 + 3.0 * scale,
+                    rx: radius,
+                    ry: radius,
                     // The ring stays two screen pixels. The circle is already smooth.
+                    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
+                    // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
                     width: 2.0,
                     color: with_alpha(rgb(SELECT), alpha),
                     seat: node.clone(),
@@ -3273,9 +3901,9 @@ fn gather_field(
                 });
             }
             draws.push(FieldDraw::Label {
-                at: lens.map(rect, sx + 8.0, sy - 8.0),
+                at: lens.map(rect, sx + 8.0, sy - 8.0 - face_layout(units)),
                 text: node.clone(),
-                size: INTENT_LETTER * face,
+                size: screen,
                 seat: node.clone(),
             });
         }
@@ -3284,28 +3912,82 @@ fn gather_field(
                 let Some((wx, wy)) = lens.draw_at(model, seats, &word.word) else {
                     continue;
                 };
-                if !portal_holds(clip, lens.meat_mark(rect, wx, wy, &word.word)) {
+                let (wide, high, stone_face) = stone_of(model, &word.word, lens.zoom, lens.close_for.is_some(), lens.page);
+                if !portal_holds(clip, lens.meat_mark(rect, wx, wy, &word.word, wide, high)) {
                     continue;
                 }
                 let at = lens.map(rect, wx, wy);
-                let word_px = 28.0 * scale;
+                let stone_px = egui::vec2(wide as f32 * scale, high as f32 * scale);
+                let word_chosen = picked.iter().any(|id| id == &word.word);
+                let word_alpha = if model.excluded(&word.word) || model.disabled(&word.word) {
+                    1.0
+                } else if model.quiet(&word.word) {
+                    0.28
+                } else {
+                    1.0
+                };
                 draws.push(FieldDraw::Stone {
-                    rect: egui::Rect::from_center_size(at, egui::vec2(word_px, word_px)),
+                    rect: egui::Rect::from_center_size(at, stone_px),
                     ink,
-                    chosen,
+                    chosen: word_chosen,
                     scale,
+                    wide,
+                    high,
+                    face: stone_face,
+                    // @aa-sdd L40 aetheris-plan-f-469.001.md FINESSE:f-469
                     seat: word.word.clone(),
                 });
+                if word_chosen {
+                    draws.push(FieldDraw::Select {
+                        center: at,
+                        rx: stone_px.x / 2.0 + 3.0 * scale,
+                        ry: stone_px.y / 2.0 + 3.0 * scale,
+                        // The ring stays two screen pixels. The oval follows the stone.
+                        // @aa-sdd L40 aetheris-plan-f-468.001.md FINESSE:f-468
+                        width: 2.0,
+                        color: with_alpha(rgb(SELECT), word_alpha),
+                        seat: word.word.clone(),
+                    });
+                }
                 draws.push(FieldDraw::Label {
-                    at: lens.map(rect, wx + 18.0, wy + 4.0),
+                    at: lens.map(rect, wx + (wide / 2) as f32 + 4.0, wy + 4.0 - face_layout(units)),
                     text: word.word.clone(),
-                    size: MEAT_LETTER * face,
+                    size: screen,
                     seat: word.word.clone(),
                 });
             }
         }
     }
     draws
+}
+
+/// How far an edge stands off one node, in screen pixels.
+/// An intent uses half its diameter, and at least 8, times the geometry scale.
+/// A plain oval stands off nothing. A diamond uses the diamond radius. Any other meat stone uses the ellipse radius.
+/// `ux` and `uy` are the unit direction in layout space. The lens is not changed.
+/// Returns that distance.
+fn glyph_rim(lens: &FieldLens, model: &GraphModel, id: &str, ux: f32, uy: f32) -> f32 {
+    let scale = geom_of(lens.zoom);
+    if model.has_intent(id) {
+        return lens.glyph_span(model, id).max(16) as f32 * 0.5 * scale;
+    }
+    let (wide, high, face) = stone_of(model, id, lens.zoom, lens.close_for.is_some(), lens.page);
+    if face == StoneFace::Oval {
+        return 0.0;
+    }
+    let rx = wide as f32 / 2.0;
+    let ry = high as f32 / 2.0;
+    let layout = if face == StoneFace::Diamond {
+        if rx < 0.5 || ry < 0.5 {
+            0.0
+        } else {
+            let span = ux.abs() / rx + uy.abs() / ry;
+            if span < 0.001 { 0.0 } else { 1.0 / span }
+        }
+    } else {
+        rim_ellipse(rx, ry, ux, uy)
+    };
+    layout * scale
 }
 
 /// One edge trimmed to the glyph rims, appended as one or more line marks.
@@ -3336,9 +4018,8 @@ fn push_link(
     }
     let ux = delta.x / len;
     let uy = delta.y / len;
-    let scale = geom_of(lens.zoom);
-    let start_rim = lens.glyph_span(model, from_id).max(16) as f32 * 0.5 * scale;
-    let stop_rim = lens.glyph_span(model, to_id).max(16) as f32 * 0.5 * scale;
+    let start_rim = glyph_rim(lens, model, from_id, ux, uy);
+    let stop_rim = glyph_rim(lens, model, to_id, ux, uy);
     let near = egui::pos2(start.x + ux * start_rim, start.y + uy * start_rim);
     let far = egui::pos2(end.x - ux * stop_rim, end.y - uy * stop_rim);
     if dotted {
@@ -3447,9 +4128,9 @@ fn draw_bounds<F: Fn(&str) -> egui::Vec2>(draw: &FieldDraw, origin: egui::Vec2, 
             let delta = along(origin, seat, "", 0.0, seat_at);
             Some(egui::Rect::from_min_size(egui::pos2(*left, *top) + delta, egui::vec2(*d, *d)))
         }
-        FieldDraw::Select { center, radius, seat, .. } => {
+        FieldDraw::Select { center, rx, ry, seat, .. } => {
             let delta = along(origin, seat, "", 0.0, seat_at);
-            Some(egui::Rect::from_center_size(*center + delta, egui::vec2(*radius * 2.0, *radius * 2.0)))
+            Some(egui::Rect::from_center_size(*center + delta, egui::vec2(*rx * 2.0, *ry * 2.0)))
         }
         FieldDraw::Slash { center, w, h, seat, .. } => {
             let delta = along(origin, seat, "", 0.0, seat_at);
@@ -3507,20 +4188,20 @@ fn emit_moved<F: Fn(&str) -> egui::Vec2>(
                 let at = egui::pos2(*left, *top) + along(origin, seat, "", 0.0, seat_at);
                 paint_ring(painter, at.x, at.y, *d, *scale, *ink, *chosen, *pinned, *alpha);
             }
-            FieldDraw::Select { center, radius, width, color, seat } => {
-                painter.circle_stroke(
+            FieldDraw::Select { center, rx, ry, width, color, seat } => {
+                painter.add(egui::epaint::EllipseShape::stroke(
                     *center + along(origin, seat, "", 0.0, seat_at),
-                    *radius,
+                    egui::vec2(*rx, *ry),
                     egui::Stroke::new(*width, *color),
-                );
+                ));
             }
             FieldDraw::Slash { center, w, h, scale, seat } => {
                 paint_slash(painter, *center + along(origin, seat, "", 0.0, seat_at), *w, *h, *scale);
             }
-            FieldDraw::Stone { rect, ink, chosen, scale, seat } => {
+            FieldDraw::Stone { rect, ink, chosen, scale, wide, high, face, seat } => {
                 let delta = along(origin, seat, "", 0.0, seat_at);
                 let moved = egui::Rect::from_min_max(rect.min + delta, rect.max + delta);
-                paint_stone(painter, moved, *ink, *chosen, *scale);
+                paint_stone(painter, moved, *ink, *chosen, *scale, *wide, *high, *face);
             }
             FieldDraw::Label { at, text, size, seat } => {
                 painter.text(
@@ -3689,7 +4370,7 @@ mod tests {
     /// A hit reads the posted list. An empty post does not fall through to a walk while the UI lane is on.
     /// A guard clears the UI flag on the way out. The UI flag is set. Field deferral is armed.
     /// One intent mark named house is posted at 0, 0 with reach 20, and the edge list is empty. The model has no intents.
-    /// The pointer at 97.5, 60 on a canvas from the origin names house.
+    /// The pointer at 97.5, 52.5 on a canvas from the origin names house. At 20 points that point is layout 40, -20, on the posted name and outside the glyph reach.
     /// An empty hit list is then posted. A model that does contain house, seated at 0, 0, is asked at the same pointer. The tip is none, so the empty post is a real post and the model is not walked.
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
@@ -3714,13 +4395,15 @@ mod tests {
                 y: 0.0,
                 reach: 20.0,
                 meat: false,
+                wide: 0,
+                high: 0,
             }],
             Vec::new(),
         );
         let model = GraphModel::new("hit");
         assert_eq!(model.intent_count(), 0);
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let pos = egui::pos2(97.5, 60.0);
+        let pos = egui::pos2(97.5, 52.5);
         assert_eq!(picture.node_tip(rect, pos, &model, &[]).as_deref(), Some("house"));
         picture.store_hits(Vec::new(), Vec::new());
         let mut housed = GraphModel::new("hit");
@@ -3750,12 +4433,14 @@ mod tests {
         let rect = egui::Rect::from_min_max(egui::pos2(-8000.0, -8000.0), egui::pos2(8000.0, 8000.0));
         let lens = FieldLens {
             zoom: 400,
+            type_points: 20,
             pan_x: 0,
             pan_y: 0,
             shift_x: 0,
             shift_y: 0,
             reach: std::collections::HashMap::new(),
             close_for: None,
+            page: 12,
             close: Vec::new(),
             as_ui: false,
         };
@@ -3766,6 +4451,72 @@ mod tests {
         });
         assert_eq!(width, Some(2.0));
         assert!(scale_of(400) > 1.0);
+    }
+
+    /// A picked meat word wears a selection ring two screen pixels wide.
+    /// House holds the meat word bird. Bird is picked. A lens at zoom 400 gathers the field on a wide rectangle.
+    /// The selection mark for bird has width 2, and the stone is chosen. House has no selection mark.
+    /// An empty pick adds no selection mark for bird, and the stone is not chosen.
+    /// The same mark at zoom 100 still has width 2.
+    /// The model is not changed. It takes no parameters. There is no returned value.
+    #[test]
+    fn a_picked_meat_word_wears_a_selection_ring() {
+        let mut model = GraphModel::new("ring");
+        model.add_intent("house");
+        model.add_word("house", "bird");
+        let seats = vec![
+            Seat {
+                id: "house".to_string(),
+                x: 0,
+                y: 0,
+            },
+            Seat {
+                id: "bird".to_string(),
+                x: 80,
+                y: 40,
+            },
+        ];
+        let rect = egui::Rect::from_min_max(egui::pos2(-8000.0, -8000.0), egui::pos2(8000.0, 8000.0));
+        let lens = |zoom| FieldLens {
+            zoom,
+            type_points: 20,
+            pan_x: 0,
+            pan_y: 0,
+            shift_x: 0,
+            shift_y: 0,
+            reach: std::collections::HashMap::new(),
+            close_for: None,
+            page: 12,
+            close: Vec::new(),
+            as_ui: false,
+        };
+        let picked = vec!["bird".to_string()];
+        let draws = gather_field(&lens(400), rect, rect, &model, &seats, &picked);
+        let width = draws.iter().find_map(|draw| match draw {
+            FieldDraw::Select { width, seat, .. } if seat == "bird" => Some(*width),
+            _ => None,
+        });
+        let house = draws.iter().any(|draw| matches!(draw, FieldDraw::Select { seat, .. } if seat == "house"));
+        let chosen = draws.iter().any(|draw| {
+            matches!(draw, FieldDraw::Stone { chosen: true, seat, .. } if seat == "bird")
+        });
+        assert_eq!(width, Some(2.0));
+        assert!(!house, "the parent intent wore the meat ring");
+        assert!(chosen, "the picked stone stayed plain");
+        assert!(scale_of(400) > 1.0);
+        let quiet = gather_field(&lens(400), rect, rect, &model, &seats, &[]);
+        let bare = quiet.iter().any(|draw| matches!(draw, FieldDraw::Select { seat, .. } if seat == "bird"));
+        let plain = quiet.iter().any(|draw| {
+            matches!(draw, FieldDraw::Stone { chosen: false, seat, .. } if seat == "bird")
+        });
+        assert!(!bare, "an unpicked meat word wore a ring");
+        assert!(plain, "an unpicked stone looked chosen");
+        let near = gather_field(&lens(100), rect, rect, &model, &seats, &picked);
+        let near_width = near.iter().find_map(|draw| match draw {
+            FieldDraw::Select { width, seat, .. } if seat == "bird" => Some(*width),
+            _ => None,
+        });
+        assert_eq!(near_width, Some(2.0));
     }
 
     /// The palette size is read from the graph key, clamped, and then colors wrap.
@@ -3841,7 +4592,7 @@ mod tests {
     /// Stones, rings, and seats at displayed 100 match the size the dial used to call 75.
     /// Letters paint at half the prior hundred face.
     /// The geometry scale at 100 matches the letter scale at 75, and it is 0.375. Doubling the zoom doubles the geometry scale.
-    /// A model with house and the meat word bird is gathered at zoom 100 on a wide rectangle. The stone width is 28 times that geometry scale. The ring diameter is the intent diameter of 0 times that scale. The house label is 10 points. The bird label is 8 points.
+    /// A model with house and the meat word bird is gathered at zoom 100 on a wide rectangle. Page 12 paints the stone as the Java circle, 50 layout units, times that geometry scale. The ring diameter is the intent diameter of 0 times that scale. House and bird both paint at 15 points.
     /// The model is not recolored. It takes no parameters. There is no returned value.
     #[test]
     fn the_hundred_view_paints_geometry_at_the_old_seventy_five() {
@@ -3866,12 +4617,14 @@ mod tests {
         let rect = egui::Rect::from_min_max(egui::pos2(-8000.0, -8000.0), egui::pos2(8000.0, 8000.0));
         let lens = FieldLens {
             zoom: 100,
+            type_points: 20,
             pan_x: 0,
             pan_y: 0,
             shift_x: 0,
             shift_y: 0,
             reach: std::collections::HashMap::new(),
             close_for: None,
+            page: 12,
             close: Vec::new(),
             as_ui: false,
         };
@@ -3892,10 +4645,121 @@ mod tests {
             FieldDraw::Label { text, size, .. } if text == "bird" => Some(*size),
             _ => None,
         });
-        assert!((stone.expect("stone") - 28.0 * geom_of(100)).abs() < 0.01);
+        let (span, _) = meat_span(100, false, 12);
+        assert_eq!(span, 50);
+        assert!((stone.expect("stone") - span as f32 * geom_of(100)).abs() < 0.01);
         assert!((ring.expect("ring") - intent_diameter(0) as f32 * geom_of(100)).abs() < 0.01);
-        assert!((intent.expect("intent") - 10.0).abs() < 0.01);
-        assert!((meat.expect("meat") - 8.0).abs() < 0.01);
+        assert!((intent.expect("intent") - 15.0).abs() < 0.01);
+        assert!((meat.expect("meat") - 15.0).abs() < 0.01);
+    }
+
+    /// The closer picture paints a meat word as a round rectangle. The wide picture on page 12 paints a disc.
+    /// At zoom 100 the closer span is 88 by 50. The wide span on page 12 is 50 by 50. Page 1 is the chip, 88 by 50. Zoom 200 keeps the chip at 44 by 25.
+    /// A closer gather is wider than it is tall. A wide gather on page 12 is square, and the width is 50 times the geometry scale.
+    /// Painting the round stone and the disc each emits a gradient mesh. The disc also emits a lip arc.
+    /// The model is not changed. It takes no parameters. There is no returned value.
+    #[test]
+    fn a_closer_meat_word_wears_the_round_stone() {
+        assert_eq!(legible_floor(100), 64);
+        assert_eq!(meat_span(100, true, 12), (88, 50));
+        assert_eq!(meat_span(100, false, 12), (50, 50));
+        assert_eq!(meat_span(100, false, 1), (88, 50));
+        assert_eq!(meat_span(200, true, 12), (44, 25));
+        let mut model = GraphModel::new("talk");
+        assert!(model.add_intent("house"));
+        assert!(model.add_word("house", "bird"));
+        let seats = vec![
+            Seat { id: "house".to_string(), x: 0, y: 0 },
+            Seat { id: "bird".to_string(), x: 80, y: 40 },
+        ];
+        let rect = egui::Rect::from_min_max(egui::pos2(-8000.0, -8000.0), egui::pos2(8000.0, 8000.0));
+        let lens = |focused: bool| FieldLens {
+            zoom: 100,
+            type_points: 20,
+            page: 12,
+            pan_x: 0,
+            pan_y: 0,
+            shift_x: 0,
+            shift_y: 0,
+            reach: std::collections::HashMap::new(),
+            close_for: if focused { Some("house".to_string()) } else { None },
+            close: Vec::new(),
+            as_ui: false,
+        };
+        let stone_of_draw = |draws: &[FieldDraw]| {
+            draws.iter().find_map(|draw| match draw {
+                FieldDraw::Stone { rect, face, .. } => Some((rect.width(), rect.height(), *face)),
+                _ => None,
+            })
+        };
+        let (wide, high, face) = stone_of_draw(&gather_field(&lens(true), rect, rect, &model, &seats, &[])).expect("round");
+        assert!(wide > high, "closer stone {wide} by {high}");
+        assert_eq!(face, StoneFace::Round);
+        assert!((wide - 88.0 * geom_of(100)).abs() < 0.01);
+        assert!((high - 50.0 * geom_of(100)).abs() < 0.01);
+        let (disc_w, disc_h, disc_face) = stone_of_draw(&gather_field(&lens(false), rect, rect, &model, &seats, &[])).expect("disc");
+        assert!((disc_w - disc_h).abs() < 0.01);
+        assert_eq!(disc_face, StoneFace::Disc);
+        assert!((disc_w - 50.0 * geom_of(100)).abs() < 0.01);
+        let round_shapes = paint_one_stone(88, 50, StoneFace::Round);
+        let disc_shapes = paint_one_stone(50, 50, StoneFace::Disc);
+        assert!(shape_count(&round_shapes, true) > 0, "the round stone had no gradient");
+        assert!(shape_count(&disc_shapes, true) > 0, "the disc had no gradient");
+        assert!(shape_count(&disc_shapes, false) > 0, "the disc had no lip");
+    }
+
+    /// One stone painted on an empty panel.
+    /// `wide` and `high` are the layout span at zoom 100. `face` selects the glyph.
+    /// The screen rectangle is that span times the geometry scale. The ink is the first ring color.
+    /// Returns the painted shapes.
+    fn paint_one_stone(wide: i32, high: i32, face: StoneFace) -> Vec<egui::epaint::ClippedShape> {
+        let ctx = egui::Context::default();
+        let geom = geom_of(100);
+        let rect = egui::Rect::from_center_size(
+            egui::pos2(200.0, 200.0),
+            egui::vec2(wide as f32 * geom, high as f32 * geom),
+        );
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(800.0, 600.0))),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    paint_stone(ui.painter(), rect, [0x6B, 0x93, 0xFF], false, geom, wide, high, face);
+                });
+            },
+        );
+        let shapes = std::mem::take(&mut output.shapes);
+        output.textures_delta.clear();
+        shapes
+    }
+
+    /// A count of meshes when `mesh` is set, and of stroked paths otherwise.
+    /// A vector shape walks each child. `shapes` is not changed.
+    /// Returns that count.
+    fn shape_count(shapes: &[egui::epaint::ClippedShape], mesh: bool) -> i32 {
+        let mut found = 0;
+        for clipped in shapes {
+            tally_shape(&clipped.shape, mesh, &mut found);
+        }
+        found
+    }
+
+    /// One shape added into `found`.
+    /// A mesh counts when `mesh` is set. A path counts when `mesh` is clear. A vector shape walks each child.
+    /// There is no returned value.
+    fn tally_shape(shape: &egui::Shape, mesh: bool, found: &mut i32) {
+        match shape {
+            egui::Shape::Mesh(_) if mesh => *found += 1,
+            egui::Shape::Path(_) if !mesh => *found += 1,
+            egui::Shape::Vec(list) => {
+                for child in list {
+                    tally_shape(child, mesh, found);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// The slash pad and the slash thickness stay on their floors, then grow with the span.
@@ -3982,6 +4846,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn the_egui_thread_paints_the_field() {
+        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4047,6 +4912,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn the_quiet_show_paints_the_keep() {
+        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4170,6 +5036,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_rect_shift_sets_no_field_ask() {
+        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4213,6 +5080,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_seat_change_still_asks() {
+        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4250,6 +5118,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_margin_glyph_enters_on_the_shift() {
+        // @aa-sdd L40 aetheris-plan-f-429.001.md FINESSE:f-429
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4364,6 +5233,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_shifts_the_mark_it_owns() {
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4438,6 +5308,7 @@ mod tests {
     /// The model is not recolored. The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_shifts_one_end() {
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4498,6 +5369,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_drag_past_the_margin_asks_once() {
+        // @aa-sdd L40 aetheris-plan-f-430.001.md FINESSE:f-430
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4717,6 +5589,7 @@ mod tests {
     /// The UI flag is left clear. It takes no parameters. There is no returned value.
     #[test]
     fn a_glyph_outside_the_portal_stays_out() {
+        // @aa-sdd L40 aetheris-plan-f-395.001.md FINESSE:f-395
         struct Guard;
         impl Drop for Guard {
             /// The UI-lane guard on the way out.
@@ -4870,37 +5743,101 @@ mod tests {
         assert_eq!(darker([9, 6, 3]), [3, 2, 1]);
     }
 
-    /// The chip is 56 by 32. An intent grows by 8 for each reach.
-    /// A reach of 2 has diameter 64.
+    /// The chip is 56 by 32. A lone intent is 48. The growth follows the square root of the reach.
+    /// A reach of 0 or below is 48. A reach of 2 is 60. A reach of 4 is 72. A reach of 16 is 96.
+    /// Sixteen stays under 48 plus 8 times 16. The stone does not shrink as the count rises through 24.
     /// Nothing is stored. It takes no parameters. There is no returned value.
     #[test]
     fn chip_and_intent_sizes() {
         assert_eq!(chip_size(), (56, 32));
-        assert_eq!(intent_diameter(2), 64);
+        assert_eq!(intent_diameter(0), 48);
+        assert_eq!(intent_diameter(-1), 48);
+        assert_eq!(intent_diameter(1), 60);
+        assert_eq!(intent_diameter(2), 60);
+        assert_eq!(intent_diameter(4), 72);
+        assert_eq!(intent_diameter(9), 84);
+        assert_eq!(intent_diameter(16), 96);
+        assert_eq!(intent_diameter(100), 168);
+        assert!(intent_diameter(6) > 48);
+        assert!(intent_diameter(6) < 48 + 8 * 6);
+        assert!(intent_diameter(16) > intent_diameter(6));
+        assert!(intent_diameter(16) < 48 + 8 * 16);
+        let mut prior = 0;
+        for count in 0..=24 {
+            let next = intent_diameter(count);
+            assert!(next >= prior);
+            prior = next;
+        }
     }
 
-    /// The painted name belongs to the intent, past the disk.
-    /// The name box of house at the origin contains 32, -4, and that point is outside a 24-unit radius. It also contains 100, 0 and 140, 0. It does not contain -40, 40 or 160, 0.
+    /// The painted name belongs to the intent, above the baseline and past the disk.
+    /// At 20 points the face is 30. The name box of house at the origin contains 32, -20, and that point is outside a 24-unit radius. It also contains 100, -10 and 200, -10. It does not contain -40, 40, the seat line, or 220, -10.
     /// Nothing is painted. It takes no parameters. There is no returned value.
     #[test]
     fn the_painted_name_is_part_of_the_intent() {
-        let outside = GraphPicture::intent_name_hits(0.0, 0.0, "house", 32.0, -4.0);
-        assert!(outside);
-        assert!(32.0_f32.hypot(4.0) > 24.0);
-        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 100.0, 0.0));
-        assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", -40.0, 40.0));
-        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 140.0, 0.0));
-        assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", 160.0, 0.0));
+        let units = letter_units(20);
+        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 32.0, -20.0, units));
+        assert!(32.0_f32.hypot(20.0) > 24.0);
+        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 100.0, -10.0, units));
+        assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", -40.0, 40.0, units));
+        assert!(GraphPicture::intent_name_hits(0.0, 0.0, "house", 200.0, -10.0, units));
+        assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", 220.0, -10.0, units));
+        assert!(!GraphPicture::intent_name_hits(0.0, 0.0, "house", 32.0, 0.0, units));
     }
 
-    /// The meat-letter box matches the widened face, including one extra em.
-    /// The letters of bird at the origin contain 80, 10 and 120, 10. They do not contain 140, 10.
+    /// The meat-letter box covers the painted glyphs.
+    /// At 20 points the face is 30. The letters of bird at the origin contain a point above the baseline and a point eight below it. The width is the face times the character count. A point past that width misses.
     /// Nothing is painted. It takes no parameters. There is no returned value.
     #[test]
-    fn the_meat_letters_match_the_doubled_face() {
-        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 80.0, 10.0));
-        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 120.0, 10.0));
-        assert!(!GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 140.0, 10.0));
+    fn the_meat_letters_cover_the_painted_word() {
+        let units = letter_units(20);
+        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 80.0, -10.0, 50, units));
+        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 80.0, 10.0, 50, units));
+        assert!(GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 180.0, -10.0, 50, units));
+        assert!(!GraphPicture::meat_letter_hits(0.0, 0.0, "bird", 200.0, -10.0, 50, units));
+    }
+
+    /// Control adds to the selection. Command replaces it.
+    /// A frame with control down reports more. A frame with only command down does not. A frame with neither does not.
+    /// The canvas hold is not this flag. Nothing is selected. It takes no parameters. There is no returned value.
+    // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+    #[test]
+    fn control_adds_and_command_replaces() {
+        /// The more flag one frame reports for `modifiers`.
+        /// A picture and an empty model are shown with one pointer event that carries `modifiers`.
+        /// The picture may record the press. The model is not written.
+        /// Returns that flag.
+        fn more_flag(modifiers: egui::Modifiers) -> bool {
+            let ctx = egui::Context::default();
+            let mut picture = GraphPicture::default();
+            let model = GraphModel::new("talk");
+            let mut more = false;
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0))),
+                    events: vec![
+                        egui::Event::ModifiersChanged(modifiers),
+                        egui::Event::PointerButton {
+                            pos: egui::Pos2::ZERO,
+                            button: egui::PointerButton::Primary,
+                            pressed: false,
+                            modifiers,
+                        },
+                    ],
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        more = picture.ui(ui, &model, &[], &[]).more;
+                    });
+                },
+            );
+            output.textures_delta.clear();
+            more
+        }
+        assert!(more_flag(egui::Modifiers { ctrl: true, ..Default::default() }));
+        assert!(!more_flag(egui::Modifiers { command: true, ..Default::default() }));
+        assert!(!more_flag(egui::Modifiers::default()));
     }
 
     /// The screen point of a seat, placed on `rect`.
@@ -5255,7 +6192,7 @@ mod tests {
     }
 
     /// Intent letters and meat letters at zoom 200 are twice the hundred view.
-    /// House and the meat word bird are fitted. The zoom is 100. House paints at 10 points and bird paints at 8.
+    /// House and the meat word bird are fitted. The zoom is 100. Both paint at 15 points, the letter face of 20 times the hundred scale.
     /// The zoom is set to 200 and the canvas is fitted again. House and bird each paint at twice the hundred-view size.
     /// The seats are not moved. It takes no parameters. There is no returned value.
     #[test]
@@ -5281,8 +6218,8 @@ mod tests {
         let shapes = paint_letters(&mut picture, &model, &seats);
         let intent = letter_face(&shapes, "house");
         let meat = letter_face(&shapes, "bird");
-        assert!((intent - 10.0).abs() < 0.1, "hundred view intent {intent}");
-        assert!((meat - 8.0).abs() < 0.1, "hundred view meat {meat}");
+        assert!((intent - 15.0).abs() < 0.1, "hundred view intent {intent}");
+        assert!((meat - 15.0).abs() < 0.1, "hundred view meat {meat}");
         picture.zoom = 200;
         picture.fit_canvas(&model, &seats, egui::vec2(800.0, 600.0));
         let grown = paint_letters(&mut picture, &model, &seats);

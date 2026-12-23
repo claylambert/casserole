@@ -28,6 +28,7 @@ This module does not place the picture.
 | const | [`CORNER`](#constant-corner) | Corner radius of a bar button. |
 | const | [`ROW_A`](#constant-row_a) |  |
 | const | [`ROW_B`](#constant-row_b) |  |
+| const | [`FAST_TIP`](#constant-fast_tip) | The hover sentence on the Fast switch and on the Fast or Deep word. |
 
 ## Function Summary
 
@@ -38,8 +39,12 @@ This module does not place the picture.
 | fn | [`bridge_visible`](#function-bridge_visible) | The `bridge_visible` function reports whether `page` would show the bridge. |
 | fn | [`fast_reads_on`](#function-fast_reads_on) | The `fast_reads_on` function reads the Fast flag. |
 | fn | [`zoom_step`](#function-zoom_step) | The `zoom_step` function adds `delta` to `percent` and clamps the result. |
-| fn | [`full_row`](#function-full_row) | The `full_row` function paints one horizontal row at `width` and returns its rectangle. |
+| fn | [`full_row`](#function-full_row) | The `full_row` function paints one wrapping row at `width` and returns its rectangle. |
 | fn | [`rail`](#function-rail) | The `rail` function paints one vertical separator. |
+| fn | [`control_tip`](#function-control_tip) | The hover sentence for one named bar control. |
+| fn | [`parent_tip`](#function-parent_tip) | The hover sentence on the parent fold. |
+| fn | [`tools_tip`](#function-tools_tip) | The hover sentence on the tools mark. |
+| fn | [`bar_font`](#function-bar_font) | The `bar_font` function returns the face the other bar controls use. |
 | fn | [`face`](#function-face) | The `face` function paints one bar button and returns its response. |
 
 ## Constant Detail
@@ -147,6 +152,16 @@ pub const ROW_B: &[&str] = &[
 ];
 ```
 
+### FAST_TIP
+
+<a id="constant-fast_tip"></a>
+
+```rust
+const FAST_TIP: &str = "Fast sends the fast preamble. Deep sends the deep preamble.";
+```
+
+The hover sentence on the Fast switch and on the Fast or Deep word.
+
 ## Function Detail
 
 ### layout_visible
@@ -217,8 +232,9 @@ It does not change `percent`. It returns the clamped percent.
 fn full_row(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) -> egui::Rect
 ```
 
-The `full_row` function paints one horizontal row at `width` and returns its rectangle.
-It sets the minimum width, opens a horizontal layout, sets that width again, and calls `add`.
+The `full_row` function paints one wrapping row at `width` and returns its rectangle.
+It sets that width, opens a horizontal layout that wraps, sets that width again, and calls `add`.
+A face that no longer fits the width starts the next line. The row does not grow wider than `width`.
 It does not choose the faces. It returns the layout rectangle.
 
 ### rail
@@ -226,23 +242,72 @@ It does not choose the faces. It returns the layout rectangle.
 <a id="function-rail"></a>
 
 ```rust
-fn rail(ui: &mut egui::Ui)
+fn rail(ui: &mut egui::Ui) -> egui::Response
 ```
 
 The `rail` function paints one vertical separator.
-It allocates an 8 by 18 hover rectangle and draws a 2-pixel gray line through its horizontal center.
-It does not take a click. It returns nothing.
+It allocates an 8 by 18 hover rectangle and draws a 2-pixel gray line through its horizontal center. The hover sentence says the mark separates the graph controls.
+It does not take a click. It returns that response.
+
+### control_tip
+
+<a id="function-control_tip"></a>
+
+```rust
+fn control_tip(name: &str) -> Option<&'static str>
+```
+
+The hover sentence for one named bar control.
+A known name returns that sentence. Any other name returns nothing.
+It does not paint. It returns that sentence.
+
+### parent_tip
+
+<a id="function-parent_tip"></a>
+
+```rust
+fn parent_tip(bars_open: bool) -> &'static str
+```
+
+The hover sentence on the parent fold.
+`bars_open` true returns the fold sentence. False returns the show sentence.
+It does not paint. It returns that sentence.
+
+### tools_tip
+
+<a id="function-tools_tip"></a>
+
+```rust
+fn tools_tip(tools_open: bool) -> &'static str
+```
+
+The hover sentence on the tools mark.
+`tools_open` true returns the hide sentence. False returns the show sentence.
+It does not paint. It returns that sentence.
+
+### bar_font
+
+<a id="function-bar_font"></a>
+
+```rust
+fn bar_font(ui: &egui::Ui) -> egui::FontId
+```
+
+The `bar_font` function returns the face the other bar controls use.
+An override on `ui` is that face. With no override, the face is the body text style.
+It does not paint. It returns that font.
 
 ### face
 
 <a id="function-face"></a>
 
 ```rust
-fn face(ui: &mut egui::Ui, label: &str, bb1: bool, selected: bool) -> egui::Response
+fn face(ui: &mut egui::Ui, label: &str, bb1: bool, selected: bool, deep: bool) -> egui::Response
 ```
 
 The `face` function paints one bar button and returns its response.
-`selected` true fills with `SELECTED`. Otherwise `bb1` true fills with `BB1_REST` and false fills with `BB2_REST`. The edge is `EDGE_BB2` when the button is selected and `label` is `WHOLE` or `REICHENBACH`. Otherwise `bb1` true uses `EDGE_BB1` and false uses `EDGE_BB2`. The button text is white, the corner is `CORNER`, and the stroke is painted inside the laid-out rectangle when that rectangle is visible.
+`deep` true and `selected` false fills with `PRESSED`. `selected` true fills with `SELECTED`. Otherwise `bb1` true fills with `BB1_REST` and false fills with `BB2_REST`. The edge is `EDGE_BB2` when the button is selected and `label` is `WHOLE` or `REICHENBACH`. Otherwise `bb1` true uses `EDGE_BB1` and false uses `EDGE_BB2`. A deep button keeps the BB2 edge. The button text is white, the corner is `CORNER`, and the stroke is painted inside the laid-out rectangle when that rectangle is visible.
+`label` is the word. `bb1` true uses the first-row colors. `selected` true uses the selected fill. `deep` true uses the deep red fill.
 It does not store `pressed`. It returns the button response.
 
 ---

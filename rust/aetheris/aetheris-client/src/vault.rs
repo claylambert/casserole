@@ -12,6 +12,7 @@
 //!
 //! Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The file is `aetheris.db` beside the Java `vault` directory. This module does not open `vault.mv.db`. Cloud sync stays off. `push` stays off. `pull` stays off.
 //!
+//! @aa-sdd G-12 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-27)
 
 use std::path::{Path, PathBuf};
@@ -99,6 +100,13 @@ const SELECT_CELLS_V2: &str = "SELECT id, canvas_id, turn_index, parent_cell_id,
 const SEARCH_CELLS: &str = "SELECT id FROM cell WHERE canvas_id=?1 AND (user_clob LIKE ?2 \
      ESCAPE '\\' OR assistant_clob LIKE ?3 ESCAPE '\\')";
 
+/// The names a deck sync disabled, and the cell ids that sync removed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DeckSync {
+    pub disabled: Vec<String>,
+    pub removed: Vec<String>,
+}
+
 /// @aa-sdd PK-1181 docs/specs/rust/aetheris/aetheris-client/src/vault.spec.md
 /// The [`CellRow`] struct is one canvas cell.
 /// An ephemeral cell stores the row and writes both text payloads as null. `state` is the context word. `readable` is true when that word is a known token. `user_text` and `assistant_text` are empty when the row is ephemeral.
@@ -123,6 +131,7 @@ pub(crate) struct CellRow {
     pub created_ms: i64,
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`CanvasRow`] struct is one canvas and the cells that belong to it.
 /// `cell_order` is the comma-separated id list, split and trimmed. `cells` is filled after the canvas row is read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -412,26 +421,73 @@ impl Vault {
     }
 
     /// The `sync_deck` method writes the cells of one canvas.
-    /// A cell that left is removed, and its traces go with it. Turn indexes start at 1 in this order. Parent pointers stay as given. An id in `hold` stays. Another canvas stays.
+    /// A cell that left is removed, and its traces go with it. The intents that cell fed are marked disabled, and those feed rows go.
+    /// A missing intent writes no act. A second cell that still feeds the same intent does not keep it enabled.
+    /// Turn indexes start at 1 in this order. Parent pointers stay as given. An id in `hold` stays. Another canvas stays.
+    /// The reads and the writes share one transaction. A failure rolls that transaction back.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
     pub(crate) async fn sync_deck(
         &self,
         canvas_id: &str,
         cells: &[CellRow],
         hold: &[String],
-    ) -> Result<(), String> {
+    ) -> Result<DeckSync, String> {
+        self.exec("BEGIN IMMEDIATE", ()).await?;
+        match self.sync_deck_locked(canvas_id, cells, hold).await {
+            Ok(note) => match self.exec("COMMIT", ()).await {
+                Ok(_) => Ok(note),
+                Err(err) => {
+                    let _ = self.exec("ROLLBACK", ()).await;
+                    Err(err)
+                }
+            },
+            Err(err) => {
+                let _ = self.exec("ROLLBACK", ()).await;
+                Err(err)
+            }
+        }
+    }
+
+    /// The `sync_deck_locked` method writes one deck inside the caller's transaction.
+    /// A cell that left yields its feed names. Each new name is marked disabled when the node exists and the act is not already stored.
+    /// The feed rows for that cell are deleted, then the traces, then the cell. Remaining cells are saved in order. The order row is saved.
+    async fn sync_deck_locked(
+        &self,
+        canvas_id: &str,
+        cells: &[CellRow],
+        hold: &[String],
+    ) -> Result<DeckSync, String> {
         let existing = self.load_cells(canvas_id).await?;
+        let mut disabled = Vec::new();
+        let mut removed = Vec::new();
         for old in &existing {
             let kept = cells.iter().any(|cell| cell.id == old.id)
                 || hold.iter().any(|id| id == &old.id);
-            if !kept {
-                self.exec(DELETE_TRACE_FOR_CELL, turso::params![old.id.clone()])
-                    .await?;
-                self.exec(
-                    DELETE_CELL,
-                    turso::params![old.id.clone(), canvas_id.to_string()],
-                )
-                .await?;
+            if kept {
+                continue;
             }
+            let names = self.feed_names(&old.id).await?;
+            for name in names {
+                if disabled.iter().any(|held| held == &name) {
+                    continue;
+                }
+                if self.mark_disabled(canvas_id, &name).await? {
+                    disabled.push(name);
+                }
+            }
+            self.exec(
+                "DELETE FROM graph_cell_feed WHERE cell_id=?1",
+                turso::params![old.id.clone()],
+            )
+            .await?;
+            self.exec(DELETE_TRACE_FOR_CELL, turso::params![old.id.clone()])
+                .await?;
+            self.exec(
+                DELETE_CELL,
+                turso::params![old.id.clone(), canvas_id.to_string()],
+            )
+            .await?;
+            removed.push(old.id.clone());
         }
         let mut order = Vec::new();
         for (index, cell) in cells.iter().enumerate() {
@@ -442,7 +498,74 @@ impl Vault {
             order.push(stored.id);
         }
         self.save_order(canvas_id, &order).await?;
-        Ok(())
+        Ok(DeckSync { disabled, removed })
+    }
+
+    /// The `feed_names` method returns the distinct intent names anchored to `cell_id`.
+    /// An empty id returns an empty list. An empty name is skipped. A repeated name is kept once.
+    async fn feed_names(&self, cell_id: &str) -> Result<Vec<String>, String> {
+        if cell_id.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT node_name FROM graph_cell_feed WHERE cell_id=?1",
+                turso::params![cell_id.to_string()],
+            )
+            .await
+            .map_err(|err| err.to_string())?;
+        let mut names = Vec::new();
+        while let Some(row) = rows.next().await.map_err(|err| err.to_string())? {
+            let name = text_col(&row, 0).unwrap_or_default();
+            if name.is_empty() || names.iter().any(|held| held == &name) {
+                continue;
+            }
+            names.push(name);
+        }
+        Ok(names)
+    }
+
+    /// The `mark_disabled` method stores the disabled act for `name` when that node exists.
+    /// An empty name returns false. A missing node returns false and writes nothing.
+    /// An act that is already stored stays one row. The method returns true when the node exists.
+    async fn mark_disabled(&self, canvas_id: &str, name: &str) -> Result<bool, String> {
+        if canvas_id.is_empty() || name.is_empty() {
+            return Ok(false);
+        }
+        let mut nodes = self
+            .conn
+            .query(
+                "SELECT name FROM graph_node WHERE canvas_id=?1 AND name=?2",
+                turso::params![canvas_id.to_string(), name.to_string()],
+            )
+            .await
+            .map_err(|err| err.to_string())?;
+        let held = nodes.next().await.map_err(|err| err.to_string())?.is_some();
+        drop(nodes);
+        if !held {
+            return Ok(false);
+        }
+        let mut acts = self
+            .conn
+            .query(
+                "SELECT act FROM graph_act WHERE canvas_id=?1 AND act=?2 AND node_name=?3 AND word=?4 AND other_word=?5",
+                turso::params![
+                    canvas_id.to_string(),
+                    "disabled".to_string(),
+                    name.to_string(),
+                    String::new(),
+                    String::new()
+                ],
+            )
+            .await
+            .map_err(|err| err.to_string())?;
+        let stored = acts.next().await.map_err(|err| err.to_string())?.is_some();
+        drop(acts);
+        if !stored {
+            self.insert_act(canvas_id, "disabled", name).await?;
+        }
+        Ok(true)
     }
 
     /// The `save_order` method stores the cell order as comma-joined ids.
@@ -623,7 +746,8 @@ impl Vault {
 
     /// The `save_graph` method writes the graph for one canvas.
     /// `canvas_id` names the canvas. `model` is the picture. `layout` names the seat rows. `seats` are name, x, and y.
-    /// It calls `same_stored_picture` first. A picture that still matches the stored nodes writes seats only.
+    /// A length fault or a mark fault returns before any delete and before a seat write. The file stays.
+    /// It calls `same_stored_picture` after that check. A picture that still matches the stored nodes writes seats only.
     /// A painted color still matches. Word order and edge order still match.
     /// That path calls `keep_seats` and discards its result, then returns `Ok`.
     /// That seat write is what a later open reads.
@@ -639,6 +763,8 @@ impl Vault {
         layout: &str,
         seats: &[(String, i32, i32)],
     ) -> Result<(), String> {
+        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+        graph_lengths(canvas_id, model)?;
         if self.same_stored_picture(canvas_id, model).await {
             let _ = self.keep_seats(canvas_id, layout, seats).await;
             return Ok(());
@@ -1059,6 +1185,7 @@ impl Vault {
 /// Each shared id must pass `intent_holds`. Carry rows are sorted and compared. A mismatch returns false.
 /// Referent surface lists are sorted, then the referent rows are sorted and compared.
 /// The models are not changed. The return is that last compare, or false from an earlier miss.
+// @aa-sdd L40 aetheris-plan-f-417.001.md FINESSE:f-417
 fn same_picture(stored: &crate::graph::model::GraphModel, live: &crate::graph::model::GraphModel) -> bool {
     let mut left = stored.intent_ids();
     let mut right = live.intent_ids();
@@ -1332,11 +1459,70 @@ fn mint_id() -> String {
     )
 }
 
+/// The `graph_lengths` function checks the values a graph save would store.
+/// The canvas id is limited to 36 UTF-16 units. Each intent id is limited to 64. The mark must be `stated` or `inferred`.
+/// A color longer than 16 throws a length fault. A missing color is allowed.
+/// Each meat word is limited to 64. A referent that `referent_of` holds is limited to 36.
+/// Each edge checks the source, the relation, and the target. Evidence for an intent that is gone is skipped.
+/// Evidence that remains checks the intent, the cell, and the word.
+/// A fault returns `length` or `mark` and writes nothing. A picture that fits returns `Ok`.
+// @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+fn graph_lengths(canvas_id: &str, model: &crate::graph::model::GraphModel) -> Result<(), String> {
+    if !fit_units(canvas_id, 36) {
+        return Err("length".to_string());
+    }
+    for id in model.intent_ids() {
+        if !fit_units(&id, 64) {
+            return Err("length".to_string());
+        }
+        let mark = model.mark(&id);
+        if mark != "stated" && mark != "inferred" {
+            return Err("mark".to_string());
+        }
+        if let Some(color) = model.color(&id) {
+            if !fit_units(color, 16) {
+                return Err("length".to_string());
+            }
+        }
+        for word in model.meat_words(&id) {
+            if !fit_units(&word, 64) {
+                return Err("length".to_string());
+            }
+            if let Some(referent) = model.referent_of(&word) {
+                if !fit_units(referent, 36) {
+                    return Err("length".to_string());
+                }
+            }
+        }
+    }
+    for (from, relation, to) in model.held_edges() {
+        if !fit_units(&from, 64) || !fit_units(&relation, 16) || !fit_units(&to, 64) {
+            return Err("length".to_string());
+        }
+    }
+    for (intent, card, word) in model.evidence_rows() {
+        if !model.has_intent(&intent) {
+            continue;
+        }
+        if !fit_units(&intent, 64) || !fit_units(&card, 36) || !fit_units(&word, 64) {
+            return Err("length".to_string());
+        }
+    }
+    Ok(())
+}
+
+/// The `fit_units` function reports whether `text` fits in `max` UTF-16 units.
+/// Java `String.length` counts those units. A text at `max` fits. A longer text does not.
+fn fit_units(text: &str, max: usize) -> bool {
+    text.encode_utf16().count() <= max
+}
+
 #[cfg(test)]
 /// These functions check the local vault.
 mod tests {
     use super::*;
 
+    /// @aa-sdd L37 rust-aetheris-client.draft.001.md
     /// The `DirGuard` struct deletes a temporary directory when it drops.
     /// The path is the directory, not the database file.
     struct DirGuard(PathBuf);
@@ -1927,6 +2113,88 @@ mod tests {
         drop(raw);
         assert!(vault.search(&canvas_id, "secret").await.unwrap().is_empty());
         assert!(!path.with_file_name("vault.mv.db").exists());
+    }
+
+    /// The `a_deleted_cell_disables_the_intent_it_fed` test removes one cell that fed an intent.
+    /// The disabled act is stored. The feed rows for that cell go. A name with no node is not disabled.
+    /// A second cell that still feeds the same intent does not keep it enabled.
+    /// Dropping that cell's carry and saving again does not bring the feed back.
+    #[tokio::test]
+    async fn a_deleted_cell_disables_the_intent_it_fed() {
+        let (_guard, path) = scratch("feed-off");
+        let vault = Vault::open(&path, "hannibal").await.unwrap();
+        let canvases = vault.load_or_create().await.unwrap();
+        let canvas = canvases[0].id.clone();
+        let mut kept = canvases[0].cells[0].clone();
+        kept.user_text = "kept".to_string();
+        vault.save_cell(&kept).await.unwrap();
+        let mut gone = CellRow::included(&canvas, 2);
+        gone.user_text = "gone".to_string();
+        vault.save_cell(&gone).await.unwrap();
+        let mut model = crate::graph::model::GraphModel::new("vault");
+        model.add_intent("harbor");
+        model.add_intent("lane");
+        model.carry("harbor", &gone.id);
+        model.carry("harbor", &kept.id);
+        vault
+            .save_graph(&canvas, &model, "FORCE", &[])
+            .await
+            .unwrap();
+        vault
+            .exec(
+                "INSERT INTO graph_cell_feed (cell_id, node_name, canvas_id) VALUES (?1, ?2, ?3)",
+                turso::params![gone.id.clone(), "ghost".to_string(), canvas.clone()],
+            )
+            .await
+            .unwrap();
+        let note = vault
+            .sync_deck(&canvas, &[kept.clone()], &[])
+            .await
+            .unwrap();
+        assert_eq!(note.removed, vec![gone.id.clone()]);
+        assert_eq!(note.disabled, vec!["harbor".to_string()]);
+        let (loaded, _) = vault.load_graph(&canvas).await.unwrap();
+        assert!(loaded.disabled("harbor"));
+        assert!(!loaded.disabled("lane"));
+        assert!(!loaded.carry_rows().iter().any(|(_, card)| card == &gone.id));
+        assert!(loaded.carry_rows().iter().any(|(_, card)| card == &kept.id));
+        assert!(model.drop_card_carries(&gone.id));
+        assert!(model.set_disabled("harbor", true));
+        vault
+            .save_graph(&canvas, &model, "FORCE", &[])
+            .await
+            .unwrap();
+        let (again, _) = vault.load_graph(&canvas).await.unwrap();
+        assert!(again.disabled("harbor"));
+        assert!(!again.carry_rows().iter().any(|(_, card)| card == &gone.id));
+        assert!(again.carry_rows().iter().any(|(intent, card)| intent == "harbor" && card == &kept.id));
+    }
+
+    /// The `an_overlong_meat_word_fails_before_delete` test refuses a meat word of 65 units.
+    /// The earlier house row stays. The long word is not stored. No delete runs.
+    #[tokio::test]
+    async fn an_overlong_meat_word_fails_before_delete() {
+        let (_guard, path) = scratch("length");
+        let vault = Vault::open(&path, "hannibal").await.unwrap();
+        let canvases = vault.load_or_create().await.unwrap();
+        let canvas = canvases[0].id.clone();
+        let mut model = crate::graph::model::GraphModel::new("vault");
+        model.add_intent("house");
+        vault
+            .save_graph(&canvas, &model, "FORCE", &[])
+            .await
+            .unwrap();
+        let mut wide = crate::graph::model::GraphModel::new("vault");
+        wide.add_intent("house");
+        wide.add_word("house", &"w".repeat(65));
+        let err = vault
+            .save_graph(&canvas, &wide, "FORCE", &[])
+            .await
+            .unwrap_err();
+        assert_eq!(err, "length");
+        let (loaded, _) = vault.load_graph(&canvas).await.unwrap();
+        assert!(loaded.has_intent("house"));
+        assert!(loaded.meat_words("house").is_empty());
     }
 }
 /*****************************************************************************************

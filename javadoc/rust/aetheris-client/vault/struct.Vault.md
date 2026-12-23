@@ -33,6 +33,9 @@ The connection stays until this value drops. `_db` is held so the file stays ope
 | fn | [`load`](#method-load) | The `load` method reads the first workspace for this user, then its canvases, oldest first. |
 | fn | [`save_cell`](#method-save_cell) | The `save_cell` method updates the row. |
 | fn | [`sync_deck`](#method-sync_deck) | The `sync_deck` method writes the cells of one canvas. |
+| fn | [`sync_deck_locked`](#method-sync_deck_locked) | The `sync_deck_locked` method writes one deck inside the caller's transaction. |
+| fn | [`feed_names`](#method-feed_names) | The `feed_names` method returns the distinct intent names anchored to `cell_id`. |
+| fn | [`mark_disabled`](#method-mark_disabled) | The `mark_disabled` method stores the disabled act for `name` when that node exists. |
 | fn | [`save_order`](#method-save_order) | The `save_order` method stores the cell order as comma-joined ids. |
 | fn | [`search`](#method-search) | The `search` method returns cell ids whose prompt or reply contains `needle`. |
 | fn | [`migrate`](#method-migrate) | The `migrate` method creates the tables and applies the later columns. |
@@ -156,11 +159,54 @@ pub(crate) async fn sync_deck(
     canvas_id: &str,
     cells: &[CellRow],
     hold: &[String],
-) -> Result<(), String>
+) -> Result<DeckSync, String>
 ```
 
 The `sync_deck` method writes the cells of one canvas.
-A cell that left is removed, and its traces go with it. Turn indexes start at 1 in this order. Parent pointers stay as given. An id in `hold` stays. Another canvas stays.
+A cell that left is removed, and its traces go with it. The intents that cell fed are marked disabled, and those feed rows go.
+A missing intent writes no act. A second cell that still feeds the same intent does not keep it enabled.
+Turn indexes start at 1 in this order. Parent pointers stay as given. An id in `hold` stays. Another canvas stays.
+The reads and the writes share one transaction. A failure rolls that transaction back.
+
+### sync_deck_locked
+
+<a id="method-sync_deck_locked"></a>
+
+```rust
+async fn sync_deck_locked(
+    &self,
+    canvas_id: &str,
+    cells: &[CellRow],
+    hold: &[String],
+) -> Result<DeckSync, String>
+```
+
+The `sync_deck_locked` method writes one deck inside the caller's transaction.
+A cell that left yields its feed names. Each new name is marked disabled when the node exists and the act is not already stored.
+The feed rows for that cell are deleted, then the traces, then the cell. Remaining cells are saved in order. The order row is saved.
+
+### feed_names
+
+<a id="method-feed_names"></a>
+
+```rust
+async fn feed_names(&self, cell_id: &str) -> Result<Vec<String>, String>
+```
+
+The `feed_names` method returns the distinct intent names anchored to `cell_id`.
+An empty id returns an empty list. An empty name is skipped. A repeated name is kept once.
+
+### mark_disabled
+
+<a id="method-mark_disabled"></a>
+
+```rust
+async fn mark_disabled(&self, canvas_id: &str, name: &str) -> Result<bool, String>
+```
+
+The `mark_disabled` method stores the disabled act for `name` when that node exists.
+An empty name returns false. A missing node returns false and writes nothing.
+An act that is already stored stays one row. The method returns true when the node exists.
 
 ### save_order
 
@@ -299,7 +345,8 @@ pub(crate) async fn save_graph(
 
 The `save_graph` method writes the graph for one canvas.
 `canvas_id` names the canvas. `model` is the picture. `layout` names the seat rows. `seats` are name, x, and y.
-It calls `same_stored_picture` first. A picture that still matches the stored nodes writes seats only.
+A length fault or a mark fault returns before any delete and before a seat write. The file stays.
+It calls `same_stored_picture` after that check. A picture that still matches the stored nodes writes seats only.
 A painted color still matches. Word order and edge order still match.
 That path calls `keep_seats` and discards its result, then returns `Ok`.
 That seat write is what a later open reads.

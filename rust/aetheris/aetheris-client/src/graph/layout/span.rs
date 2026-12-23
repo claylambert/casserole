@@ -7,15 +7,54 @@ use crate::graph::model::{GraphModel, RELATIONS};
 pub const PAD: i32 = 16;
 pub const TYPE_POINTS: i32 = 20;
 
+/// The `letter_face` function returns the letter size a fresh layout measures.
+/// `points` below 1 is read as 1. The face is that size times 3, divided by 2.
+/// It does not read a font. It returns that face.
+// @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+pub fn letter_face(points: i32) -> i32 {
+    let size = points.max(1);
+    size * 3 / 2
+}
+
 /// The `box_of` function returns the left, right, up, and down extents around one center.
-/// `points` below 1 is read as 1. The letter run is that size times the character count of `id`. An `intent` uses a glyph of 48 plus 8 times `reached`. Any other id uses a glyph of 28. The radius is that glyph divided by 2. The return is radius, radius plus 8 plus the letter run, radius plus 8 plus the size, and radius.
+/// The letter face is [`letter_face`] of `points`. The letter run is that face times the character count of `id`. An `intent` uses [`stone`] of `reached`. Any other id uses a glyph of 28. The radius is that glyph divided by 2. The return is radius, radius plus 8 plus the letter run, radius plus 8 plus the face, and radius. The left and the down stay the radius.
 /// It does not read the model. It returns those four extents.
 pub fn box_of(id: &str, intent: bool, reached: i32, points: i32) -> [i32; 4] {
-    let size = points.max(1);
-    let letters = size * id.chars().count() as i32;
-    let glyph = if intent { 48 + 8 * reached } else { 28 };
+    let face = letter_face(points);
+    let letters = face * id.chars().count() as i32;
+    let glyph = if intent { stone(reached) } else { 28 };
     let radius = glyph / 2;
-    [radius, radius + 8 + letters, radius + 8 + size, radius]
+    [radius, radius + 8 + letters, radius + 8 + face, radius]
+}
+
+/// The `stone` function returns the intent diameter for a reached count.
+/// A count below 0 is read as 0. The integer square root of that count is taken.
+/// The diameter is 48 plus 12 times that root. A count of 0 is 48.
+/// It does not build a box. It returns that diameter.
+// @aa-sdd L40 aetheris-plan-f-471.001.md FINESSE:f-471
+pub fn stone(reached: i32) -> i32 {
+    let count = if reached < 0 { 0 } else { reached };
+    48 + 12 * root(count)
+}
+
+/// The `root` function returns the integer square root.
+/// A value below 1 returns 0. The guess starts at 0 and steps by 1 while the guess is below 46340.
+/// The next guess is tried as a wider integer. When its square is greater than the value, the current guess returns.
+/// A guess that reaches 46340 returns 46340. No table is stored.
+/// It returns the greatest integer whose square fits in the value.
+fn root(value: i32) -> i32 {
+    if value < 1 {
+        return 0;
+    }
+    let mut guess = 0;
+    while guess < 46340 {
+        let next = guess as i64 + 1;
+        if next * next > value as i64 {
+            return guess;
+        }
+        guess += 1;
+    }
+    guess
 }
 
 /// The `gather` function counts intents reached from `start`. The start itself is not counted.

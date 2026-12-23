@@ -23,6 +23,9 @@ The `LoadedCanvas` struct is one user's canvas read from the vault file.
 | Vec<TurnCard> | [`cards`](#member-cards) |  |
 | Vec<String> | [`hold`](#member-hold) |  |
 | String | [`canvas_id`](#member-canvas_id) |  |
+| String | [`canvas_name`](#member-canvas_name) |  |
+| u32 | [`canvas_order`](#member-canvas_order) |  |
+| Vec<CanvasSeat> | [`seats`](#member-seats) |  |
 
 ## Field Detail
 
@@ -56,6 +59,30 @@ hold: Vec<String>
 
 ```rust
 canvas_id: String
+```
+
+### canvas_name
+
+<a id="member-canvas_name"></a>
+
+```rust
+canvas_name: String
+```
+
+### canvas_order
+
+<a id="member-canvas_order"></a>
+
+```rust
+canvas_order: u32
+```
+
+### seats
+
+<a id="member-seats"></a>
+
+```rust
+seats: Vec<CanvasSeat>
 ```
 
 ---

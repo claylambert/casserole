@@ -10,12 +10,14 @@ Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The
 
 | | |
 | --- | --- |
+| **Specification** | G-12 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-27) |
 
 ## Type Summary
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
+| struct | [`DeckSync`](vault/struct.DeckSync.md) | The names a deck sync disabled, and the cell ids that sync removed. |
 | struct | [`CellRow`](vault/struct.CellRow.md) | The [`CellRow`] struct is one canvas cell. |
 | struct | [`CanvasRow`](vault/struct.CanvasRow.md) | The [`CanvasRow`] struct is one canvas and the cells that belong to it. |
 | struct | [`Vault`](vault/struct.Vault.md) | The [`Vault`] struct is the open file for one sanitized SSH user. |
@@ -75,6 +77,8 @@ Java `VaultStore` and `VaultSql` are the rule. The engine is embedded Turso. The
 | fn | [`value_is_null`](#function-value_is_null) | The `value_is_null` function reports a column that is not text, integer, or real. |
 | fn | [`now_ms`](#function-now_ms) | The `now_ms` function returns the current time in milliseconds since the Unix epoch. |
 | fn | [`mint_id`](#function-mint_id) | The `mint_id` function returns a new id in UUID text form. |
+| fn | [`graph_lengths`](#function-graph_lengths) | The `graph_lengths` function checks the values a graph save would store. |
+| fn | [`fit_units`](#function-fit_units) | The `fit_units` function reports whether `text` fits in `max` UTF-16 units. |
 
 ## Constant Detail
 
@@ -574,6 +578,33 @@ fn mint_id() -> String
 
 The `mint_id` function returns a new id in UUID text form.
 The time supplies the front of the id. A process counter supplies the end. The version nibble is 4.
+
+### graph_lengths
+
+<a id="function-graph_lengths"></a>
+
+```rust
+fn graph_lengths(canvas_id: &str, model: &crate::graph::model::GraphModel) -> Result<(), String>
+```
+
+The `graph_lengths` function checks the values a graph save would store.
+The canvas id is limited to 36 UTF-16 units. Each intent id is limited to 64. The mark must be `stated` or `inferred`.
+A color longer than 16 throws a length fault. A missing color is allowed.
+Each meat word is limited to 64. A referent that `referent_of` holds is limited to 36.
+Each edge checks the source, the relation, and the target. Evidence for an intent that is gone is skipped.
+Evidence that remains checks the intent, the cell, and the word.
+A fault returns `length` or `mark` and writes nothing. A picture that fits returns `Ok`.
+
+### fit_units
+
+<a id="function-fit_units"></a>
+
+```rust
+fn fit_units(text: &str, max: usize) -> bool
+```
+
+The `fit_units` function reports whether `text` fits in `max` UTF-16 units.
+Java `String.length` counts those units. A text at `max` fits. A longer text does not.
 
 ---
 

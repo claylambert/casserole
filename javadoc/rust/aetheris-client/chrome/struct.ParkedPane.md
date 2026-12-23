@@ -235,6 +235,10 @@ roux_used: Option<i32>
 
 Roux session count for this pane. None until the reply is held.
 
+| | |
+| --- | --- |
+| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-163 |
+
 ### roux_chars
 
 <a id="member-roux_chars"></a>

@@ -12,6 +12,7 @@
 //!
 //! Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The document is `aetheris-grok.yaml` under `.casserole` in the home directory. A test passes its own path. This module does not open a socket. This module does not call the Grok API.
 //!
+//! @aa-sdd G-12 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-27)
 
 use std::path::{Path, PathBuf};
@@ -58,8 +59,10 @@ pub const BURNER_CLOUD_TIP: &str = "A check allows a burner hop to this cloud mo
 pub const TEMPERATURE_TIP: &str = "Temperature on the cell call. The factory value is 1. top_p is not sent.";
 pub const MAX_TOKENS_TIP: &str = "max_completion_tokens on the cell call. The factory value is 128000. The probe uses 16 and does not use this number.";
 pub const GROK_THINK_TIP: &str = "The checkbox is on or off for this cell. It leaves reasoning_effort on the call.";
+/// The older canvas sentence. The modal paints [`GRAPH_POOL_SENTENCE`].
+#[allow(dead_code)]
 pub const POOL_SENTENCE: &str = "This cell chats on the Heavy pool, with no API key, no model id, no effort, and no temperature.";
-/// The sentence on the graph pool card. Java paints this line above the effort pull-down.
+/// The sentence on every pool card. Java paints this line above the effort pull-down on the canvas, the console, and the graph.
 pub const GRAPH_POOL_SENTENCE: &str =
     "This cell chats on the Heavy pool, with no API key, no model id, and no temperature.";
 pub const POOL_THINK_TIP: &str = "The text sits on the footer strip. It stays between sessions. It is not stored on the turn. Clear wipes the log.";
@@ -157,7 +160,7 @@ pub fn provider_id(target: &str) -> String {
 /// Any other family returns `ollama/` plus the Ollama id, or `ollama` when that id is blank.
 /// An id that already begins with its family prefix is returned as stored. A canvas cell is not an input.
 /// A llama id is empty on this path. `engine_with_llama` carries that id.
-/// @aa-sdd PK-994 docs/specs/common/stages.spec.md
+/// // @aa-sdd PK-994 docs/specs/common/stages.spec.md
 pub fn engine_from_console(provider: &str, ollama_id: &str, grok_id: &str) -> String {
     engine_with_llama(provider, ollama_id, grok_id, "")
 }
@@ -204,7 +207,7 @@ pub fn engine_with_llama(provider: &str, ollama_id: &str, grok_id: &str, llama_i
 /// The `engine_from_shell_result` function reads a `shell_model_result:` body.
 /// A body that does not start with that prefix returns `None`. A missing provider line is Ollama.
 /// The Ollama id is `ollama_model:`, or `model:` when that line is empty. The Grok id is `grok_model:`.
-/// @aa-sdd PK-994 docs/specs/common/stages.spec.md
+/// // @aa-sdd PK-994 docs/specs/common/stages.spec.md
 pub fn engine_from_shell_result(text: &str) -> Option<String> {
     if !text.starts_with("shell_model_result:") {
         return None;
@@ -290,6 +293,7 @@ pub fn number_text(value: f64) -> String {
     }
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`Family`] enum is the provider family of the dialog.
 /// `Ollama` is the local catalog. `Grok` is the Grok table. `Pool` is the Heavy pool. `Llama` is the llama-openapi catalog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -348,8 +352,9 @@ impl Family {
     }
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`ThinkSnap`] struct is the think state for one cell.
-/// It is not a vault column. `ollama_on` is the Ollama checkbox. `ollama_level` is the Ollama effort. `ollama_id` is the Ollama model id. `grok_on` is the Grok checkbox. `pool_on` is the pool checkbox. `llama_id` is the llama model id. `llama_temperature` and `llama_cap` are the llama card fields. A blank llama field stays off the body.
+/// It is not a vault column. `ollama_on` is the Ollama checkbox. `ollama_level` is the Ollama effort. `ollama_id` is the Ollama model id. `grok_on` is the Grok checkbox. `pool_on` is the pool checkbox. `pool_effort` is the pool effort word. An empty pool effort sends `high`. `llama_id` is the llama model id. `llama_temperature` and `llama_cap` are the llama card fields. A blank llama field stays off the body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThinkSnap {
     pub ollama_on: bool,
@@ -357,6 +362,8 @@ pub struct ThinkSnap {
     pub ollama_id: String,
     pub grok_on: bool,
     pub pool_on: bool,
+    /// The pool effort word for this cell. Empty sends `high`.
+    pub pool_effort: String,
     pub llama_id: String,
     pub llama_temperature: String,
     pub llama_cap: String,
@@ -372,6 +379,7 @@ impl ThinkSnap {
             ollama_id: String::new(),
             grok_on: false,
             pool_on: false,
+            pool_effort: String::new(),
             llama_id: String::new(),
             llama_temperature: String::new(),
             llama_cap: String::new(),
@@ -387,6 +395,7 @@ impl Default for ThinkSnap {
     }
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`GrokEntry`] struct is one Grok settings object.
 /// Factory values match the Grok plan. `api` is the API word. `model` is the model id. `reasoning_effort` is the effort word. `send_reasoning_effort` decides whether that word is written. `stream` and `burner_cloud` are flags. `temperature` and `max_completion_tokens` are the call numbers.
 #[derive(Clone, Debug, PartialEq)]
@@ -568,6 +577,34 @@ impl GraphSeat {
         } else {
             None
         }
+    }
+
+    /// The `send_effort` method reports the stored send-effort flag.
+    /// It reads `self.send_effort`. The seat is not changed. The return is that flag.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn send_effort(&self) -> bool {
+        self.send_effort
+    }
+
+    /// The `temperature` method returns the stored Grok temperature.
+    /// It reads `self.temperature`. The seat is not changed. The return is that number.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn temperature(&self) -> f64 {
+        self.temperature
+    }
+
+    /// The `max_tokens` method returns the stored Grok cap.
+    /// It reads `self.max_tokens`. The seat is not changed. The return is that cap.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn max_tokens(&self) -> i32 {
+        self.max_tokens
+    }
+
+    /// The `ollama_level` method returns the stored Ollama think level.
+    /// It borrows `self.ollama_level`. An empty level is empty. The seat is not changed.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn ollama_level(&self) -> &str {
+        &self.ollama_level
     }
 
     /// The `arm` method stores `word` only when the engine is still empty.
@@ -847,6 +884,7 @@ fn unesc_seat(text: &str) -> String {
     out
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`GrokDoc`] struct is the Grok settings document.
 /// The file is `aetheris-grok.yaml` under `.casserole` in the home directory. A version other than 1 is left unread. A blocked document is not written. `path` is the file. `blocked` stops reads and writes. `standing` is the default entry. `cells` are the per-cell entries.
 pub struct GrokDoc {
@@ -1022,6 +1060,7 @@ pub fn grok_path(home: &Path) -> PathBuf {
     home.join(".casserole").join(GROK_FILE)
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The `Parse` enum is the result of reading one settings document.
 /// `Blocked` means the text is refused. `Doc` is a standing entry and the cell rows.
 // @aa-sdd PK-1305 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md
@@ -1264,7 +1303,7 @@ fn yaml_scalar(value: &str) -> String {
 }
 
 /// The `canvas_tune` function builds the execute tune for a canvas run.
-/// Grok carries the document. Ollama carries `think` when the box is on. An empty Ollama level is the word `true`. Pool carries `think: true` when its box is on. Pool also carries `pool_boot`. Llama carries a finite temperature and a cap of at least 1 when those card fields are set. A blank llama field stays off the body. Llama leaves `think` empty. An empty stored word is `ollama`.
+/// Grok carries the document. Ollama carries `think` when the box is on. An empty Ollama level is the word `true`. Pool carries `think: true` when its box is on. Pool also carries `pool_boot`. Pool carries `reasoning_effort` from `pool_level` of the snap. An empty or unknown pool word is `high`. Llama carries a finite temperature and a cap of at least 1 when those card fields are set. A blank llama field stays off the body. Llama leaves `think` empty. An empty stored word is `ollama`.
 pub fn canvas_tune(
     stored: &str,
     ephemeral: bool,
@@ -1290,6 +1329,8 @@ pub fn canvas_tune(
             tune.think = "true".to_string();
         }
         tune.pool_boot = pool_boot.to_string();
+        // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+        tune.reasoning_effort = pool_level(&think.pool_effort);
     } else if provider == "llama-openapi" {
         tune.think.clear();
         let temp_text = think.llama_temperature.trim();
@@ -1481,6 +1522,7 @@ pub fn sync_grok_model(doc: &mut GrokDoc, key: &str, stored: &str) {
     doc.write(key, &entry, false);
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// @aa-sdd PK-1280 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md
 /// The [`ModelWire`] enum is one request the dialog wants written.
 /// `Tags` asks for the Ollama catalog. `GrokModels` asks for the Grok language-model catalog. `LlamaModels` asks for the llama-openapi catalog. `Show` asks for one Ollama model. `ShellModel` asks for the console model. `ShellSet` carries a console settings body.
@@ -1495,6 +1537,7 @@ pub enum ModelWire {
     ShellSet(String),
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`ModelEffect`] struct is the result of one dialog change.
 /// `target` is a new stored target. `think` is a new think snap. `wires` are the requests to write. `status` is a status word, or `None` when the change is quiet.
 #[derive(Clone, Debug, PartialEq)]
@@ -1583,6 +1626,8 @@ pub struct ModelSession {
     console_grok: Option<GrokEntry>,
     console_grok_think: String,
     console_pool_on: bool,
+    /// The console pool effort word. Java calls this `consolePoolEffort`. An empty word shows as `high`.
+    console_pool_effort: String,
     console_llama: String,
     graph_seat: GraphSeat,
     graph_dirty: bool,
@@ -1632,6 +1677,7 @@ impl ModelSession {
             console_grok: None,
             console_grok_think: String::new(),
             console_pool_on: false,
+            console_pool_effort: String::new(),
             console_llama: String::new(),
             graph_seat: GraphSeat::default(),
             graph_dirty: false,
@@ -1744,7 +1790,7 @@ impl ModelSession {
 
     /// The `console_engine_word` method returns the SSH strip word for the stored console model.
     /// Pool, Grok, and Ollama use [`engine_from_console`]. A canvas cell is not this word.
-    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
+    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn console_engine_word(&self) -> String {
         let grok = self
             .console_grok
@@ -1762,7 +1808,7 @@ impl ModelSession {
     /// The `show_list_miss` method clears the named list and stores the red notice.
     /// A Grok miss clears the Grok rows. An Ollama miss clears the Ollama rows.
     /// The stored model id stays. The generation increases so the slide can open again.
-    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
+    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn show_list_miss(&mut self, words: &'static str) {
         if words == GROK_LIST_MISS {
             self.grok_choices.clear();
@@ -1831,6 +1877,8 @@ impl ModelSession {
         self.ollama_id = seed;
         self.ollama_think = think.ollama_on;
         self.pool_think = think.pool_on;
+        // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+        self.pool_effort = pool_level(&think.pool_effort);
         self.llama_id = think.llama_id.clone();
         self.llama_temperature = think.llama_temperature.clone();
         self.llama_cap = think.llama_cap.clone();
@@ -1868,6 +1916,7 @@ impl ModelSession {
         let think = self.console_think.clone();
         let level = self.console_level.clone();
         let pool = self.console_pool_on;
+        let pool_effort = self.console_pool_effort.clone();
         if !self.seat_shell(cell_key, text) {
             return false;
         }
@@ -1877,6 +1926,8 @@ impl ModelSession {
             self.console_think = think;
             self.console_level = level;
             self.console_pool_on = pool;
+            // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+            self.console_pool_effort = pool_effort;
         }
         true
     }
@@ -1936,6 +1987,8 @@ impl ModelSession {
         self.console_grok = Some(entry);
         self.console_grok_think = shell_line(text, "grok_think:");
         self.console_pool_on = shell_line(text, "pool_think:") == "true";
+        // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+        self.console_pool_effort = shell_line(text, "pool_effort:");
         let think = shell_line(text, "think:");
         self.console_think = think.clone();
         self.console_level = think;
@@ -1979,6 +2032,8 @@ impl ModelSession {
         let seed = think.trim();
         self.ollama_think = !seed.is_empty() && seed != "false";
         self.pool_think = self.console_pool_on;
+        // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+        self.pool_effort = pool_level(&self.console_pool_effort);
         let grok_on = self.console_grok_think == "true";
         let entry = self.console_grok.clone();
         self.load_grok(entry.as_ref(), grok_on);
@@ -2152,6 +2207,8 @@ impl ModelSession {
                 }
                 target = "pool".to_string();
                 self.pool_think = think.pool_on;
+                // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+                self.pool_effort = pool_level(&think.pool_effort);
             }
             Family::Llama => {
                 if provider_id(stored) == "ollama" {
@@ -2535,7 +2592,7 @@ impl ModelSession {
     /// A graph dialog stores that stream on the seat.
     /// Turning the box off leaves stream as it is.
     /// A console dialog returns a shell set. Any other dialog returns the snap with `grok_on` set.
-    pub fn set_grok_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect { // @aa-sdd PK-1404 docs/specs/rust/aetheris/aetheris-client/src/model.spec.md
+    pub fn set_grok_think(&mut self, on: bool, think: &ThinkSnap) -> ModelEffect {
         self.grok_think = on;
         if on && self.family == Some(Family::Grok) {
             self.stream = true;
@@ -2583,20 +2640,34 @@ impl ModelSession {
     }
 
     /// The `set_pool_effort` method stores the pool effort word.
-    /// `level` is passed through `pool_level` and stored on `pool_effort`. `_think` is not read.
-    /// A graph dialog arms `pool` when the engine is empty and keeps the word. A word outside the four levels is `high`.
+    /// `level` is passed through `pool_level` and stored on `pool_effort`. A word outside the four levels is `high`.
+    /// A graph dialog arms `pool` when the engine is empty and keeps the word.
     /// That graph arm calls `keep_pool` with `pool_think` and the normalized word, then sets `graph_dirty`.
-    /// A dialog that is not the graph leaves the seat and leaves `graph_dirty`.
-    /// The return is a quiet effect, with no target, no think, and no wires.
-    pub fn set_pool_effort(&mut self, level: &str, _think: &ThinkSnap) -> ModelEffect {
+    /// The graph return is a quiet effect. A Grok seat is not written here.
+    /// A console dialog stores the word and returns a shell set. The shell body names `pool_effort`.
+    /// A cell dialog stores the word on `think` and returns that snap. The target stays. The seat stays.
+    // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+    pub fn set_pool_effort(&mut self, level: &str, think: &ThinkSnap) -> ModelEffect {
         let level = pool_level(level);
         self.pool_effort = level.clone();
         if self.graph {
             self.graph_seat.arm("pool");
             self.graph_seat.keep_pool(self.pool_think, &level);
             self.graph_dirty = true;
+            return ModelEffect::quiet();
         }
-        ModelEffect::quiet()
+        if self.console {
+            self.console_pool_effort = level;
+            return self.shell_effect();
+        }
+        let mut think = think.clone();
+        think.pool_effort = level;
+        ModelEffect {
+            target: None,
+            think: Some(think),
+            wires: Vec::new(),
+            status: None,
+        }
     }
 
     /// The `set_temperature` method stores a temperature.
@@ -3010,7 +3081,7 @@ impl ModelSession {
 
     /// The `apply_grok_models` method stores Grok model ids from a catalog reply.
     /// A shut dialog returns. A key other than the open cell returns. A reply with no model lines clears the combo and stores the red miss. The stored id stays. A selected id that is not in the reply is placed first.
-    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
+    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn apply_grok_models(&mut self, cell_key: &str, text: &str) {
         if !self.open || cell_key != self.cell_key {
             return;
@@ -3033,7 +3104,7 @@ impl ModelSession {
 
     /// The `apply_tags` method stores the Ollama model names from a tags reply.
     /// A shut dialog returns. A key other than the open cell returns. The current Ollama id is kept. A reply with no model lines clears the rows and stores the red miss. The typed id is not added as a row.
-    /// @aa-sdd PK-994 docs/specs/common/stages.spec.md
+    /// // @aa-sdd PK-994 docs/specs/common/stages.spec.md
     pub fn apply_tags(&mut self, cell_key: &str, text: &str) {
         if !self.open || cell_key != self.cell_key {
             return;
@@ -3435,6 +3506,11 @@ fn shell_set_body(session: &mut ModelSession) -> Result<String, &'static str> {
     }
     push_shell(&mut body, "burner", if session.burner_cloud { "true" } else { "false" });
     push_shell(&mut body, "pool_think", pool_think);
+    // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+    let pool_effort = pool_level(&session.pool_effort);
+    session.pool_effort = pool_effort.clone();
+    session.console_pool_effort = pool_effort.clone();
+    push_shell(&mut body, "pool_effort", &pool_effort);
     push_shell(&mut body, "llama_model", &llama_id);
     Ok(body)
 }
@@ -3630,12 +3706,14 @@ pub fn shell_model_body() -> &'static str {
     "shell_model:\n"
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`OscHold`] struct removes the private select-model sequence from Scope T bytes.
 /// `tail` holds a prefix that was cut off at the end of the last chunk.
 pub struct OscHold {
     tail: Vec<u8>,
 }
 
+/// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The [`OscOpen`] struct is one select-model sequence peeled from the stream.
 /// `model` is the text before the semicolon. `think` is the text after it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -3912,7 +3990,13 @@ mod tests {
         assert_eq!(pool.target, "pool");
         assert_eq!(pool.think, "true");
         assert_eq!(pool.pool_boot, "boot-1");
-        assert!(pool.reasoning_effort.is_empty());
+        assert_eq!(pool.reasoning_effort, "high");
+        think.pool_effort = "xhigh".to_string();
+        let named = canvas_tune("pool", false, &think, None, "boot-1");
+        assert_eq!(named.reasoning_effort, "xhigh");
+        think.pool_effort = "nope".to_string();
+        let fallen = canvas_tune("pool", false, &think, None, "boot-1");
+        assert_eq!(fallen.reasoning_effort, "high");
         let mood = mood_tune("grok/", false, Some(&entry), "");
         assert_eq!(mood.target, "grok/grok-4.7");
         assert!(!mood.think_stream);
@@ -4573,6 +4657,66 @@ mod tests {
         assert_eq!(ollama.family, Some(Family::Grok));
         assert_eq!(ollama.grok_model.as_deref(), Some("grok-4.3"));
         assert_eq!(effect.wires, vec![ModelWire::GrokModels { cell: graph_cell() }]);
+    }
+
+    /// The `a_pool_effort_lands_on_canvas_console_and_graph` test stores the pool effort on each door.
+    /// A cell snap of `low` opens showing `low`. Choosing `xhigh` returns that word on the snap and does not set a target.
+    /// The word `nope` is stored as `high`. The graph seat stays unkept.
+    /// A console shell result of `medium` opens showing `medium`. Choosing `low` sends `pool_effort: low`.
+    /// A graph choice of `xhigh` keeps that word on the seat and returns a quiet effect.
+    /// The test takes no argument and returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
+    #[test]
+    fn a_pool_effort_lands_on_canvas_console_and_graph() {
+        let mut doc = GrokDoc::memory();
+        let mut cell = ModelSession::shut();
+        let id = [0x11u8; 16];
+        let key = crate::amwp::cell_text(&id);
+        let mut snap = ThinkSnap::off();
+        snap.pool_effort = "low".to_string();
+        let opened = cell.open_cell(id, &key, "pool", &snap, &mut doc);
+        assert_eq!(cell.pool_effort, "low");
+        assert!(opened.wires.is_empty());
+        let picked = cell.set_pool_effort("xhigh", &snap);
+        assert!(picked.target.is_none());
+        assert!(picked.wires.is_empty());
+        assert_eq!(picked.think.expect("snap").pool_effort, "xhigh");
+        assert_eq!(cell.pool_effort, "xhigh");
+        let fallen = cell.set_pool_effort("nope", &snap);
+        assert_eq!(fallen.think.expect("high").pool_effort, "high");
+        assert!(!cell.graph_seat.kept());
+
+        let mut console = ModelSession::shut();
+        assert!(console.seat_shell(
+            CONSOLE_CELL,
+            "shell_model_result:\nprovider: pool\npool_effort: medium\n",
+        ));
+        assert_eq!(console.console_pool_effort, "medium");
+        let effect = console.apply_shell(
+            CONSOLE_CELL,
+            "shell_model_result:\nprovider: pool\npool_effort: medium\n",
+            &doc,
+        );
+        assert!(console.open);
+        assert!(console.console);
+        assert_eq!(console.pool_effort, "medium");
+        assert!(effect.wires.is_empty());
+        let set = console.set_pool_effort("low", &ThinkSnap::off());
+        let ModelWire::ShellSet(body) = &set.wires[0] else {
+            panic!("shell");
+        };
+        assert!(body.contains("pool_effort: low\n"));
+        assert!(body.contains("provider: pool\n"));
+        assert!(!console.graph);
+
+        let mut graph = graph_open();
+        graph.pool_think = true;
+        let quiet = graph.set_pool_effort("xhigh", &ThinkSnap::off());
+        assert!(quiet.think.is_none());
+        assert!(quiet.wires.is_empty());
+        assert_eq!(graph.graph_seat.effort(), "xhigh");
+        assert!(graph.graph_seat.pool_on());
+        assert_eq!(graph.graph_seat.engine(), "pool");
     }
 
     /// The `the_graph_seat_wire_round_trips` test reads a door string back into a seat.

@@ -10,6 +10,10 @@ struct ViewFind
 
 Find inside one reply window. The canvas search stays on the canvas.
 
+| | |
+| --- | --- |
+| **Specification** | L37 rust-aetheris-client.draft.001.md |
+
 ## Field Summary
 
 | Modifier and Type | Member | Description |

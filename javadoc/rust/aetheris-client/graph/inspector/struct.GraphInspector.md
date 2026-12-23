@@ -103,12 +103,13 @@ pub fn ui(
     names: &[String],
     picked: &[String],
     moods: &[String],
+    disabled: &[String],
 ) -> Option<(String, bool)>
 ```
 
 The `ui` method paints the intent list and the pending strip, and returns a clicked name.
-The list keeps the host above the pending strip. A pending count of zero leaves no strip. A test build clears `scroll` and `rows` first. A list at least one pixel wide and tall is filled with the pane color, clipped, and scrolled in both directions. Only rows inside the clip are painted. A name in `moods` is sapphire. A name in `picked` that is not a mood is `0x00D7FF` on the selection fill. Any other name is `INK`. A click returns that name and whether control or command is down. The pending line, when present, stores `foot`, paints a one-pixel rule, paints the badge gradient under that rule, and draws the line. A missing line clears `foot`. The host is then allocated for hover.
-It does not change `names`, `picked`, `moods`, or `pending`. It returns the click, or nothing when no row was clicked.
+The list keeps the host above the pending strip. A pending count of zero leaves no strip. A test build clears `scroll` and `rows` first. A list at least one pixel wide and tall is filled with the pane color, clipped, and scrolled in both directions. Only rows inside the clip are painted. A name in `disabled` is dark gray, and that ink wins over a mood. Any other name in `moods` is sapphire. Any other name is `INK`. A picked name keeps that ink and wears a round outline in `0x00D7FF`. The rows start 4 pixels down and step by the seated size plus 6. A click returns that name and whether control is down. The pending line, when present, stores `foot`, paints a one-pixel rule, paints the badge gradient under that rule, and draws the line. A missing line clears `foot`. The host is then allocated for hover.
+It does not change `names`, `picked`, `moods`, `disabled`, or `pending`. It returns the click, or nothing when no row was clicked.
 
 ### strip_font
 

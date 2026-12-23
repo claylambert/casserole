@@ -8,12 +8,17 @@
 struct ShellEnables
 ```
 
-Buttons on the open bar. New Term and Clear stay on. Close needs a second pane.
+Buttons on the open bar. `connect` follows the link phase. New Term and Clear stay on. Close needs a second pane.
+
+| | |
+| --- | --- |
+| **Specification** | L37 rust-aetheris-client.draft.001.md |
 
 ## Field Summary
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
+| bool | [`connect`](#member-connect) |  |
 | bool | [`reconnect`](#member-reconnect) |  |
 | bool | [`send_file`](#member-send_file) |  |
 | bool | [`clear`](#member-clear) |  |
@@ -21,6 +26,14 @@ Buttons on the open bar. New Term and Clear stay on. Close needs a second pane.
 | bool | [`close_pane`](#member-close_pane) |  |
 
 ## Field Detail
+
+### connect
+
+<a id="member-connect"></a>
+
+```rust
+connect: bool
+```
 
 ### reconnect
 

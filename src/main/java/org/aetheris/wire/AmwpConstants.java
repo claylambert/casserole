@@ -18,7 +18,8 @@ package org.aetheris.wire;
  * A multi-byte integer is little-endian.
  * The first header byte is the magic value {@code 0xAE}.
  * The header is {@code 16} bytes.
- * The payload cap is 1 mebibyte.
+ * The payload cap defaults to 8 mebibytes. {@code pool.line-cap} seats the live cap.
+ * // @aa-sdd G-07 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-09-02)
  */
@@ -35,7 +36,7 @@ public final class AmwpConstants {
     public static final int MAGIC = 0xAE;
     public static final int VERSION = 1;
     public static final int HEADER_BYTES = 16;
-    public static final int MAX_PAYLOAD = 1024 * 1024;
+    public static final int MAX_PAYLOAD = org.aetheris.config.AetherisYaml.LINE_CAP_DEFAULT;
     public static final int CHANNEL_T = 0x0001;
     public static final int CHANNEL_A = 0x0002;
     public static final int CHANNEL_STREAM = 0x0003;

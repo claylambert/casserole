@@ -16,13 +16,13 @@ Esc is the byte `0x1B` on its own key. The host times that bare Esc. The host ow
 
 While the console holds the keyboard, Escape stays on the console. While the console holds the keyboard, the arrow keys stay on the console. Tab still leaves the console. That lock is what lets the family word follow Esc.
 
-The Aetheris tab stays disabled until the multiplexed channel answers. The session calls that channel the mux. The plate holds one canvas tab. That tab is labeled `Canvas`. The init body places `air-gap` and `num-ctx` on one line above the inspector. The cards start at the top of the canvas. New appends the next card. Each card has one letter. The letter is `I`, `E`, `P`, or `O`. A later Run keeps an earlier card by that letter. Clear leaves one empty Included card. Clear leaves the `air-gap` word and the `num-ctx` word. Run on the focused card sends that prompt unless the letter is `E`.
+The Aetheris tab stays disabled until the multiplexed channel answers. The session calls that channel the mux. The plate holds one tab for each loaded canvas. Each tab wears the stored name. Before the file opens, the only title is `Canvas`. The init body places `air-gap` and `num-ctx` on one line above the inspector. The cards start at the top of the canvas. New appends the next card. Each card has one letter. The letter is `I`, `E`, `P`, or `O`. A later Run keeps an earlier card by that letter. Clear leaves one empty Included card. Clear leaves the `air-gap` word and the `num-ctx` word. Run on the focused card sends that prompt unless the letter is `E`.
 
 The inspector sits beside the cards. The inspector shows that same set of cards. The newest block is first. The inspector shows an estimated token count. The inspector does not send. The focused Included reply paints on that pane when the reply is in hand. The send keeps the focused prompt. A letter click keeps that card. A prompt takes the pane when the prompt is clicked. A prompt takes the pane when the prompt gains the keyboard. A prompt that already holds the keyboard does not take the pane back. Clear Turns zeros the showing login's graph for that canvas. The model is vacated. The vault rows for that canvas go. A walk already in flight does not paint. The next sealed turn opens fresh.
 
 A redraw paints the keys already in hand. A redraw then commits a paint budget. The budget paints canvas pieces first. The budget then paints one terminal chunk. The rest stays queued.
 
-Members of one group sit on a sideways row. Each member is as wide as its top bar plus 10 pixels. The merge stays the column width under that row. The block takes the column width. The row's horizontal bar sits on the bottom of that row. Each group has its own bar. The canvas bar is not that bar. Every card wears a one-pixel line. The armed card's line is sapphire blue. A focused merge lights its group. The footer holds Run and Stop. Run sends the focused card. Stop cancels the card that is running. A later member of that group still runs. The spinner sits on the right of that bar while a card is running. The user combo sits further to the right. The clock shows that running card. A quiet deck hides the spinner. A quiet deck is a canvas with no card running. The combo stays.
+Members of one group sit on a sideways row. Each member is as wide as its top bar plus 10 pixels. The merge stays the column width under that row. The block takes the column width. The row's horizontal bar sits on the bottom of that row. Each group has its own bar. The canvas bar is not that bar. Every card wears a one-pixel line. The armed card's line is sapphire blue. A focused merge lights its group. The footer holds Run and Stop. Run sends the focused card. Stop cancels the armed turn when that turn is running. Other turns in a group keep running. The spinner sits on the right of that bar while a card is running. The user combo sits further to the right. The clock shows that running card. A quiet deck hides the spinner. A quiet deck is a canvas with no card running. The combo stays.
 
 Kind `t` appends to the session log above the footer. Kind `t` is a thought. The body is the lighter sapphire blue. A new block opens with a cyan model tag. The text stays off the card. `v` folds that text. `^` restores that text. Close hides the pane and keeps the log. Clear wipes the pane. Clear wipes the saved log. The north edge sets the height. New scrolls the canvas to the newest card.
 
@@ -46,13 +46,13 @@ A restored close stores the size. A restored close stores the position. The next
 
 The connection bar starts open. Connect folds the connection bar. Disconnect opens the connection bar. `v` folds the fields. `^` brings the fields back. A resize while connected folds the connection bar. That choice is not saved. The status line stays. The plate tabs stay.
 
-The zoom starts at three Ctrl-+ steps. The stream reply paints on the card that is running. Stop cancels that cell. Keys typed in a prompt are not sent. Returning to SSH arms the console once.
+The zoom starts at three Ctrl-+ steps. The stream reply paints on the card that is running. Stop cancels the armed turn. Other turns in a group keep running. Keys typed in a prompt are not sent. Returning to SSH arms the console once.
 
 A failure on the wire opens the error notice at the top of the Aetheris pane. The body stays until you press Close. The Close control stays until you press Close. A hard failure is red. Any other failure is yellow. A named banner on an ordinary card stays on the status line. This notice is not a popup.
 
 View opens the stored reply in a read-only window. The mark stays off until the reply has a character past a space. Find is Ctrl+F. Esc closes the find bar. Close returns to the canvas. The size is remembered for this SSH user in the Swing bounds file. Swing is the Java library that draws the other client. The window stays inside the desktop view. A shrink stays. The title bar carries a close mark. The login file stays as it was.
 
-Connect opens `aetheris.db` for this SSH user after the session starts. The first canvas loads. This thread writes that canvas on each paint. Disconnect writes that canvas before the cards are cleared. Close writes that canvas before the cards are cleared. The Java H2 file stays closed. H2 is the Java embedded database. Cloud sync stays off.
+Connect opens `aetheris.db` for this SSH user after the session starts. Every canvas loads, and the first canvas is the one on screen. This thread writes that canvas on each paint. Disconnect writes that canvas before the cards are cleared. Close writes that canvas before the cards are cleared. The Java H2 file stays closed. H2 is the Java embedded database. Cloud sync stays off.
 
 Burner marks the turn ephemeral. The prompt stays. The reply stays. A cloud run is denied. The status text is `burner denied`. An ordinary card leaves the notice closed. A group opens the yellow notice. The standing word stays `ollama`. The login file stays as it was.
 
@@ -80,6 +80,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 
 | | |
 | --- | --- |
+| **Specification** | L37 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-23) |
 
 ## Type Summary
@@ -150,9 +151,11 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | enum | [`UserMove`](chrome/enum.UserMove.md) | The enum `UserMove` is what a chosen name does to the vault on screen. |
 | struct | [`SearchSeat`](chrome/struct.SearchSeat.md) | First hit on this canvas. The prompt and the reply are the text. |
 | enum | [`KeepBurners`](chrome/enum.KeepBurners.md) | The burner question. Cancel, and any other word, writes nothing. |
+| struct | [`CanvasSeat`](chrome/struct.CanvasSeat.md) | One loaded canvas that is not the canvas on the glass. |
+| struct | [`SeatedFile`](chrome/struct.SeatedFile.md) | The canvases from one file. The first canvas that has a card is on the glass. The rest are seats. |
+| struct | [`CanvasTab`](chrome/struct.CanvasTab.md) | One canvas tab. An empty id is the title shown before the file opens. |
 | enum | [`SessionFile`](chrome/enum.SessionFile.md) | The Roux table from one `session_export_result:` body. A failure stays off the file. |
 | struct | [`FiledCell`](chrome/struct.FiledCell.md) | One cell from a version 1 file. The parent, the branch, and the status are parsed and dropped. |
-| struct | [`Halt`](chrome/struct.Halt.md) | The cell Stop cancels, and whether the next queued member should start. |
 | struct | [`ExpandedYaml`](chrome/struct.ExpandedYaml.md) | Version 1 of `~/.casserole/aetheris-expanded.yaml`. Checked cell ids only. |
 | struct | [`HideYaml`](chrome/struct.HideYaml.md) | Version 1 of `~/.casserole/aetheris-hide.yaml`. One window flag. |
 | struct | [`SettingsYaml`](chrome/struct.SettingsYaml.md) | Version 1 of `~/.casserole/aetheris-settings.yaml`. Window switches. |
@@ -181,7 +184,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | struct | [`OpenFrame`](chrome/struct.OpenFrame.md) | What the next open uses. `physical` means the size is in physical pixels. |
 | enum | [`PasteDecision`](chrome/enum.PasteDecision.md) | What OK does with the editor body. |
 | enum | [`PaneLink`](chrome/enum.PaneLink.md) | One pane's link. It follows the session, not a canvas word. |
-| struct | [`ShellEnables`](chrome/struct.ShellEnables.md) | Buttons on the open bar. New Term and Clear stay on. Close needs a second pane. |
+| struct | [`ShellEnables`](chrome/struct.ShellEnables.md) | Buttons on the open bar. `connect` follows the link phase. New Term and Clear stay on. Close needs a second pane. |
 | enum | [`SplitWay`](chrome/enum.SplitWay.md) | Which way a split runs. Horizontal is side by side. |
 | enum | [`PaneSide`](chrome/enum.PaneSide.md) | The `PaneSide` enum names which child a split path step follows. |
 | enum | [`PaneNode`](chrome/enum.PaneNode.md) | The `PaneNode` enum is one node in the pane tree. |
@@ -228,9 +231,10 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | const | [`RUN_LABEL`](#constant-run_label) | `RUN_LABEL` is the label on the Run button. The canvas footer shows that button. The hover text on that button is [`RUN_TIP`]. |
 | const | [`STOP_LABEL`](#constant-stop_label) | `STOP_LABEL` is the label on the Stop button. The canvas footer shows that button beside Run. The hover text on that button is [`STOP_TIP`]. |
 | const | [`RUN_TIP`](#constant-run_tip) | `RUN_TIP` is the hover text on the Run button in the canvas footer. The button sends the focused turn to its engine. A member of a group sends every member of that group. |
-| const | [`STOP_TIP`](#constant-stop_tip) | `STOP_TIP` is the hover text on the Stop button in the canvas footer. Stop cancels the turn that is running. Other turns in a group keep running. |
-| const | [`NEW_LABEL`](#constant-new_label) | `NEW_LABEL` is the label on the New button. The canvas footer shows that button. The hover text on that button is [`NEW_TIP`]. |
-| const | [`CLEAR_LABEL`](#constant-clear_label) | `CLEAR_LABEL` is the label on the Clear button. The canvas footer shows that button. The hover text on that button is [`CLEAR_TIP`]. |
+| const | [`STOP_TIP`](#constant-stop_tip) | `STOP_TIP` is the hover text on the Stop button in the canvas footer. Stop cancels the armed turn when that turn is running. Other turns in a group keep running. |
+| const | [`LOAD_ERROR_TIP`](#constant-load_error_tip) | `LOAD_ERROR_TIP` is the hover text on a turn that did not load. The stored state was not one of the four states. The card cannot be expanded, edited, or sent. |
+| const | [`NEW_LABEL`](#constant-new_label) | `NEW_LABEL` is the label on the New turn button. The canvas footer shows that button. The hover text on that button is [`NEW_TIP`]. |
+| const | [`CLEAR_LABEL`](#constant-clear_label) | `CLEAR_LABEL` is the label on the Clear turns button. The canvas footer shows that button. The hover text on that button is [`CLEAR_TIP`]. |
 | const | [`DELETE_LABEL`](#constant-delete_label) | `DELETE_LABEL` is the label on the Delete button. The canvas footer shows that button. The hover text on that button is [`DELETE_TIP`]. |
 | const | [`DELETED_TURN`](#constant-deleted_turn) | `DELETED_TURN` is the status text after Delete removes one turn. The status line shows this text. A group delete uses [`DELETED_GROUP`] instead. |
 | const | [`DELETED_GROUP`](#constant-deleted_group) | `DELETED_GROUP` is the status text after Delete removes a whole group. The status line shows this text. A single-turn delete uses [`DELETED_TURN`] instead. |
@@ -364,8 +368,10 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | const | [`SEND_FILE_TIP`](#constant-send_file_tip) | `SEND_FILE_TIP` is the hover text on the Load File button. That button sits on the connection bar. Load File reads a file and opens it in the paste editor. |
 | const | [`NEW_TERM_TIP`](#constant-new_term_tip) | `NEW_TERM_TIP` is the hover text on the New Term button. That button sits on the connection bar. New Term splits the focused pane. The split is horizontal or vertical. |
 | const | [`CLOSE_PANE_TIP`](#constant-close_pane_tip) | `CLOSE_PANE_TIP` is the hover text on the Close Pane button. That button sits on the connection bar. Close Pane closes the focused pane. The last pane stays. |
-| const | [`NEW_TIP`](#constant-new_tip) | `NEW_TIP` is the hover text on the New button in the canvas footer. New adds an empty card at the end of this canvas. New puts the cursor in that card's prompt. |
-| const | [`CLEAR_TIP`](#constant-clear_tip) | `CLEAR_TIP` is the hover text on the Clear button in the canvas footer. Clear deletes every turn on this canvas. Clear leaves one empty turn in their place. |
+| const | [`NEW_TIP`](#constant-new_tip) | `NEW_TIP` is the hover text on the New turn button in the canvas footer. New turn adds an empty card at the end of this canvas. New turn puts the cursor in that card's prompt. |
+| const | [`CLEAR_TIP`](#constant-clear_tip) | `CLEAR_TIP` is the hover text on the Clear turns button in the canvas footer. Clear turns deletes every turn on this canvas. Clear turns leaves one empty turn in their place. |
+| const | [`PREVIEW_LABEL`](#constant-preview_label) | `PREVIEW_LABEL` is the label on the Preview button. The canvas footer shows that button after Clear turns. |
+| const | [`PREVIEW_TIP`](#constant-preview_tip) | `PREVIEW_TIP` is the hover text on the Preview button. Preview rebuilds the inspector for the focused turn. It does not send. |
 | const | [`GROUP_TIP`](#constant-group_tip) | `GROUP_TIP` is the hover text on the Group button. Group starts a join on this turn. This turn becomes member 1. A merge cell is added under it. |
 | const | [`JOIN_TIP`](#constant-join_tip) | `JOIN_TIP` is the hover text on the Join button. Join adds this turn to the group of the turn you focused before this one. You click a member first. You then press Join on the turn you want to add. |
 | const | [`UNGROUP_TIP`](#constant-ungroup_tip) | `UNGROUP_TIP` is the hover text on the Ungroup button. Ungroup pulls this turn out of its group. Ungroup returns that turn to the column of cards that are not in a group. |
@@ -650,6 +656,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | static | [`CANVAS_NORTH_LAYER`](#constant-canvas_north_layer) | `CANVAS_NORTH_LAYER` is the test slot for the canvas header layer. |
 | static | [`CONTROL_MARK_RECT`](#constant-control_mark_rect) | `CONTROL_MARK_RECT` is the test slot for the connection-bar fold mark. |
 | static | [`GRAPH_SWITCH_RECT`](#constant-graph_switch_rect) | `GRAPH_SWITCH_RECT` is the test slot for the Enable Graph knob. |
+| static | [`CONNECT_ARM`](#constant-connect_arm) | `CONNECT_ARM` is the test slot for the Connect button. |
 | static | [`PLATE_CONTENT_ORIGIN`](#constant-plate_content_origin) | `PLATE_CONTENT_ORIGIN` is the test slot for the central-panel content origin. |
 | static | [`PLATE_PASSES`](#constant-plate_passes) | `PLATE_PASSES` counts paints of the front plate. |
 | static | [`GRAPH_HOLDS`](#constant-graph_holds) | `GRAPH_HOLDS` counts Graph passes that fill the ground and return. |
@@ -1258,6 +1265,17 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`cell_from_card`](#function-cell_from_card) | The function `cell_from_card` builds one [`crate::vault::CellRow`] from a canvas card. |
 | fn | [`card_from_cell`](#function-card_from_cell) | The function `card_from_cell` rebuilds a [`TurnCard`] from one stored row. |
 | fn | [`cards_from_canvas`](#function-cards_from_canvas) | The function `cards_from_canvas` turns a stored canvas into cards and rejected ids. |
+| fn | [`kept_mark`](#function-kept_mark) | The mark a send keeps. An unreadable card contributes nothing. |
+| fn | [`deleted_line`](#function-deleted_line) | The status line after Delete. An empty name uses the word Canvas. |
+| fn | [`canvas_title`](#function-canvas_title) | The tab title. An empty stored name stays Canvas. |
+| fn | [`piece_cell`](#function-piece_cell) | The cell a scope piece names. Init has none. A zero cell stays on the canvas that is showing. |
+| fn | [`owns_cell`](#function-owns_cell) | True when one of these cards owns the cell. |
+| fn | [`seat_from_canvas`](#function-seat_from_canvas) | A canvas with at least one card becomes a seat. An empty canvas is skipped. |
+| fn | [`seat_loaded`](#function-seat_loaded) | The first canvas that has a card is the one on the glass. Later canvases with cards are seats. |
+| fn | [`canvas_tabs`](#function-canvas_tabs) | Tabs in file order. Before the file opens, the only title is Canvas. |
+| fn | [`split_scope`](#function-split_scope) | Pieces whose cell sits on a parked canvas go to that seat. Init, a zero cell, and any other cell stay on the showing canvas. |
+| fn | [`conceal_user`](#function-conceal_user) | Hide Collapsed reads the showing cards and every parked canvas of this user. |
+| fn | [`paint_load_error`](#function-paint_load_error) | One header line for a turn that did not load. The body stays off the glass. |
 | fn | [`seat_from_hits`](#function-seat_from_hits) | First deck card whose id is in the file hits. The count is the file count. |
 | fn | [`export_toon`](#function-export_toon) | Version 1 TOON. The parent field is empty. The branch is main. |
 | fn | [`export_answer`](#function-export_answer) | Cancel writes nothing. Yes and No build the file text. The cards stay. |
@@ -1310,7 +1328,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`ungroup_card`](#function-ungroup_card) | Ungroup one card. A merge with no members left becomes an ordinary card. |
 | fn | [`settle_merge`](#function-settle_merge) | The function `settle_merge` writes the joined member replies onto the merge card. |
 | fn | [`fail_merge`](#function-fail_merge) | The function `fail_merge` marks the merge card of one group as failed. |
-| fn | [`halt_run`](#function-halt_run) | Cancel one running card. The reply stays. |
+| fn | [`halt_run`](#function-halt_run) | Cancel the armed cell when it is still running on this deck. The reply stays. |
 | fn | [`group_after`](#function-group_after) | After a member ends or faults. The merge waits until every member is quiet. |
 | fn | [`expanded_yaml_path`](#function-expanded_yaml_path) | The function `expanded_yaml_path` builds the path of the expanded-view file. |
 | fn | [`nil_cell_id`](#function-nil_cell_id) | The function `nil_cell_id` reports whether a cell id text should be skipped. |
@@ -1459,6 +1477,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`paste_wrapped`](#function-paste_wrapped) | Java `sendPaste`. The markers always wrap. LF stays. No trailing Enter. |
 | fn | [`focused_link`](#function-focused_link) | The function `focused_link` chooses the [`PaneLink`] for the pane that is in front. |
 | fn | [`link_from_status`](#function-link_from_status) | The function `link_from_status` maps one status line onto a [`PaneLink`]. |
+| fn | [`connect_armed`](#function-connect_armed) | The function `connect_armed` says whether Connect takes a click. |
 | fn | [`shell_enables`](#function-shell_enables) | The function `shell_enables` fills the open-bar flags for one pane. |
 | fn | [`count_leaves`](#function-count_leaves) | The function `count_leaves` counts pane ids in a [`PaneNode`] tree. |
 | fn | [`first_leaf`](#function-first_leaf) | The function `first_leaf` returns the pane id of the first leaf. |
@@ -1659,31 +1678,41 @@ Ctrl+Enter does the same send while the main view is open.
 <a id="constant-stop_tip"></a>
 
 ```rust
-const STOP_TIP: &str = "Stop cancels the turn that is running. Other turns in a group keep running. The reply already stored on the cell stays. When nothing is running, the status line says nothing is running.";
+const STOP_TIP: &str = "Stop cancels the focused turn when that turn is running. Other turns in a group keep running. The reply already stored on the cell stays. If the focused turn is not running, the status line says nothing is running.";
 ```
 
-`STOP_TIP` is the hover text on the Stop button in the canvas footer. Stop cancels the turn that is running. Other turns in a group keep running.
-The reply already stored on the cell stays. The status line reports that nothing is running when no turn is running.
+`STOP_TIP` is the hover text on the Stop button in the canvas footer. Stop cancels the armed turn when that turn is running. Other turns in a group keep running.
+The reply already stored on the cell stays. When the armed turn is not running, the status line says nothing is running.
+
+### LOAD_ERROR_TIP
+
+<a id="constant-load_error_tip"></a>
+
+```rust
+const LOAD_ERROR_TIP: &str = "This turn did not load. The stored state was not one of the four states. The card cannot be expanded, edited, or sent.";
+```
+
+`LOAD_ERROR_TIP` is the hover text on a turn that did not load. The stored state was not one of the four states. The card cannot be expanded, edited, or sent.
 
 ### NEW_LABEL
 
 <a id="constant-new_label"></a>
 
 ```rust
-const NEW_LABEL: &str = "New";
+const NEW_LABEL: &str = "New turn";
 ```
 
-`NEW_LABEL` is the label on the New button. The canvas footer shows that button. The hover text on that button is [`NEW_TIP`](#constant-new_tip).
+`NEW_LABEL` is the label on the New turn button. The canvas footer shows that button. The hover text on that button is [`NEW_TIP`](#constant-new_tip).
 
 ### CLEAR_LABEL
 
 <a id="constant-clear_label"></a>
 
 ```rust
-const CLEAR_LABEL: &str = "Clear";
+const CLEAR_LABEL: &str = "Clear turns";
 ```
 
-`CLEAR_LABEL` is the label on the Clear button. The canvas footer shows that button. The hover text on that button is [`CLEAR_TIP`](#constant-clear_tip).
+`CLEAR_LABEL` is the label on the Clear turns button. The canvas footer shows that button. The hover text on that button is [`CLEAR_TIP`](#constant-clear_tip).
 
 ### DELETE_LABEL
 
@@ -3077,6 +3106,10 @@ const HOST_TIP: &str = "Host the SSH session dials.";
 
 `HOST_TIP` is the hover text on the host field of the connection bar. The field names the machine the SSH session dials. The label beside the field uses the same hover text.
 
+| | |
+| --- | --- |
+| **Specification** | F-157 |
+
 ### PORT_TIP
 
 <a id="constant-port_tip"></a>
@@ -3234,10 +3267,10 @@ const CLOSE_PANE_TIP: &str = "Close Pane closes the focused pane. The last pane 
 <a id="constant-new_tip"></a>
 
 ```rust
-const NEW_TIP: &str = "New adds an empty card at the end of this canvas and puts the cursor in its prompt. The new turn keeps the prior turn's model. The new turn starts Included, so a later Run can send it.";
+const NEW_TIP: &str = "New turn adds an empty card at the end of this canvas and puts the cursor in its prompt. The new turn keeps the prior turn's model. The new turn starts Included, so a later Run can send it.";
 ```
 
-`NEW_TIP` is the hover text on the New button in the canvas footer. New adds an empty card at the end of this canvas. New puts the cursor in that card's prompt.
+`NEW_TIP` is the hover text on the New turn button in the canvas footer. New turn adds an empty card at the end of this canvas. New turn puts the cursor in that card's prompt.
 The new turn keeps the prior turn's model. The new turn starts Included. A later Run can send that turn.
 
 ### CLEAR_TIP
@@ -3245,11 +3278,31 @@ The new turn keeps the prior turn's model. The new turn starts Included. A later
 <a id="constant-clear_tip"></a>
 
 ```rust
-const CLEAR_TIP: &str = "Clear deletes every turn on this canvas and leaves one empty turn in their place. The other canvases stay. This cannot be undone from the button.";
+const CLEAR_TIP: &str = "Clear turns deletes every turn on this canvas and leaves one empty turn in their place. The other canvases stay. This cannot be undone from the button.";
 ```
 
-`CLEAR_TIP` is the hover text on the Clear button in the canvas footer. Clear deletes every turn on this canvas. Clear leaves one empty turn in their place.
+`CLEAR_TIP` is the hover text on the Clear turns button in the canvas footer. Clear turns deletes every turn on this canvas. Clear turns leaves one empty turn in their place.
 The other canvases stay. The button cannot undo that delete.
+
+### PREVIEW_LABEL
+
+<a id="constant-preview_label"></a>
+
+```rust
+const PREVIEW_LABEL: &str = "Preview";
+```
+
+`PREVIEW_LABEL` is the label on the Preview button. The canvas footer shows that button after Clear turns.
+
+### PREVIEW_TIP
+
+<a id="constant-preview_tip"></a>
+
+```rust
+const PREVIEW_TIP: &str = "Preview rebuilds the inspector for the focused turn. It lists the host line, the mood line, and the earlier turns this call would keep, newest first. The estimated token count sits on the status heatbar. It does not send anything.";
+```
+
+`PREVIEW_TIP` is the hover text on the Preview button. Preview rebuilds the inspector for the focused turn. It does not send.
 
 ### GROUP_TIP
 
@@ -6626,6 +6679,19 @@ static GRAPH_SWITCH_RECT: std::cell::Cell<Option<egui::Rect>> = const
 The slot is a thread-local cell, and it starts empty.
 An open connection bar stores the 36 by 22 knob. A folded bar clears it.
 
+### CONNECT_ARM
+
+<a id="constant-connect_arm"></a>
+
+```rust
+static CONNECT_ARM: std::cell::Cell<Option<(egui::Rect, bool)>> = const
+```
+
+`CONNECT_ARM` is the test slot for the Connect button.
+The slot is a thread-local cell, and it starts empty.
+An open bar stores the button rectangle and whether that rectangle senses a click.
+A folded bar leaves the slot empty. The bool is true only when the widget is enabled and its sense includes a click.
+
 ### PLATE_CONTENT_ORIGIN
 
 <a id="constant-plate_content_origin"></a>
@@ -7544,6 +7610,10 @@ The function `emerald_combo_arrow` paints the pull-down arrow on a combo box.
 The arrow is a triangle. The triangle uses the same emerald green as a hovered button word. That green is `#00FF66`.
 The triangle is centered in `rect`. The triangle width is seven tenths of `rect`. The triangle height is forty-five hundredths of `rect`.
 `ui` is the `egui` surface that receives the triangle. `_visuals` is not read. `_open` is not read.
+
+| | |
+| --- | --- |
+| **Specification** | F-154 |
 
 ### think_tag_word
 
@@ -9371,10 +9441,7 @@ fn mood_focus_card(cards: &[TurnCard], focus: usize) -> Option<usize>
 The function `mood_focus_card` returns the canvas cell the mood glass uses.
 `cards` is the deck. `focus` is the focused index. The Java client calls this read `moodCard`. An empty deck returns `None`.
 An index inside the deck returns that index. An index past the deck returns the last cell.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### mood_glass_target
 
@@ -9391,10 +9458,7 @@ fn mood_glass_target(
 The function `mood_glass_target` returns the model the mood glass sends.
 `card` is the selected cell. `entry` is that cell's Grok settings, when the document has one. `pool_boot` is the boot id from `mint_pool_boot`. The Java client calls this `moodTarget`.
 The result is the `target` from `crate::model::mood_tune`. A pool card sends the word `pool`. A Grok card with no model id takes the model stored on `entry`.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### mood_glass_title
 
@@ -9407,10 +9471,7 @@ fn mood_glass_title(target: &str) -> String
 The function `mood_glass_title` builds the title bar of the mood glass.
 `target` is the model word the glass will send. The short name comes from `short_model_name`. A blank short name keeps the word `Mood`.
 Any other short name returns `Mood`, a middle dot U+00B7, and that name.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1170 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### mood_open_px
 
@@ -10109,10 +10170,7 @@ The function `accept_thought` appends kind `t` text onto the thinking log.
 `log` is the [`ThinkLog`](chrome/struct.ThinkLog.md). `cell` is the sixteen-byte id. `model` is the model word used for the header. `text` is the new thought text. Empty text returns without writing.
 The header is `think_tag_line` of `think_tag_word` for that model. The same open cell and the same header keep the open block. A different cell or a different model pushes a new block, stores the cell, and marks the log open.
 The text is appended to the last block's body.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md |
+// @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md
 
 ### close_thought
 
@@ -10266,6 +10324,10 @@ A newline within four hundred bytes of that boundary, with a byte still after it
 A newline farther away leaves the cut on that boundary. The function returns that byte index.
 `body` is not written. The stored body stays whole.
 
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-441.001.md FINESSE:f-441 |
+
 ### paint_think_row
 
 <a id="function-paint_think_row"></a>
@@ -10289,6 +10351,10 @@ The fold button shows `think_mark` for the current fold, and a click calls `fold
 Folded chrome paints no text. Open chrome paints a scroll whose height is `think_scroll_height`, cut to `cap`, when that height is at least 1. The field is the dark `THINK_FIELD`. The scroll sticks to the bottom. A longer buffer, from `think_tail_pin`, also jumps to the tail with no animation.
 Each block paints its tag in cyan and, when the body is not empty, the body in the lighter sapphire. A blank monospace row separates blocks. The notebook strip adds one more blank row so the latest line stays above the footer. The VT100 strip does not add that row. The function returns whether Close was clicked.
 A log longer than the strip paints the latest rows. The head stays in the log and is not laid out.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-438.001.md FINESSE:f-438 |
 
 ### button_outer_height
 
@@ -10348,6 +10414,7 @@ A row sized from `egui::TextStyle::Button` ignores the column font and clips Clo
 
 | | |
 | --- | --- |
+| **Specification** | F-159 |
 | **Specification** | PK-1096 docs/specs/common/formal-plan.spec.md |
 | **Specification** | PK-1286 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
 
@@ -10546,10 +10613,7 @@ The slices `groups`, `columns`, and `targets` are parallel rows in index order. 
 
 The scan uses the shortest of the three slices. A row is kept when its group matches the merge and its column is not zero. `short_model_name` supplies the name. An empty name is skipped.
 The separator is ` | `. The names stay in index order. The merge card is omitted because its column is zero.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md |
+// @aa-sdd PK-1167 docs/specs/java/org/aetheris/swing/swing.spec.md
 
 ### member_width
 
@@ -11352,6 +11416,10 @@ The option `held` is the stored Roux integer. The string `memory` is the pane te
 A present integer stays the base. An empty unsent line adds nothing. A non-empty unsent line adds `estimate_tokens` of that line, as an `i32`.
 When nothing is held, an empty unsent line counts `memory` alone. An unsent line that `memory` already ends with is also counted from `memory` alone. The screen estimate then already includes the echoed line. Any other unsent line is concatenated after `memory`, and that joined text is counted.
 
+| | |
+| --- | --- |
+| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-177 |
+
 ### keep_pending
 
 <a id="function-keep_pending"></a>
@@ -11364,10 +11432,7 @@ The function `keep_pending` stores the newest beat and drops a stale result.
 The slot `slot` is the shared [`HeatSlot`](chrome/struct.HeatSlot.md). The beat `beat` is the edit just posted. The newest pending edit is the one that runs.
 
 `current` becomes `beat.seq`. `pending` becomes this beat. A ready result whose sequence number is not `current` is cleared. A ready result that still matches `current` is left in place.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### seat_ready
 
@@ -11381,10 +11446,7 @@ The function `seat_ready` stores a finished paint when that paint is still the n
 The slot `slot` is the shared [`HeatSlot`](chrome/struct.HeatSlot.md). The paint `paint` is the result just counted.
 
 The paint is stored when its sequence number equals `current` and `pending` is empty. Any other paint is not stored. An older result does not replace the slot.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### run_heat
 
@@ -11400,10 +11462,7 @@ The beat `beat` is that edit. The frame that posted the beat does not run this f
 A canvas beat with `pin_active` builds a [`PinView`](chrome/struct.PinView.md) whose `active` flag is true and whose `shown` vector is copied from the beat. That path calls `inspect_visible_pane_gate`. A canvas beat with the pin off calls `inspect_body_pane_gate`. Both calls receive the card rows, the focus, the mood, the line width, the debug lines, the locks, and the budget.
 The canvas result uses the beat sequence number. `canvas` is true. `estimate`, `chars`, and `blocks` pass through `count_i32`. `body` is the pane text.
 A terminal beat sets `estimate` from `ssh_live_count`. A present `held` integer forces `chars` and `blocks` to zero. A missing `held` sets `chars` from the UTF-16 length of `memory` and `blocks` from `session_memory_lines`. Both of those counts pass through `count_i32`. `canvas` is false. `body` is empty.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### llama_vt_count
 
@@ -12172,6 +12231,10 @@ The function `application_yaml_budgets` reads the token budgets from the bundled
 The path comes from `application_yaml_path`. On the UI thread the last integers stay until the lane reloads.
 A test thread reads the file in this call.
 
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-425.001.md FINESSE:f-425 |
+
 ### budget_state
 
 <a id="function-budget_state"></a>
@@ -12448,10 +12511,7 @@ The function `selected_heat_budget` returns the context window Token Calc opens 
 The arguments are the same inputs `token_models` uses. The row comes from `token_model_index`. The first known row does not win.
 
 A selected row whose window is known and above 0 returns that window. An unknown window returns 0. A known window of 0 or less returns 0. A missing row returns 0.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md |
+// @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
 
 ### token_model_index
 
@@ -13677,7 +13737,7 @@ Each flank is `flank_band` filled with [`EDGE_ARMED`](#constant-edge_armed). Tha
 <a id="function-prompt_caret_segment"></a>
 
 ```rust
-fn prompt_caret_segment( // @aa-sdd PK-1432 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
+fn prompt_caret_segment(
     widget: egui::Rect,
     galley_pos: egui::Pos2,
     row_h: f32,
@@ -14245,7 +14305,7 @@ fn canvas_footer_rows(open: bool) -> (Vec<FootPiece>, Option<Vec<FootPiece>>)
 The function `canvas_footer_rows` returns BB1, and BB2 when it is open.
 The flag `open` shows BB2. BB2 is the row under BB1. The tool mark follows the last divider on BB1. The spinner sits on the control bar and is not a piece in this list. The user combo sits on the east of BB1 and is not a piece in this list.
 
-BB1 is [`RUN_LABEL`](#constant-run_label), [`STOP_LABEL`](#constant-stop_label), [`NEW_LABEL`](#constant-new_label), [`CLEAR_LABEL`](#constant-clear_label), [`FootPiece::Rows`](chrome/enum.FootPiece.md#member-rows), [`DELETE_LABEL`](#constant-delete_label), a gap, [`COLLAPSE_ALL`](#constant-collapse_all), [`EXPAND_ALL`](#constant-expand_all), and a gap. A closed bar returns that row and `None`.
+BB1 is [`RUN_LABEL`](#constant-run_label), [`STOP_LABEL`](#constant-stop_label), [`NEW_LABEL`](#constant-new_label), [`CLEAR_LABEL`](#constant-clear_label), [`PREVIEW_LABEL`](#constant-preview_label), [`FootPiece::Rows`](chrome/enum.FootPiece.md#member-rows), [`DELETE_LABEL`](#constant-delete_label), a gap, [`COLLAPSE_ALL`](#constant-collapse_all), [`EXPAND_ALL`](#constant-expand_all), and a gap. A closed bar returns that row and `None`.
 An open bar adds [`SEARCH_LABEL`](#constant-search_label), [`EXPORT_LABEL`](#constant-export_label), [`CANVAS_IMPORT_LABEL`](#constant-canvas_import_label), [`PULL_LABEL`](#constant-pull_label), [`TERMINAL_LABEL`](#constant-terminal_label), a gap, [`FootPiece::Switch`](chrome/enum.FootPiece.md#member-switch), [`MOOD_LABEL`](#constant-mood_label), a gap, [`HIDE_COLLAPSED`](#constant-hide_collapsed), and [`SHOW_COLLAPSED`](#constant-show_collapsed).
 
 ### paint_tool_gap
@@ -14410,6 +14470,10 @@ The combo keeps 160, which is [`USER_COMBO_W`](#constant-user_combo_w). The spin
 
 The result is [`USER_COMBO_W`](#constant-user_combo_w).
 
+| | |
+| --- | --- |
+| **Specification** | F-156 |
+
 ### paint_east_capsule
 
 <a id="function-paint_east_capsule"></a>
@@ -14506,7 +14570,7 @@ The rectangle `band` is the span under the columns. The bar is painted in its ow
 <a id="function-paint_bar_lane"></a>
 
 ```rust
-fn paint_bar_lane<R>( // @aa-sdd PK-1441 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
+fn paint_bar_lane<R>(
     ui: &mut egui::Ui,
     salt: &'static str,
     width: f32,
@@ -14744,7 +14808,7 @@ The execution status comes from `vault_status_of`.
 The parent id, the target, the prompt, and the reply are copied onto the row.
 The collapsed flag, the ephemeral flag, and the created time are copied.
 The locked flag is stored as `head_lock`.
-The readable flag is set to true.
+The readable flag is copied. A load-error card stays unreadable in memory while the state word is the mapped mark.
 
 ### card_from_cell
 
@@ -14788,6 +14852,120 @@ Each cell is passed to `card_from_cell`.
 A cell that becomes a [`TurnCard`](chrome/struct.TurnCard.md) is appended to the card list.
 A cell that does not is appended to the second list as its id text.
 The pair keeps both lists in file order.
+
+### kept_mark
+
+<a id="function-kept_mark"></a>
+
+```rust
+fn kept_mark(card: &TurnCard) -> Mark
+```
+
+The mark a send keeps. An unreadable card contributes nothing.
+
+### deleted_line
+
+<a id="function-deleted_line"></a>
+
+```rust
+fn deleted_line(group: bool, name: &str) -> String
+```
+
+The status line after Delete. An empty name uses the word Canvas.
+
+### canvas_title
+
+<a id="function-canvas_title"></a>
+
+```rust
+fn canvas_title(name: &str) -> String
+```
+
+The tab title. An empty stored name stays Canvas.
+
+### piece_cell
+
+<a id="function-piece_cell"></a>
+
+```rust
+fn piece_cell(piece: &ScopePiece) -> Option<[u8; 16]>
+```
+
+The cell a scope piece names. Init has none. A zero cell stays on the canvas that is showing.
+
+### owns_cell
+
+<a id="function-owns_cell"></a>
+
+```rust
+fn owns_cell(cards: &[TurnCard], cell: [u8; 16]) -> bool
+```
+
+True when one of these cards owns the cell.
+
+### seat_from_canvas
+
+<a id="function-seat_from_canvas"></a>
+
+```rust
+fn seat_from_canvas(canvas: &crate::vault::CanvasRow, order: u32) -> Option<CanvasSeat>
+```
+
+A canvas with at least one card becomes a seat. An empty canvas is skipped.
+
+### seat_loaded
+
+<a id="function-seat_loaded"></a>
+
+```rust
+fn seat_loaded(canvases: &[crate::vault::CanvasRow]) -> Option<SeatedFile>
+```
+
+The first canvas that has a card is the one on the glass. Later canvases with cards are seats.
+A canvas with no cards is skipped. File order is the tab order.
+
+### canvas_tabs
+
+<a id="function-canvas_tabs"></a>
+
+```rust
+fn canvas_tabs(id: &str, name: &str, order: u32, seats: &[CanvasSeat]) -> Vec<CanvasTab>
+```
+
+Tabs in file order. Before the file opens, the only title is Canvas.
+
+### split_scope
+
+<a id="function-split_scope"></a>
+
+```rust
+fn split_scope(
+    pieces: &[ScopePiece],
+    seats: &[CanvasSeat],
+) -> (Vec<(usize, Vec<ScopePiece>)>, Vec<ScopePiece>)
+```
+
+Pieces whose cell sits on a parked canvas go to that seat. Init, a zero cell, and any other cell stay on the showing canvas.
+
+### conceal_user
+
+<a id="function-conceal_user"></a>
+
+```rust
+fn conceal_user(cards: &[TurnCard], seats: &[CanvasSeat]) -> Vec<[u8; 16]>
+```
+
+Hide Collapsed reads the showing cards and every parked canvas of this user.
+
+### paint_load_error
+
+<a id="function-paint_load_error"></a>
+
+```rust
+fn paint_load_error(ui: &mut egui::Ui, index: usize)
+```
+
+One header line for a turn that did not load. The body stays off the glass.
 
 ### seat_from_hits
 
@@ -14970,6 +15148,10 @@ fn session_tokens_of(piece: &ScopePiece) -> Option<(i32, i32, i32)>
 `used`, `chars`, and `blocks` from `session_tokens_result:`.
 None when the body is not that reply.
 
+| | |
+| --- | --- |
+| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-163 |
+
 ### parse_message_table
 
 <a id="function-parse_message_table"></a>
@@ -15061,10 +15243,7 @@ fn table_from_cards(cards: &[TurnCard]) -> String
 One user row and one assistant row per cell that has text. An empty cell stays out.
 A merge group is one pair. The user row joins the input prompts.
 The assistant row is the merge reply. JOIN lines stay.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md |
+// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md
 
 ### push_transfer_pair
 
@@ -15094,10 +15273,7 @@ fn transfer_inputs(cards: &[TurnCard], group: u64) -> String
 
 Input prompts of one merge, in deck order, joined by a newline.
 An empty prompt stays out.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md |
+// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md
 
 ### transfer_reply
 
@@ -15108,17 +15284,14 @@ fn transfer_reply(cards: &[TurnCard], group: u64) -> String
 ```
 
 The merge card's stored reply. JOIN lines stay.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md |
+// @aa-sdd PK-1168 docs/specs/java/org/aetheris/swing/swing.spec.md
 
 ### seat_transferred
 
 <a id="function-seat_transferred"></a>
 
 ```rust
-fn seat_transferred( // @aa-sdd PK-1419 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
+fn seat_transferred(
     cards: &mut Vec<TurnCard>,
     focus: &mut usize,
     seq: &mut u64,
@@ -15220,7 +15393,7 @@ Any other list stores that line and turns the switch on.
 <a id="function-begin_export"></a>
 
 ```rust
-fn begin_export(cards: &[TurnCard], mood_line: Option<&str>) -> Option<String>
+fn begin_export(name: &str, cards: &[TurnCard], mood_line: Option<&str>) -> Option<String>
 ```
 
 Cancel on either chooser returns None and leaves the status. The cards stay.
@@ -15494,17 +15667,18 @@ If no merge card exists, the list is left unchanged.
 ```rust
 fn halt_run(
     cards: &mut [TurnCard],
-    focus: usize,
+    armed: Option<[u8; 16]>,
     group_live: &mut u64,
-    group_rest: &mut Vec<([u8; 16], Vec<u8>)>,
-) -> Option<Halt>
+    pipe_live: &mut bool,
+    pipe_rest: &mut Vec<usize>,
+) -> Option<[u8; 16]>
 ```
 
-Cancel one running card. The reply stays.
-A focused running card is the one that stops. Other members keep running.
-A later member of the live group stays queued.
-An empty queue leaves the merge as it stands when no member is still running.
-None when every card is quiet.
+Cancel the armed cell when it is still running on this deck. The reply stays.
+A missing cell, or a cell that is not running, cancels nothing.
+The pipe on this deck goes quiet. A sibling in the same group keeps running.
+The queued group frames are left where they are.
+None when the armed cell is not a running card on this deck.
 
 ### group_after
 
@@ -17079,6 +17253,7 @@ fn card_menu(on_reply: bool, in_group: bool) -> &'static [&'static str]
 
 Menu lines. The reply omits Import. Duplicate group shows on a grouped card.
 A card outside a group omits that line. A merge cell and any member keep it.
+// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-140
 
 ### import_refused
 
@@ -17237,6 +17412,7 @@ fn console_menu_gates(
 Open as URL stays dark unless the highlight is a URL. Copy stays dark without a highlight.
 Paste stays dark when the clipboard has no string. Page, line, and clear stay lit.
 Clear on the alternate screen still leaves that grid as it stands.
+// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-143
 
 ### console_menu_tip
 
@@ -17444,18 +17620,33 @@ The function `link_from_status` maps one status line onto a [`PaneLink`](chrome/
 
 The line `Connecting` returns [`PaneLink::Opening`](chrome/enum.PaneLink.md#member-opening). The line `Connected` returns [`PaneLink::Up`](chrome/enum.PaneLink.md#member-up). A line that starts with `Connected` also returns [`PaneLink::Up`](chrome/enum.PaneLink.md#member-up). A line that starts with `Disconnected` returns [`PaneLink::Down`](chrome/enum.PaneLink.md#member-down). Every other line returns `prior`.
 
+### connect_armed
+
+<a id="function-connect_armed"></a>
+
+```rust
+fn connect_armed(phase: PaneLink, busy: bool, field_user: &str, live_user: &str) -> bool
+```
+
+The function `connect_armed` says whether Connect takes a click.
+`phase` is the pane link from `focused_link`. `busy` is true while a connect is already posted. `field_user` is the user text on the bar, trimmed the way the Java field is read. `live_user` is the name on the live link, trimmed. The caller passes that name only while `phase` is [`PaneLink::Up`](chrome/enum.PaneLink.md#member-up). Any other phase passes an empty live name.
+
+A true `busy` returns false. [`PaneLink::Opening`](chrome/enum.PaneLink.md#member-opening) returns false. Those two leaves do not read the names.
+[`PaneLink::Up`](chrome/enum.PaneLink.md#member-up) treats the names as the same only when the live name is not empty and the two strings are equal. The same names return false. Different names return true. An empty live name returns true, including when the field is also empty.
+[`PaneLink::Down`](chrome/enum.PaneLink.md#member-down) returns true. An empty host, an empty password, and a port that does not parse stay true. This function does not start a session, does not read the password, and does not change Disconnect, Reconnect, Clear Terminal, Load File, New Term, or Close Pane.
+
 ### shell_enables
 
 <a id="function-shell_enables"></a>
 
 ```rust
-fn shell_enables(phase: PaneLink, panes: usize) -> ShellEnables
+fn shell_enables(phase: PaneLink, panes: usize, connect: bool) -> ShellEnables
 ```
 
 The function `shell_enables` fills the open-bar flags for one pane.
-`phase` is that pane's [`PaneLink`](chrome/enum.PaneLink.md). `panes` is the pane count. The result is a [`ShellEnables`](chrome/struct.ShellEnables.md).
+`phase` is that pane's [`PaneLink`](chrome/enum.PaneLink.md). `panes` is the pane count. `connect` is the Connect flag from [`connect_armed`](#function-connect_armed). The result is a [`ShellEnables`](chrome/struct.ShellEnables.md).
 
-`reconnect` is true only when `phase` is [`PaneLink::Up`](chrome/enum.PaneLink.md#member-up). `send_file` uses that same test. `clear` is always true. `new_term` is always true. `close_pane` is true only when `panes` is greater than 1.
+`connect` is stored as given. `reconnect` is true only when `phase` is [`PaneLink::Up`](chrome/enum.PaneLink.md#member-up). `send_file` uses that same test. `clear` is always true. `new_term` is always true. `close_pane` is true only when `panes` is greater than 1. This function does not read the host, the password, or the session.
 
 ### count_leaves
 
@@ -17835,10 +18026,7 @@ think string is set and the tag is the short model. Grok opens when
 grok_think is true and the tag is the Grok model. An empty tag reads
 ollama. The end of that turn closes the block even when the gate has shut.
 A different tag on this nil cell starts a header.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md |
+// @aa-sdd PK-1166 docs/specs/java/org/aetheris/swing/swing.spec.md
 
 ### clear_canvas
 
@@ -17896,10 +18084,7 @@ A word that starts with `llama-openapi` uses `num-ctx`, or 4096 when that key is
 A blank engine counts as ollama. An engine that contains ollama uses 131072.
 Any other engine uses zero. A canvas window is not this number.
 The graph heat budget is `graph_heat_budget`. This function does not read the DSL window.
-
-| | |
-| --- | --- |
-| **Specification** | PK-994 docs/specs/common/stages.spec.md |
+// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 
 ### graph_heat_budget
 
@@ -18446,10 +18631,7 @@ fn focused_canvas_home(glass: &str, pane_user: &str, parked: bool) -> ScopeHome
 Focused canvas pieces stay on the glass when that pane's user is the glass,
 or when either name is empty. A different user with a seat stays on that seat.
 A different user with no seat waits on the pane.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1074 docs/specs/common/formal-plan.spec.md |
+// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
 
 ### glass_run_pane
 
@@ -18467,10 +18649,7 @@ fn glass_run_pane(
 The pane that carries this glass user's execute.
 An empty glass, or a focused user who is that glass, uses the focused pane.
 Another user's parked pane is that pane. A missing pane sends nothing.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1074 docs/specs/common/formal-plan.spec.md |
+// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
 
 ### think_salt
 
@@ -18481,10 +18660,7 @@ fn think_salt(user: &str) -> u64
 ```
 
 Scroll id for one canvas user's thinking pane.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1074 docs/specs/common/formal-plan.spec.md |
+// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
 
 ### feed_parts
 
@@ -18716,6 +18892,10 @@ fn send_file_button(ui: &mut egui::Ui, enabled: bool) -> egui::Response
 ```
 
 Send file keeps the full word. Three ems past the text clear the round edge.
+
+| | |
+| --- | --- |
+| **Specification** | F-157 |
 
 ### paint_graph_switch
 

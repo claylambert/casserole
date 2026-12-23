@@ -14,12 +14,12 @@ One result the paint thread applies.
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| u64, user: String, canvas: CanvasRow, } | [`Opened`](#member-opened) |  |
+| u64, user: String, canvases: Vec<CanvasRow>, } | [`Opened`](#member-opened) |  |
 | u64, user: String, } | [`OpenEmpty`](#member-openempty) |  |
 | u64, generation: u64, canvas: String, model: GraphModel, seats: Vec<(String, String, i32, i32)>, } | [`Poured`](#member-poured) |  |
 | u64, generation: u64, canvas: String, ok: bool, } | [`GraphSaved`](#member-graphsaved) |  |
 | u64, generation: u64, canvas: String, model: GraphModel, seats: Vec<(String, String, i32, i32)>, } | [`Recalled`](#member-recalled) |  |
-| u64, stamp: u64, ok: bool, } | [`Synced`](#member-synced) |  |
+| u64, stamp: u64, ok: bool, canvas: String, disabled: Vec<String>, removed: Vec<String>, } | [`Synced`](#member-synced) |  |
 | u64, hits: Result<Vec<String>, ()>, } | [`Searched`](#member-searched) |  |
 | u64, generation: u64, canvas: String, ok: bool, } | [`Cleared`](#member-cleared) |  |
 
@@ -33,7 +33,7 @@ One result the paint thread applies.
 Opened {
     epoch: u64,
     user: String,
-    canvas: CanvasRow,
+    canvases: Vec<CanvasRow>,
 }
 ```
 
@@ -98,6 +98,9 @@ Synced {
     epoch: u64,
     stamp: u64,
     ok: bool,
+    canvas: String,
+    disabled: Vec<String>,
+    removed: Vec<String>,
 }
 ```
 

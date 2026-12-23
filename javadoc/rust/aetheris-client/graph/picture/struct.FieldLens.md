@@ -15,6 +15,8 @@ The view the field lane walks. The UI thread copies it. The lane does not borrow
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
 | i32 | [`zoom`](#member-zoom) |  |
+| i32 | [`type_points`](#member-type_points) | The seated type size copied with the lens. Letters use the letter face of this size. |
+| i32 | [`page`](#member-page) | The strip page copied with the lens. Pages 10 through 13 paint a wide-view meat word as a disc. |
 | i32 | [`pan_x`](#member-pan_x) |  |
 | i32 | [`pan_y`](#member-pan_y) |  |
 | i32 | [`shift_x`](#member-shift_x) |  |
@@ -45,6 +47,26 @@ The view the field lane walks. The UI thread copies it. The lane does not borrow
 ```rust
 zoom: i32
 ```
+
+### type_points
+
+<a id="member-type_points"></a>
+
+```rust
+type_points: i32
+```
+
+The seated type size copied with the lens. Letters use the letter face of this size.
+
+### page
+
+<a id="member-page"></a>
+
+```rust
+page: i32
+```
+
+The strip page copied with the lens. Pages 10 through 13 paint a wide-view meat word as a disc.
 
 ### pan_x
 
@@ -185,12 +207,12 @@ Returns the disk union the name box.
 <a id="method-meat_mark"></a>
 
 ```rust
-fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect
+fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str, wide: i32, high: i32) -> egui::Rect
 ```
 
 The meat stone and its letters, measured through this lens.
-The stone is 28 times the lens geometry scale, centered on `x` and `y` mapped through `rect`.
-The letters sit at `x` plus 18 and `y` plus 4. Their width is the character count of `label` times the meat letter times the lens letter scale, and at least 1. Their height is that letter size, and at least 1.
+`wide` and `high` are the painted layout span. The stone is that span times the lens geometry scale, centered on `x` and `y` mapped through `rect`.
+The letters sit at `x` plus half of `wide` plus 4, and `y` plus 4. Their width is the character count of `label` times the meat letter times the lens letter scale, and at least 1. Their height is that letter size, and at least 1.
 Nothing is painted. The lens is not changed.
 Returns the stone union the letter box.
 

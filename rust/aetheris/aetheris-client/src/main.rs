@@ -12,6 +12,7 @@
 //!
 //! The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crate. The token ring reads `casserole.grok.context-windows`, `casserole.pool.context-window`, `spring.ai.llama-openapi.chat.options.num-ctx`, and `spring.ai.llama-openapi.alias` from `application.yaml`. The Grok windows and the pool window stay in that read. This crate does not open a socket to Ollama. This crate does not call the Grok API. On startup the binary writes `.aetheris.yaml` in the home directory when that file is absent. An existing file is left as it stands.
 //!
+//! @aa-sdd L37 rust-aetheris-client.draft.001.md
 //! @author clayl (2026-10-23)
 
 #![forbid(unsafe_code)]
@@ -61,6 +62,9 @@ aetheris:\n\
     air-gap: true\n\
   amwp:\n\
     enabled: true\n\
+  # line-cap is one ACP stdout line and one AMWP payload, in bytes. A missing key uses 8388608.\n\
+  pool:\n\
+    line-cap: 8388608\n\
   # mood-shape holds the shaper id. Empty means the Ollama model in use.\n\
   # burner-key allows a burner to hop to a cloud target. Missing or false denies.\n\
   notebook:\n\
@@ -98,10 +102,134 @@ fn ensure_home_yaml() {
     }
 }
 
-/// The `main` function writes the home file when it is absent, then opens the window by calling `chrome::run`.
+/// The `parse_line_cap` function reads `pool.line-cap` from one yaml text.
+/// The count is bytes. A missing key, a value below 1, or a value that is not an integer returns [`amwp::MAX_PAYLOAD`].
+/// A tab in the text returns that same default.
+/// @aa-sdd L40 aetheris-plan-f-482.001.md FINESSE:f-482
+fn parse_line_cap(text: &str) -> usize {
+    if text.contains('\t') {
+        return amwp::MAX_PAYLOAD;
+    }
+    let mut in_aetheris = false;
+    let mut section = String::new();
+    let mut cap = amwp::MAX_PAYLOAD;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        if indent == 0 && trimmed.starts_with("aetheris:") {
+            in_aetheris = true;
+            section.clear();
+            continue;
+        }
+        if indent == 0 {
+            in_aetheris = false;
+            section.clear();
+            continue;
+        }
+        if !in_aetheris {
+            continue;
+        }
+        if indent == 2 && trimmed.ends_with(':') && !trimmed.contains(' ') {
+            section = trimmed[..trimmed.len() - 1].to_string();
+            continue;
+        }
+        if indent < 4 || section != "pool" || !trimmed.starts_with("line-cap:") {
+            continue;
+        }
+        let raw = trimmed["line-cap:".len()..].trim();
+        let raw = raw
+            .strip_prefix('"')
+            .and_then(|body| body.strip_suffix('"'))
+            .unwrap_or(raw);
+        cap = match raw.parse::<usize>() {
+            Ok(n) if n >= 1 => n,
+            _ => amwp::MAX_PAYLOAD,
+        };
+    }
+    cap
+}
+
+/// The `seat_line_cap` function reads the same three paths the Java loader uses and seats the AMWP cap.
+/// The first path is the file after `--aetheris-yaml` when that argument is present and the file exists.
+/// The second path is `aetheris.yaml` in the working directory.
+/// The third path is `.aetheris.yaml` in `USERPROFILE` or else `HOME`.
+/// A missing file keeps [`amwp::MAX_PAYLOAD`].
+fn seat_line_cap() {
+    let args: Vec<String> = std::env::args().collect();
+    let mut chosen: Option<std::path::PathBuf> = None;
+    for pair in args.windows(2) {
+        if pair[0] == "--aetheris-yaml" {
+            let path = std::path::PathBuf::from(&pair[1]);
+            if path.is_file() {
+                chosen = Some(path);
+            }
+            break;
+        }
+    }
+    if chosen.is_none() {
+        let cwd = std::path::PathBuf::from("aetheris.yaml");
+        if cwd.is_file() {
+            chosen = Some(cwd);
+        }
+    }
+    if chosen.is_none() {
+        if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+            let home = std::path::PathBuf::from(home).join(".aetheris.yaml");
+            if home.is_file() {
+                chosen = Some(home);
+            }
+        }
+    }
+    let Some(path) = chosen else {
+        return;
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    amwp::seat_payload_cap(parse_line_cap(&text));
+}
+
+/// The `main` function writes the home file when it is absent, seats the line cap, then opens the window by calling `chrome::run`.
 fn main() {
     ensure_home_yaml();
+    seat_line_cap();
     chrome::run();
+}
+
+#[cfg(test)]
+mod line_cap_tests {
+    use super::parse_line_cap;
+
+    /// A file with no pool key keeps 8 mebibytes.
+    #[test]
+    fn a_missing_line_cap_stays_eight_mebibytes() {
+        let text = "aetheris:\n  amwp:\n    enabled: true\n";
+        assert_eq!(parse_line_cap(text), crate::amwp::MAX_PAYLOAD);
+        assert_eq!(crate::amwp::MAX_PAYLOAD, 8 * 1024 * 1024);
+    }
+
+    /// The pool section stores the byte count.
+    #[test]
+    fn a_line_cap_in_the_pool_section_is_read() {
+        let text = "aetheris:\n  pool:\n    line-cap: 4096\n";
+        assert_eq!(parse_line_cap(text), 4096);
+    }
+
+    /// A bad token and a count below 1 keep 8 mebibytes.
+    #[test]
+    fn a_bad_line_cap_stays_eight_mebibytes() {
+        assert_eq!(
+            parse_line_cap("aetheris:\n  pool:\n    line-cap: nope\n"),
+            crate::amwp::MAX_PAYLOAD
+        );
+        assert_eq!(
+            parse_line_cap("aetheris:\n  pool:\n    line-cap: 0\n"),
+            crate::amwp::MAX_PAYLOAD
+        );
+    }
 }
 /*****************************************************************************************
  * End of Class: main.rs 122026

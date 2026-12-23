@@ -16,6 +16,7 @@ Letters scale by `scale_of`. The orange frame is the portal. The desk paints tha
 | struct | [`TurnSeat`](picture/struct.TurnSeat.md) | One canvas turn the tip can name. |
 | enum | [`GroundTip`](picture/enum.GroundTip.md) | The empty-ground hint. Idle is the wait. Open is the short show. Spent stays quiet for this rest. |
 | struct | [`Stroke`](picture/struct.Stroke.md) | What one frame of the picture pointer did. |
+| enum | [`StoneFace`](picture/enum.StoneFace.md) | The glyph a meat word paints. |
 | struct | [`HitMark`](picture/struct.HitMark.md) | One glyph the picture lane posted. The UI thread tests the pointer against this list. |
 | struct | [`HitEdge`](picture/struct.HitEdge.md) | One edge the picture lane posted. The ends are layout places. |
 | struct | [`FieldLens`](picture/struct.FieldLens.md) | The view the field lane walks. The UI thread copies it. The lane does not borrow the picture. |
@@ -41,8 +42,6 @@ Letters scale by `scale_of`. The orange frame is the portal. The desk paints tha
 | const | [`GEOM_NUM`](#constant-geom_num) | Displayed 100 paints stones, rings, and seats at the size the dial used to call 75. |
 | const | [`GEOM_DEN`](#constant-geom_den) |  |
 | const | [`LETTER`](#constant-letter) |  |
-| const | [`INTENT_LETTER`](#constant-intent_letter) | Intent name, in layout units. Screen points are this times the zoom scale. |
-| const | [`MEAT_LETTER`](#constant-meat_letter) | Meat word, in layout units. The stone stays twenty-eight. |
 | const | [`SELECT`](#constant-select) |  |
 | const | [`JOIN`](#constant-join) |  |
 | const | [`RING`](#constant-ring) |  |
@@ -57,10 +56,11 @@ Letters scale by `scale_of`. The orange frame is the portal. The desk paints tha
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| fn | [`scale_of`](#function-scale_of) | The letter scale for one displayed zoom. The letter constants carry the hundred face. |
+| fn | [`scale_of`](#function-scale_of) | The letter scale for one displayed zoom. |
 | fn | [`geom_of`](#function-geom_of) | The geometry scale for stones, rings, and seats. |
 | fn | [`screen_of`](#function-screen_of) | Layout units become screen pixels on the geometry scale. |
 | fn | [`face_layout`](#function-face_layout) | A letter face in layout units, for a hit box. The painted face stays on [`scale_of`]. |
+| fn | [`letter_units`](#function-letter_units) | The letter face in layout units for a seated size. |
 | fn | [`laid`](#function-laid) | Integer division from a component pixel back to a layout coordinate on the geometry scale. |
 | fn | [`uncomp`](#function-uncomp) | Viewport pixels become layout units, rounded, on the geometry scale. |
 | fn | [`slash_pad`](#function-slash_pad) | The inset of a rejection slash, in the same units as `span`. |
@@ -72,6 +72,9 @@ Letters scale by `scale_of`. The orange frame is the portal. The desk paints tha
 | fn | [`rim_ellipse`](#function-rim_ellipse) | The ellipse rim along the unit vector. |
 | fn | [`is_drag`](#function-is_drag) | Whether a pointer move counts as a drag. |
 | fn | [`chip_size`](#function-chip_size) | The fixed chip size. It takes no parameters. |
+| fn | [`legible_floor`](#function-legible_floor) | The layout span that paints as 32 screen pixels on the Java picture scale. |
+| fn | [`kept_span`](#function-kept_span) | Seventy-nine percent of a lifted span, in integer arithmetic. |
+| fn | [`meat_span`](#function-meat_span) | The painted meat span for a tethered word, in layout units. |
 | fn | [`intent_diameter`](#function-intent_diameter) | The intent-ring diameter for one reach count. |
 | fn | [`model_stamp`](#function-model_stamp) | A content stamp for one model. A later model drops an older measure. |
 | fn | [`arc_point`](#function-arc_point) | One point on a Java arc. Java arcs start at 3 o'clock and run counter-clockwise. |
@@ -106,7 +109,20 @@ Letters scale by `scale_of`. The orange frame is the portal. The desk paints tha
 | fn | [`lift`](#function-lift) | A lighter copy of one ink. |
 | fn | [`shade`](#function-shade) | A darker copy of one ink, scaled by a keep factor. |
 | fn | [`paint_ring`](#function-paint_ring) | One intent ring, with its shadow, its body, its lip, its hole, and its shine. |
-| fn | [`paint_stone`](#function-paint_stone) | One meat stone and its gloss. |
+| fn | [`shared_surface`](#function-shared_surface) | Whether `word` shares a referent that has two or more surfaces. |
+| fn | [`stone_of`](#function-stone_of) | The layout span and the face one meat word paints. |
+| fn | [`meat_covers`](#function-meat_covers) | Whether a layout point sits in the painted meat box. |
+| fn | [`gradient_at`](#function-gradient_at) | One color on the Java diagonal gradient. |
+| fn | [`fill_disc`](#function-fill_disc) | A filled disc whose color follows the diagonal. |
+| fn | [`fill_round`](#function-fill_round) | A filled round rectangle whose color follows the diagonal. |
+| fn | [`fill_gloss`](#function-fill_gloss) | One gloss ellipse kept inside the round rectangle. |
+| fn | [`stone_drop`](#function-stone_drop) | The shadow offset, in screen pixels. |
+| fn | [`stone_arc`](#function-stone_arc) | The corner arc of a round stone, in screen pixels. |
+| fn | [`paint_plain_oval`](#function-paint_plain_oval) | A plain meat oval. The fill and the stroke use `ink`. |
+| fn | [`paint_diamond`](#function-paint_diamond) | The diamond a shared referent wears. |
+| fn | [`paint_faceted`](#function-paint_faceted) | The faceted meat stone. `disc` selects the lip. A wide stone selects the gloss. |
+| fn | [`painter_arc`](#function-painter_arc) | A circular arc. This name reaches the faceted stone. [`paint_arc`] is the same stroke. |
+| fn | [`paint_stone`](#function-paint_stone) | One meat stone. |
 | fn | [`paint_arc`](#function-paint_arc) | A circular arc as a polyline. |
 | fn | [`paint_slash`](#function-paint_slash) | The rejection slash across one glyph, and the shadow under it. |
 | fn | [`with_alpha`](#function-with_alpha) | The same red, green, and blue with a new alpha. |
@@ -114,6 +130,7 @@ Letters scale by `scale_of`. The orange frame is the portal. The desk paints tha
 | fn | [`push_edge`](#function-push_edge) | One posted edge appended to a hit list. |
 | fn | [`gather_hits`](#function-gather_hits) | The hit list for one field. The picture lane builds it. The UI thread reads it. |
 | fn | [`gather_field`](#function-gather_field) | The paint marks for one field. A glyph outside the portal stays out. |
+| fn | [`glyph_rim`](#function-glyph_rim) | How far an edge stands off one node, in screen pixels. |
 | fn | [`push_link`](#function-push_link) | One edge trimmed to the glyph rims, appended as one or more line marks. |
 | fn | [`split_view`](#function-split_view) | A lane plate split into its view, its held seats, and the marks to paint. |
 | fn | [`held_place`](#function-held_place) | The gathered place of one id. The close row wins. |
@@ -213,28 +230,6 @@ pub const GEOM_DEN: i32 = 4;
 pub const LETTER: [u8; 3] = [0xE0, 0xF4, 0xFF];
 ```
 
-### INTENT_LETTER
-
-<a id="constant-intent_letter"></a>
-
-```rust
-const INTENT_LETTER: f32 = 20.0;
-```
-
-Intent name, in layout units. Screen points are this times the zoom scale.
-The hundred view paints ten points.
-
-### MEAT_LETTER
-
-<a id="constant-meat_letter"></a>
-
-```rust
-const MEAT_LETTER: f32 = 16.0;
-```
-
-Meat word, in layout units. The stone stays twenty-eight.
-The hundred view paints eight points.
-
 ### SELECT
 
 <a id="constant-select"></a>
@@ -325,9 +320,9 @@ The hint stays up this long after the control hover delay, then it closes.
 pub fn scale_of(zoom: i32) -> f32
 ```
 
-The letter scale for one displayed zoom. The letter constants carry the hundred face.
+The letter scale for one displayed zoom.
 `zoom` below 1 is read as 1. That value is divided by [`ZOOM_BASIS`](#constant-zoom_basis) as a float.
-The letter constants stay, and `zoom` is not stored.
+The letter face stays in layout units, and `zoom` is not stored.
 Returns the scale that paints letters.
 
 ### geom_of
@@ -369,6 +364,19 @@ A letter face in layout units, for a hit box. The painted face stays on [`scale_
 `face` is multiplied by [`GEOM_DEN`](#constant-geom_den) over [`GEOM_NUM`](#constant-geom_num).
 Zoom is not read, and nothing is painted.
 Returns that layout face.
+
+### letter_units
+
+<a id="function-letter_units"></a>
+
+```rust
+fn letter_units(points: i32) -> f32
+```
+
+The letter face in layout units for a seated size.
+`points` is passed to `crate::graph::layout::letter_face`. Intent names and meat words share it.
+No font is read, and nothing is painted.
+Returns that face.
 
 ### laid
 
@@ -515,6 +523,49 @@ The fixed chip size. It takes no parameters.
 The body does not read the picture and does not store a size.
 Returns width 56 and height 32.
 
+### legible_floor
+
+<a id="function-legible_floor"></a>
+
+```rust
+pub fn legible_floor(zoom: i32) -> i32
+```
+
+The layout span that paints as 32 screen pixels on the Java picture scale.
+`zoom` below 1 is read as 1. The span is 32 times [`ZOOM_BASIS`](#constant-zoom_basis), rounded up by `zoom`.
+`zoom` is not stored.
+Returns that span.
+
+### kept_span
+
+<a id="function-kept_span"></a>
+
+```rust
+pub fn kept_span(span: i32) -> i32
+```
+
+Seventy-nine percent of a lifted span, in integer arithmetic.
+`span` below 1 stays. A positive span stays at least 1.
+`span` is not stored.
+Returns that span.
+
+### meat_span
+
+<a id="function-meat_span"></a>
+
+```rust
+pub fn meat_span(zoom: i32, focused: bool, page: i32) -> (i32, i32)
+```
+
+The painted meat span for a tethered word, in layout units.
+A closer picture, and any page outside 10 through 13, starts from the chip, 56 by 32.
+Pages 10 through 13 on the wide picture start from the circle, 32 by 32.
+The smaller side is lifted to [`legible_floor`](#function-legible_floor) when it is below that floor.
+Each side then keeps seventy-nine percent.
+A square span paints as a disc. Any other span paints as a round rectangle.
+`zoom`, `focused`, and `page` are not stored.
+Returns the width and the height.
+
 ### intent_diameter
 
 <a id="function-intent_diameter"></a>
@@ -524,7 +575,9 @@ pub fn intent_diameter(reach: i32) -> i32
 ```
 
 The intent-ring diameter for one reach count.
-`reach` is multiplied by 8 and added to 48. It is not clamped and not stored.
+A count below 0 is read as 0. The integer square root of that count is taken.
+The diameter is 48 plus 12 times that root. A count of 0 is 48.
+`reach` is not stored.
 Returns that diameter.
 
 ### model_stamp
@@ -986,18 +1039,215 @@ A dark lip is stroked from 230 degrees for 120 degrees. A gloss lip is stroked f
 When `pinned` is set, a disk of the light ink is filled in the center.
 `painter` receives every stroke. The model is not changed. There is no returned value.
 
+### shared_surface
+
+<a id="function-shared_surface"></a>
+
+```rust
+fn shared_surface(model: &GraphModel, word: &str) -> bool
+```
+
+Whether `word` shares a referent that has two or more surfaces.
+A word with no referent returns false. A stored referent with fewer than two surfaces returns false.
+`model` is not changed.
+Returns true when that referent keeps at least two surfaces.
+
+### stone_of
+
+<a id="function-stone_of"></a>
+
+```rust
+fn stone_of(model: &GraphModel, id: &str, zoom: i32, focused: bool, page: i32) -> (i32, i32, StoneFace)
+```
+
+The layout span and the face one meat word paints.
+A closer picture uses the chip, and a shared referent uses the diamond.
+A wide picture uses the circle on pages 10 through 13 and the chip on any other page.
+A word with no tether and no word edge uses the plain oval of 16, then the same lift and the same keep.
+A square chip or circle paints as a disc. `model` is not changed.
+Returns the width, the height, and the face.
+
+### meat_covers
+
+<a id="function-meat_covers"></a>
+
+```rust
+fn meat_covers(sx: f32, sy: f32, wide: i32, high: i32, x: f32, y: f32) -> bool
+```
+
+Whether a layout point sits in the painted meat box.
+The box is centered on `sx` and `sy`. Half of `wide` and half of `high` use integer division.
+The right edge and the bottom edge are outside the box.
+Returns true when the point is inside.
+
+### gradient_at
+
+<a id="function-gradient_at"></a>
+
+```rust
+fn gradient_at(left: f32, top: f32, w: f32, h: f32, x: f32, y: f32, from: [u8; 3], to: [u8; 3], alpha: u8) -> egui::Color32
+```
+
+One color on the Java diagonal gradient.
+The line runs from the top-left of the box to the bottom-right.
+`from` is the light end. `to` is the dark end. `alpha` is the byte.
+The mesh color is premultiplied. The arguments are not stored.
+Returns that color.
+
+### fill_disc
+
+<a id="function-fill_disc"></a>
+
+```rust
+fn fill_disc(painter: &egui::Painter, center: egui::Pos2, radius: f32, left: f32, top: f32, w: f32, h: f32, from: [u8; 3], to: [u8; 3])
+```
+
+A filled disc whose color follows the diagonal.
+Forty-eight slices meet at `center`. Each rim point takes the gradient at that point.
+`painter` receives the mesh. There is no returned value.
+
+### fill_round
+
+<a id="function-fill_round"></a>
+
+```rust
+fn fill_round(painter: &egui::Painter, rect: egui::Rect, arc: f32, from: [u8; 3], to: [u8; 3])
+```
+
+A filled round rectangle whose color follows the diagonal.
+The corner radius is `arc`. The straight core is one quad. Each corner is an eight-step fan.
+A side whose straight run is empty is left out. `painter` receives the mesh. There is no returned value.
+
+### fill_gloss
+
+<a id="function-fill_gloss"></a>
+
+```rust
+fn fill_gloss(painter: &egui::Painter, ell: egui::Rect, color: egui::Color32, stone: egui::Rect, arc: f32)
+```
+
+One gloss ellipse kept inside the round rectangle.
+Each one-pixel cell whose center is inside the ellipse and inside the stone adds a quad.
+`painter` receives that mesh. An empty overlap adds nothing. There is no returned value.
+
+### stone_drop
+
+<a id="function-stone_drop"></a>
+
+```rust
+fn stone_drop(wide: i32, high: i32, scale: f32) -> (f32, f32)
+```
+
+The shadow offset, in screen pixels.
+A layout side below 12 drops by 1. A wider side drops by 2. A taller side drops by 3.
+`scale` turns the layout drop into pixels.
+Returns the horizontal drop and the vertical drop.
+
+### stone_arc
+
+<a id="function-stone_arc"></a>
+
+```rust
+fn stone_arc(wide: i32, high: i32, scale: f32) -> f32
+```
+
+The corner arc of a round stone, in screen pixels.
+The layout arc is half the shorter side, and at least 8. It is also capped at that shorter side.
+`scale` turns the arc into pixels.
+Returns that radius.
+
+### paint_plain_oval
+
+<a id="function-paint_plain_oval"></a>
+
+```rust
+fn paint_plain_oval(painter: &egui::Painter, rect: egui::Rect, ink: [u8; 3])
+```
+
+A plain meat oval. The fill and the stroke use `ink`.
+`painter` receives the ellipse. `rect` is not written. There is no returned value.
+
+### paint_diamond
+
+<a id="function-paint_diamond"></a>
+
+```rust
+fn paint_diamond(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    ink: [u8; 3],
+    chosen: bool,
+    scale: f32,
+    wide: i32,
+    high: i32,
+)
+```
+
+The diamond a shared referent wears.
+A shadow sits down and to the right. The body follows the diagonal. The lip is at least two layout units.
+`painter` receives the shadow, the body, and the lip. There is no returned value.
+
+### paint_faceted
+
+<a id="function-paint_faceted"></a>
+
+```rust
+fn paint_faceted(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    ink: [u8; 3],
+    chosen: bool,
+    scale: f32,
+    wide: i32,
+    high: i32,
+    disc: bool,
+)
+```
+
+The faceted meat stone. `disc` selects the lip. A wide stone selects the gloss.
+The shadow is filled first. The body follows the diagonal. The facet is painted on the body.
+`painter` receives each mark. There is no returned value.
+
+### painter_arc
+
+<a id="function-painter_arc"></a>
+
+```rust
+fn painter_arc(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    radius: f32,
+    start: f32,
+    sweep: f32,
+    color: egui::Color32,
+    width: f32,
+)
+```
+
+A circular arc. This name reaches the faceted stone. [`paint_arc`](#function-paint_arc) is the same stroke.
+
 ### paint_stone
 
 <a id="function-paint_stone"></a>
 
 ```rust
-fn paint_stone(painter: &egui::Painter, rect: egui::Rect, ink: [u8; 3], chosen: bool, scale: f32)
+fn paint_stone(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    ink: [u8; 3],
+    chosen: bool,
+    scale: f32,
+    wide: i32,
+    high: i32,
+    face: StoneFace,
+)
 ```
 
-One meat stone and its gloss.
-`ink` is shaded, more when `chosen` is set, and `rect` is filled with the stone corner of its shorter side at `scale`.
-The top-left half of `rect` is filled again with a lifted `ink`. A chosen stone lifts more and keeps more alpha.
-`rect` and `ink` are not written. There is no returned value.
+One meat stone.
+A disc and a round rectangle take the Java shadow, the diagonal gradient, and the facet.
+A diamond takes the referent mark. An oval takes the plain fill and the plain stroke.
+`wide` and `high` are the layout span. `scale` turns a layout unit into screen pixels.
+`rect` is that span in screen pixels. `ink` and `rect` are not written. There is no returned value.
 
 ### paint_arc
 
@@ -1113,9 +1363,23 @@ The paint marks for one field. A glyph outside the portal stays out.
 Held edges whose from id is not an intent are kept when both ends place and the segment box meets `clip`. An excluded or disabled end darkens the relation ink. The link is solid.
 Each intent then posts its relation targets the same way. Each meat word posts its tether and its word edges, darkened when the far end is excluded or disabled. A node in `picked` posts a dotted referent link in the referent ink.
 Each intent whose ring and name meet `clip` adds a ring, a selection oval when `picked` contains it, a slash when the model rejects it, and a label. Excluded ink stays opaque. Quiet ink uses alpha 0.28. Any other ink stays opaque.
-Each meat word whose stone and letters meet `clip` adds a stone and a label, in the parent intent's ink.
+Each meat word whose stone and letters meet `clip` adds a stone and a label, in the parent intent's ink. The stone uses the Java span and the Java face. A meat word in `picked` adds a selection oval two screen pixels wide.
 No view mark and no held-seat mark are added. `model`, `lens`, and `seats` are not changed. Nothing is painted.
 Returns those marks, in that order.
+
+### glyph_rim
+
+<a id="function-glyph_rim"></a>
+
+```rust
+fn glyph_rim(lens: &FieldLens, model: &GraphModel, id: &str, ux: f32, uy: f32) -> f32
+```
+
+How far an edge stands off one node, in screen pixels.
+An intent uses half its diameter, and at least 8, times the geometry scale.
+A plain oval stands off nothing. A diamond uses the diamond radius. Any other meat stone uses the ellipse radius.
+`ux` and `uy` are the unit direction in layout space. The lens is not changed.
+Returns that distance.
 
 ### push_link
 

@@ -13,6 +13,9 @@ The walk builds that ask, holds the DSL window, and reads a reply into the model
 | --- | --- | --- |
 | struct | [`DslSession`](walk/struct.DslSession.md) | One DSL session. A cold ask sends the preamble once. A warm ask continues the hold. |
 | struct | [`ReadLine`](walk/struct.ReadLine.md) |  |
+| struct | [`SeatedLine`](walk/struct.SeatedLine.md) | One seated message. `role` is `system`, `user`, or `assistant`. `text` is that message. |
+| struct | [`GraphCallIn`](walk/struct.GraphCallIn.md) | The fields one graph ask reads from the stored seat and the session. |
+| struct | [`GraphCall`](walk/struct.GraphCall.md) | The tune one graph ask sends. `seated` is false only for pool, which sends one composed user line. |
 | struct | [`GraphTurn`](walk/struct.GraphTurn.md) | The words of one conversation turn, oldest first. |
 | enum | [`SealAsk`](walk/enum.SealAsk.md) | The walk one sealed canvas chooses. |
 | struct | [`MoodToken`](walk/struct.MoodToken.md) | The first seat records the words and does not ask. A later change asks only while the mood is live. |
@@ -29,8 +32,12 @@ The walk builds that ask, holds the DSL window, and reads a reply into the model
 | const | [`MOOD_CLOSER`](#constant-mood_closer) |  |
 | const | [`MOOD_GROUP`](#constant-mood_group) |  |
 | const | [`MAP_CHECK`](#constant-map_check) |  |
-| const | [`DEEP_PREAMBLE`](#constant-deep_preamble) | Java `GraphGrokDoor.deepPreamble`. One trailing newline is already gone. |
-| const | [`FAST_PREAMBLE`](#constant-fast_preamble) | Java `GraphGrokDoor.preamble`. One trailing newline is already gone. |
+| const | [`FAST_INVITE`](#constant-fast_invite) | The invitation on a Fast ask, a Deep ask, and a missing-block repair. |
+| const | [`FAST_SHAPE`](#constant-fast_shape) | The shape a Fast preamble shows at the open and at the close. |
+| const | [`DEEP_INVITE`](#constant-deep_invite) | The invitation on a Deep ask and on a Deep repair for a missing block. |
+| const | [`DEEP_SHAPE`](#constant-deep_shape) | The shape a Deep preamble shows at the open and at the close. |
+| const | [`DEEP_PREAMBLE`](#constant-deep_preamble) | Java `GraphGrokDoor.deepPreamble`. The invitation shape opens the grammar and closes it. One trailing newline is already gone. |
+| const | [`FAST_PREAMBLE`](#constant-fast_preamble) | Java `GraphGrokDoor.preamble`. The invitation shape opens the grammar and closes it. One trailing newline is already gone. |
 
 ## Function Summary
 
@@ -50,6 +57,9 @@ The walk builds that ask, holds the DSL window, and reads a reply into the model
 | fn | [`push_line`](#function-push_line) | The `push_line` function copies one slice of `text` onto `out`. |
 | fn | [`drop_quiet_mood`](#function-drop_quiet_mood) | The `drop_quiet_mood` function returns `text` without a quiet mood block or a stored mapping check. |
 | fn | [`held_ask`](#function-held_ask) | The `held_ask` function returns `ask` with the window words removed. |
+| fn | [`seated_lines`](#function-seated_lines) | The `seated_lines` function builds the messages one non-pool ask sends. |
+| fn | [`graph_call`](#function-graph_call) | The `graph_call` function builds the tune for `input`. |
+| fn | [`applied_thought`](#function-applied_thought) | The `applied_thought` function returns the thought `settle_grammar` may apply. |
 | fn | [`seal_ask`](#function-seal_ask) | The `seal_ask` function chooses the seal for `model` and `turns`. |
 | fn | [`opening_window`](#function-opening_window) | The `opening_window` function returns the window for an opening of `turn` at `newest`. |
 | fn | [`step_window`](#function-step_window) | The `step_window` function returns the window for one ask. |
@@ -64,12 +74,14 @@ The walk builds that ask, holds the DSL window, and reads a reply into the model
 | fn | [`shown_pending`](#function-shown_pending) | The `shown_pending` function returns the foot count for `load_left` and `waiting`. |
 | fn | [`brief`](#function-brief) | The `brief` function returns the ask Java sends for `turns`. |
 | fn | [`step_ask`](#function-step_ask) | The `step_ask` function returns one step of a load for `model`, `all`, `window`, and `opening`. |
+| fn | [`step_ask_sent`](#function-step_ask_sent) | The `step_ask_sent` function returns the production ask. |
 | fn | [`mood_token_check`](#function-mood_token_check) | The `mood_token_check` function returns the next mood token for `seen`, `prior`, `next`, and `live`. |
 | fn | [`map_window`](#function-map_window) | The `map_window` function returns the turns in `turns` that still sit in the context window. |
 | fn | [`bracket`](#function-bracket) | The `bracket` function returns `name` wrapped when the name has more than one word. |
 | fn | [`settle`](#function-settle) | The `settle` function returns what one reply does to the step on the fast grammar. |
 | fn | [`settle_grammar`](#function-settle_grammar) | The `settle_grammar` function returns what one reply does to the step on the grammar `fast` selects. |
-| fn | [`repair`](#function-repair) | The `repair` function returns the one repair for `problem` and `ask`. |
+| fn | [`repair`](#function-repair) | The `repair` function returns the one repair for `problem` and `ask` on the deep grammar. |
+| fn | [`repair_sent`](#function-repair_sent) | The `repair_sent` function returns the one repair for the grammar `fast` selects. |
 | fn | [`fault`](#function-fault) | The `fault` function returns the fault in `reply` on the fast grammar. |
 | fn | [`fault_grammar`](#function-fault_grammar) | The `fault_grammar` function returns the fault in `reply` on the grammar `fast` selects. |
 | fn | [`apply_pass`](#function-apply_pass) | The `apply_pass` function writes a parsed `reply` onto `model` with the fast grammar. |
@@ -166,6 +178,54 @@ const MOOD_GROUP: &str = "Do not write a mood group in the reply.";
 const MAP_CHECK: &str = "This is an intent mapping check.";
 ```
 
+### FAST_INVITE
+
+<a id="constant-fast_invite"></a>
+
+```rust
+pub const FAST_INVITE: &str = "The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.";
+```
+
+The invitation on a Fast ask, a Deep ask, and a missing-block repair.
+The line names the block. It does not name an aim.
+
+### FAST_SHAPE
+
+<a id="constant-fast_shape"></a>
+
+```rust
+pub const FAST_SHAPE: &str = concat!(
+    "The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.",
+    "\nintent-pass: 1\nact:\n- <aim> born inferred\nshift: none\ncell:\n- <turn-label> <aim>",
+);
+```
+
+The shape a Fast preamble shows at the open and at the close.
+The six lines of the block have no blank line between them.
+`<aim>` and `<turn-label>` are placeholders. They are not aims.
+
+### DEEP_INVITE
+
+<a id="constant-deep_invite"></a>
+
+```rust
+pub const DEEP_INVITE: &str = FAST_INVITE;
+```
+
+The invitation on a Deep ask and on a Deep repair for a missing block.
+The sentence is [`FAST_INVITE`](#constant-fast_invite).
+
+### DEEP_SHAPE
+
+<a id="constant-deep_shape"></a>
+
+```rust
+pub const DEEP_SHAPE: &str = FAST_SHAPE;
+```
+
+The shape a Deep preamble shows at the open and at the close.
+The shape is [`FAST_SHAPE`](#constant-fast_shape). The deep grammar between the two copies stays the deep grammar.
+
 ### DEEP_PREAMBLE
 
 <a id="constant-deep_preamble"></a>
@@ -174,7 +234,7 @@ const MAP_CHECK: &str = "This is an intent mapping check.";
 const DEEP_PREAMBLE: &str = include_str!("deep_preamble.txt");
 ```
 
-Java `GraphGrokDoor.deepPreamble`. One trailing newline is already gone.
+Java `GraphGrokDoor.deepPreamble`. The invitation shape opens the grammar and closes it. One trailing newline is already gone.
 
 ### FAST_PREAMBLE
 
@@ -184,7 +244,7 @@ Java `GraphGrokDoor.deepPreamble`. One trailing newline is already gone.
 const FAST_PREAMBLE: &str = include_str!("fast_preamble.txt");
 ```
 
-Java `GraphGrokDoor.preamble`. One trailing newline is already gone.
+Java `GraphGrokDoor.preamble`. The invitation shape opens the grammar and closes it. One trailing newline is already gone.
 
 ## Function Detail
 
@@ -386,6 +446,52 @@ A later line that starts with `- ` keeps the label and drops the words after the
 A dash line with no space is copied whole. Any other line ends the window and is copied whole.
 A newline on the source line is copied. The last line stops the walk.
 A later round keeps the turn label and drops the words after it. `ask` stays as it is.
+
+### seated_lines
+
+<a id="function-seated_lines"></a>
+
+```rust
+pub fn seated_lines(grammar: &str, rounds: &[(String, String)], ask: &str) -> Vec<SeatedLine>
+```
+
+The `seated_lines` function builds the messages one non-pool ask sends.
+The first line is `grammar` as `system`. Each finished round is a user line and then an assistant line.
+The last line is `ask` as `user`. A null grammar in Java is empty. An empty `grammar` is sent as empty.
+`rounds` and `ask` stay as they are. The return is those lines.
+
+### graph_call
+
+<a id="function-graph_call"></a>
+
+```rust
+pub fn graph_call(input: &GraphCallIn<'_>) -> GraphCall
+```
+
+The `graph_call` function builds the tune for `input`.
+Pool sends no stream, keeps send effort on, and uses `pool_level` for the effort. A blank pool effort becomes `high`.
+Pool sets `think` to `true` only when `thinking` is on. The boot is `dsl` when `fast` is on and `dsl-deep` when it is off.
+Pool temperature and cap stay absent. Pool is not seated.
+A kept Grok seat sends the stored effort, the stored send flag, the stored temperature, and the stored cap.
+A stored cap under 1 goes out as 4000. The stream is on when `thinking` is on or the stored stream flag is on.
+An unkept Grok seat sends effort `high`, leaves send on, and turns the stream on only when `thinking` is on.
+An unkept Grok seat leaves temperature and cap absent. Grok leaves `think` empty and sends no pool boot. Grok is seated.
+Ollama leaves the stream off and sends no Grok effort. Thinking off leaves `think` empty. Thinking on sends the stored level, or the word `true` when that level is empty.
+Llama leaves the stream off, the effort empty, and `think` empty. A stored llama temperature is sent. A stored llama cap is sent. Absent fields stay absent.
+Any other family uses the Grok rule. The input stays. The return is that tune.
+
+### applied_thought
+
+<a id="function-applied_thought"></a>
+
+```rust
+pub fn applied_thought(family: &str, thought: &str) -> String
+```
+
+The `applied_thought` function returns the thought `settle_grammar` may apply.
+Pool returns `thought`. Grok, Ollama, Llama, and any other family return an empty string.
+A non-empty thought can still pass when the caller passes it in. This function chooses that text.
+`thought` stays as it is.
 
 ### seal_ask
 
@@ -596,6 +702,25 @@ Each of those three lines ends with the mood-group sentence.
 Opening `map` then says this is an intent mapping check, the graph stays, relations may change, and an unsure birth is omitted.
 `model`, `all`, and `window` stay as they are. The return is that ask.
 
+### step_ask_sent
+
+<a id="function-step_ask_sent"></a>
+
+```rust
+pub fn step_ask_sent(
+    model: &GraphModel,
+    all: &[GraphTurn],
+    window: &[GraphTurn],
+    opening: &str,
+    fast: bool,
+) -> String
+```
+
+The `step_ask_sent` function returns the production ask.
+It builds the situation with [`step_ask`](#function-step_ask), then the invitation and a newline.
+Fast uses [`FAST_INVITE`](#constant-fast_invite). Deep uses [`DEEP_INVITE`](#constant-deep_invite). An empty situation stays empty.
+`model`, `all`, and `window` stay as they are. The return is that ask.
+
 ### mood_token_check
 
 <a id="function-mood_token_check"></a>
@@ -692,8 +817,22 @@ The model stays as it is. The wire reply is not landed here.
 pub fn repair(problem: &str, ask: &str) -> String
 ```
 
-The `repair` function returns the one repair for `problem` and `ask`.
+The `repair` function returns the one repair for `problem` and `ask` on the deep grammar.
+It calls [`repair_sent`](#function-repair_sent) with `fast` false.
+A missing block names the invitation. The original ask follows the rule.
+`problem` and `ask` stay as they are.
+
+### repair_sent
+
+<a id="function-repair_sent"></a>
+
+```rust
+pub fn repair_sent(problem: &str, ask: &str, fast: bool) -> String
+```
+
+The `repair_sent` function returns the one repair for the grammar `fast` selects.
 The text is `intent-repair: 1`, the fault, the rule from `rule_for`, and then `ask`.
+A missing block names the invitation on Fast and on Deep.
 The original ask follows the rule. The first reply's talk stays out.
 `problem` and `ask` stay as they are.
 
@@ -1067,10 +1206,12 @@ A referent whose right name is not tethered is skipped. The referent id is the o
 The right name is written, then the left name, on that intent.
 A meat word that is glue, an aim longer than 64 characters, or an aim the model does not hold is skipped.
 A meat word already tethered to a different aim is linked from that aim to the new one, and the word is written as a referent.
-A mention of `it`, `that`, or `this` is skipped. Any other mention is added on the intent tethered to the meat, and a missing tether is skipped.
-Each relation target is added as an edge.
+A mention is read with `take_words` on the intent that holds the meat. The phrase is the meat, a space, and the mention.
+A mention of `it`, `that`, or `this` binds to the previous meat and is not stored as a stone. A missing tether is skipped.
+Each relation is appended with `relate`, including a repeat. A target that is not an intent is skipped.
 Evidence uses the card `card_of` finds for its turn when that card is not empty, and otherwise uses the card of the last turn in `window`.
-An aim the model holds receives that evidence. Each quiet aim is marked quiet. Each dropped word is removed from its aim.
+An aim the model holds receives that evidence. Each quiet aim is marked quiet.
+Each dropped word is removed by writing the remaining meat back. A word that is not on the aim still writes that same text. The referent on a word that stays is kept.
 A cell whose label `card_of` cannot find in `known` is skipped. An aim the model holds carries the card that was found.
 When the last window card is not empty, a born aim the model holds and that `cites_window` does not cite carries that card.
 `settle_mood_new` then clears a new mood whose aims are all intents.
@@ -1268,10 +1409,11 @@ A trailing separator adds no space. Every other character is copied in lowercase
 <a id="function-rule_for"></a>
 
 ```rust
-fn rule_for(problem: &str) -> &'static str
+fn rule_for(problem: &str, fast: bool) -> &'static str
 ```
 
 The `rule_for` function returns the repair sentence for `problem`.
+`missing block` returns the invitation. Fast and Deep each name their own invitation.
 `missing act` returns `name one act line or the line act none`.
 `missing shift` returns `name one shift line or the line shift none`.
 `color` returns `a color line is a fault`.

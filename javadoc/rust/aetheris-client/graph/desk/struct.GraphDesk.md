@@ -55,6 +55,7 @@ pub struct GraphDesk
 | bool | [`relay`](#member-relay) | LOAD is in flight. A frame keeps the seats the last landed turn wrote. |
 | Option<Vec<Seat>> | [`walk_seats`](#member-walk_seats) | Canonical places from the last landed turn. |
 | Option<(String, egui::Pos2)> | [`menu`](#member-menu) |  |
+| bool | [`menu_born`](#member-menu_born) | The menu was stored on this frame. That click does not close it. |
 | egui::Vec2 | [`view`](#member-view) |  |
 | layout::LayoutKind | [`layout_kind`](#member-layout_kind) |  |
 | bool | [`home_scroll`](#member-home_scroll) |  |
@@ -149,6 +150,8 @@ pub struct GraphDesk
 | fn | [`focus`](#method-focus) | The closer picture for one intent. |
 | fn | [`zero_showing`](#method-zero_showing) | Clear Turns on this desk. |
 | fn | [`release_focus`](#method-release_focus) | The return from the closer picture. |
+| fn | [`marked_layout_word`](#method-marked_layout_word) | The layout button the bar marks. |
+| fn | [`act_deep`](#method-act_deep) | Whether PIN or REJECT should wear the deep red fill. |
 | fn | [`sync_layout_mark`](#method-sync_layout_mark) | The strip page that matches the closer picture. |
 | fn | [`show_focus_layout`](#method-show_focus_layout) | The neighborhood laid out for the closer picture. |
 | fn | [`shown_copy`](#method-shown_copy) | A model of the open neighborhood. |
@@ -158,9 +161,11 @@ pub struct GraphDesk
 | fn | [`split_picked`](#method-split_picked) | Split on the picked meat words. |
 | fn | [`merge_picked`](#method-merge_picked) | Merge on the picked meat words. |
 | fn | [`promote_picked`](#method-promote_picked) | Promote on the picked meat words. |
+| fn | [`reseat_close`](#method-reseat_close) | The closer picture after a promote. |
 | fn | [`demote_picked`](#method-demote_picked) | Demote on the picked intents. |
 | fn | [`mark_intents`](#method-mark_intents) | Pin or reject on the picked intents. |
 | fn | [`seat_apart`](#method-seat_apart) | The new intent placed beside the intent that held the word. |
+| fn | [`rewrite_held`](#method-rewrite_held) | One id replaced in the held rows for a layout word. |
 | fn | [`paint_caution`](#method-paint_caution) | The yellow caution under the strip. |
 | fn | [`poll_place`](#method-poll_place) | The waiting page-10 click. |
 | fn | [`finish_place`](#method-finish_place) | The page-10 click after the wait. |
@@ -169,6 +174,7 @@ pub struct GraphDesk
 | fn | [`show_page`](#method-show_page) | A numbered page. |
 | fn | [`seat_layout`](#method-seat_layout) | One layout applied to the wide picture. |
 | fn | [`reset_layout`](#method-reset_layout) | The open layout placed again. |
+| fn | [`reset_neighborhood`](#method-reset_neighborhood) | The closer picture laid out again. |
 | fn | [`keep_open_mood`](#method-keep_open_mood) | A bare mood intent kept after the layout is reset. |
 | fn | [`land_walk`](#method-land_walk) | One landed turn placed on the seats. |
 | fn | [`separate_overlaps`](#method-separate_overlaps) | A family that stayed on its prior point and now overlaps, moved to the fresh place. |
@@ -586,6 +592,16 @@ Absent means the next landed turn keeps the seats already held.
 menu: Option<(String, egui::Pos2)>
 ```
 
+### menu_born
+
+<a id="member-menu_born"></a>
+
+```rust
+menu_born: bool
+```
+
+The menu was stored on this frame. That click does not close it.
+
 ### view
 
 <a id="member-view"></a>
@@ -941,8 +957,8 @@ pub fn seat_type(&mut self, points: i32)
 ```
 
 The type size the control bar seats.
-It stores points on the inspector, and a value below 8 is stored as 8.
-It does not change the picture, the seats, or the pull-down names.
+It stores points on the inspector and on the picture, and a value below 8 is stored as 8.
+It does not move the seats or change the pull-down names.
 points is the size the bar asked for.
 It returns nothing.
 
@@ -1386,7 +1402,7 @@ One picture stroke applied to the desk.
 A nudge while the closer picture is open shifts that close seat.
 A nudge on the wide picture moves the seat group, marks the seats dirty, fits the canvas, queues a scroll that reveals the move, clears the note, and chooses the id.
 A pan moves the viewport and leaves the seats.
-A menu on an intent stores the menu point and chooses that id.
+A menu on an intent stores the menu point, marks that menu as born this frame, and chooses that id.
 On page 10, when the stroke is not an add-click and not a focus, a place on an intent waits half a second and a place elsewhere clicks the canvas, and this function then returns.
 A select clears the note.
 A focus clears the pending place and opens the closer picture.
@@ -1800,6 +1816,34 @@ It does not change the zoom or the stored seats.
 It has no parameters.
 It returns nothing.
 
+### marked_layout_word
+
+<a id="method-marked_layout_word"></a>
+
+```rust
+fn marked_layout_word(&self) -> Option<&'static str>
+```
+
+The layout button the bar marks.
+A page outside 10 through 13 marks none. The opening ring marks none.
+A closer choice marks that layout. An open picture marks the layout that stores the seats.
+It does not paint and it does not change the page.
+It returns `LAYERED`, `FORCE`, `RADIAL`, or nothing.
+
+### act_deep
+
+<a id="method-act_deep"></a>
+
+```rust
+fn act_deep(&self, pin: bool) -> bool
+```
+
+Whether PIN or REJECT should wear the deep red fill.
+It skips a picked id the model does not still hold. An empty remaining pick is not deep.
+Deep is true when at least one intent remains and every remaining intent is already pinned, or already rejected.
+`pin` true reads the pin mark. False reads the reject mark.
+It does not change the model. It returns that flag.
+
 ### sync_layout_mark
 
 <a id="method-sync_layout_mark"></a>
@@ -1862,7 +1906,8 @@ When no menu is open it returns.
 It paints Include or Exclude from the selected id's excluded flag, and Color.
 A click on Include or Exclude runs that act and closes the menu.
 A click on Color colors the selection and closes the menu.
-A missed click leaves the menu open.
+A click outside the menu closes it. The click that opened the menu does not close it.
+Escape closes the menu.
 ui is the egui surface.
 It returns nothing.
 
@@ -1942,8 +1987,26 @@ Promote on the picked meat words.
 It rebuilds the meat-word list.
 When no meat word is picked it stores the first block from the picked intents, or a block with no id when no intent was picked, and returns false.
 Otherwise it promotes each word the model allows, seats that new intent apart from its old home, keeps the first block as the caution, and clears the caution when none blocked.
+When a promote runs while the closer picture is open, it lays that neighborhood out again so the new intent leaves the meat seat.
 It has no parameters.
 It returns whether any promote ran.
+
+### reseat_close
+
+<a id="method-reseat_close"></a>
+
+```rust
+fn reseat_close(&mut self)
+```
+
+The closer picture after a promote.
+When no focus is open it returns and leaves the close ring.
+Otherwise it drops that ring and lays the neighborhood out again.
+The layout is the stored focus layout, or the wide layout when none is stored.
+The new intent leaves the meat seat, so the next meat word stays outside that ring.
+The wide seats stay. The focus stays.
+It has no parameters.
+It returns nothing.
 
 ### demote_picked
 
@@ -1992,13 +2055,27 @@ fn seat_apart(&mut self, id: &str, home: Option<&str>)
 ```
 
 The new intent placed beside the intent that held the word.
-When home is absent, when home equals id, or when home has no seat, it returns and leaves the seats.
-Otherwise it sets the gap from the two diameters plus 48, and at least 96.
-It moves id to the home's y and to the home's x plus that gap, or appends that seat when id is not seated.
-It sets the seat hold.
-It does not move the other seats.
+When home is absent, or when home equals id, it returns and leaves the seats.
+Otherwise the gap is the two diameters plus 48, and at least 96. The same gap is used on every layout.
+For force, layered, and radial, a layout that has no seat for home is skipped.
+The open layout moves id to the home's y and to the home's x plus that gap, or appends that seat, and sets the seat hold.
+A held copy of a layout drops the old row for id and appends the apart seat. A layout with no held copy is left alone.
 id is the new intent.
 home is the intent that held the word.
+It returns nothing.
+
+### rewrite_held
+
+<a id="method-rewrite_held"></a>
+
+```rust
+fn rewrite_held(&mut self, word: &str, id: &str, px: i32, py: i32)
+```
+
+One id replaced in the held rows for a layout word.
+A word with no held rows returns. The other rows stay in order. The id is dropped and appended at the new x and y.
+The showing seats are not written here.
+word is the layout word. id is the row to replace. px is the horizontal seat. py is the vertical seat.
 It returns nothing.
 
 ### paint_caution
@@ -2117,10 +2194,27 @@ fn reset_layout(&mut self)
 ```
 
 The open layout placed again.
-When a closer picture is open it clears that focus, drops the held frame, and clears the quiet mark.
-It forgets the held seats for this layout word, sets the page to 11, 12, or 13 for layered, force, or radial, places the layout, and remembers the seats.
+When a closer picture is open it lays that picture out again and returns.
+The wide picture forgets the held seats for this layout word, places the layout, and remembers the seats.
 It asks to save, zeros the picture pan and shift, ends a drag, clears the dirty flag, asks for a home scroll, clears a follow offset and the note, and keeps a bare mood intent.
-It does not change the zoom.
+It does not change the page and it does not change the zoom.
+It has no parameters.
+It returns nothing.
+
+### reset_neighborhood
+
+<a id="method-reset_neighborhood"></a>
+
+```rust
+fn reset_neighborhood(&mut self)
+```
+
+The closer picture laid out again.
+When no focus is open it returns.
+A chosen layout lays that layout on the neighborhood and keeps the focus anchor.
+The opening ring drops a drag and places the ring from the stored wide seats.
+The zoom is put back. The wide seats stay. The focus stays. The page stays.
+It does not ask for a home scroll and it does not forget the wide seats.
 It has no parameters.
 It returns nothing.
 
@@ -2493,7 +2587,7 @@ EVERYTHING releases a focus, or shows page 10 when no focus is open.
 WHOLE sets the filter to WHOLE.
 REICHENBACH sets that filter and fills the allow list.
 PIN and REJECT mark the intents and ask to save when a mark ran.
-RESET LAYOUT resets the open layout.
+RESET LAYOUT lays the closer picture out again when a focus is open, and otherwise places the selected layout on the wide picture.
 SPLIT, MERGE, PROMOTE, and DEMOTE run that act and ask to save when it ran.
 MODEL, LOAD, and STOP set that ask and clear the note.
 PALETTE opens the slot chooser.

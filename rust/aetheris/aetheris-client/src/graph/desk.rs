@@ -177,6 +177,7 @@ fn covered_seats(
     focus: Option<&str>,
     seats: &[Seat],
     stored: &[Seat],
+    points: i32,
 ) -> Option<Vec<Seat>> {
     let ids = painted_ids(model);
     if ids.is_empty() {
@@ -185,7 +186,7 @@ fn covered_seats(
     if seats_cover(seats, &ids) {
         return None;
     }
-    let fresh = layout::place(kind, model, focus);
+    let fresh = layout::place(kind, model, focus, points);
     let mut prior = seats.to_vec();
     for row in stored {
         if !prior.iter().any(|seat| seat.id == row.id) {
@@ -221,6 +222,7 @@ struct SeatJob {
     stored: Vec<Seat>,
     kind: layout::LayoutKind,
     picked: Vec<String>,
+    points: i32,
 }
 
 struct SinkJob {
@@ -275,7 +277,7 @@ fn seat_worker(rx: std::sync::mpsc::Receiver<DeskJob>, tx: std::sync::mpsc::Send
         let note = match job {
             DeskJob::Seat(job) => {
                 let focus = focus_for(&job.model, &job.picked, job.kind);
-                match covered_seats(&job.model, job.kind, focus.as_deref(), &job.seats, &job.stored) {
+                match covered_seats(&job.model, job.kind, focus.as_deref(), &job.seats, &job.stored, job.points) {
                     None => DeskNote::Held { edited: job.edited, wave: job.wave },
                     Some(seats) => DeskNote::Placed {
                         edited: job.edited,
@@ -293,6 +295,63 @@ fn seat_worker(rx: std::sync::mpsc::Receiver<DeskJob>, tx: std::sync::mpsc::Send
             return;
         }
     }
+}
+
+/// The page-10 wait for one double-click interval.
+/// `click_ms` is that interval. Eighty is added.
+/// The clock is not read. The sum is returned.
+// @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+fn place_gap(click_ms: u64) -> u64 {
+    click_ms.saturating_add(80)
+}
+
+/// The stored page-10 wait.
+/// The system double-click interval is read once. A read of 0 uses 500. Eighty is added, and that sum is kept.
+/// Later calls return the kept sum. The seats are not moved.
+/// It returns that wait, in milliseconds.
+fn page_wait_ms() -> u64 {
+    static GAP: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *GAP.get_or_init(|| {
+        let raw = system_click_ms();
+        let click = if raw == 0 { 500 } else { raw };
+        place_gap(click)
+    })
+}
+
+/// The system double-click interval, in milliseconds.
+/// On Windows it reads the Control Panel double-click speed, which is the setting GetDoubleClickTime reports. The client forbids unsafe code, so the read is the registry value. A failed read is 500. Anywhere else it is 500.
+/// It does not add the eighty. It returns that interval.
+fn system_click_ms() -> u64 {
+    #[cfg(windows)]
+    {
+        click_registry()
+    }
+    #[cfg(not(windows))]
+    {
+        500
+    }
+}
+
+/// The Control Panel double-click speed, in milliseconds.
+/// It asks `reg` for `HKCU\Control Panel\Mouse\DoubleClickSpeed` once per call. The last number in the reply is the interval. A missing reply, a failed command, or a value of 0 is 500.
+/// It does not add the eighty. It returns that interval.
+#[cfg(windows)]
+fn click_registry() -> u64 {
+    let output = std::process::Command::new("reg")
+        .args(["query", r"HKCU\Control Panel\Mouse", "/v", "DoubleClickSpeed"])
+        .output();
+    let Ok(output) = output else {
+        return 500;
+    };
+    if !output.status.success() {
+        return 500;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split_whitespace()
+        .filter_map(|word| word.parse::<u64>().ok())
+        .next_back()
+        .filter(|ms| *ms > 0)
+        .unwrap_or(500)
 }
 
 pub struct GraphDesk {
@@ -363,6 +422,8 @@ pub struct GraphDesk {
     /// Absent means the next landed turn keeps the seats already held.
     walk_seats: Option<Vec<Seat>>,
     menu: Option<(String, egui::Pos2)>,
+    /// The menu was stored on this frame. That click does not close it.
+    menu_born: bool,
     view: egui::Vec2,
     layout_kind: layout::LayoutKind,
     home_scroll: bool,
@@ -444,6 +505,7 @@ impl Default for GraphDesk {
             relay: false,
             walk_seats: None,
             menu: None,
+            menu_born: false,
             view: egui::Vec2::ZERO,
             layout_kind: layout::LayoutKind::Force,
             home_scroll: false,
@@ -497,6 +559,7 @@ impl GraphDesk {
     /// user is the login passed to the slots.
     /// It returns nothing.
     pub fn bind_palette_user(&mut self, user: &str) {
+        // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
         self.slots.bind_user(user);
     }
 
@@ -629,12 +692,14 @@ impl GraphDesk {
     }
 
     /// The type size the control bar seats.
-    /// It stores points on the inspector, and a value below 8 is stored as 8.
-    /// It does not change the picture, the seats, or the pull-down names.
+    /// It stores points on the inspector and on the picture, and a value below 8 is stored as 8.
+    /// It does not move the seats or change the pull-down names.
     /// points is the size the bar asked for.
     /// It returns nothing.
     pub fn seat_type(&mut self, points: i32) {
-        self.inspector.type_points = if points < 8 { 8 } else { points };
+        let seated = if points < 8 { 8 } else { points };
+        self.inspector.type_points = seated;
+        self.picture.seat_type(seated);
     }
 
     /// The fill of this desk's user pull-down.
@@ -753,6 +818,8 @@ impl GraphDesk {
     /// window is the cell's model window.
     /// seats are the canvas cards the slot walk measures.
     /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
+    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     pub fn seat_sink(&mut self, window: i32, seats: Vec<crate::graph::sink::Seat>) {
         self.sink_window = window;
         self.sink_seats = seats;
@@ -793,6 +860,7 @@ impl GraphDesk {
     /// It does not change the filter or the picture seats.
     /// It has no parameters.
     /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     fn fill_reichenbach(&mut self) {
         if !self.sink_seated {
             return;
@@ -927,6 +995,7 @@ impl GraphDesk {
     /// It adds one to the generation with wrapping and does not change the model, the seats, or the mood hold.
     /// It has no parameters.
     /// It returns the generation it stored.
+    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
     pub(crate) fn advance_generation(&mut self) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         self.generation
@@ -941,6 +1010,7 @@ impl GraphDesk {
     /// model is the stored graph.
     /// seats are the stored seat rows.
     /// It returns whether this pour landed.
+    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
     pub(crate) fn land_poured(
         &mut self,
         generation: u64,
@@ -954,6 +1024,7 @@ impl GraphDesk {
             self.model = model;
             self.absorb_seats(seats);
         }
+        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
         self.model.ignore_mood();
         self.hold_mood();
         true
@@ -963,6 +1034,7 @@ impl GraphDesk {
     /// It compares generation with the desk generation and does not change the desk or the model.
     /// generation is the generation to test.
     /// It returns that match.
+    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
     pub(crate) fn recall_is_current(&self, generation: u64) -> bool {
         generation == self.generation
     }
@@ -1005,9 +1077,11 @@ impl GraphDesk {
     /// It does not change the zoom.
     /// mood_on is whether the footer mood is live.
     /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
     pub(crate) fn begin_quiet_load(&mut self, mood_on: bool) {
         if !mood_on {
             self.model.ignore_mood();
+            // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
             self.model.arm_mood_turn();
             self.hold_mood();
         }
@@ -1065,7 +1139,8 @@ impl GraphDesk {
                     .fill(ground)
                     .inner_margin(egui::Margin::same(4))
                     .show(ui, |ui| {
-                        ui.set_min_width((full - 8.0).max(1.0));
+                        let row_w = (full - 8.0).max(1.0);
+                        ui.set_width(row_w);
                         ui.horizontal_top(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0;
                             let mark_w = 176.0;
@@ -1073,7 +1148,10 @@ impl GraphDesk {
                             ui.vertical(|ui| {
                                 ui.set_width(strip_w);
                                 let filter = self.filter.clone();
-                                self.strip.ui(ui, &filter);
+                                let marked = self.marked_layout_word();
+                                let pin_deep = self.act_deep(true);
+                                let reject_deep = self.act_deep(false);
+                                self.strip.ui(ui, &filter, marked, pin_deep, reject_deep, self.inspector.type_points);
                                 if let Some(name) = self.strip.pressed.clone() {
                                     let before = self.filter.clone();
                                     self.press(&name);
@@ -1111,6 +1189,7 @@ impl GraphDesk {
                 let visible = full_row.intersect(ui.clip_rect());
                 // The strip above can run past the window. The share row stays in the visible clip,
                 // so a closed inspector keeps the 11 px bar on the right edge of the screen.
+                // @aa-sdd L40 aetheris-plan-f-420.001.md FINESSE:f-420
                 let row = if visible.width() >= 1.0 && visible.height() >= 1.0 {
                     visible
                 } else {
@@ -1182,6 +1261,7 @@ impl GraphDesk {
                         // scroll_offset leaves kinetic velocity, which moves the view again next frame.
                         // The drag resized the virtual space last frame. A reset centers the cluster. This frame scrolls to that size.
                         // A saved offset grows the canvas first. The portal then paints across its whole width.
+                        // @aa-sdd L40 aetheris-plan-f-401.001.md FINESSE:f-401
                         let offset = self.cover_view(offset.x, offset.y);
                         if let Some(id) = self.picture_scroll_id {
                             egui::containers::scroll_area::State::default().store(ui.ctx(), id);
@@ -1193,11 +1273,12 @@ impl GraphDesk {
                         let picked = self.picked.clone();
                         let reichenbach = self.filter == "REICHENBACH";
                         let allowed = self.allowed.clone();
+                        self.picture.seat_page(self.strip.page);
                         self.picture.seat_filter(reichenbach, allowed);
                         let stroke = self.picture.ui(ui, &self.model, &self.seats, &picked);
                         self.take_stroke(stroke);
                         if self.pending_place.is_some() {
-                            ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+                            ui.ctx().request_repaint_after(std::time::Duration::from_millis(page_wait_ms()));
                         }
                     });
                     self.picture_offset = shown.state.unclamped_offset();
@@ -1249,8 +1330,13 @@ impl GraphDesk {
                         .filter(|id| self.model.mood_aim(id))
                         .cloned()
                         .collect();
+                    let disabled: Vec<String> = names
+                        .iter()
+                        .filter(|id| self.model.disabled(id))
+                        .cloned()
+                        .collect();
                     if let Some((id, more)) =
-                        self.inspector.ui(&mut inspector_ui, &names, &picked, &moods)
+                        self.inspector.ui(&mut inspector_ui, &names, &picked, &moods, &disabled)
                     {
                         self.note.clear();
                         self.choose(&id, more);
@@ -1263,8 +1349,10 @@ impl GraphDesk {
                 }
             },
         );
+        // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
         if self.slots.is_open() {
             let ctx = ui.ctx().clone();
+            // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
             if let Some(index) = self.slots.ui(&ctx, &mut self.model) {
                 self.focus_palette(index);
             }
@@ -1278,6 +1366,11 @@ impl GraphDesk {
     /// It does not change the slot inks.
     /// index is the color bar index.
     /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
+    // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
+    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
+    // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
+    // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
     fn focus_palette(&mut self, index: i32) {
         let names = self.slots.names_for(&self.model, index);
         if names.is_empty() {
@@ -1296,7 +1389,7 @@ impl GraphDesk {
     /// A nudge while the closer picture is open shifts that close seat.
     /// A nudge on the wide picture moves the seat group, marks the seats dirty, fits the canvas, queues a scroll that reveals the move, clears the note, and chooses the id.
     /// A pan moves the viewport and leaves the seats.
-    /// A menu on an intent stores the menu point and chooses that id.
+    /// A menu on an intent stores the menu point, marks that menu as born this frame, and chooses that id.
     /// On page 10, when the stroke is not an add-click and not a focus, a place on an intent waits half a second and a place elsewhere clicks the canvas, and this function then returns.
     /// A select clears the note.
     /// A focus clears the pending place and opens the closer picture.
@@ -1329,6 +1422,7 @@ impl GraphDesk {
         if let Some((id, pos)) = stroke.menu {
             if self.model.has_intent(&id) {
                 self.menu = Some((id.clone(), pos));
+                self.menu_born = true;
                 self.choose(&id, false);
             }
         }
@@ -1341,7 +1435,7 @@ impl GraphDesk {
                     self.pending_place = Some((
                         x,
                         y,
-                        std::time::Instant::now() + std::time::Duration::from_millis(500),
+                        std::time::Instant::now() + std::time::Duration::from_millis(page_wait_ms()),
                     ));
                 } else {
                     self.pending_place = None;
@@ -1886,6 +1980,7 @@ impl GraphDesk {
         let zoom = self.picture.zoom;
         if self.focus_id.is_none() {
             self.held_layout = self.layout_kind;
+            // @aa-sdd L40 aetheris-plan-f-426.001.md FINESSE:f-426
             // Pages 1 through 8 hide layered, force, and radial. The closer picture shows them.
             self.held_page = match self.layout_kind {
                 layout::LayoutKind::Layered => 11,
@@ -1905,6 +2000,7 @@ impl GraphDesk {
         self.picture.place_close(&self.model, &self.seats, id);
         self.picture.zoom = zoom;
         if opening {
+            // @aa-sdd L40 aetheris-plan-f-436.001.md FINESSE:f-436
             // The opening seats are the held layout. A second call on the same intent keeps a drag.
             self.show_focus_layout(self.layout_kind);
         } else {
@@ -1922,6 +2018,8 @@ impl GraphDesk {
     /// It has no parameters.
     /// It returns nothing.
     pub(crate) fn zero_showing(&mut self) {
+        // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         let kept = crate::graph::walk::seated_bare_mood(&self.model);
         let live = self.model.mood_live();
         self.model.vacant();
@@ -1941,6 +2039,7 @@ impl GraphDesk {
         self.walk_seats = Some(Vec::new());
         self.inspector.pending = 0;
         self.release_focus();
+        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
         // Clear Turns replaces a seated mood line. An unborn aim stays off. An empty line leaves none.
         if !self.model.mood_new() {
             let line = self.model.mood_line().to_string();
@@ -1974,6 +2073,51 @@ impl GraphDesk {
         self.layout_kind = kind;
         self.strip.page = back;
         self.strip.layout_quiet = false;
+    }
+
+    /// The layout button the bar marks.
+    /// A page outside 10 through 13 marks none. The opening ring marks none.
+    /// A closer choice marks that layout. An open picture marks the layout that stores the seats.
+    /// It does not paint and it does not change the page.
+    /// It returns `LAYERED`, `FORCE`, `RADIAL`, or nothing.
+    fn marked_layout_word(&self) -> Option<&'static str> {
+        if !(10..=13).contains(&self.strip.page) || self.strip.layout_quiet {
+            return None;
+        }
+        if let Some(name) = self.focus_layout.as_deref() {
+            return match name {
+                "layered" => Some("LAYERED"),
+                "force" => Some("FORCE"),
+                "radial" => Some("RADIAL"),
+                _ => None,
+            };
+        }
+        Some(self.layout_kind.word())
+    }
+
+    /// Whether PIN or REJECT should wear the deep red fill.
+    /// It skips a picked id the model does not still hold. An empty remaining pick is not deep.
+    /// Deep is true when at least one intent remains and every remaining intent is already pinned, or already rejected.
+    /// `pin` true reads the pin mark. False reads the reject mark.
+    /// It does not change the model. It returns that flag.
+    fn act_deep(&self, pin: bool) -> bool {
+        let mut any = false;
+        let mut all = true;
+        for id in &self.picked {
+            if !self.model.has_intent(id) {
+                continue;
+            }
+            any = true;
+            let on = if pin {
+                self.model.pinned(id)
+            } else {
+                self.model.rejected(id)
+            };
+            if !on {
+                all = false;
+            }
+        }
+        any && all
     }
 
     /// The strip page that matches the closer picture.
@@ -2020,7 +2164,7 @@ impl GraphDesk {
             layout::LayoutKind::Force => "force",
         }.to_string());
         let copy = self.shown_copy();
-        let placed = layout::place(kind, &copy, Some(&focus));
+        let placed = layout::place(kind, &copy, Some(&focus), self.inspector.type_points);
         let (fx, fy) = placed
             .iter()
             .find(|seat| seat.id == focus)
@@ -2096,22 +2240,36 @@ impl GraphDesk {
     /// It paints Include or Exclude from the selected id's excluded flag, and Color.
     /// A click on Include or Exclude runs that act and closes the menu.
     /// A click on Color colors the selection and closes the menu.
-    /// A missed click leaves the menu open.
+    /// A click outside the menu closes it. The click that opened the menu does not close it.
+    /// Escape closes the menu.
     /// ui is the egui surface.
     /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-472.001.md FINESSE:f-472
     fn paint_menu(&mut self, ui: &mut egui::Ui) {
         let Some((id, pos)) = self.menu.clone() else {
+            self.menu_born = false;
             return;
         };
+        let born = self.menu_born;
+        self.menu_born = false;
         let mut close = false;
         let mut act = None;
-        egui::Area::new(egui::Id::new("graph-act-menu"))
+        let shown = egui::Area::new(egui::Id::new("graph-act-menu"))
             .order(egui::Order::Foreground)
             .fixed_pos(pos)
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     let word = if self.model.excluded(&id) { "Include" } else { "Exclude" };
-                    if ui.button(word).clicked() {
+                    let mut item = ui.button(word);
+                    if word == "Include" {
+                        // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+                        item = item.on_hover_text("Include. Seat I on the cards this include releases.");
+                    }
+                    if word == "Exclude" {
+                        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
+                        item = item.on_hover_text("Exclude. Seat E on the cards this intent names.");
+                    }
+                    if item.clicked() {
                         act = Some(word.to_string());
                     }
                     if ui.button("Color").clicked() {
@@ -2129,6 +2287,13 @@ impl GraphDesk {
                 close = true;
             }
             _ => {}
+        }
+        if !born && shown.response.clicked_elsewhere() {
+            close = true;
+        }
+        let escape = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        if escape {
+            close = true;
         }
         if close {
             self.menu = None;
@@ -2261,6 +2426,7 @@ impl GraphDesk {
     /// It rebuilds the meat-word list.
     /// When no meat word is picked it stores the first block from the picked intents, or a block with no id when no intent was picked, and returns false.
     /// Otherwise it promotes each word the model allows, seats that new intent apart from its old home, keeps the first block as the caution, and clears the caution when none blocked.
+    /// When a promote runs while the closer picture is open, it lays that neighborhood out again so the new intent leaves the meat seat.
     /// It has no parameters.
     /// It returns whether any promote ran.
     fn promote_picked(&mut self) -> bool {
@@ -2301,7 +2467,33 @@ impl GraphDesk {
             any = true;
         }
         self.caution = reason.unwrap_or_default();
+        if any {
+            self.reseat_close();
+        }
         any
+    }
+
+    /// The closer picture after a promote.
+    /// When no focus is open it returns and leaves the close ring.
+    /// Otherwise it drops that ring and lays the neighborhood out again.
+    /// The layout is the stored focus layout, or the wide layout when none is stored.
+    /// The new intent leaves the meat seat, so the next meat word stays outside that ring.
+    /// The wide seats stay. The focus stays.
+    /// It has no parameters.
+    /// It returns nothing.
+    fn reseat_close(&mut self) {
+        if self.focus_id.is_none() {
+            return;
+        }
+        let kind = self
+            .focus_layout
+            .as_deref()
+            .and_then(layout::kind_of)
+            .unwrap_or(self.layout_kind);
+        // @aa-sdd L40 aetheris-plan-f-468.001.md FINESSE:f-468
+        // The promoted word is an intent still sitting on the meat seat. That ring covers the next word.
+        self.picture.drop_cluster();
+        self.show_focus_layout(kind);
     }
 
     /// Demote on the picked intents.
@@ -2397,11 +2589,11 @@ impl GraphDesk {
     }
 
     /// The new intent placed beside the intent that held the word.
-    /// When home is absent, when home equals id, or when home has no seat, it returns and leaves the seats.
-    /// Otherwise it sets the gap from the two diameters plus 48, and at least 96.
-    /// It moves id to the home's y and to the home's x plus that gap, or appends that seat when id is not seated.
-    /// It sets the seat hold.
-    /// It does not move the other seats.
+    /// When home is absent, or when home equals id, it returns and leaves the seats.
+    /// Otherwise the gap is the two diameters plus 48, and at least 96. The same gap is used on every layout.
+    /// For force, layered, and radial, a layout that has no seat for home is skipped.
+    /// The open layout moves id to the home's y and to the home's x plus that gap, or appends that seat, and sets the seat hold.
+    /// A held copy of a layout drops the old row for id and appends the apart seat. A layout with no held copy is left alone.
     /// id is the new intent.
     /// home is the intent that held the word.
     /// It returns nothing.
@@ -2412,9 +2604,6 @@ impl GraphDesk {
         if home == id {
             return;
         }
-        let Some((hx, hy)) = self.seats.iter().find(|seat| seat.id == home).map(|seat| (seat.x, seat.y)) else {
-            return;
-        };
         let home_w = self.picture.diameter_of(&self.model, home);
         let id_w = if self.model.has_intent(id) {
             self.picture.diameter_of(&self.model, id)
@@ -2425,17 +2614,58 @@ impl GraphDesk {
         if gap < 96 {
             gap = 96;
         }
-        if let Some(seat) = self.seats.iter_mut().find(|seat| seat.id == id) {
-            seat.x = hx + gap;
-            seat.y = hy;
-        } else {
-            self.seats.push(crate::graph::layout::Seat {
-                id: id.to_string(),
-                x: hx + gap,
-                y: hy,
-            });
+        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
+        let open = self.layout_kind.word();
+        for word in ["FORCE", "LAYERED", "RADIAL"] {
+            let home_at = if word == open {
+                self.seats
+                    .iter()
+                    .find(|seat| seat.id == home)
+                    .map(|seat| (seat.x, seat.y))
+            } else {
+                self.copy_held(word).and_then(|rows| {
+                    rows.iter()
+                        .find(|seat| seat.id == home)
+                        .map(|seat| (seat.x, seat.y))
+                })
+            };
+            let Some((hx, hy)) = home_at else {
+                continue;
+            };
+            let px = hx + gap;
+            let py = hy;
+            if word == open {
+                if let Some(seat) = self.seats.iter_mut().find(|seat| seat.id == id) {
+                    seat.x = px;
+                    seat.y = py;
+                } else {
+                    self.seats.push(crate::graph::layout::Seat {
+                        id: id.to_string(),
+                        x: px,
+                        y: py,
+                    });
+                }
+                self.seat_hold = true;
+            }
+            self.rewrite_held(word, id, px, py);
         }
-        self.seat_hold = true;
+    }
+
+    /// One id replaced in the held rows for a layout word.
+    /// A word with no held rows returns. The other rows stay in order. The id is dropped and appended at the new x and y.
+    /// The showing seats are not written here.
+    /// word is the layout word. id is the row to replace. px is the horizontal seat. py is the vertical seat.
+    /// It returns nothing.
+    fn rewrite_held(&mut self, word: &str, id: &str, px: i32, py: i32) {
+        let Some(slot) = self.held_seats.iter_mut().find(|(held, _)| held == word) else {
+            return;
+        };
+        slot.1.retain(|row| row.id != id);
+        slot.1.push(crate::graph::layout::Seat {
+            id: id.to_string(),
+            x: px,
+            y: py,
+        });
     }
 
     /// The yellow caution under the strip.
@@ -2503,7 +2733,7 @@ impl GraphDesk {
         }
         self.layout_kind = layout::LayoutKind::Force;
         self.strip.page = 1;
-        self.seats = layout::place_force(&self.model, x, y, layout::TYPE_POINTS);
+        self.seats = layout::place_force(&self.model, x, y, self.inspector.type_points);
         self.remember_active();
         self.save_ask = true;
         self.seat_hold = true;
@@ -2569,7 +2799,7 @@ impl GraphDesk {
         self.layout_kind = kind;
         self.strip.page = page;
         let focus = self.layout_focus(kind);
-        let fresh = layout::place(kind, &self.model, focus.as_deref());
+        let fresh = layout::place(kind, &self.model, focus.as_deref(), self.inspector.type_points);
         if let Some(stored) = self.copy_held(kind.word()) {
             if !stored.is_empty() {
                 self.seats = overlay_seats(fresh, &stored);
@@ -2584,29 +2814,23 @@ impl GraphDesk {
     }
 
     /// The open layout placed again.
-    /// When a closer picture is open it clears that focus, drops the held frame, and clears the quiet mark.
-    /// It forgets the held seats for this layout word, sets the page to 11, 12, or 13 for layered, force, or radial, places the layout, and remembers the seats.
+    /// When a closer picture is open it lays that picture out again and returns.
+    /// The wide picture forgets the held seats for this layout word, places the layout, and remembers the seats.
     /// It asks to save, zeros the picture pan and shift, ends a drag, clears the dirty flag, asks for a home scroll, clears a follow offset and the note, and keeps a bare mood intent.
-    /// It does not change the zoom.
+    /// It does not change the page and it does not change the zoom.
     /// It has no parameters.
     /// It returns nothing.
     fn reset_layout(&mut self) {
         if self.focus_id.is_some() {
-            self.focus_wave += 1;
-            self.focus_layout = None;
-            self.focus_id = None;
-            self.picture.drop_frame();
-            self.strip.layout_quiet = false;
+            // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
+            self.reset_neighborhood();
+            return;
         }
         self.forget_word(self.layout_kind.word());
-        let page = match self.layout_kind {
-            layout::LayoutKind::Layered => 11,
-            layout::LayoutKind::Force => 12,
-            layout::LayoutKind::Radial => 13,
-        };
-        self.strip.page = page;
+        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
+        // The page stays. The open layout is placed again.
         let focus = self.layout_focus(self.layout_kind);
-        self.seats = layout::place(self.layout_kind, &self.model, focus.as_deref());
+        self.seats = layout::place(self.layout_kind, &self.model, focus.as_deref(), self.inspector.type_points);
         self.remember_active();
         self.save_ask = true;
         self.picture.pan_x = 0;
@@ -2618,7 +2842,37 @@ impl GraphDesk {
         self.home_scroll = true;
         self.follow_scroll = None;
         self.note.clear();
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         self.keep_open_mood();
+    }
+
+    /// The closer picture laid out again.
+    /// When no focus is open it returns.
+    /// A chosen layout lays that layout on the neighborhood and keeps the focus anchor.
+    /// The opening ring drops a drag and places the ring from the stored wide seats.
+    /// The zoom is put back. The wide seats stay. The focus stays. The page stays.
+    /// It does not ask for a home scroll and it does not forget the wide seats.
+    /// It has no parameters.
+    /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
+    fn reset_neighborhood(&mut self) {
+        let Some(focus) = self.focus_id.clone() else {
+            return;
+        };
+        let zoom = self.picture.zoom;
+        if let Some(name) = self.focus_layout.clone() {
+            let kind = match name.as_str() {
+                "radial" => layout::LayoutKind::Radial,
+                "force" => layout::LayoutKind::Force,
+                _ => layout::LayoutKind::Layered,
+            };
+            self.show_focus_layout(kind);
+        } else {
+            self.picture.drop_cluster();
+            self.picture.place_close(&self.model, &self.seats, &focus);
+            self.center_graph();
+        }
+        self.picture.zoom = zoom;
     }
 
     /// A bare mood intent kept after the layout is reset.
@@ -2646,7 +2900,7 @@ impl GraphDesk {
             return;
         }
         let focus = self.layout_focus(self.layout_kind);
-        self.seats = layout::place(self.layout_kind, &self.model, focus.as_deref());
+        self.seats = layout::place(self.layout_kind, &self.model, focus.as_deref(), self.inspector.type_points);
         self.remember_active();
     }
 
@@ -2663,6 +2917,7 @@ impl GraphDesk {
     /// It does not change the model.
     /// It has no parameters.
     /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-423.001.md FINESSE:f-423
     pub(crate) fn land_walk(&mut self) {
         let ids = painted_ids(&self.model);
         if ids.is_empty() {
@@ -2675,7 +2930,7 @@ impl GraphDesk {
         let baseline = self.walk_seats.is_some();
         let canon = self.walk_seats.clone().unwrap_or_default();
         let focus = self.layout_focus(self.layout_kind);
-        let fresh = layout::place(self.layout_kind, &self.model, focus.as_deref());
+        let fresh = layout::place(self.layout_kind, &self.model, focus.as_deref(), self.inspector.type_points);
         let mut move_ids = Vec::new();
         for row in &fresh {
             if !prior.iter().any(|seat| seat.id == row.id) {
@@ -2880,7 +3135,7 @@ impl GraphDesk {
         } else {
             0
         };
-        let box_of = layout::box_of(id, intent, reached, layout::TYPE_POINTS);
+        let box_of = layout::box_of(id, intent, reached, self.inspector.type_points);
         Some([
             seat.x - box_of[0],
             seat.y - box_of[2],
@@ -2901,6 +3156,7 @@ impl GraphDesk {
     /// It does not use the reset-layout path.
     /// It has no parameters.
     /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     fn reseat(&mut self) {
         if self.model.intent_count() == 0 {
             if !self.seats.is_empty() {
@@ -2981,6 +3237,7 @@ impl GraphDesk {
             focus.as_deref(),
             &self.seats,
             &stored,
+            self.inspector.type_points,
         ) {
             None => self.note_seated(),
             Some(next) => {
@@ -3014,6 +3271,7 @@ impl GraphDesk {
             stored,
             kind: self.layout_kind,
             picked: self.picked.clone(),
+            points: self.inspector.type_points,
         });
         self.seat_posted = Some(edited);
         self.await_seat = true;
@@ -3222,7 +3480,7 @@ impl GraphDesk {
     /// WHOLE sets the filter to WHOLE.
     /// REICHENBACH sets that filter and fills the allow list.
     /// PIN and REJECT mark the intents and ask to save when a mark ran.
-    /// RESET LAYOUT resets the open layout.
+    /// RESET LAYOUT lays the closer picture out again when a focus is open, and otherwise places the selected layout on the wide picture.
     /// SPLIT, MERGE, PROMOTE, and DEMOTE run that act and ask to save when it ran.
     /// MODEL, LOAD, and STOP set that ask and clear the note.
     /// PALETTE opens the slot chooser.
@@ -3308,6 +3566,9 @@ impl GraphDesk {
                 self.note.clear();
             }
             "PALETTE" => {
+                // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
+                // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
+                // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
                 self.slots.open(&self.model);
             }
             _ => {}
@@ -3781,6 +4042,73 @@ mod tests {
         let quiet = show_quiet(&ctx, &mut desk, Vec::new());
         assert!(desk.inspector.foot.is_none());
         assert!(strip_letters_missing(&quiet, "pending updates:"));
+    }
+
+    /// The page-10 gap is the supplied interval plus 80.
+    /// Five hundred becomes 580. Zero becomes 80. Three hundred fifty becomes 430.
+    /// It does not read the system interval. It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
+    #[test]
+    fn place_gap_adds_eighty() {
+        assert_eq!(place_gap(500), 580);
+        assert_eq!(place_gap(0), 80);
+        assert_eq!(place_gap(350), 430);
+    }
+
+    /// A seated size paints the bar, the inspector name, and the caution.
+    /// Size 28 paints LOAD, house, and the caution at 28. Size 4 paints them at 8.
+    /// It does not change the zoom. It returns nothing.
+    #[test]
+    fn seated_size_paints_the_bar_the_names_and_the_caution() {
+        let ctx = egui::Context::default();
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("house");
+        desk.caution = "Hold the line".to_string();
+        desk.seat_type(28);
+        let grown = show_quiet(&ctx, &mut desk, Vec::new());
+        let (load, _, _) = strip_letters(&grown, "LOAD");
+        let (house, _, _) = strip_letters(&grown, "house");
+        let (line, _, _) = strip_letters(&grown, "Hold the line");
+        assert!((load - 28.0).abs() < 0.1, "LOAD {load}");
+        assert!((house - 28.0).abs() < 0.1, "house {house}");
+        assert!((line - 28.0).abs() < 0.1, "caution {line}");
+        desk.seat_type(4);
+        let floored = show_quiet(&ctx, &mut desk, Vec::new());
+        let (load, _, _) = strip_letters(&floored, "LOAD");
+        let (house, _, _) = strip_letters(&floored, "house");
+        let (line, _, _) = strip_letters(&floored, "Hold the line");
+        assert!((load - 8.0).abs() < 0.1, "LOAD {load}");
+        assert!((house - 8.0).abs() < 0.1, "house {house}");
+        assert!((line - 8.0).abs() < 0.1, "caution {line}");
+    }
+
+    /// The Include row carries its sentence.
+    /// House is excluded and the menu is open. The first frame sizes the menu. The next frame paints Include. A hover on Include paints the include sentence.
+    /// It does not change the seats. It returns nothing.
+    #[test]
+    fn include_row_carries_its_sentence() {
+        let ctx = egui::Context::default();
+        let mut desk = lone_house();
+        assert!(desk.model.set_excluded("house", true));
+        desk.menu = Some(("house".to_string(), egui::pos2(480.0, 240.0)));
+        desk.menu_born = true;
+        let _ = show_quiet(&ctx, &mut desk, Vec::new());
+        assert!(desk.menu.is_some(), "the sizing frame closed the menu");
+        ctx.all_styles_mut(|style| {
+            style.interaction.tooltip_delay = 0.0;
+            style.interaction.show_tooltips_only_when_still = false;
+        });
+        let shapes = show_quiet(&ctx, &mut desk, Vec::new());
+        let at = text_spots(&shapes, "Include").into_iter().next().expect("Include");
+        let at = at + egui::vec2(4.0, 4.0);
+        let moved = vec![egui::Event::PointerMoved(at)];
+        let hovered = show_quiet(&ctx, &mut desk, moved.clone());
+        let stayed = show_quiet(&ctx, &mut desk, moved);
+        let sentence = "Include. Seat I on the cards this include releases.";
+        assert!(
+            !text_spots(&hovered, sentence).is_empty() || !text_spots(&stayed, sentence).is_empty(),
+            "Include had no sentence"
+        );
     }
 
     /// Whether the pending foot has its one-pixel rule.
@@ -4352,6 +4680,179 @@ mod tests {
         assert!(desk.home_scroll);
     }
 
+    /// Reset Layout in the closer picture lays that picture again and leaves the wide seats.
+    /// It seats layered, focuses house, chooses layered on the neighborhood, and sets the zoom to 150.
+    /// A drag of bird is put back. The focus stays house. The zoom stays 150. The wide seats stay.
+    /// The pan stays. The home scroll is not asked.
+    /// An opening ring with no layout name drops the drag and does not choose a layout.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
+    #[test]
+    fn reset_layout_in_the_neighborhood_keeps_the_zoom() {
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("house");
+        desk.model.add_intent("bird");
+        desk.model.relate("supports", "house", &["bird"]);
+        desk.press("LAYERED");
+        let wide = desk.seats.clone();
+        desk.focus("house");
+        desk.press("LAYERED");
+        assert_eq!(desk.focus_id.as_deref(), Some("house"));
+        assert_eq!(desk.focus_layout.as_deref(), Some("layered"));
+        desk.picture.zoom = 150;
+        desk.picture.pan_x = 30;
+        let before = desk.picture.close_xy("bird").expect("bird");
+        desk.picture.shift_close(&desk.seats, "bird", 80, 40);
+        let nudged = desk.picture.close_xy("bird").expect("nudged");
+        assert_ne!(nudged, before);
+        let page = desk.strip.page;
+        desk.press("RESET LAYOUT");
+        assert_eq!(desk.focus_id.as_deref(), Some("house"));
+        assert_eq!(desk.focus_layout.as_deref(), Some("layered"));
+        assert_eq!(desk.picture.zoom, 150);
+        assert_eq!(desk.picture.pan_x, 30);
+        assert_eq!(desk.seats, wide);
+        assert!(!desk.home_scroll);
+        assert_eq!(desk.strip.page, page);
+        assert_eq!(desk.picture.close_xy("bird").expect("reset"), before);
+
+        desk.focus_layout = None;
+        desk.picture.drop_cluster();
+        desk.picture.place_close(&desk.model, &desk.seats, "house");
+        let fresh = desk.picture.close_xy("bird").expect("ring");
+        desk.picture.shift_close(&desk.seats, "bird", 80, 40);
+        assert_ne!(desk.picture.close_xy("bird").expect("ring nudge"), fresh);
+        desk.picture.zoom = 160;
+        desk.press("RESET LAYOUT");
+        assert_eq!(desk.focus_id.as_deref(), Some("house"));
+        assert!(desk.focus_layout.is_none());
+        assert_eq!(desk.picture.zoom, 160);
+        assert_eq!(desk.seats, wide);
+        assert!(!desk.home_scroll);
+        assert_eq!(desk.picture.close_xy("bird").expect("ring reset"), fresh);
+    }
+
+    /// Reset Layout leaves the everything page on page 10.
+    /// It presses EVERYTHING, then RESET LAYOUT. The page stays 10. The home scroll is asked.
+    /// It does not change the zoom.
+    /// It has no parameters.
+    /// It returns nothing.
+    #[test]
+    fn reset_layout_stays_on_the_everything_page() {
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("house");
+        desk.press("EVERYTHING");
+        assert_eq!(desk.strip.page, 10);
+        assert_eq!(desk.marked_layout_word(), Some("FORCE"));
+        desk.press("LAYERED");
+        desk.press("EVERYTHING");
+        assert_eq!(desk.strip.page, 10);
+        assert_eq!(desk.marked_layout_word(), Some("LAYERED"));
+        desk.strip.layout_quiet = true;
+        assert_eq!(desk.marked_layout_word(), None);
+        desk.strip.layout_quiet = false;
+        desk.focus_layout = Some("radial".to_string());
+        assert_eq!(desk.marked_layout_word(), Some("RADIAL"));
+        desk.focus_layout = None;
+        desk.press("RESET LAYOUT");
+        assert_eq!(desk.strip.page, 10);
+        assert!(desk.home_scroll);
+    }
+
+    /// Promote seats the new intent apart on force, layered, and radial.
+    /// Force and radial are visited first, so each holds a seat for house. Promote runs on layered.
+    /// Force and radial then show lane at least 96 to the right of house, on the same y.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
+    #[test]
+    fn promote_seats_the_new_intent_apart_on_every_held_layout() {
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("house");
+        desk.model.add_word("house", "lane");
+        desk.press("FORCE");
+        desk.press("RADIAL");
+        desk.press("LAYERED");
+        desk.choose("lane", false);
+        desk.press("PROMOTE");
+        assert!(desk.model.has_intent("lane"));
+        let (hx, hy) = seat_at(&desk, "house");
+        let (lx, ly) = seat_at(&desk, "lane");
+        assert!(lx >= hx + 96 && ly == hy, "layered lane at ({lx}, {ly})");
+        desk.press("FORCE");
+        let (hx, hy) = seat_at(&desk, "house");
+        let (lx, ly) = seat_at(&desk, "lane");
+        assert!(lx >= hx + 96 && ly == hy, "force lane at ({lx}, {ly})");
+        desk.press("RADIAL");
+        let (hx, hy) = seat_at(&desk, "house");
+        let (lx, ly) = seat_at(&desk, "lane");
+        assert!(lx >= hx + 96 && ly == hy, "radial lane at ({lx}, {ly})");
+    }
+
+    /// A second meat word promotes while the closer picture stays open.
+    /// House holds lane and path. Focusing house opens the closer picture.
+    /// Promoting lane keeps the focus on house. Lane's ring does not cover path.
+    /// Promoting path makes path an intent and keeps the focus on house.
+    /// It does not open a file.
+    /// It has no parameters.
+    /// It returns nothing.
+    #[test]
+    fn a_second_meat_word_promotes_in_the_closer_picture() {
+        let mut desk = GraphDesk::default();
+        desk.model.add_intent("house");
+        desk.model.add_word("house", "lane");
+        desk.model.add_word("house", "path");
+        desk.focus("house");
+        assert_eq!(desk.focus_id.as_deref(), Some("house"));
+        desk.choose("lane", false);
+        desk.press("PROMOTE");
+        assert!(desk.model.has_intent("lane"));
+        assert!(desk.caution_line().is_none());
+        assert_eq!(desk.focus_id.as_deref(), Some("house"));
+        assert!(desk.model.shown(Some("house"), "path"), "path left the closer picture");
+        let (lx, ly) = desk.picture.close_xy("lane").expect("lane");
+        let (px, py) = desk.picture.close_xy("path").expect("path");
+        let reach = desk.picture.diameter_of(&desk.model, "lane") as f32 / 2.0 + 5.0;
+        let dx = (px - lx) as f32;
+        let dy = (py - ly) as f32;
+        assert!(
+            dx.abs() > reach || dy.abs() > reach,
+            "lane covers path at ({dx}, {dy}) inside {reach}"
+        );
+        desk.choose("path", false);
+        desk.press("PROMOTE");
+        assert!(desk.model.has_intent("path"), "path stayed meat: {:?}", desk.caution_line());
+        assert!(desk.caution_line().is_none());
+        assert_eq!(desk.focus_id.as_deref(), Some("house"));
+    }
+
+    /// PIN and REJECT wear the deep red only when every still-held selected intent is already on.
+    /// An empty pick is not deep. A pick that mixes a pinned intent with a loud one is not deep.
+    /// A pick of only pinned intents is deep for PIN. A rejected intent is deep for REJECT.
+    /// An id the model does not hold is skipped.
+    /// It does not paint. It returns nothing.
+    #[test]
+    fn pin_is_deep_only_when_every_held_pick_is_pinned() {
+        let mut desk = GraphDesk::default();
+        assert!(!desk.act_deep(true));
+        assert!(!desk.act_deep(false));
+        desk.model.add_intent("house");
+        desk.model.add_intent("bird");
+        desk.picked = vec!["house".to_string(), "missing".to_string()];
+        assert!(!desk.act_deep(true));
+        desk.model.pin("house");
+        assert!(desk.act_deep(true));
+        assert!(!desk.act_deep(false));
+        desk.picked.push("bird".to_string());
+        assert!(!desk.act_deep(true));
+        desk.model.reject("bird");
+        desk.picked = vec!["bird".to_string()];
+        assert!(desk.act_deep(false));
+        assert!(desk.model.quiet("bird"));
+    }
+
     /// A moved node stays until reset or load places the layout again.
     /// Force asks to save, a nudge and a settled drag ask to keep and to save, and LAYERED then FORCE keeps the moved seat.
     /// A later reseat keeps it.
@@ -4479,7 +4980,7 @@ mod tests {
         assert!(desk.model.add_edge("shelter", "supports", "porch"));
         desk.land_walk();
         let focus = desk.layout_focus(desk.layout_kind);
-        let fresh = layout::place(desk.layout_kind, &desk.model, focus.as_deref());
+        let fresh = layout::place(desk.layout_kind, &desk.model, focus.as_deref(), desk.inspector.type_points);
         let porch = fresh.iter().find(|seat| seat.id == "porch").expect("porch");
         let step = fresh.iter().find(|seat| seat.id == "step").expect("step");
         assert_eq!(xy(&desk, "porch"), (porch.x, porch.y));
@@ -4711,8 +5212,10 @@ mod tests {
             })
             .expect("house letter");
         let scale = crate::graph::picture::geom_of(desk.picture.zoom);
-        // The letter sits 8 layout units right and 8 up from the glyph center.
-        let node = name + egui::vec2(-8.0 * scale, 8.0 * scale);
+        let face_px = crate::graph::layout::letter_face(desk.inspector.type_points) as f32
+            * crate::graph::picture::scale_of(desk.picture.zoom);
+        // The galley top sits 8 layout units right of the glyph, and the face plus 8 above it.
+        let node = name + egui::vec2(-8.0 * scale, 8.0 * scale + face_px);
         assert!(
             port.contains(node),
             "start {node:?} letter {name:?} letters {names:?} port {port:?} offset {:?}",
@@ -4750,7 +5253,7 @@ mod tests {
             .filter(|pos| port.contains(*pos))
             .min_by(|left, right| left.x.total_cmp(&right.x))
             .expect("house letter after the drag");
-        let seen = name + egui::vec2(-8.0 * scale, 8.0 * scale);
+        let seen = name + egui::vec2(-8.0 * scale, 8.0 * scale + face_px);
         assert!(
             seen.y >= port.min.y - 1.0 && seen.y < port.max.y,
             "node {seen:?} stayed off frame {port:?} offset {:?} shift {} high {} seat {}",
@@ -5002,10 +5505,10 @@ mod tests {
         );
     }
 
-    /// The glyph center read from the leftmost house letter inside the portal.
-    /// It takes that letter and shifts it left by 8 zoom units and down by 8 zoom units.
+    /// The glyph center read from the leftmost house letter whose x is inside the portal.
+    /// The letter is the galley top. The seat is 8 zoom units left of that top and 8 zoom units plus the painted face below it.
     /// It does not change desk or shapes.
-    /// desk is the desk whose zoom and portal are used.
+    /// desk is the desk whose zoom, seated size, and portal are used.
     /// shapes is the painted shapes.
     /// It returns that center.
     fn house_center(desk: &GraphDesk, shapes: &[egui::epaint::ClippedShape]) -> egui::Pos2 {
@@ -5014,11 +5517,13 @@ mod tests {
         let name = names
             .iter()
             .copied()
-            .filter(|pos| port.contains(*pos))
+            .filter(|pos| pos.x >= port.left() && pos.x < port.right())
             .min_by(|left, right| left.x.total_cmp(&right.x))
             .expect("house letter");
-        let scale = crate::graph::picture::geom_of(desk.picture.zoom);
-        name + egui::vec2(-8.0 * scale, 8.0 * scale)
+        let geom = crate::graph::picture::geom_of(desk.picture.zoom);
+        let face_px = crate::graph::layout::letter_face(desk.inspector.type_points) as f32
+            * crate::graph::picture::scale_of(desk.picture.zoom);
+        name + egui::vec2(-8.0 * geom, 8.0 * geom + face_px)
     }
 
     /// A primary pointer button event.
@@ -5034,6 +5539,39 @@ mod tests {
             pressed,
             modifiers: egui::Modifiers::default(),
         }
+    }
+
+    /// A right-click on the lone house opens the act menu, and a later click away closes it.
+    /// An empty frame after the right-click leaves the menu open.
+    /// The click away is the corner of the picture.
+    /// It does not open a window.
+    /// It has no parameters.
+    /// It returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-472.001.md FINESSE:f-472
+    #[test]
+    fn a_click_away_closes_the_act_menu() {
+        let ctx = egui::Context::default();
+        let mut desk = lone_house();
+        let wide = egui::vec2(1100.0, 700.0);
+        let shapes = show_sized(&ctx, &mut desk, Vec::new(), wide);
+        let at = house_center(&desk, &shapes);
+        let secondary = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        show_sized(&ctx, &mut desk, vec![egui::Event::PointerMoved(at)], wide);
+        show_sized(&ctx, &mut desk, vec![secondary(true)], wide);
+        show_sized(&ctx, &mut desk, vec![secondary(false)], wide);
+        assert!(desk.menu.is_some(), "the right click left the menu closed");
+        show_sized(&ctx, &mut desk, Vec::new(), wide);
+        assert!(desk.menu.is_some(), "the menu closed before the click");
+        let port = desk.picture_rect.expect("picture");
+        let away = port.min + egui::vec2(12.0, 12.0);
+        show_sized(&ctx, &mut desk, vec![pointer_button(away, true)], wide);
+        show_sized(&ctx, &mut desk, vec![pointer_button(away, false)], wide);
+        assert!(desk.menu.is_none(), "a click away left the menu open");
     }
 
     /// The modifiers the picture treats as a canvas hold.
@@ -5409,23 +5947,35 @@ mod tests {
         found.unwrap_or_else(|| panic!("{word} letters left the picture"))
     }
 
-    /// The midpoint of the longest painted edge inside the portal.
+    /// A press point on the longest painted edge inside the portal.
     /// It walks the shapes and keeps the longest line segment whose midpoint is inside the portal and whose span is greater than 40.
+    /// The midpoint is used when it misses every letter box. A seated face can cover that midpoint, so the search then steps along the segment and keeps the first point that is still in the portal and outside those boxes.
+    /// A letter box is the galley top, the seated face times the character count, and the face plus eight layout units of height.
     /// It does not change shapes or desk.
     /// shapes is the painted shapes.
-    /// desk is the desk whose portal is used.
-    /// It returns that midpoint.
+    /// desk is the desk whose portal and seated size are used.
+    /// It returns that point.
     fn edge_mid(shapes: &[egui::epaint::ClippedShape], desk: &GraphDesk) -> egui::Pos2 {
         let port = desk.picture_rect.expect("picture");
-        /// One shape searched for the longest edge inside the portal.
+        let face_px = crate::graph::layout::letter_face(desk.inspector.type_points) as f32
+            * crate::graph::picture::scale_of(desk.picture.zoom);
+        let high = face_px + 8.0 * crate::graph::picture::geom_of(desk.picture.zoom);
+        let mut letters = Vec::new();
+        /// One shape searched for the longest edge and for letter boxes.
         /// A line segment whose midpoint is inside the portal and whose span is greater than 40 replaces a shorter match.
-        /// A vector walks each child.
+        /// A text galley stores its top and its character count. A vector walks each child.
         /// It does not change shape.
         /// shape is the shape to walk.
         /// port is the portal that must contain the midpoint.
-        /// found is the slot that receives the longest match and its span.
+        /// letters receives each galley top and its character count.
+        /// found receives the longest segment and its span.
         /// It returns nothing.
-        fn walk(shape: &egui::Shape, port: egui::Rect, found: &mut Option<(egui::Pos2, f32)>) {
+        fn walk(
+            shape: &egui::Shape,
+            port: egui::Rect,
+            letters: &mut Vec<(egui::Pos2, usize)>,
+            found: &mut Option<([egui::Pos2; 2], f32)>,
+        ) {
             match shape {
                 egui::Shape::LineSegment { points, .. } => {
                     let mid = egui::pos2(
@@ -5435,12 +5985,15 @@ mod tests {
                     let span = points[0].distance(points[1]);
                     if port.contains(mid) && span > 40.0 && found.as_ref().is_none_or(|(_, prior)| span > *prior)
                     {
-                        *found = Some((mid, span));
+                        *found = Some((*points, span));
                     }
+                }
+                egui::Shape::Text(text) => {
+                    letters.push((text.pos, text.galley.text().chars().count().max(1)));
                 }
                 egui::Shape::Vec(list) => {
                     for child in list {
-                        walk(child, port, found);
+                        walk(child, port, letters, found);
                     }
                 }
                 _ => {}
@@ -5448,9 +6001,38 @@ mod tests {
         }
         let mut found = None;
         for clipped in shapes {
-            walk(&clipped.shape, port, &mut found);
+            walk(&clipped.shape, port, &mut letters, &mut found);
         }
-        found.map(|(mid, _)| mid).expect("a painted edge")
+        let (points, _) = found.expect("a painted edge");
+        let clear = |point: egui::Pos2| {
+            if !port.contains(point) {
+                return false;
+            }
+            letters.iter().all(|(at, chars)| {
+                let right = at.x + face_px * (*chars as f32);
+                let bottom = at.y + high;
+                !(point.x >= at.x && point.x < right && point.y >= at.y && point.y < bottom)
+            })
+        };
+        let start = points[0];
+        let end = points[1];
+        let mid = egui::pos2((start.x + end.x) * 0.5, (start.y + end.y) * 0.5);
+        if clear(mid) {
+            return mid;
+        }
+        for step in 1..24 {
+            let shift = step as f32 * 0.02;
+            for t in [0.5 - shift, 0.5 + shift] {
+                if !(0.04..=0.96).contains(&t) {
+                    continue;
+                }
+                let point = start + (end - start) * t;
+                if clear(point) {
+                    return point;
+                }
+            }
+        }
+        mid
     }
 
     /// The seats and scroll used for a load-view drag.
@@ -7731,7 +8313,7 @@ mod tests {
     /// id is the node whose offset is measured.
     /// It returns that x and y.
     fn placed_offset(desk: &GraphDesk, kind: layout::LayoutKind, id: &str) -> (i32, i32) {
-        let placed = layout::place(kind, &desk.shown_copy(), Some("house"));
+        let placed = layout::place(kind, &desk.shown_copy(), Some("house"), desk.inspector.type_points);
         let house = placed.iter().find(|seat| seat.id == "house").expect("house");
         let node = placed.iter().find(|seat| seat.id == id).expect(id);
         (node.x - house.x, node.y - house.y)

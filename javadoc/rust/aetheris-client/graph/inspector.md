@@ -21,6 +21,8 @@ It paints the names it is given. It does not change the model and it does not sc
 | const | [`PANE`](#constant-pane) |  |
 | const | [`INK`](#constant-ink) |  |
 | const | [`SAPPHIRE`](#constant-sapphire) | Selection sapphire. A mood intent name wears it. A derived intent keeps [`INK`]. |
+| const | [`DARK_GRAY`](#constant-dark_gray) | Java `Color.DARK_GRAY`. A disabled name wears it, and that ink wins over sapphire. |
+| const | [`OUTLINE`](#constant-outline) | The picked row outline. The letters keep their own ink. |
 | const | [`RULE`](#constant-rule) | The scroll edge above the pending strip. |
 | const | [`RULE_PX`](#constant-rule_px) |  |
 | const | [`TYPE_FLOOR`](#constant-type_floor) | Java `typeSize` seats a size below 8 as 8. |
@@ -53,6 +55,26 @@ const SAPPHIRE: egui::Color32 = egui::Color32::from_rgb(0x2E, 0x86, 0xFF);
 ```
 
 Selection sapphire. A mood intent name wears it. A derived intent keeps [`INK`](#constant-ink).
+
+### DARK_GRAY
+
+<a id="constant-dark_gray"></a>
+
+```rust
+const DARK_GRAY: egui::Color32 = egui::Color32::from_rgb(64, 64, 64);
+```
+
+Java `Color.DARK_GRAY`. A disabled name wears it, and that ink wins over sapphire.
+
+### OUTLINE
+
+<a id="constant-outline"></a>
+
+```rust
+const OUTLINE: egui::Color32 = egui::Color32::from_rgb(0x00, 0xD7, 0xFF);
+```
+
+The picked row outline. The letters keep their own ink.
 
 ### RULE
 

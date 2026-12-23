@@ -27,6 +27,7 @@ import java.nio.file.StandardOpenOption;
  * A tab in the file makes the load throw {@link IllegalStateException}.
  * A key this class does not recognize is ignored.
  * The class does not use SnakeYAML.
+ * // @aa-sdd G-03 G-20 aetheris-stages-1-3.finalize.md
  *
  * The {@link #load} method looks for a file in a fixed order.
  * The first place is the path after {@code --aetheris-yaml}.
@@ -62,6 +63,16 @@ public class AetherisYaml {
     public static final String DEFAULT_TITLE = "Aetheris Shell";
     public static final String MODE_RAM = "ram";
     public static final String MODE_DISK = "disk";
+    /**
+     * The constant is the ACP line cap and the AMWP payload cap when {@code pool.line-cap} is missing.
+     * The count is 8 mebibytes, {@code 8} times {@code 1024} times {@code 1024}.
+     */
+    public static final int LINE_CAP_DEFAULT = 8 * 1024 * 1024;
+    /**
+     * The field is the cap seated for this process.
+     * {@link #load} stores the file value. A missing file keeps {@link #LINE_CAP_DEFAULT}.
+     */
+    private static volatile int seatedLineCap = LINE_CAP_DEFAULT;
 
     private String title;
     private String vaultMode;
@@ -87,6 +98,11 @@ public class AetherisYaml {
      * The flag is not an API key.
      */
     private boolean burnerCloud;
+    /**
+     * The value is {@code pool.line-cap} in bytes.
+     * A missing key keeps {@link #LINE_CAP_DEFAULT}.
+     */
+    private int lineCap;
 
     /**
      * The text is the home file written when {@code .aetheris.yaml} is absent.
@@ -108,6 +124,9 @@ public class AetherisYaml {
             + "    air-gap: true\n"
             + "  amwp:\n"
             + "    enabled: true\n"
+            + "  # line-cap is one ACP stdout line and one AMWP payload, in bytes. A missing key uses 8388608.\n"
+            + "  pool:\n"
+            + "    line-cap: 8388608\n"
             + "  # mood-shape holds the shaper id. Empty means the Ollama model in use.\n"
             + "  # burner-key allows a burner to hop to a cloud target. Missing or false denies.\n"
             + "  notebook:\n"
@@ -135,6 +154,37 @@ public class AetherisYaml {
         this.amwpEnabled = true;
         this.moodShape = "";
         this.burnerCloud = false;
+        this.lineCap = LINE_CAP_DEFAULT;
+    }
+
+    /**
+     * The method returns the line cap seated for this process.
+     * The count is bytes. The server uses it for one ACP stdout line. Both clients use it for one AMWP payload.
+     * A missing {@code pool.line-cap} key returns {@link #LINE_CAP_DEFAULT}.
+     *
+     * @return The return value is that cap.
+     */
+    public static int lineCap() {
+        return seatedLineCap;
+    }
+
+    /**
+     * The method stores the line cap for this process.
+     * A count below {@code 1} stores {@link #LINE_CAP_DEFAULT}.
+     *
+     * @param cap The cap is the byte count from the file.
+     */
+    static void seatLineCap(int cap) {
+        seatedLineCap = cap < 1 ? LINE_CAP_DEFAULT : cap;
+    }
+
+    /**
+     * The method returns the line cap stored on this object.
+     *
+     * @return The return value is {@code pool.line-cap} in bytes.
+     */
+    public int getLineCap() {
+        return lineCap;
     }
 
     /**
@@ -404,25 +454,28 @@ public class AetherisYaml {
      * The third path is {@code .aetheris.yaml} in the home directory.
      * A null argument array skips the flag and continues with the two files.
      * A missing file at every path returns the constructor defaults.
+     * The loaded line cap is seated for this process.
      *
      * @param args The array is the {@code main} argument list, and it may be null.
      * @return The return value is the loaded file, or the defaults when no file exists.
      * @throws IllegalStateException The method throws this when the chosen file contains a tab.
      */
     public static AetherisYaml load(String[] args) {
+        AetherisYaml yaml;
         File explicit = parseFlag(args);
         if (explicit != null && explicit.isFile()) {
-            return readFile(explicit);
+            yaml = readFile(explicit);
+        } else {
+            File cwd = new File("aetheris.yaml");
+            if (cwd.isFile()) {
+                yaml = readFile(cwd);
+            } else {
+                File home = homeFile();
+                yaml = home.isFile() ? readFile(home) : new AetherisYaml();
+            }
         }
-        File cwd = new File("aetheris.yaml");
-        if (cwd.isFile()) {
-            return readFile(cwd);
-        }
-        File home = homeFile();
-        if (home.isFile()) {
-            return readFile(home);
-        }
-        return new AetherisYaml();
+        seatLineCap(yaml.lineCap);
+        return yaml;
     }
 
     /**
@@ -455,7 +508,7 @@ public class AetherisYaml {
      * Keys are read only under a top-level {@code aetheris:} line.
      * Another top-level key turns that section off.
      * A line indented two spaces that ends with {@code :} and contains no space is a section name.
-     * The known section names are {@code ui}, {@code vault}, {@code network}, {@code amwp}, and {@code notebook}.
+     * The known section names are {@code ui}, {@code vault}, {@code network}, {@code amwp}, {@code pool}, and {@code notebook}.
      * A key line is indented at least four spaces.
      * A line indented less than four spaces, and not a section, is skipped.
      * An unknown key is ignored.
@@ -534,6 +587,7 @@ public class AetherisYaml {
      * {@code amwp.enabled} stores the boolean.
      * {@code notebook.mood-shape} stores the unquoted id.
      * {@code notebook.burner-key} stores the boolean.
+     * {@code pool.line-cap} stores the byte count. A value that is not an integer, or a value below {@code 1}, stores {@link #LINE_CAP_DEFAULT}.
      * Any other line is ignored.
      *
      * @param yaml The yaml object receives the value.
@@ -584,6 +638,18 @@ public class AetherisYaml {
         }
         if ("notebook".equals(section) && trimmed.startsWith("burner-key:")) {
             yaml.burnerCloud = parseBool(unquote(trimmed.substring("burner-key:".length()).trim()));
+            return;
+        }
+        // @aa-sdd L40 aetheris-plan-f-482.001.md FINESSE:f-482
+        if ("pool".equals(section) && trimmed.startsWith("line-cap:")) {
+            try {
+                yaml.lineCap = Integer.parseInt(unquote(trimmed.substring("line-cap:".length()).trim()));
+            } catch (NumberFormatException ignored) {
+                yaml.lineCap = LINE_CAP_DEFAULT;
+            }
+            if (yaml.lineCap < 1) {
+                yaml.lineCap = LINE_CAP_DEFAULT;
+            }
         }
     }
 

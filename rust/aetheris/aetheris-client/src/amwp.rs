@@ -14,6 +14,8 @@
 //!
 //! A failed parse while waiting becomes raw bytes. A failed parse after the mux is up marks the session broken. A complete init frame moves the wait state to the mux state. A complete data frame does the same. A later frame that passes the check stays in the mux state.
 //!
+//! @aa-sdd L39 G-07 aetheris-stages-1-3.finalize.md
+//! @aa-sdd L40 aa-sdd-source-prose.md#RustAmwp
 //! @author clayl (2026-10-23)
 
 /// `MAGIC` is the first header byte.
@@ -25,9 +27,26 @@ pub const VERSION: u8 = 1;
 /// `HEADER_LEN` is the header size in bytes.
 /// The payload begins at this offset.
 pub const HEADER_LEN: usize = 16;
-/// `MAX_PAYLOAD` is the largest payload `encode` will accept.
-/// The limit is 1 mebibyte. A longer payload returns `None`.
-pub const MAX_PAYLOAD: usize = 1024 * 1024;
+/// `MAX_PAYLOAD` is the default line cap.
+/// The count is 8 mebibytes. `seat_payload_cap` stores `pool.line-cap`. `encode` and `take_frame` read that seated cap.
+pub const MAX_PAYLOAD: usize = 8 * 1024 * 1024;
+
+/// The seated AMWP payload cap. A missing yaml key keeps [`MAX_PAYLOAD`].
+static PAYLOAD_CAP: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(MAX_PAYLOAD);
+
+/// The `payload_cap` function returns the seated line cap in bytes.
+pub fn payload_cap() -> usize {
+    PAYLOAD_CAP.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The `seat_payload_cap` function stores the line cap for this process.
+/// A count below 1 keeps [`MAX_PAYLOAD`].
+/// @aa-sdd L40 aetheris-plan-f-482.001.md FINESSE:f-482
+pub fn seat_payload_cap(cap: usize) {
+    let stored = if cap >= 1 { cap } else { MAX_PAYLOAD };
+    PAYLOAD_CAP.store(stored, std::sync::atomic::Ordering::Relaxed);
+}
 /// `CHANNEL_T` is the terminal channel.
 /// The value is `0x0001`. A non-empty payload on this channel is painted.
 pub const CHANNEL_T: u16 = 0x0001;
@@ -68,6 +87,7 @@ pub const INIT_WAIT_MS: u64 = 1500;
 /// The gap is 2000 milliseconds.
 pub const KEEPALIVE_MS: u64 = 2000;
 
+/// @aa-sdd L39 aetheris-stages-1-3.finalize.md
 /// The [`Frame`] struct is one decoded frame.
 /// The payload is owned. `channel`, `typ`, and `flags` are the header fields. Bytes 6 and 7 of the header are not stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +143,7 @@ pub fn scope_a_body(payload: &[u8]) -> &[u8] {
     }
 }
 
+/// @aa-sdd L39 aetheris-stages-1-3.finalize.md
 /// The [`ScopePiece`] enum is one body kept off the terminal grid.
 /// `Init` is the facts body. `Later` is channel A data. `Fault` is a channel A error. `Reply` and `End` are the stream turn. `Delta` is a stream thought chunk. The first byte of a delta body is the kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -193,6 +214,7 @@ pub struct SetLine<'a> {
     pub head: bool,
 }
 
+/// @aa-sdd L39 aetheris-stages-1-3.finalize.md
 /// The [`ExecuteTune`] struct is the extra lines on an execute.
 /// An empty string stays off the wire, except `target`, which is always written. `send_reasoning_effort` writes a line only when it is false. Mood shaping leaves `think` empty and `think_stream` false.
 #[derive(Clone, Debug, PartialEq)]
@@ -322,7 +344,7 @@ pub fn execute_tuned(cell: &[u8; 16], tune: &ExecuteTune, lines: &[SetLine<'_>])
 }
 
 /// The `text_frame` function builds channel A data whose body is plain text.
-/// Tags, show, and the console doorbell use this. A frame over 1 mebibyte returns `None`.
+/// Tags, show, and the console doorbell use this. A frame over the seated line cap returns `None`.
 pub fn text_frame(cell: &[u8; 16], text: &str) -> Option<Vec<u8>> {
     let payload = scope_payload(cell, text.as_bytes());
     encode(CHANNEL_A, TYPE_DATA, 0, &payload)
@@ -349,9 +371,9 @@ pub fn cancel_frame(cell: &[u8; 16]) -> Vec<u8> {
 }
 
 /// The `encode` function builds a header plus a payload.
-/// `None` is returned when the payload exceeds 1 mebibyte. The checksum is CRC32C over the first 12 header bytes and the payload. The length is stored at bytes 8 through 11.
+/// `None` is returned when the payload exceeds the seated line cap. The checksum is CRC32C over the first 12 header bytes and the payload. The length is stored at bytes 8 through 11.
 pub fn encode(channel: u16, typ: u8, flags: u8, payload: &[u8]) -> Option<Vec<u8>> {
-    if payload.len() > MAX_PAYLOAD {
+    if payload.len() > payload_cap() {
         return None;
     }
     let mut out = vec![0u8; HEADER_LEN + payload.len()];
@@ -372,6 +394,7 @@ pub fn encode(channel: u16, typ: u8, flags: u8, payload: &[u8]) -> Option<Vec<u8
     Some(out)
 }
 
+/// @aa-sdd L39 aetheris-stages-1-3.finalize.md
 /// The `Take` enum is the result of reading one frame from a buffer.
 /// `NeedMore` means the buffer is short. `Bad` means the bytes are not a frame. `Frame` is one checked frame and the number of bytes it used.
 enum Take {
@@ -381,7 +404,7 @@ enum Take {
 }
 
 /// The `take_frame` function reads one frame from the front of `buf`.
-/// Fewer than 16 bytes returns `NeedMore`. A bad magic or version returns `Bad`. A length over 1 mebibyte returns `Bad`. A buffer shorter than the frame returns `NeedMore`. A CRC32C mismatch returns `Bad`.
+/// Fewer than 16 bytes returns `NeedMore`. A bad magic or version returns `Bad`. A length over the seated line cap returns `Bad`. A buffer shorter than the frame returns `NeedMore`. A CRC32C mismatch returns `Bad`.
 fn take_frame(buf: &[u8]) -> Take {
     if buf.len() < HEADER_LEN {
         return Take::NeedMore;
@@ -393,7 +416,7 @@ fn take_frame(buf: &[u8]) -> Take {
     let typ = buf[4];
     let flags = buf[5];
     let length = u32::from_le_bytes([buf[8], buf[9], buf[10], buf[11]]) as usize;
-    if length > MAX_PAYLOAD {
+    if length > payload_cap() {
         return Take::Bad;
     }
     let total = HEADER_LEN + length;
@@ -420,6 +443,7 @@ fn take_frame(buf: &[u8]) -> Take {
     }
 }
 
+/// @aa-sdd L39 aetheris-stages-1-3.finalize.md
 /// The `Mode` enum is the demux state.
 /// `Wait` is before the first accepted frame. `Mux` is after that frame. `Raw` means the bytes are painted as themselves. `Broken` means a later frame failed its check.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -430,6 +454,7 @@ enum Mode {
     Broken,
 }
 
+/// @aa-sdd L39 aetheris-stages-1-3.finalize.md
 /// The [`Demux`] struct peels init-or-raw, then paints channel T.
 /// `mode` is the state. `buf` holds bytes that are not yet a whole frame. `scope_a` holds pieces kept since the last take.
 // @aa-sdd PK-575 docs/specs/rust/aetheris/aetheris-client/src/amwp.spec.md
@@ -920,10 +945,11 @@ mod tests {
         assert_eq!(demux.push(b"x"), b"x");
     }
 
-    /// The `a_payload_over_one_mebibyte_is_refused` test asks `encode` for a payload one byte past the limit.
-    /// The result is `None`.
+    /// The `a_payload_over_the_line_cap_is_refused` test asks `encode` for a payload one byte past the default cap.
+    /// The result is `None`. The default cap is 8 mebibytes.
     #[test]
-    fn a_payload_over_one_mebibyte_is_refused() {
+    fn a_payload_over_the_line_cap_is_refused() {
+        assert_eq!(MAX_PAYLOAD, 8 * 1024 * 1024);
         let big = vec![0u8; MAX_PAYLOAD + 1];
         assert!(encode(CHANNEL_T, TYPE_DATA, 0, &big).is_none());
     }

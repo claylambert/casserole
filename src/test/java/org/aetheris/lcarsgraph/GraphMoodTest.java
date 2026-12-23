@@ -75,14 +75,17 @@ class GraphMoodTest {
         String fast = GraphDslDriver.briefFast(live, turns, turns, 1, 1, "fresh");
 
         assertFalse(untouched.contains("mood:\n"));
-        assertEquals(untouched, GraphDslDriver.briefFast(plain, turns, turns, 1, 1, "fresh"));
+        assertEquals(untouched + GraphDslDriver.FAST_INVITE + "\n",
+                GraphDslDriver.briefFast(plain, turns, turns, 1, 1, "fresh"));
+        assertFalse(untouched.contains(GraphDslDriver.FAST_INVITE));
         assertFalse(quiet.contains("mood:\n"));
         assertFalse(quiet.contains(MoodDesk.OPENER));
         assertTrue(quiet.contains("- exclude warm\n"));
         assertTrue(quiet.contains("- exclude hearth\n"));
         assertTrue(off.excluded("warm"));
         assertFalse(off.moodLive());
-        assertEquals(deep, fast);
+        assertEquals(deep + GraphDslDriver.FAST_INVITE + "\n", fast);
+        assertFalse(deep.contains(GraphDslDriver.FAST_INVITE));
         assertTrue(deep.contains("mood:\n- warm\n- hearth\n"));
         assertTrue(deep.contains(MoodDesk.OPENER + "\n"));
         assertTrue(deep.contains("a warm, hearth\n"));
@@ -314,6 +317,7 @@ class GraphMoodTest {
      * A later live switch clears that disabled mark.
      * A graph load drops the mood seat before the rows pour.
      */
+    // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
     @Test
     void aQuietSwitchDisablesAPaintedMoodIntent() {
         GraphModel model = new GraphModel("conversation-1");
@@ -359,6 +363,7 @@ class GraphMoodTest {
      * The next turn inserts each new aim through the DSL.
      * That ask resolves each new aim against the turns up to that point.
      */
+    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
     @Test
     void theNextTurnBirthsANewMoodIntent() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -421,6 +426,7 @@ class GraphMoodTest {
      * An aim that is not an intent yet stays off the graph.
      * The house intent still leaves with the clear.
      */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     @Test
     void vacantKeepsAnUnprocessedMoodIntent() {
         GraphModel model = new GraphModel("conversation-1");
@@ -442,6 +448,7 @@ class GraphMoodTest {
      * The next ask hears the earlier turn, including a turn that is not carried.
      * A birth that cites that turn lands. The mood intent stays.
      */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     @Test
     void aReactivatedMoodIntentHearsTheConversation() throws Exception {
         GraphModel model = new GraphModel("conversation-1");
@@ -482,6 +489,7 @@ class GraphMoodTest {
     /**
      * Reset Layout lays the graph again. The bare mood intent stays seated.
      */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     @Test
     void resetLayoutKeepsAnUnprocessedMoodIntent() throws Exception {
         GraphModel model = new GraphModel("conversation-1");

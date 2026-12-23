@@ -10,6 +10,7 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 
 | | |
 | --- | --- |
+| **Specification** | G-12 rust-aetheris-client.draft.001.md |
 | **Author** | clayl (2026-10-27) |
 
 ## Type Summary
@@ -46,8 +47,8 @@ Java `GrokSettingsDocument` and `AetherisNotebookPanel` are the rule. The docume
 | const | [`TEMPERATURE_TIP`](#constant-temperature_tip) |  |
 | const | [`MAX_TOKENS_TIP`](#constant-max_tokens_tip) |  |
 | const | [`GROK_THINK_TIP`](#constant-grok_think_tip) |  |
-| const | [`POOL_SENTENCE`](#constant-pool_sentence) |  |
-| const | [`GRAPH_POOL_SENTENCE`](#constant-graph_pool_sentence) | The sentence on the graph pool card. Java paints this line above the effort pull-down. |
+| const | [`POOL_SENTENCE`](#constant-pool_sentence) | The older canvas sentence. The modal paints [`GRAPH_POOL_SENTENCE`]. |
+| const | [`GRAPH_POOL_SENTENCE`](#constant-graph_pool_sentence) | The sentence on every pool card. Java paints this line above the effort pull-down on the canvas, the console, and the graph. |
 | const | [`POOL_THINK_TIP`](#constant-pool_think_tip) |  |
 | const | [`POOL_EFFORT_TIP`](#constant-pool_effort_tip) | The hover text on the graph pool effort pull-down. |
 | const | [`RAW_CONSOLE`](#constant-raw_console) |  |
@@ -277,6 +278,8 @@ pub const GROK_THINK_TIP: &str = "The checkbox is on or off for this cell. It le
 pub const POOL_SENTENCE: &str = "This cell chats on the Heavy pool, with no API key, no model id, no effort, and no temperature.";
 ```
 
+The older canvas sentence. The modal paints [`GRAPH_POOL_SENTENCE`](#constant-graph_pool_sentence).
+
 ### GRAPH_POOL_SENTENCE
 
 <a id="constant-graph_pool_sentence"></a>
@@ -286,7 +289,7 @@ pub const GRAPH_POOL_SENTENCE: &str =
 "This cell chats on the Heavy pool, with no API key, no model id, and no temperature.";
 ```
 
-The sentence on the graph pool card. Java paints this line above the effort pull-down.
+The sentence on every pool card. Java paints this line above the effort pull-down on the canvas, the console, and the graph.
 
 ### POOL_THINK_TIP
 
@@ -515,10 +518,7 @@ Pool returns `pool`. Grok returns `grok/` plus the id, or `grok` when the id is 
 Any other family returns `ollama/` plus the Ollama id, or `ollama` when that id is blank.
 An id that already begins with its family prefix is returned as stored. A canvas cell is not an input.
 A llama id is empty on this path. `engine_with_llama` carries that id.
-
-| | |
-| --- | --- |
-| **Specification** | PK-994 docs/specs/common/stages.spec.md |
+// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 
 ### engine_with_llama
 
@@ -544,10 +544,7 @@ pub fn engine_from_shell_result(text: &str) -> Option<String>
 The `engine_from_shell_result` function reads a `shell_model_result:` body.
 A body that does not start with that prefix returns `None`. A missing provider line is Ollama.
 The Ollama id is `ollama_model:`, or `model:` when that line is empty. The Grok id is `grok_model:`.
-
-| | |
-| --- | --- |
-| **Specification** | PK-994 docs/specs/common/stages.spec.md |
+// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 
 ### model_after_slash
 

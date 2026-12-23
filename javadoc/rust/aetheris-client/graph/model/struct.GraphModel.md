@@ -31,6 +31,7 @@ One conversation. A later update does not replace the instance.
 | Vec<(String, String)> | [`carries`](#member-carries) | Intent, card. |
 | Vec<(String, String, String)> | [`loose_edges`](#member-loose_edges) | Edges whose source is no longer an intent. |
 | Vec<(String, NoticeMark)> | [`notices`](#member-notices) | Card id and the mark exclude or include spoke. Load and vacant leave this empty. |
+| Vec<(String, String)> | [`bindings`](#member-bindings) | Lower-case mention to the meat word it names. |
 | u64 | [`edited`](#member-edited) | One number for this picture. A mutation takes the next number. A clone keeps the number it copied. |
 
 ## Method Summary
@@ -52,8 +53,15 @@ One conversation. A later update does not replace the instance.
 | fn | [`intent_mut`](#method-intent_mut) | The `intent_mut` method returns the stored intent named `name` for change. |
 | fn | [`add_intent`](#method-add_intent) | The `add_intent` method adds an intent named `name`. |
 | fn | [`drop_intent`](#method-drop_intent) | The `drop_intent` method removes the intent named `name` when it is not pinned. |
+| fn | [`relate`](#method-relate) | The `relate` method appends edges from `from` to each intent in `targets`. |
 | fn | [`add_edge`](#method-add_edge) | The `add_edge` method stores one directed edge from `from` to `to`. |
 | fn | [`targets`](#method-targets) | The `targets` method returns the targets of one relation on `from`. |
+| fn | [`take_words`](#method-take_words) | The `take_words` method reads `phrase` onto `intent` and keeps the meat already there. |
+| fn | [`rewrite_meat`](#method-rewrite_meat) | The `rewrite_meat` method replaces the meat of `intent` with `phrase`. |
+| fn | [`meat_words`](#method-meat_words) | The `meat_words` method returns the meat words of `intent` in stored order. |
+| fn | [`binding`](#method-binding) | The `binding` method returns the meat word bound to `mention`. |
+| fn | [`drop_card_carries`](#method-drop_card_carries) | The `drop_card_carries` method removes carry rows whose card is `card`. |
+| fn | [`read_words`](#method-read_words) | The `read_words` method reads `phrase` onto `intent`. |
 | fn | [`add_word`](#method-add_word) | The `add_word` method stores `word` as meat on `intent`. |
 | fn | [`tether`](#method-tether) | The `tether` method returns the intent that holds `word`. |
 | fn | [`link_word`](#method-link_word) | The `link_word` method keeps a line from `word` to `first` and to `second`. |
@@ -291,6 +299,16 @@ notices: Vec<(String, NoticeMark)>
 
 Card id and the mark exclude or include spoke. Load and vacant leave this empty.
 
+### bindings
+
+<a id="member-bindings"></a>
+
+```rust
+bindings: Vec<(String, String)>
+```
+
+Lower-case mention to the meat word it names.
+
 ### edited
 
 <a id="member-edited"></a>
@@ -418,7 +436,7 @@ pub fn set_quiet(&mut self, name: &str, quiet: bool) -> bool
 ```
 
 The `set_quiet` method stores the quiet flag on the intent named `name`.
-It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves every flag. A stored intent stores the `quiet` argument and returns true. The other flags and the other intents stay.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves every flag. A stored intent stores the `quiet` argument. Clearing quiet also clears `quiet_by_reject`. Setting quiet leaves `quiet_by_reject` as it stands. The method returns true. The rejected flag and the other intents stay.
 
 ### has_intent
 
@@ -477,6 +495,20 @@ The `drop_intent` method removes the intent named `name` when it is not pinned.
 A pinned intent stays. The method returns false and leaves the graph.
 A missing name returns false and does not advance `edited`. A pinned intent returns false and does not advance `edited`. Any other name drops that intent, advances `edited`, and returns true. Edges on other intents, word maps, evidence, and carries stay.
 
+### relate
+
+<a id="method-relate"></a>
+
+```rust
+pub fn relate(&mut self, relation: &str, from: &str, targets: &[&str])
+```
+
+The `relate` method appends edges from `from` to each intent in `targets`.
+An empty `relation` returns and leaves the model. A `from` that is not an intent returns and leaves the model.
+A target that is not an intent is skipped. A target that is an intent is appended, including when that pair is already stored.
+The relation is not checked against [`RELATIONS`](../model.md#constant-relations). A return `pulls against` is appended when the caller names it.
+The lookup of the kept targets happens before `intent_mut`. `edited` advances when `from` is an intent.
+
 ### add_edge
 
 <a id="method-add_edge"></a>
@@ -498,6 +530,84 @@ pub fn targets(&self, from: &str, relation: &str) -> Vec<String>
 
 The `targets` method returns the targets of one relation on `from`.
 It clones each target whose stored relation equals `relation`. A missing `from` returns an empty vector. `self` is not changed.
+
+### take_words
+
+<a id="method-take_words"></a>
+
+```rust
+pub fn take_words(&mut self, intent: &str, phrase: &str)
+```
+
+The `take_words` method reads `phrase` onto `intent` and keeps the meat already there.
+A missing intent returns. A blank phrase adds nothing. Glue is dropped. A mention binds to the previous meat and is not stored.
+Any other token is appended once, in its own spelling, and tethered. A word that already has a referent keeps that referent.
+A new token stores `name_uuid` of the intent, a newline, and the word on the meat row. The referent map stays.
+
+### rewrite_meat
+
+<a id="method-rewrite_meat"></a>
+
+```rust
+pub fn rewrite_meat(&mut self, intent: &str, phrase: &str)
+```
+
+The `rewrite_meat` method replaces the meat of `intent` with `phrase`.
+A missing intent returns. The meat list is cleared first. A cleared word tethered to this intent loses that tether.
+Referents, word links, bindings, edges, evidence, and carries stay through that clear.
+A blank phrase leaves the meat empty. Any other phrase is read onto the cleared intent.
+A word that already had a meat referent keeps that referent. A new token stores `name_uuid` on the meat row.
+
+### meat_words
+
+<a id="method-meat_words"></a>
+
+```rust
+pub fn meat_words(&self, intent: &str) -> Vec<String>
+```
+
+The `meat_words` method returns the meat words of `intent` in stored order.
+A missing intent returns an empty vector. The intent stays.
+
+### binding
+
+<a id="method-binding"></a>
+
+```rust
+pub fn binding(&self, mention: &str) -> Option<&str>
+```
+
+The `binding` method returns the meat word bound to `mention`.
+The key is the lower-case mention. A mention that was never bound returns `None`. The map stays.
+
+### drop_card_carries
+
+<a id="method-drop_card_carries"></a>
+
+```rust
+pub fn drop_card_carries(&mut self, card: &str) -> bool
+```
+
+The `drop_card_carries` method removes carry rows whose card is `card`.
+A card that is not carried returns false and does not advance `edited`.
+A card that is carried is removed, `edited` advances, and the method returns true. Intents stay.
+
+### read_words
+
+<a id="method-read_words"></a>
+
+```rust
+fn read_words(&mut self, intent: &str, phrase: &str, replace: bool)
+```
+
+The `read_words` method reads `phrase` onto `intent`.
+When `replace` is set, the meat list is cleared first and a tether to this intent is dropped for each cleared word.
+A blank phrase returns after that clear. The last meat word is the word a mention can bind to.
+A mention is `it`, `that`, or `this` in lower case. It binds to that last word when one exists, and it does not become the last word.
+Glue is `and`, `a`, `the`, or `then` in lower case, and glue does not become the last word.
+Any other token is appended when the list does not already hold that spelling. The token keeps its spelling.
+A token that already had a meat referent on this intent keeps it. A new token stores `name_uuid` on the meat row and does not write the referent map.
+The token is tethered, including when it was already on the list, and it becomes the last word.
 
 ### add_word
 
@@ -1024,7 +1134,7 @@ fn toggle_flag(&mut self, name: &str, act: &str) -> bool
 ```
 
 The `toggle_flag` method flips `pin` or `reject` on `name` and records the act.
-It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false. `pin` flips `pinned` and keeps the new value. `reject` flips `rejected`, sets `quiet` when the new value is set, and keeps the new value. Any other `act` returns false and leaves the flags. A flag that ends set appends a stored act whose word and other text are empty. A flag that ends clear drops stored acts with that `act` and `name`. The method returns true.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false. `pin` flips `pinned` and keeps the new value. `reject` flips `rejected`. When reject turns on, `quiet_by_reject` records whether the intent was loud, and `quiet` is set. When reject turns off and `quiet_by_reject` is set, `quiet` and `quiet_by_reject` both clear. When reject turns off and `quiet_by_reject` is clear, `quiet` stays. Any other `act` returns false and leaves the flags. A flag that ends set appends a stored act whose word and other text are empty. A flag that ends clear drops stored acts with that `act` and `name`. The method returns true.
 
 ### pinned
 
@@ -1079,7 +1189,7 @@ pub fn set_rejected(&mut self, name: &str, on: bool) -> bool
 ```
 
 The `set_rejected` method stores `on` in the rejected flag of `name`.
-It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the flags. A stored intent sets `rejected` to `on` and returns true. `quiet` stays. No act row is written.
+It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the flags. A stored intent sets `rejected` to `on`. When `on` is set and the intent is already quiet, `quiet_by_reject` is set. When `on` is set and the intent is not quiet, `quiet_by_reject` stays. Clearing reject does not change `quiet` or `quiet_by_reject`. The method does not force quiet on. It returns true. No act row is written.
 
 ### set_pinned
 

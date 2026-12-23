@@ -23,6 +23,7 @@ The flags record clicks and edits. The positions record where the rows were pain
 | bool | [`make_stop`](#member-make_stop) |  |
 | bool | [`make_new`](#member-make_new) |  |
 | bool | [`make_clear`](#member-make_clear) |  |
+| bool | [`make_preview`](#member-make_preview) |  |
 | bool | [`make_delete`](#member-make_delete) |  |
 | bool | [`make_collapse`](#member-make_collapse) |  |
 | bool | [`make_expand`](#member-make_expand) |  |
@@ -76,6 +77,14 @@ make_new: bool
 
 ```rust
 make_clear: bool
+```
+
+### make_preview
+
+<a id="member-make_preview"></a>
+
+```rust
+make_preview: bool
 ```
 
 ### make_delete

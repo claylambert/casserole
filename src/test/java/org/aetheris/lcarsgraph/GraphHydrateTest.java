@@ -161,6 +161,7 @@ class GraphHydrateTest {
      * The block is not refused.
      * The test does not apply the reply.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aFreshDropIsAFault() {
         GraphModel model = new GraphModel("conversation-1");
@@ -180,6 +181,7 @@ class GraphHydrateTest {
      * Shelter is present.
      * The dropped aim is not born and is not quieted.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aFreshBirthStaysBesideADroppedLine() throws Exception {
         GraphModel model = new GraphModel("born");
@@ -324,6 +326,7 @@ class GraphHydrateTest {
      * A fifth word on the next line is dropped. The birth beside it lands.
      * Kettle is born, and the five-word aim is not.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void fourWordsIsALineFault() {
         GraphModel model = new GraphModel("conversation-1");
@@ -359,6 +362,7 @@ class GraphHydrateTest {
      * A preferred count of 3 and a cap of 4 are read back, a pair above 8 is clamped to 8, and a text with no keys stays at 3 and 4.
      * The live counts stay 3 and 4.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     @Test
     void aPassingLineLandsBesideABadLine() {
         List<GraphTurn> known = new ArrayList<GraphTurn>();
@@ -642,6 +646,7 @@ class GraphHydrateTest {
      * Porch lands with no meat, and shelter keeps bird.
      * The deep walk is asked once with the fast flag off, and that brief also leaves bird and carried meat off the wire.
      */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     @Test
     void aFastWalkLeavesMeatOffTheWire() throws Exception {
         GraphModel model = new GraphModel("fast");
@@ -729,6 +734,7 @@ class GraphHydrateTest {
      * Exclude speaks that card.
      * The notice reads cell-9 excluded.
      */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aLightCellLineSpeaksTheCard() {
         GraphModel model = new GraphModel("conversation-1");
@@ -767,6 +773,7 @@ class GraphHydrateTest {
      * The role line stays off the ask.
      * The fresh brief still contains the intent-ask line.
      */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aDeepSeesLineSpeaksWithoutACarry() {
         GraphModel model = new GraphModel("conversation-1");
@@ -806,6 +813,7 @@ class GraphHydrateTest {
      * Evidence stays empty, and the two carries name cell-1 and cell-2.
      * Exclude speaks both cards.
      */
+    // @aa-sdd L40 aetheris-plan-f-345.001.md FINESSE:f-345
     @Test
     void aLaterCellLineAddsASecondCard() {
         GraphModel model = new GraphModel("conversation-1");
@@ -850,6 +858,7 @@ class GraphHydrateTest {
      * A later turn omits already-read and fallen. The aim list leaves the meat words off.
      * The deep brief and the light brief both name kettle as inferred and omit already-read, fallen, reinforced, echo, cell-line, and carried meat.
      */
+    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
     @Test
     void aBirthStandsOnOneVerb() {
         GraphModel model = new GraphModel("conversation-1");
@@ -903,8 +912,9 @@ class GraphHydrateTest {
      * A carried earlier turn is in the window. A turn the context left out is absent.
      * The brief names the roof line and the steam line and does not name the old lane.
      * The sealed turn is last. Already-read and fallen stay off.
-     * Fast and deep send that same window.
+     * Fast and deep send that same window. Each ask ends with the invitation line.
      */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     @Test
     void aHeldGraphReadsTheContextWindow() throws Exception {
         GraphModel model = new GraphModel("held");
@@ -936,7 +946,31 @@ class GraphHydrateTest {
         assertFalse(briefs.get(0).contains("old lane"));
         assertFalse(briefs.get(0).contains("already-read:"));
         assertFalse(briefs.get(0).contains("fallen:"));
-        assertEquals(deep, light);
+        assertEquals(deep + GraphDslDriver.FAST_INVITE + "\n", light);
+        assertFalse(deep.contains(GraphDslDriver.FAST_INVITE));
+        assertEquals(light, GraphDslDriver.briefDeep(model, turns, window, 1, 1, "turn"));
+        assertTrue(briefs.get(0).endsWith(GraphDslDriver.DEEP_INVITE + "\n"));
+    }
+
+    /**
+     * A missing-block repair names the invitation on Fast and on Deep.
+     * Any other fault keeps the paired-act rule.
+     * The parser is not asked. The model is not written.
+     */
+    @Test
+    void aMissingBlockRepairNamesTheInvitation() {
+        String fast = GraphDslDriver.repair("missing block", "intent-ask: 1\n", true);
+        String deep = GraphDslDriver.repair("missing block", "intent-ask: 1\n");
+        String other = GraphDslDriver.repair("no such fault", "intent-ask: 1\n");
+
+        assertTrue(fast.startsWith("intent-repair: 1\nfault: missing block\nrule: "
+                + GraphDslDriver.FAST_INVITE + "\n"));
+        assertTrue(deep.startsWith("intent-repair: 1\nfault: missing block\nrule: "
+                + GraphDslDriver.DEEP_INVITE + "\n"));
+        assertTrue(fast.endsWith("intent-ask: 1\n"));
+        assertTrue(deep.endsWith("intent-ask: 1\n"));
+        assertTrue(other.contains("rule: pair each act with its shift\n"));
+        assertFalse(other.contains(GraphDslDriver.FAST_INVITE));
     }
 
     /**
@@ -950,6 +984,7 @@ class GraphHydrateTest {
      * The third brief names the roof line and the steam line, leaves the old lane out, and seals turn-3.
      * Already-read stays off the second brief.
      */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     @Test
     void aLaterTurnReadsCarriedPriors() throws Exception {
         GraphModel model = new GraphModel("born");

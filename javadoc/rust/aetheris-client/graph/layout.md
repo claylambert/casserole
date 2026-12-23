@@ -52,7 +52,7 @@ The formulas are the Java packs. Seats are zero-based. The picture adds the orig
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
-| use | `span` | pub use span::{box_of, gather, TYPE_POINTS}; |
+| use | `span` | pub use span::{box_of, gather, letter_face, stone, TYPE_POINTS}; |
 
 ## Function Detail
 
@@ -73,11 +73,11 @@ It does not change `word`. It returns the kind, or nothing.
 <a id="function-place"></a>
 
 ```rust
-pub fn place(kind: LayoutKind, model: &GraphModel, focus: Option<&str>) -> Vec<Seat>
+pub fn place(kind: LayoutKind, model: &GraphModel, focus: Option<&str>, points: i32) -> Vec<Seat>
 ```
 
 The `place` function places every painted id.
-`kind` of layered calls `place_layered` with `model` and 20 points. Force calls `place_force` with `model`, an anchor of 0 and 0, and 20 points. Radial calls `place_radial` with `model`, `focus`, and 20 points. Force anchors at the origin. Radial with no selected intent keeps no new seats.
+`kind` of layered calls `place_layered` with `model` and `points`. Force calls `place_force` with `model`, an anchor of 0 and 0, and `points`. Radial calls `place_radial` with `model`, `focus`, and `points`. Force anchors at the origin. Radial with no selected intent keeps no new seats.
 It does not change `model`. It returns the seats from the chosen placer.
 
 ### place_layered

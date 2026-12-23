@@ -11,6 +11,10 @@ pub(crate) struct CanvasRow
 The [`CanvasRow`](struct.CanvasRow.md) struct is one canvas and the cells that belong to it.
 `cell_order` is the comma-separated id list, split and trimmed. `cells` is filled after the canvas row is read.
 
+| | |
+| --- | --- |
+| **Specification** | L37 rust-aetheris-client.draft.001.md |
+
 ## Field Summary
 
 | Modifier and Type | Member | Description |

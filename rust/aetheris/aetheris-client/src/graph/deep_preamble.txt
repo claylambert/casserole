@@ -1,3 +1,11 @@
+The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.
+intent-pass: 1
+act:
+- <aim> born inferred
+shift: none
+cell:
+- <turn-label> <aim>
+
 You maintain one graph from one cell at a time. This message is the deep grammar. Later messages are the ask. They name the cell and the graph. They do not repeat this grammar. Do not open a file, a spec, or a source listing.
 
 Read the window. An aim is a thing that cell is about. Name each aim it carries. A named person in the window is an aim. A named organization in the window is an aim. A one-word name may be meat on the aim that turn is about. A two-word name is an aim. A three-word name is an aim. A name may expand to {{aim-words-max}} words. Birth a person or an organization only when the window prints that name. Mark that birth stated. Meat is one short word from that cell that belongs to an aim. A relation is how one aim sits with another aim across the window. A meat word on one aim is not that relation. A cell line records that this cell feeds that aim. On opening turn the window may list earlier turns the context still carries, then the sealed turn. The turn line names the sealed turn. Read that reply against those earlier turns. A turn the context left out is absent. You do not decide which turns fit.
@@ -79,3 +87,11 @@ constraint-kept:
 A quiet aim stays quiet. Do not birth it again. A retired act quiets the aim. You do not also write a quiet line.
 
 If a later ask begins with intent-repair: 1, obey the rule line and answer with a full block.
+
+The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.
+intent-pass: 1
+act:
+- <aim> born inferred
+shift: none
+cell:
+- <turn-label> <aim>

@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.aetheris.lcarsgraph.GraphDesk;
 import org.aetheris.lcarsgraph.GraphDoor;
+import org.aetheris.lcarsgraph.GraphDslDriver;
 import org.aetheris.swing.AetherisStage2;
 import org.casserole.llm.GrokCallOptions;
 import org.casserole.mood.MoodDesk;
@@ -182,13 +183,14 @@ class GraphGrokDoorTest {
      * The method checks one pool ask returns the done message.
      * The prompt starts with the preamble. The seat is the DSL seat. The boot is {@code dsl}.
      * Fast is on. The user is {@code ada}. The rules are empty. Thinking is off.
-     * The prompt starts with {@code You build one graph from one cell at a time.} and ends with {@code window lines}.
-     * That opening sentence appears once.
+     * The prompt starts with the Fast invitation shape and ends with {@code window lines}.
+     * {@code You build one graph} appears once.
      * The method does not open a socket.
      *
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask declares a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void aPoolAskReturnsTheDoneMessage() throws Exception {
         Fake fake = new Fake();
@@ -202,7 +204,7 @@ class GraphGrokDoorTest {
         assertEquals("dsl", fake.boot);
         assertEquals("", fake.rules);
         assertFalse(fake.think);
-        assertTrue(fake.text.startsWith("You build one graph from one cell at a time."));
+        assertTrue(fake.text.startsWith(GraphDslDriver.FAST_SHAPE));
         assertTrue(fake.text.endsWith("\nwindow lines"));
         assertEquals(1, times(fake.text, "You build one graph"));
     }
@@ -220,6 +222,7 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask declares a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void aDslSessionSendsThePreambleOnce() throws Exception {
         Fake fake = new Fake();
@@ -252,22 +255,26 @@ class GraphGrokDoorTest {
      * The method checks the preamble is the fence in the spec.
      * The Grok messages keep that grammar on the system message.
      * The current brief is the user message.
-     * The method reads {@code aetheris-plan-f-355.001.md}, takes the fence under {@code ## 4. The preamble}, and compares it with {@link GraphGrokDoor#preamble}.
+     * The method reads {@code aetheris-plan-f-475.001.md}, takes the fence under {@code ## 4. The preamble}, and compares it with {@link GraphGrokDoor#preamble}.
+     * The fast preamble opens and closes on the invitation shape.
      * {@link GraphGrokDoor#seatedMessages} on one round and {@code intent-repair: 1} returns four messages: system, user, assistant, user.
      * The method does not call ask and does not open a socket.
      *
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because {@link java.nio.file.Files#readString} declares a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void thePreambleIsTheSpecFence() throws Exception {
         String page = Files.readString(Path.of(
-                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-355.001.md"));
+                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-475.001.md"));
         int section = page.indexOf("## 4. The preamble");
         int fence = page.indexOf("```\n", section);
         int close = page.indexOf("\n```", fence + 4);
         String body = page.substring(fence + 4, close).replace("\r\n", "\n");
         assertEquals(body, GraphGrokDoor.preamble());
+        assertTrue(GraphGrokDoor.preamble().startsWith(GraphDslDriver.FAST_SHAPE + "\n\n"));
+        assertTrue(GraphGrokDoor.preamble().endsWith("\n\n" + GraphDslDriver.FAST_SHAPE));
         List<String[]> rounds = new ArrayList<String[]>();
         rounds.add(new String[] {"intent-ask: 1\n", "intent-pass: 1\n"});
         List<Message> messages = GraphGrokDoor.seatedMessages(GraphGrokDoor.preamble(), rounds,
@@ -286,22 +293,28 @@ class GraphGrokDoorTest {
     /**
      * The method checks the deep preamble is the fence in the spec.
      * The Grok system message keeps that grammar. The current brief stays the user message.
-     * The method reads the same spec page, takes the fence under {@code ## 5. The deep preamble}, and compares it with {@link GraphGrokDoor#deepPreamble}.
+     * The method reads {@code aetheris-plan-f-476.001.md}, takes the fence under {@code ## 4. The deep preamble}, and compares it with {@link GraphGrokDoor#deepPreamble}.
+     * The deep preamble opens and closes on the invitation shape. Fast does not send this text.
      * {@link GraphGrokDoor#seatedMessages} returns four messages. The first is the deep preamble. The last is {@code intent-ask: 1}.
      * The method does not call ask and does not open a socket.
      *
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because {@link java.nio.file.Files#readString} declares a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void theDeepPreambleIsTheSpecFence() throws Exception {
         String page = Files.readString(Path.of(
-                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-355.001.md"));
-        int section = page.indexOf("## 5. The deep preamble");
+                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-476.001.md"));
+        int section = page.indexOf("## 4. The deep preamble");
         int fence = page.indexOf("```\n", section);
         int close = page.indexOf("\n```", fence + 4);
         String body = page.substring(fence + 4, close).replace("\r\n", "\n");
         assertEquals(body, GraphGrokDoor.deepPreamble());
+        assertTrue(GraphGrokDoor.deepPreamble().startsWith(GraphDslDriver.DEEP_SHAPE + "\n\n"));
+        assertTrue(GraphGrokDoor.deepPreamble().endsWith("\n\n" + GraphDslDriver.DEEP_SHAPE));
+        assertTrue(GraphGrokDoor.deepPreamble().contains("You maintain one graph"));
+        assertFalse(GraphGrokDoor.preamble().contains("You maintain one graph"));
         List<String[]> rounds = new ArrayList<String[]>();
         rounds.add(new String[] {"intent-ask: 1\n", "intent-pass: 1\n"});
         List<Message> messages = GraphGrokDoor.seatedMessages(GraphGrokDoor.deepPreamble(), rounds,
@@ -405,6 +418,7 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because {@link Thread#sleep} declares a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Test
     void aPoolHaltCutsThePrompt() throws Exception {
         final Fake fake = new Fake();
@@ -449,6 +463,7 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Test
     void aFreshGrokHaltCancelsTheFuture() {
         GraphGrokDoor fresh = new GraphGrokDoor("grok/grok-4.7");
@@ -469,6 +484,9 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void aFastDoorUsesTheLightTeaching() {
         GraphGrokDoor door = new GraphGrokDoor("grok/grok-4.7");
@@ -508,6 +526,7 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask declares a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void aDeepSessionKeepsItsOwnBoot() throws Exception {
         Fake fake = new Fake();
@@ -550,6 +569,9 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    // @aa-sdd L40 aetheris-plan-f-439.001.md FINESSE:f-439
+    // @aa-sdd L40 aetheris-plan-f-440.001.md FINESSE:f-440
     @Test
     void theGrammarReadsAimToAim() {
         String fast = GraphGrokDoor.preamble();
@@ -614,6 +636,7 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
     @Test
     void aLaterTurnKeepsTheWindowOnce() {
         DslSession session = new DslSession();
@@ -654,6 +677,7 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
     @Test
     void aLongWalkKeepsOneCopyOfEachWindow() {
         DslSession session = new DslSession();
@@ -705,6 +729,7 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask and the file read declare a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     @Test
     void aLlamaSeatAsksTheLlamaServer() throws Exception {
         Path dir = Files.createTempDirectory("f383-llama");
@@ -753,6 +778,7 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     @Test
     void aLlamaWordWithoutAModelDoesNotPost() {
         LlamaWire wire = new LlamaWire();
@@ -794,6 +820,7 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask and the file read declare a checked failure.
      */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     @Test
     void aOllamaSeatAsksTheOllamaServer() throws Exception {
         Path dir = Files.createTempDirectory("f384-ollama");
@@ -848,6 +875,7 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     @Test
     void aOllamaWordWithoutAModelDoesNotPost() {
         OllamaWire wire = new OllamaWire();
@@ -965,6 +993,7 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
+    // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
     @Test
     void aQuietMoodLeavesTheDslConversation() {
         String reply = "intent-pass: 1\nmood:\n- [harbor]\n" + MoodDesk.OPENER + "\necho rain\n" + MoodDesk.CLOSER

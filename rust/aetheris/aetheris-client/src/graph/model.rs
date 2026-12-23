@@ -32,6 +32,8 @@ pub struct IntentNode {
     /// `stated` or `inferred`. A new aim starts stated.
     pub mark: String,
     pub quiet: bool,
+    /// Quiet that reject owns. Clearing that reject restores the previous loud mark.
+    pub quiet_by_reject: bool,
     pub excluded: bool,
     pub disabled: bool,
     pub rejected: bool,
@@ -80,6 +82,8 @@ pub struct GraphModel {
     loose_edges: Vec<(String, String, String)>,
     /// Card id and the mark exclude or include spoke. Load and vacant leave this empty.
     notices: Vec<(String, NoticeMark)>,
+    /// Lower-case mention to the meat word it names.
+    bindings: Vec<(String, String)>,
     /// One number for this picture. A mutation takes the next number. A clone keeps the number it copied.
     edited: u64,
 }
@@ -107,6 +111,7 @@ impl GraphModel {
             carries: Vec::new(),
             loose_edges: Vec::new(),
             notices: Vec::new(),
+            bindings: Vec::new(),
             edited: next_edit(),
         }
     }
@@ -154,6 +159,7 @@ impl GraphModel {
     /// A mood aim that is still a bare intent.
     /// Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
     /// A missing intent returns false. Words, edges, or evidence on that intent return false. A held edge whose source or target is `id` returns false. An evidence row or a carry row whose aim is `id` returns false. A referent row whose owning intent is `id` returns false. Any other stored intent returns true. `self` is not changed.
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     pub fn bare_aim(&self, id: &str) -> bool {
         let Some(node) = self.intent(id) else {
             return false;
@@ -186,6 +192,7 @@ impl GraphModel {
     /// A new mood keeps each aim that was still a bare intent. An unborn aim stays off.
     /// It advances `edited`. It copies `mood_aims` and reads `mood_live`. When `mood_new` is set, each aim that `bare_aim` accepts is kept aside. It then clears intents, acts, word maps, referents, evidence, carries, and loose edges. Notices, the conversation, the mood line, the mood lists, and the mood flags stay. When `mood_new` is set, it adds each kept aim, excludes that aim when the mood is quiet, and returns. Otherwise it adds every copied aim and excludes each one when the mood is quiet.
     pub fn vacant(&mut self) {
+        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.touch();
         let aims = self.mood_aims.clone();
         let live = self.mood_live;
@@ -206,6 +213,9 @@ impl GraphModel {
         self.evidence.clear();
         self.carries.clear();
         self.loose_edges.clear();
+        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+        self.bindings.clear();
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if self.mood_new {
             for aim in &seated {
                 self.add_intent(aim);
@@ -224,12 +234,16 @@ impl GraphModel {
     }
 
     /// The `set_quiet` method stores the quiet flag on the intent named `name`.
-    /// It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves every flag. A stored intent stores the `quiet` argument and returns true. The other flags and the other intents stay.
+    /// It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves every flag. A stored intent stores the `quiet` argument. Clearing quiet also clears `quiet_by_reject`. Setting quiet leaves `quiet_by_reject` as it stands. The method returns true. The rejected flag and the other intents stay.
     pub fn set_quiet(&mut self, name: &str, quiet: bool) -> bool {
         let Some(node) = self.intent_mut(name) else {
             return false;
         };
         node.quiet = quiet;
+        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
+        if !quiet {
+            node.quiet_by_reject = false;
+        }
         true
     }
 
@@ -263,6 +277,7 @@ impl GraphModel {
             name: name.to_string(),
             mark: "stated".to_string(),
             quiet: false,
+            quiet_by_reject: false,
             excluded: false,
             disabled: false,
             rejected: false,
@@ -289,6 +304,29 @@ impl GraphModel {
         self.intents.retain(|n| n.name != name);
         self.touch();
         true
+    }
+
+    /// The `relate` method appends edges from `from` to each intent in `targets`.
+    /// An empty `relation` returns and leaves the model. A `from` that is not an intent returns and leaves the model.
+    /// A target that is not an intent is skipped. A target that is an intent is appended, including when that pair is already stored.
+    /// The relation is not checked against [`RELATIONS`]. A return `pulls against` is appended when the caller names it.
+    /// The lookup of the kept targets happens before `intent_mut`. `edited` advances when `from` is an intent.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn relate(&mut self, relation: &str, from: &str, targets: &[&str]) {
+        if relation.is_empty() || !self.has_intent(from) {
+            return;
+        }
+        let kept: Vec<String> = targets
+            .iter()
+            .filter(|target| self.has_intent(target))
+            .map(|target| (*target).to_string())
+            .collect();
+        let Some(node) = self.intent_mut(from) else {
+            return;
+        };
+        for target in kept {
+            node.edges.push((relation.to_string(), target));
+        }
     }
 
     /// The `add_edge` method stores one directed edge from `from` to `to`.
@@ -321,6 +359,133 @@ impl GraphModel {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// The `take_words` method reads `phrase` onto `intent` and keeps the meat already there.
+    /// A missing intent returns. A blank phrase adds nothing. Glue is dropped. A mention binds to the previous meat and is not stored.
+    /// Any other token is appended once, in its own spelling, and tethered. A word that already has a referent keeps that referent.
+    /// A new token stores `name_uuid` of the intent, a newline, and the word on the meat row. The referent map stays.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn take_words(&mut self, intent: &str, phrase: &str) {
+        self.read_words(intent, phrase, false);
+    }
+
+    /// The `rewrite_meat` method replaces the meat of `intent` with `phrase`.
+    /// A missing intent returns. The meat list is cleared first. A cleared word tethered to this intent loses that tether.
+    /// Referents, word links, bindings, edges, evidence, and carries stay through that clear.
+    /// A blank phrase leaves the meat empty. Any other phrase is read onto the cleared intent.
+    /// A word that already had a meat referent keeps that referent. A new token stores `name_uuid` on the meat row.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn rewrite_meat(&mut self, intent: &str, phrase: &str) {
+        self.read_words(intent, phrase, true);
+    }
+
+    /// The `meat_words` method returns the meat words of `intent` in stored order.
+    /// A missing intent returns an empty vector. The intent stays.
+    pub fn meat_words(&self, intent: &str) -> Vec<String> {
+        self.intent(intent)
+            .map(|node| node.words.iter().map(|meat| meat.word.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// The `binding` method returns the meat word bound to `mention`.
+    /// The key is the lower-case mention. A mention that was never bound returns `None`. The map stays.
+    pub fn binding(&self, mention: &str) -> Option<&str> {
+        let key = mention.to_lowercase();
+        self.bindings
+            .iter()
+            .find(|(held, _)| held == &key)
+            .map(|(_, word)| word.as_str())
+    }
+
+    /// The `drop_card_carries` method removes carry rows whose card is `card`.
+    /// A card that is not carried returns false and does not advance `edited`.
+    /// A card that is carried is removed, `edited` advances, and the method returns true. Intents stay.
+    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+    pub fn drop_card_carries(&mut self, card: &str) -> bool {
+        let before = self.carries.len();
+        self.carries.retain(|(_, held)| held != card);
+        if self.carries.len() == before {
+            return false;
+        }
+        self.touch();
+        true
+    }
+
+    /// The `read_words` method reads `phrase` onto `intent`.
+    /// When `replace` is set, the meat list is cleared first and a tether to this intent is dropped for each cleared word.
+    /// A blank phrase returns after that clear. The last meat word is the word a mention can bind to.
+    /// A mention is `it`, `that`, or `this` in lower case. It binds to that last word when one exists, and it does not become the last word.
+    /// Glue is `and`, `a`, `the`, or `then` in lower case, and glue does not become the last word.
+    /// Any other token is appended when the list does not already hold that spelling. The token keeps its spelling.
+    /// A token that already had a meat referent on this intent keeps it. A new token stores `name_uuid` on the meat row and does not write the referent map.
+    /// The token is tethered, including when it was already on the list, and it becomes the last word.
+    fn read_words(&mut self, intent: &str, phrase: &str, replace: bool) {
+        if !self.has_intent(intent) {
+            return;
+        }
+        let prior: Vec<(String, String)> = self
+            .intent(intent)
+            .map(|node| {
+                node.words
+                    .iter()
+                    .map(|meat| (meat.word.clone(), meat.referent.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if replace {
+            let words: Vec<String> = prior.iter().map(|(word, _)| word.clone()).collect();
+            if let Some(node) = self.intent_mut(intent) {
+                node.words.clear();
+            }
+            for word in &words {
+                self.word_intent
+                    .retain(|(held, owner)| held != word || owner != intent);
+            }
+        }
+        if phrase.trim().is_empty() {
+            return;
+        }
+        let mut last = if replace {
+            None
+        } else {
+            self.intent(intent)
+                .and_then(|node| node.words.last().map(|meat| meat.word.clone()))
+        };
+        for token in phrase.trim().split_whitespace() {
+            let lower = token.to_lowercase();
+            if matches!(lower.as_str(), "it" | "that" | "this") {
+                if let Some(bound) = last.clone() {
+                    if let Some(pair) = self.bindings.iter_mut().find(|(key, _)| key == &lower) {
+                        pair.1 = bound;
+                    } else {
+                        self.bindings.push((lower, bound));
+                    }
+                }
+                continue;
+            }
+            if is_glue(&lower) {
+                continue;
+            }
+            let already = self
+                .intent(intent)
+                .is_some_and(|node| node.words.iter().any(|meat| meat.word == token));
+            if !already {
+                let referent = prior
+                    .iter()
+                    .find(|(word, _)| word == token)
+                    .map(|(_, id)| id.clone())
+                    .unwrap_or_else(|| name_uuid(format!("{intent}\n{token}").as_bytes()));
+                if let Some(node) = self.intent_mut(intent) {
+                    node.words.push(MeatWord {
+                        word: token.to_string(),
+                        referent,
+                    });
+                }
+            }
+            self.tether_word(token, intent);
+            last = Some(token.to_string());
+        }
     }
 
     /// The `add_word` method stores `word` as meat on `intent`.
@@ -1076,7 +1241,7 @@ impl GraphModel {
     }
 
     /// The `toggle_flag` method flips `pin` or `reject` on `name` and records the act.
-    /// It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false. `pin` flips `pinned` and keeps the new value. `reject` flips `rejected`, sets `quiet` when the new value is set, and keeps the new value. Any other `act` returns false and leaves the flags. A flag that ends set appends a stored act whose word and other text are empty. A flag that ends clear drops stored acts with that `act` and `name`. The method returns true.
+    /// It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false. `pin` flips `pinned` and keeps the new value. `reject` flips `rejected`. When reject turns on, `quiet_by_reject` records whether the intent was loud, and `quiet` is set. When reject turns off and `quiet_by_reject` is set, `quiet` and `quiet_by_reject` both clear. When reject turns off and `quiet_by_reject` is clear, `quiet` stays. Any other `act` returns false and leaves the flags. A flag that ends set appends a stored act whose word and other text are empty. A flag that ends clear drops stored acts with that `act` and `name`. The method returns true.
     fn toggle_flag(&mut self, name: &str, act: &str) -> bool {
         let Some(node) = self.intent_mut(name) else {
             return false;
@@ -1088,8 +1253,13 @@ impl GraphModel {
             }
             "reject" => {
                 node.rejected = !node.rejected;
+                // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
                 if node.rejected {
+                    node.quiet_by_reject = !node.quiet;
                     node.quiet = true;
+                } else if node.quiet_by_reject {
+                    node.quiet = false;
+                    node.quiet_by_reject = false;
                 }
                 node.rejected
             }
@@ -1137,12 +1307,16 @@ impl GraphModel {
     }
 
     /// The `set_rejected` method stores `on` in the rejected flag of `name`.
-    /// It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the flags. A stored intent sets `rejected` to `on` and returns true. `quiet` stays. No act row is written.
+    /// It asks `intent_mut` for `name`, which advances `edited` even when the name is missing. A missing intent returns false and leaves the flags. A stored intent sets `rejected` to `on`. When `on` is set and the intent is already quiet, `quiet_by_reject` is set. When `on` is set and the intent is not quiet, `quiet_by_reject` stays. Clearing reject does not change `quiet` or `quiet_by_reject`. The method does not force quiet on. It returns true. No act row is written.
     pub fn set_rejected(&mut self, name: &str, on: bool) -> bool {
         let Some(node) = self.intent_mut(name) else {
             return false;
         };
         node.rejected = on;
+        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
+        if on && node.quiet {
+            node.quiet_by_reject = true;
+        }
         true
     }
 
@@ -1428,6 +1602,7 @@ impl GraphModel {
                     self.mood_spent.push(old.clone());
                 }
                 if self.has_intent(old) {
+                    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
                     // A pin does not keep a word that left the line.
                     self.forget_intent(old);
                 }
@@ -1438,6 +1613,7 @@ impl GraphModel {
         self.mood_line = line.trim().to_string();
         let was_live = self.mood_live;
         self.mood_live = on && !self.mood_aims.is_empty();
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if self.mood_turn && !on {
             self.mood_aims.clear();
             self.mood_live = false;
@@ -1461,6 +1637,7 @@ impl GraphModel {
                     let _ = self.set_disabled(&aim, false);
                 }
             } else if painted && (was_live || self.disabled(&aim) || !self.excluded(&aim)) {
+                // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
                 if !self.disabled(&aim) {
                     let _ = self.set_disabled(&aim, true);
                 }
@@ -1481,6 +1658,7 @@ impl GraphModel {
     /// The `forget_intent` method removes the intent named `name`, including a pin, and the rows that belong to it.
     /// Removes one intent, including a pin, and every edge that names it.
     /// It clears `pinned` on that intent when the intent exists. The lookup advances `edited` even when `name` is missing. The intent is then dropped. Edges on other intents whose target is `name` are dropped. Loose edges whose source or target is `name` are dropped. Evidence and carries whose aim is `name` are dropped. `word_intent` drops rows whose owner is `name`. `word_links` drops rows whose end is `name`. Referent rows whose owner is `name` are dropped, and `word_referent` drops ids that no longer have a row. A `word_intent` row whose word is `name` and whose owner is another intent stays. A word link whose word is `name` and whose end is another intent stays. Mood aims, acts, and notices stay.
+    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
     fn forget_intent(&mut self, name: &str) {
         if let Some(node) = self.intent_mut(name) {
             node.pinned = false;
@@ -1696,6 +1874,48 @@ mod tests {
         assert!(model.pinned("house"));
     }
 
+    /// The `reject_restores_a_loud_intent_and_keeps_a_quiet_one` test checks reject quiet.
+    /// Reject on a loud intent sets quiet and `quiet_by_reject`. A second reject clears both. Reject on an intent that was already quiet leaves quiet set after the reject is cleared. `set_quiet` false clears `quiet_by_reject`. `set_rejected` on a quiet intent sets `quiet_by_reject` and does not force a loud intent quiet.
+    /// It does not paint. It returns nothing.
+    #[test]
+    fn reject_restores_a_loud_intent_and_keeps_a_quiet_one() {
+        let mut model = GraphModel::new("talk");
+        model.add_intent("house");
+        assert!(!model.intent("house").unwrap().quiet_by_reject);
+        model.reject("house");
+        assert!(model.rejected("house"));
+        assert!(model.quiet("house"));
+        assert!(model.intent("house").unwrap().quiet_by_reject);
+        model.reject("house");
+        assert!(!model.rejected("house"));
+        assert!(!model.quiet("house"));
+        assert!(!model.intent("house").unwrap().quiet_by_reject);
+        model.set_quiet("house", true);
+        model.reject("house");
+        assert!(model.quiet("house"));
+        assert!(!model.intent("house").unwrap().quiet_by_reject);
+        model.reject("house");
+        assert!(!model.rejected("house"));
+        assert!(model.quiet("house"));
+        model.reject("house");
+        model.set_quiet("house", false);
+        assert!(!model.quiet("house"));
+        assert!(!model.intent("house").unwrap().quiet_by_reject);
+        assert!(model.rejected("house"));
+        model.add_intent("bird");
+        model.set_quiet("bird", true);
+        model.set_rejected("bird", true);
+        assert!(model.quiet("bird"));
+        assert!(model.intent("bird").unwrap().quiet_by_reject);
+        model.set_rejected("bird", false);
+        assert!(model.quiet("bird"));
+        assert!(model.intent("bird").unwrap().quiet_by_reject);
+        model.add_intent("path");
+        model.set_rejected("path", true);
+        assert!(!model.quiet("path"));
+        assert!(!model.intent("path").unwrap().quiet_by_reject);
+    }
+
     /// The `m3_a_pinned_intent_stays` test keeps a pinned intent.
     /// It builds a model for `talk`, adds `house`, and pins it. `drop_intent` of `house` returns false. `house` is still an intent. The test takes no parameters and returns nothing.
     #[test]
@@ -1865,6 +2085,7 @@ mod tests {
     /// The same words on a quiet switch stay, and the pin stays.
     /// An empty line leaves no mood intent. A remaining house intent is not mood-only.
     /// A live seat of `warm hearth` pins `warm`, adds `bird`, adds `supports` from `bird` to `warm`, and carries `card-1` on `warm`. A live seat of `quiet` drops `warm` and `hearth`, marks `warm` spent, keeps `quiet` and `bird`, stays above zero intents, is not mood-only, and drops the `supports` edge and the carry. A second model that moves from `warm` to `quiet rain` drops `warm`, keeps both new intents, and is mood-only. A third model that pins `warm` and then seats an empty quiet line drops `warm` and holds no intents. A fourth model that pins `warm` and then quiets the same word keeps `warm`, keeps the pin, disables `warm`, and does not exclude it. The test takes no parameters and returns nothing.
+    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
     #[test]
     fn a_departed_mood_word_leaves_the_graph() {
         let mut model = GraphModel::new("talk");
@@ -2138,6 +2359,45 @@ mod tests {
         assert!(!model.has_intent("hearth"));
         assert!(!model.has_intent("house"));
         assert!(model.mood_live());
+    }
+
+    /// The `a_mention_binds_it_and_does_not_seat_the_stone` test binds `it` to the previous meat.
+    /// Harbor already holds roof. `take_words` of `roof it` binds `it` to roof and does not add `it`.
+    /// Glue is dropped. A second `add_edge` of the same pair returns false. `vacant` clears the binding.
+    #[test]
+    fn a_mention_binds_it_and_does_not_seat_the_stone() {
+        let mut model = GraphModel::new("talk");
+        model.add_intent("harbor");
+        assert!(model.add_word("harbor", "roof"));
+        let referent = model.intent("harbor").unwrap().words[0].referent.clone();
+        model.take_words("harbor", "The roof and it");
+        assert_eq!(model.binding("it"), Some("roof"));
+        assert_eq!(model.binding("IT"), Some("roof"));
+        let words = model.meat_words("harbor");
+        assert_eq!(words, vec!["roof".to_string()]);
+        assert_eq!(model.intent("harbor").unwrap().words[0].referent, referent);
+        model.add_intent("lane");
+        assert!(model.add_edge("harbor", "supports", "lane"));
+        assert!(!model.add_edge("harbor", "supports", "lane"));
+        assert_eq!(model.targets("harbor", "supports"), vec!["lane".to_string()]);
+        model.vacant();
+        assert!(model.binding("it").is_none());
+    }
+
+    /// The `a_rewrite_keeps_the_referent_on_the_word_that_stays` test drops one meat word and keeps the other referent.
+    /// Roof and lane are seated. `rewrite_meat` of roof leaves roof and its referent. Lane is gone. The tether of lane is gone.
+    #[test]
+    fn a_rewrite_keeps_the_referent_on_the_word_that_stays() {
+        let mut model = GraphModel::new("talk");
+        model.add_intent("harbor");
+        model.add_word("harbor", "roof");
+        model.add_word("harbor", "lane");
+        let referent = model.intent("harbor").unwrap().words[0].referent.clone();
+        model.rewrite_meat("harbor", "roof");
+        assert_eq!(model.meat_words("harbor"), vec!["roof".to_string()]);
+        assert_eq!(model.intent("harbor").unwrap().words[0].referent, referent);
+        assert!(model.tether("lane").is_none());
+        assert_eq!(model.tether("roof"), Some("harbor"));
     }
 }
 /*****************************************************************************************

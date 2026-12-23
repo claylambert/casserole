@@ -45,6 +45,10 @@ A press records an ask. This module does not open a file and does not send a hos
 | fn | [`focus_for`](#function-focus_for) | The focus id a layout place uses. |
 | fn | [`open_seat_lane`](#function-open_seat_lane) | The background lane that places seats and allow lists. |
 | fn | [`seat_worker`](#function-seat_worker) | The thread that turns a desk job into a note. |
+| fn | [`place_gap`](#function-place_gap) | The page-10 wait for one double-click interval. |
+| fn | [`page_wait_ms`](#function-page_wait_ms) | The stored page-10 wait. |
+| fn | [`system_click_ms`](#function-system_click_ms) | The system double-click interval, in milliseconds. |
+| fn | [`click_registry`](#function-click_registry) | The Control Panel double-click speed, in milliseconds. |
 
 ## Constant Detail
 
@@ -213,6 +217,7 @@ fn covered_seats(
     focus: Option<&str>,
     seats: &[Seat],
     stored: &[Seat],
+    points: i32,
 ) -> Option<Vec<Seat>>
 ```
 
@@ -278,6 +283,55 @@ It does not change the desk.
 rx is the job channel.
 tx is the note channel.
 It returns nothing.
+
+### place_gap
+
+<a id="function-place_gap"></a>
+
+```rust
+fn place_gap(click_ms: u64) -> u64
+```
+
+The page-10 wait for one double-click interval.
+`click_ms` is that interval. Eighty is added.
+The clock is not read. The sum is returned.
+
+### page_wait_ms
+
+<a id="function-page_wait_ms"></a>
+
+```rust
+fn page_wait_ms() -> u64
+```
+
+The stored page-10 wait.
+The system double-click interval is read once. A read of 0 uses 500. Eighty is added, and that sum is kept.
+Later calls return the kept sum. The seats are not moved.
+It returns that wait, in milliseconds.
+
+### system_click_ms
+
+<a id="function-system_click_ms"></a>
+
+```rust
+fn system_click_ms() -> u64
+```
+
+The system double-click interval, in milliseconds.
+On Windows it reads the Control Panel double-click speed, which is the setting GetDoubleClickTime reports. The client forbids unsafe code, so the read is the registry value. A failed read is 500. Anywhere else it is 500.
+It does not add the eighty. It returns that interval.
+
+### click_registry
+
+<a id="function-click_registry"></a>
+
+```rust
+fn click_registry() -> u64
+```
+
+The Control Panel double-click speed, in milliseconds.
+It asks `reg` for `HKCU\Control Panel\Mouse\DoubleClickSpeed` once per call. The last number in the reply is the interval. A missing reply, a failed command, or a value of 0 is 500.
+It does not add the eighty. It returns that interval.
 
 ---
 

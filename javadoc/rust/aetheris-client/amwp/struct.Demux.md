@@ -11,6 +11,10 @@ pub struct Demux
 The [`Demux`](struct.Demux.md) struct peels init-or-raw, then paints channel T.
 `mode` is the state. `buf` holds bytes that are not yet a whole frame. `scope_a` holds pieces kept since the last take.
 
+| | |
+| --- | --- |
+| **Specification** | L39 aetheris-stages-1-3.finalize.md |
+
 ## Field Summary
 
 | Modifier and Type | Member | Description |

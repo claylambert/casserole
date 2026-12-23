@@ -22,6 +22,7 @@ import org.roux.toon.ToonCodec;
  * The class checks the console mood frame on {@link ChatShell}.
  * A model frame stays a model frame.
  * The test does not open a pseudo-terminal.
+ * // @aa-sdd L40 aa-sdd-source-prose.md#ShellMoodFrameTest
  *
  * @author clayl (2026-10-29)
  */
@@ -32,7 +33,7 @@ import org.roux.toon.ToonCodec;
 // @aa-sdd PK-1092 docs/specs/common/formal-plan.spec.md
 // @aa-sdd PK-691 docs/specs/common/pre-plan.spec.md
 // @aa-sdd PK-692 docs/specs/common/pre-plan.spec.md
-class ShellMoodFrameTest { // @aa-sdd PK-1092 PK-1094 docs/specs/common/formal-plan.spec.md
+class ShellMoodFrameTest {
 
     /**
      * The method arranges mood frames, export bodies, and a message table.
@@ -49,7 +50,7 @@ class ShellMoodFrameTest { // @aa-sdd PK-1092 PK-1094 docs/specs/common/formal-p
      *
      * A null export body and an empty export body each return {@code session_export_result:} plus an empty message table header.
      * A one-row table is returned with that same result prefix.
-     * A body of {@code 1024} times {@code 1024} copies of {@code x} returns the failure line that says the session does not fit in one frame.
+     * A body of {@link org.aetheris.config.AetherisYaml#LINE_CAP_DEFAULT} copies of {@code x} returns the failure line that says the session does not fit in one frame.
      *
      * A successful replace with an empty detail returns {@code session_replace_result:} and {@code ok}.
      * A failed replace returns {@code replace failed: the table is not a message table}.
@@ -79,7 +80,7 @@ class ShellMoodFrameTest { // @aa-sdd PK-1092 PK-1094 docs/specs/common/formal-p
                 ChatShell.sessionExportReply(""));
         String table = "messages[1]{r,ts,tok,x}:\nuser,1,1,Hello\n";
         assertEquals("session_export_result:\n" + table, ChatShell.sessionExportReply(table));
-        String huge = "x".repeat(1024 * 1024);
+        String huge = "x".repeat(org.aetheris.config.AetherisYaml.LINE_CAP_DEFAULT);
         assertEquals(
                 "session_export_result:\nexport failed: the session does not fit in one frame\n",
                 ChatShell.sessionExportReply(huge));

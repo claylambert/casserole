@@ -11,6 +11,10 @@ enum Take
 The `Take` enum is the result of reading one frame from a buffer.
 `NeedMore` means the buffer is short. `Bad` means the bytes are not a frame. `Frame` is one checked frame and the number of bytes it used.
 
+| | |
+| --- | --- |
+| **Specification** | L39 aetheris-stages-1-3.finalize.md |
+
 ## Enum Constant Summary
 
 | Modifier and Type | Member | Description |

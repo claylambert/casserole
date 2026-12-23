@@ -43,7 +43,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 final class PoolLink {
 
-    private static final int LINE_CAP = 1024 * 1024;
     private static final int QUEUE_CAP = 1024;
 
     private final Process process;
@@ -82,10 +81,11 @@ final class PoolLink {
      *
      * @param url The url is {@code ws://host:port/ws}. It does not carry the secret.
      * @param secret The secret is the serve token, or empty.
+     * @param lineCap The lineCap is the outbound line cap in bytes.
      * @return The return value is the open link.
      * @throws IOException The method throws this exception with the message {@code spawn} when the dial fails.
      */
-    static PoolLink remote(String url, String secret) throws IOException {
+    static PoolLink remote(String url, String secret, int lineCap) throws IOException {
         LineStream lines = new LineStream();
         AtomicBoolean open = new AtomicBoolean(true);
         Ear ear = new Ear(lines, open);
@@ -107,7 +107,7 @@ final class PoolLink {
         } catch (IllegalArgumentException ex) {
             throw new IOException("spawn");
         }
-        return new PoolLink(null, socket, lines, new FrameOut(socket), emptyError(), open, lines);
+        return new PoolLink(null, socket, lines, new FrameOut(socket, lineCap), emptyError(), open, lines);
     }
 
     /**
@@ -293,11 +293,12 @@ final class PoolLink {
     /**
      * The {@code FrameOut} class sends one JSON line as one WebSocket text frame.
      * A carriage return is skipped. A newline sends the buffered line and clears the buffer.
-     * A line over 1 MiB throws {@link IOException} with the message {@code spawn}.
+     * A line over the seated line cap throws {@link IOException} with the message {@code spawn}.
      * The secret is not part of this stream.
      */
     private static final class FrameOut extends OutputStream {
         private final WebSocket socket;
+        private final int lineCap;
         private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
 
         /**
@@ -305,8 +306,9 @@ final class PoolLink {
          *
          * @param socket The socket receives one text frame per line.
          */
-        private FrameOut(WebSocket socket) {
+        private FrameOut(WebSocket socket, int lineCap) {
             this.socket = socket;
+            this.lineCap = lineCap < 1 ? org.aetheris.config.AetherisYaml.LINE_CAP_DEFAULT : lineCap;
         }
 
         /**
@@ -324,7 +326,7 @@ final class PoolLink {
             if (b == '\r') {
                 return;
             }
-            if (buf.size() >= LINE_CAP) {
+            if (buf.size() >= lineCap) {
                 throw new IOException("spawn");
             }
             buf.write(b);

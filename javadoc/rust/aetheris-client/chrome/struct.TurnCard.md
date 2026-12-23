@@ -38,6 +38,7 @@ A member is `group != 0` and `column > 0`.
 | String | [`ollama_id`](#member-ollama_id) | Ollama id remembered when this cell leaves that family. |
 | bool | [`grok_on`](#member-grok_on) | Grok Thinking for this window. Off drops kind `t` for Grok. |
 | bool | [`pool_on`](#member-pool_on) | Pool Thinking for this window. |
+| String | [`pool_effort`](#member-pool_effort) | Pool effort word for this window. Empty sends `high`. |
 | String | [`llama_id`](#member-llama_id) | Llama model id for this window. A blank id stores the family word. |
 | String | [`llama_temperature`](#member-llama_temperature) | Llama temperature text. Blank leaves temperature off the body. |
 | String | [`llama_cap`](#member-llama_cap) | Llama completion cap text. Blank leaves the cap off the body. |
@@ -47,6 +48,7 @@ A member is `group != 0` and `column > 0`.
 | String | [`branch_id`](#member-branch_id) | Vault branch. A fresh card is main. |
 | i64 | [`created_ms`](#member-created_ms) | Vault clock. A fresh card stamps now. |
 | String | [`vault_status`](#member-vault_status) | Last status token written for this card. |
+| bool | [`readable`](#member-readable) | False when the stored state word was not one of the known tokens. The mapped mark stays Included. The card paints as a load error. |
 
 ## Method Summary
 
@@ -220,6 +222,16 @@ pool_on: bool
 
 Pool Thinking for this window.
 
+### pool_effort
+
+<a id="member-pool_effort"></a>
+
+```rust
+pool_effort: String
+```
+
+Pool effort word for this window. Empty sends `high`.
+
 ### llama_id
 
 <a id="member-llama_id"></a>
@@ -309,6 +321,16 @@ vault_status: String
 ```
 
 Last status token written for this card.
+
+### readable
+
+<a id="member-readable"></a>
+
+```rust
+readable: bool
+```
+
+False when the stored state word was not one of the known tokens. The mapped mark stays Included. The card paints as a load error.
 
 ## Method Detail
 

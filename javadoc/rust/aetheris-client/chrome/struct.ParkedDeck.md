@@ -10,10 +10,7 @@ struct ParkedDeck
 
 One user's canvas while another user is on the glass.
 The run stays on that user's SSH session. Switching the glass does not cancel it.
-
-| | |
-| --- | --- |
-| **Specification** | PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ## Field Summary
 
@@ -26,6 +23,10 @@ The run stays on that user's SSH session. Switching the glass does not cancel it
 | String | [`scope_text`](#member-scope_text) |  |
 | Option<crate::vault::Vault> | [`vault`](#member-vault) |  |
 | String | [`vault_canvas`](#member-vault_canvas) |  |
+| String | [`vault_canvas_name`](#member-vault_canvas_name) |  |
+| u32 | [`vault_canvas_order`](#member-vault_canvas_order) |  |
+| Vec<CanvasSeat> | [`canvas_seats`](#member-canvas_seats) |  |
+| Option<[u8 16]> | [`armed_cell`](#member-armed_cell) | The cell Stop cancels. A tab click does not move it. A quiet cell stays armed. |
 | Vec<String> | [`vault_hold`](#member-vault_hold) |  |
 | crate::edit::EditDesk | [`edits`](#member-edits) |  |
 | Option<usize> | [`prompt_focus`](#member-prompt_focus) |  |
@@ -98,6 +99,40 @@ vault: Option<crate::vault::Vault>
 ```rust
 vault_canvas: String
 ```
+
+### vault_canvas_name
+
+<a id="member-vault_canvas_name"></a>
+
+```rust
+vault_canvas_name: String
+```
+
+### vault_canvas_order
+
+<a id="member-vault_canvas_order"></a>
+
+```rust
+vault_canvas_order: u32
+```
+
+### canvas_seats
+
+<a id="member-canvas_seats"></a>
+
+```rust
+canvas_seats: Vec<CanvasSeat>
+```
+
+### armed_cell
+
+<a id="member-armed_cell"></a>
+
+```rust
+armed_cell: Option<[u8; 16]>
+```
+
+The cell Stop cancels. A tab click does not move it. A quiet cell stays armed.
 
 ### vault_hold
 

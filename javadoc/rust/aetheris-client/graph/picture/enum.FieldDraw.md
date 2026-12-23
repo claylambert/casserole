@@ -18,9 +18,9 @@ One painted mark. The lane builds these. The UI thread emits them.
 | Vec<Seat>, close: Vec<CloseSnap> } | [`Held`](#member-held) | The seats the lane gathered. A drag shifts a mark by the live seat. |
 | egui::Pos2, b: egui::Pos2, ink: [u8 3], from_id: String, to_id: String, /// 0 sits on `from_id`. 1 sits on `to_id`. A dash keeps its place along that span. t_a: f32, t_b: f32, } | [`Line`](#member-line) |  |
 | f32, top: f32, d: f32, scale: f32, ink: [u8 3], chosen: bool, pinned: bool, alpha: f32, seat: String, } | [`Ring`](#member-ring) |  |
-| egui::Pos2, radius: f32, width: f32, color: egui::Color32, seat: String } | [`Select`](#member-select) |  |
+| egui::Pos2, rx: f32, ry: f32, width: f32, color: egui::Color32, seat: String } | [`Select`](#member-select) |  |
 | egui::Pos2, w: f32, h: f32, scale: f32, seat: String } | [`Slash`](#member-slash) |  |
-| egui::Rect, ink: [u8 3], chosen: bool, scale: f32, seat: String } | [`Stone`](#member-stone) |  |
+| egui::Rect, ink: [u8 3], chosen: bool, scale: f32, wide: i32, high: i32, face: StoneFace, seat: String, } | [`Stone`](#member-stone) |  |
 | egui::Pos2, text: String, size: f32, seat: String } | [`Label`](#member-label) |  |
 
 ## Enum Constant Detail
@@ -85,7 +85,7 @@ Ring {
 <a id="member-select"></a>
 
 ```rust
-Select { center: egui::Pos2, radius: f32, width: f32, color: egui::Color32, seat: String }
+Select { center: egui::Pos2, rx: f32, ry: f32, width: f32, color: egui::Color32, seat: String }
 ```
 
 ### Slash
@@ -101,7 +101,16 @@ Slash { center: egui::Pos2, w: f32, h: f32, scale: f32, seat: String }
 <a id="member-stone"></a>
 
 ```rust
-Stone { rect: egui::Rect, ink: [u8; 3], chosen: bool, scale: f32, seat: String }
+Stone {
+    rect: egui::Rect,
+    ink: [u8; 3],
+    chosen: bool,
+    scale: f32,
+    wide: i32,
+    high: i32,
+    face: StoneFace,
+    seat: String,
+}
 ```
 
 ### Label

@@ -47,6 +47,10 @@ An empty engine reads as `pool`. A kept seat also holds the family options.
 | fn | [`pool_on`](#method-pool_on) | The `pool_on` method reports the stored pool think flag. |
 | fn | [`llama_temperature`](#method-llama_temperature) | The `llama_temperature` method returns the stored llama temperature. |
 | fn | [`llama_max_tokens`](#method-llama_max_tokens) | The `llama_max_tokens` method returns the stored llama cap. |
+| fn | [`send_effort`](#method-send_effort) | The `send_effort` method reports the stored send-effort flag. |
+| fn | [`temperature`](#method-temperature) | The `temperature` method returns the stored Grok temperature. |
+| fn | [`max_tokens`](#method-max_tokens) | The `max_tokens` method returns the stored Grok cap. |
+| fn | [`ollama_level`](#method-ollama_level) | The `ollama_level` method returns the stored Ollama think level. |
 | fn | [`arm`](#method-arm) | The `arm` method stores `word` only when the engine is still empty. |
 | fn | [`keep_model`](#method-keep_model) | The `keep_model` method stores `word` as the engine. |
 | fn | [`keep_grok`](#method-keep_grok) | The `keep_grok` method stores the Grok controls on this seat. |
@@ -302,6 +306,50 @@ pub fn llama_max_tokens(&self) -> Option<i32>
 The `llama_max_tokens` method returns the stored llama cap.
 When `llama_max_present` is set, the return is `Some` of `llama_max_tokens`.
 When that flag is clear, the return is `None`. The seat is not changed.
+
+### send_effort
+
+<a id="method-send_effort"></a>
+
+```rust
+pub fn send_effort(&self) -> bool
+```
+
+The `send_effort` method reports the stored send-effort flag.
+It reads `self.send_effort`. The seat is not changed. The return is that flag.
+
+### temperature
+
+<a id="method-temperature"></a>
+
+```rust
+pub fn temperature(&self) -> f64
+```
+
+The `temperature` method returns the stored Grok temperature.
+It reads `self.temperature`. The seat is not changed. The return is that number.
+
+### max_tokens
+
+<a id="method-max_tokens"></a>
+
+```rust
+pub fn max_tokens(&self) -> i32
+```
+
+The `max_tokens` method returns the stored Grok cap.
+It reads `self.max_tokens`. The seat is not changed. The return is that cap.
+
+### ollama_level
+
+<a id="method-ollama_level"></a>
+
+```rust
+pub fn ollama_level(&self) -> &str
+```
+
+The `ollama_level` method returns the stored Ollama think level.
+It borrows `self.ollama_level`. An empty level is empty. The seat is not changed.
 
 ### arm
 

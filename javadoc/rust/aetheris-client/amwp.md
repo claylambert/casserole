@@ -12,6 +12,8 @@ A failed parse while waiting becomes raw bytes. A failed parse after the mux is 
 
 | | |
 | --- | --- |
+| **Specification** | L39 G-07 aetheris-stages-1-3.finalize.md |
+| **Specification** | L40 aa-sdd-source-prose.md#RustAmwp |
 | **Author** | clayl (2026-10-23) |
 
 ## Type Summary
@@ -33,7 +35,8 @@ A failed parse while waiting becomes raw bytes. A failed parse after the mux is 
 | const | [`MAGIC`](#constant-magic) | `MAGIC` is the first header byte. |
 | const | [`VERSION`](#constant-version) | `VERSION` is the second header byte. |
 | const | [`HEADER_LEN`](#constant-header_len) | `HEADER_LEN` is the header size in bytes. |
-| const | [`MAX_PAYLOAD`](#constant-max_payload) | `MAX_PAYLOAD` is the largest payload `encode` will accept. |
+| const | [`MAX_PAYLOAD`](#constant-max_payload) | `MAX_PAYLOAD` is the default line cap. |
+| static | [`PAYLOAD_CAP`](#constant-payload_cap) | The seated AMWP payload cap. A missing yaml key keeps [`MAX_PAYLOAD`]. |
 | const | [`CHANNEL_T`](#constant-channel_t) | `CHANNEL_T` is the terminal channel. |
 | const | [`CHANNEL_A`](#constant-channel_a) | `CHANNEL_A` is the canvas channel. |
 | const | [`CHANNEL_STREAM`](#constant-channel_stream) | `CHANNEL_STREAM` is the turn channel. |
@@ -52,6 +55,8 @@ A failed parse while waiting becomes raw bytes. A failed parse after the mux is 
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
+| fn | [`payload_cap`](#function-payload_cap) | The `payload_cap` function returns the seated line cap in bytes. |
+| fn | [`seat_payload_cap`](#function-seat_payload_cap) | The `seat_payload_cap` function stores the line cap for this process. |
 | fn | [`init_frame`](#function-init_frame) | The `init_frame` function builds the client init frame. |
 | fn | [`keepalive_frame`](#function-keepalive_frame) | The `keepalive_frame` function builds a keepalive on channel A. |
 | fn | [`scope_t_data`](#function-scope_t_data) | The `scope_t_data` function wraps keystrokes once the mux is up. |
@@ -109,11 +114,22 @@ The payload begins at this offset.
 <a id="constant-max_payload"></a>
 
 ```rust
-pub const MAX_PAYLOAD: usize = 1024 * 1024;
+pub const MAX_PAYLOAD: usize = 8 * 1024 * 1024;
 ```
 
-`MAX_PAYLOAD` is the largest payload `encode` will accept.
-The limit is 1 mebibyte. A longer payload returns `None`.
+`MAX_PAYLOAD` is the default line cap.
+The count is 8 mebibytes. `seat_payload_cap` stores `pool.line-cap`. `encode` and `take_frame` read that seated cap.
+
+### PAYLOAD_CAP
+
+<a id="constant-payload_cap"></a>
+
+```rust
+static PAYLOAD_CAP: std::sync::atomic::AtomicUsize =
+std::sync::atomic::AtomicUsize::new(MAX_PAYLOAD);
+```
+
+The seated AMWP payload cap. A missing yaml key keeps [`MAX_PAYLOAD`](#constant-max_payload).
 
 ### CHANNEL_T
 
@@ -260,6 +276,31 @@ The gap is 2000 milliseconds.
 
 ## Function Detail
 
+### payload_cap
+
+<a id="function-payload_cap"></a>
+
+```rust
+pub fn payload_cap() -> usize
+```
+
+The `payload_cap` function returns the seated line cap in bytes.
+
+### seat_payload_cap
+
+<a id="function-seat_payload_cap"></a>
+
+```rust
+pub fn seat_payload_cap(cap: usize)
+```
+
+The `seat_payload_cap` function stores the line cap for this process.
+A count below 1 keeps [`MAX_PAYLOAD`](#constant-max_payload).
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-482.001.md FINESSE:f-482 |
+
 ### init_frame
 
 <a id="function-init_frame"></a>
@@ -392,7 +433,7 @@ pub fn text_frame(cell: &[u8; 16], text: &str) -> Option<Vec<u8>>
 ```
 
 The `text_frame` function builds channel A data whose body is plain text.
-Tags, show, and the console doorbell use this. A frame over 1 mebibyte returns `None`.
+Tags, show, and the console doorbell use this. A frame over the seated line cap returns `None`.
 
 ### execute_frame
 
@@ -425,7 +466,7 @@ pub fn encode(channel: u16, typ: u8, flags: u8, payload: &[u8]) -> Option<Vec<u8
 ```
 
 The `encode` function builds a header plus a payload.
-`None` is returned when the payload exceeds 1 mebibyte. The checksum is CRC32C over the first 12 header bytes and the payload. The length is stored at bytes 8 through 11.
+`None` is returned when the payload exceeds the seated line cap. The checksum is CRC32C over the first 12 header bytes and the payload. The length is stored at bytes 8 through 11.
 
 ### take_frame
 
@@ -436,7 +477,7 @@ fn take_frame(buf: &[u8]) -> Take
 ```
 
 The `take_frame` function reads one frame from the front of `buf`.
-Fewer than 16 bytes returns `NeedMore`. A bad magic or version returns `Bad`. A length over 1 mebibyte returns `Bad`. A buffer shorter than the frame returns `NeedMore`. A CRC32C mismatch returns `Bad`.
+Fewer than 16 bytes returns `NeedMore`. A bad magic or version returns `Bad`. A length over the seated line cap returns `Bad`. A buffer shorter than the frame returns `NeedMore`. A CRC32C mismatch returns `Bad`.
 
 ---
 

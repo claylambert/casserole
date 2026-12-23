@@ -34,6 +34,7 @@ import org.casserole.mood.MoodDesk;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1477 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+// @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
 public final class GraphDslDriver {
 
     /** One step stays inside this many characters. A longer turn stands alone. */
@@ -72,6 +73,7 @@ public final class GraphDslDriver {
      * A count of zero is the last turn.
      * A null listener is left alone.
      */
+    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     static abstract class Remain {
         /**
          * The method receives the turns that still sit after this ask.
@@ -104,7 +106,7 @@ public final class GraphDslDriver {
 
     /**
      * The method fills an empty model from the turns.
-     * Fast on and fast off send the same situation. The door sends the preamble for the flag.
+     * Fast and Deep send the same situation. Each ask ends with the invitation line. The door sends the preamble for the flag.
      * A null model, a null door, a null turn list, or an empty turn list returns zero and does not ask.
      * A model whose every intent is the map phrase is cleared.
      * A model that already holds an aim, and is not mood only, returns zero and does not ask.
@@ -123,6 +125,9 @@ public final class GraphDslDriver {
      * @return The return value is the number of steps applied.
      * @throws Exception The exception is a door that does not send.
      */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     public static int importEmpty(GraphModel model, List<GraphTurn> turns, GraphDoor door, Land land,
             boolean fast) throws Exception {
         if (model == null || door == null || turns == null || turns.isEmpty()) {
@@ -131,6 +136,7 @@ public final class GraphDslDriver {
         if (phraseGraph(model)) {
             model.vacant();
         }
+        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if (model.intentCount() > 0 && !model.moodOnly()) {
             return 0;
         }
@@ -143,7 +149,7 @@ public final class GraphDslDriver {
             List<GraphTurn> window = plan.get(s);
             String sent = fast
                     ? briefFast(model, turns, window, s + 1, plan.size(), opening)
-                    : brief(model, turns, window, s + 1, plan.size(), opening);
+                    : briefDeep(model, turns, window, s + 1, plan.size(), opening);
             String reply = resolve(model, turns, window, opening, door, sent, fast);
             if (reply == null) {
                 continue;
@@ -180,7 +186,7 @@ public final class GraphDslDriver {
 
     /**
      * The method walks a fresh graph, then each later turn.
-     * Fast on and fast off send the same situation. The door sends the preamble for the flag.
+     * Fast and Deep send the same situation. Each ask ends with the invitation line. The door sends the preamble for the flag.
      * An empty model opens one session. A model that already holds an aim continues the session.
      * The flag stays for the whole walk.
      * Opening turn keeps one ask. The window lists each earlier carried turn, then the sealed turn.
@@ -193,6 +199,10 @@ public final class GraphDslDriver {
      * @return The return value is the number of steps applied.
      * @throws Exception The exception is a door that does not send.
      */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     public static int grow(GraphModel model, List<GraphTurn> turns, GraphDoor door, Land land, boolean fast)
             throws Exception {
         return grow(model, turns, door, land, fast, null);
@@ -225,6 +235,7 @@ public final class GraphDslDriver {
      * @return The return value is the number of steps applied.
      * @throws Exception The exception is a door that does not send.
      */
+    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     static int grow(GraphModel model, List<GraphTurn> turns, GraphDoor door, Land land, boolean fast,
             Remain remain) throws Exception {
         if (model == null || door == null || turns == null || turns.isEmpty()) {
@@ -235,6 +246,7 @@ public final class GraphDslDriver {
         }
         door.fast(fast);
         int applied = 0;
+        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if (model.intentCount() == 0 || model.moodOnly()) {
             door.begin();
             for (int i = 0; i < turns.size(); i++) {
@@ -246,6 +258,8 @@ public final class GraphDslDriver {
                 List<GraphTurn> window = new ArrayList<GraphTurn>();
                 window.add(turn);
                 String opening = applied == 0 ? "fresh" : "turn";
+                // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+                // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
                 if (moodOpen(model)) {
                     window = moodThrough(turns, i);
                 } else if ("turn".equals(opening)) {
@@ -266,15 +280,19 @@ public final class GraphDslDriver {
         if (newest == null) {
             return 0;
         }
+        // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
         if (remain != null) {
             remain.left(0);
         }
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         List<GraphTurn> window = moodOpen(model)
                 ? moodThrough(turns, indexOfTurn(turns, newest))
                 : openingWindow(turns, newest);
         return askOne(model, turns, window, "turn", door, land, fast);
     }
 
+    // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
     /**
      * The method reports a live mood aim that the conversation still has to relate.
      * An unborn aim is this case. A bare mood intent on a graph that already holds another aim is this case.
@@ -283,6 +301,7 @@ public final class GraphDslDriver {
      * @param model The model is the graph already accepted.
      * @return True when the ask hears every turn through the one being asked.
      */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     static boolean moodOpen(GraphModel model) {
         if (model == null) {
             return false;
@@ -321,6 +340,7 @@ public final class GraphDslDriver {
      * @param opening The opening is fresh, import, turn, or map.
      * @return The return value is the span the brief and the cite check use.
      */
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     static List<GraphTurn> moodSpan(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening) {
         if (window == null) {
@@ -410,6 +430,7 @@ public final class GraphDslDriver {
      * @param turns The turns are the conversation, oldest first.
      * @param index The index is the turn about to be asked.
      */
+    // @aa-sdd L40 aetheris-plan-f-380.001.md FINESSE:f-380
     private static void reportLeft(Remain remain, List<GraphTurn> turns, int index) {
         if (remain == null || turns == null) {
             return;
@@ -434,6 +455,7 @@ public final class GraphDslDriver {
      * @param newest The newest turn is the sealed turn.
      * @return The return value is the window for that ask.
      */
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     static List<GraphTurn> openingWindow(List<GraphTurn> turns, GraphTurn newest) {
         List<GraphTurn> window = new ArrayList<GraphTurn>();
         if (turns != null) {
@@ -473,6 +495,7 @@ public final class GraphDslDriver {
      * @return The return value is the passing text, or null when the step misses.
      * @throws Exception The exception is a door that does not send.
      */
+    // @aa-sdd L40 aetheris-plan-f-334.001.md FINESSE:f-334
     private static String resolve(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening, GraphDoor door, String sent, boolean fast) throws Exception {
         String reply = door.ask(sent);
@@ -484,7 +507,7 @@ public final class GraphDslDriver {
         if (taken != null) {
             return taken;
         }
-        reply = door.ask(repair(problem, sent));
+        reply = door.ask(repair(problem, sent, fast));
         problem = fault(model, known, window, opening, reply, fast);
         if (problem == null) {
             return reply;
@@ -542,7 +565,7 @@ public final class GraphDslDriver {
             String opening, GraphDoor door, Land land, boolean fast) throws Exception {
         String sent = fast
                 ? briefFast(model, known, window, 1, 1, opening)
-                : brief(model, known, window, 1, 1, opening);
+                : briefDeep(model, known, window, 1, 1, opening);
         String reply = resolve(model, known, window, opening, door, sent, fast);
         if (reply == null) {
             return 0;
@@ -605,6 +628,7 @@ public final class GraphDslDriver {
      * @param window The window is this step.
      * @param opening The opening is fresh, import, turn, or map.
      */
+    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
     private static void appendAlreadyRead(StringBuilder sb, List<GraphTurn> all, List<GraphTurn> window,
             String opening) {
         if ("turn".equals(opening) || "map".equals(opening) || all == null || window == null
@@ -654,6 +678,8 @@ public final class GraphDslDriver {
      * @param opening The opening is fresh, import, turn, or map.
      * @return The return value is the brief.
      */
+    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     public static String brief(GraphModel model, List<GraphTurn> all, List<GraphTurn> window,
             int step, int count, String opening) {
         StringBuilder sb = new StringBuilder();
@@ -662,6 +688,7 @@ public final class GraphDslDriver {
         if ("import".equals(opening)) {
             sb.append("step: ").append(step).append(" of ").append(count).append('\n');
         }
+        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         List<GraphTurn> span = moodSpan(model, all, window, opening);
         GraphTurn newest = span.get(span.size() - 1);
         sb.append("turn: ").append(newest.label()).append('\n');
@@ -725,6 +752,7 @@ public final class GraphDslDriver {
         if (!held) {
             sb.append("- none\n");
         }
+        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if (model != null && model.moodLive()) {
             sb.append("mood:\n");
             List<String> mood = model.moodAimIds();
@@ -734,12 +762,14 @@ public final class GraphDslDriver {
             sb.append(MoodDesk.OPENER).append('\n');
             sb.append(oneLine(model.moodLine())).append('\n');
             sb.append(MoodDesk.CLOSER).append('\n');
+            // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
             if (model.moodNew()) {
                 sb.append("An aim that is not on the graph yet is a new intent node. ");
                 sb.append("Insert each new aim through this ask. ");
                 sb.append("Resolve each new aim against the turns up to this point. ");
                 sb.append("Do not write a mood group in the reply.\n");
             } else if (moodOpen(model)) {
+                // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
                 sb.append("Resolve each mood aim against the turns up to this point. ");
                 sb.append("Do not retire them. Do not drop them. ");
                 sb.append("Do not write a mood group in the reply.\n");
@@ -850,8 +880,40 @@ public final class GraphDslDriver {
     }
 
     /**
-     * The method builds the same ask as {@link #brief}.
-     * The grammar stays in the preamble. Fast on and fast off send this situation.
+     * The invitation on a Fast ask, a Deep ask, and a missing-block repair.
+     * The line names the block. It does not name an aim.
+     */
+    public static final String FAST_INVITE =
+            "The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.";
+
+    /**
+     * The shape a Fast preamble shows at the open and at the close.
+     * The six lines of the block have no blank line between them.
+     * {@code <aim>} and {@code <turn-label>} are placeholders. They are not aims.
+     */
+    public static final String FAST_SHAPE = FAST_INVITE + "\n"
+            + "intent-pass: 1\n"
+            + "act:\n"
+            + "- <aim> born inferred\n"
+            + "shift: none\n"
+            + "cell:\n"
+            + "- <turn-label> <aim>";
+
+    /**
+     * The invitation on a Deep ask and on a Deep repair for a missing block.
+     * The sentence is {@link #FAST_INVITE}.
+     */
+    public static final String DEEP_INVITE = FAST_INVITE;
+
+    /**
+     * The shape a Deep preamble shows at the open and at the close.
+     * The shape is {@link #FAST_SHAPE}. The deep grammar between the two copies stays the deep grammar.
+     */
+    public static final String DEEP_SHAPE = FAST_SHAPE;
+
+    /**
+     * The method builds the same ask as {@link #brief}, then the Fast invitation.
+     * The grammar stays in the preamble. Deep does not call this method.
      *
      * @param model The model is the graph already accepted.
      * @param all The all list is the whole conversation.
@@ -861,22 +923,58 @@ public final class GraphDslDriver {
      * @param opening The opening is fresh, import, turn, or map.
      * @return The return value is the ask.
      */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     public static String briefFast(GraphModel model, List<GraphTurn> all, List<GraphTurn> window,
             int step, int count, String opening) {
-        return brief(model, all, window, step, count, opening);
+        return brief(model, all, window, step, count, opening) + FAST_INVITE + "\n";
+    }
+
+    /**
+     * The method builds the same ask as {@link #brief}, then the Deep invitation.
+     * The grammar stays in the deep preamble. Fast does not call this method.
+     *
+     * @param model The model is the graph already accepted.
+     * @param all The all list is the whole conversation.
+     * @param window The window is this step.
+     * @param step The step is one-based.
+     * @param count The count is the number of steps.
+     * @param opening The opening is fresh, import, turn, or map.
+     * @return The return value is the ask.
+     */
+    public static String briefDeep(GraphModel model, List<GraphTurn> all, List<GraphTurn> window,
+            int step, int count, String opening) {
+        return brief(model, all, window, step, count, opening) + DEEP_INVITE + "\n";
     }
 
     /**
      * The method builds the one repair.
      * The rule for the fault is written, then the original ask. The first reply's talk does not follow.
      * A null brief follows as an empty ask.
+     * A missing block names the invitation. Any other fault keeps its own rule.
      *
      * @param problem The problem is the fault name.
      * @param brief The brief is the ask that faulted.
      * @return The return value is the repair brief.
      */
     public static String repair(String problem, String brief) {
-        String rule = ruleFor(problem);
+        return repair(problem, brief, false);
+    }
+
+    /**
+     * The method builds the one repair for the grammar the walk sent.
+     * A missing block names the invitation on Fast and on Deep.
+     * The rule is written, then the original ask. The first reply's talk does not follow.
+     * A null brief follows as an empty ask.
+     *
+     * @param problem The problem is the fault name.
+     * @param brief The brief is the ask that faulted.
+     * @param fast The flag is true when the fast preamble is the grammar.
+     * @return The return value is the repair brief.
+     */
+    public static String repair(String problem, String brief, boolean fast) {
+        String rule = ruleFor(problem, fast);
         String ask = brief == null ? "" : brief;
         return "intent-repair: 1\nfault: " + problem + "\nrule: " + rule + "\n" + ask;
     }
@@ -920,12 +1018,14 @@ public final class GraphDslDriver {
      * @param fast The flag is true when the fast preamble is the grammar.
      * @return The return value is the fault, or null when the block passes.
      */
+    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
     public static String fault(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String opening, String reply, boolean fast) {
         Pass pass = read(reply, fast);
         if (pass == null) {
             return "missing block";
         }
+        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
         boolean held = moodHeld(model, pass);
         boolean pinned = pinnedDrop(model, pass);
         boolean nameOnly = forbiddenAim(pass) && !legalWrite(pass);
@@ -987,6 +1087,7 @@ public final class GraphDslDriver {
      * @param feeds The feeds receive card and node pairs.
      * @param fast The flag is true when the fast preamble is the grammar.
      */
+    // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
     public static void apply(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String reply, List<String[]> feeds, boolean fast) {
         apply(model, known, window, reply, feeds, fast, "turn");
@@ -1028,6 +1129,7 @@ public final class GraphDslDriver {
      * @param fast The flag is true when the fast preamble is the grammar.
      * @param opening The opening is fresh, import, turn, or map.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     private static void apply(GraphModel model, List<GraphTurn> known, List<GraphTurn> window,
             String reply, List<String[]> feeds, boolean fast, String opening) {
         Pass pass = read(reply, fast);
@@ -1047,6 +1149,7 @@ public final class GraphDslDriver {
                 continue;
             }
             // A name that is already meat stays meat.
+            // @aa-sdd L40 aetheris-plan-f-374.001.md FINESSE:f-374
             if (model.node(act[0])) {
                 continue;
             }
@@ -1139,6 +1242,7 @@ public final class GraphDslDriver {
                 }
             }
         }
+        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
         if (card != null && card.length() > 0) {
             for (int i = 0; i < pass.acts.size(); i++) {
                 String[] act = pass.acts.get(i);
@@ -1254,6 +1358,7 @@ public final class GraphDslDriver {
                 return "missing echo";
             }
             if (model.excluded(id) && !kept(pass, "exclude", id)) {
+                // @aa-sdd L40 aetheris-plan-f-370.001.md FINESSE:f-370
                 if (!model.moodAim(id) && !model.moodSpent(id)) {
                     return "missing echo";
                 }
@@ -1546,6 +1651,7 @@ public final class GraphDslDriver {
      * @param pass The pass is the parsed reply.
      * @return True when a live mood intent is retired or dropped.
      */
+    // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
     private static boolean moodHeld(GraphModel model, Pass pass) {
         if (model == null || !model.moodLive()) {
             return false;
@@ -1611,6 +1717,7 @@ public final class GraphDslDriver {
                 break;
             }
             if (trimmed.startsWith("- ")) {
+                // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
                 takeBullet(pass, group, trimmed.substring(2).trim(), fast);
                 continue;
             }
@@ -1874,6 +1981,7 @@ public final class GraphDslDriver {
         if (!aimOk(from)) {
             return null;
         }
+        // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
         String target = joinRange(parts, at + width, parts.length);
         if (!aimOk(target)) {
             return null;
@@ -2052,6 +2160,7 @@ public final class GraphDslDriver {
      *
      * @return The return value is the preferred word count.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     public static int aimWords() {
         int[] pair = aimPair(null);
         return pair[0];
@@ -2063,6 +2172,7 @@ public final class GraphDslDriver {
      *
      * @return The return value is the word cap.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     public static int aimWordsMax() {
         int[] pair = aimPair(null);
         return pair[1];
@@ -2078,6 +2188,7 @@ public final class GraphDslDriver {
      * @param yaml The yaml is a sample document. A null text reads application.yaml.
      * @return The return value is the preferred count, then the cap.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     static int[] aimLimits(String yaml) {
         return aimPair(yaml);
     }
@@ -2172,6 +2283,7 @@ public final class GraphDslDriver {
      * @param opening The opening is fresh, import, turn, or map.
      * @param pass The pass is the parsed reply.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     private static void prepare(GraphModel model, List<GraphTurn> known, String opening, Pass pass) {
         if ("fresh".equals(opening)) {
             pass.acts.removeIf(act -> !"born".equals(act[1]));
@@ -2317,6 +2429,7 @@ public final class GraphDslDriver {
      * @param pass The pass is the parsed reply.
      * @return True when one line can still land.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     private static boolean legalWrite(Pass pass) {
         for (int i = 0; i < pass.acts.size(); i++) {
             if (!forbidden(pass.acts.get(i)[0])) {
@@ -2674,6 +2787,7 @@ public final class GraphDslDriver {
         List<String> ids = model.intentIds();
         boolean phrase = false;
         for (int i = 0; i < ids.size(); i++) {
+            // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
             if (model.moodAim(ids.get(i)) || model.moodSpent(ids.get(i))) {
                 continue;
             }
@@ -2803,6 +2917,21 @@ public final class GraphDslDriver {
      * @return The return value is the rule sentence.
      */
     private static String ruleFor(String problem) {
+        return ruleFor(problem, false);
+    }
+
+    /**
+     * The method names the rule for one fault.
+     * A missing block returns the invitation. Any other fault keeps its own rule.
+     *
+     * @param problem The problem is the fault name.
+     * @param fast The flag is true when the fast preamble is the grammar.
+     * @return The return value is that rule.
+     */
+    private static String ruleFor(String problem, boolean fast) {
+        if ("missing block".equals(problem)) {
+            return fast ? FAST_INVITE : DEEP_INVITE;
+        }
         if ("missing act".equals(problem)) {
             return "name one act line or the line act none";
         }
@@ -2847,6 +2976,7 @@ public final class GraphDslDriver {
         if ("dropped unknown".equals(problem)) {
             return "a node the walk has not accepted cannot be dropped";
         }
+        // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
         if ("mood held".equals(problem)) {
             return "a mood intent stays. do not retire it. do not drop it. relate another aim when the cell sits with that mood";
         }

@@ -242,6 +242,55 @@ class PoolMoodRulesTest {
     }
 
     /**
+     * The method checks a stranger id while the prompt is open.
+     * A stranger id during {@code session/prompt} or {@code session/set_config_option} is a note. A missing id before the first cancel is a note. A sent cancel id is ignored. A retired id is ignored.
+     */
+    @Test
+    void aStrangerIdDuringThePromptStaysANote() {
+        assertTrue(PoolChatServer.strangerStaysANote("session/prompt"));
+        assertTrue(PoolChatServer.strangerStaysANote("session/set_config_option"));
+        assertEquals("note", PoolChatServer.responseFate("session/prompt", 9, 4, -1, false, false));
+        assertEquals("note", PoolChatServer.responseFate("session/prompt", -1, 4, -1, false, false));
+        assertEquals("note", PoolChatServer.responseFate("session/set_config_option", 9, 3, -1, false, false));
+        assertEquals("ignore", PoolChatServer.responseFate("session/prompt", 8, 4, 8, false, false));
+        assertEquals("ignore", PoolChatServer.responseFate("session/prompt", 2, 4, -1, true, false));
+    }
+
+    /**
+     * The method checks the id this child issued.
+     * That id with no error is accepted on the prompt and on {@code session/new}.
+     */
+    @Test
+    void theIssuedIdStillAccepts() {
+        assertEquals("ok", PoolChatServer.responseFate("session/prompt", 4, 4, -1, false, false));
+        assertEquals("ok", PoolChatServer.responseFate("session/new", 1, 1, -1, false, false));
+        assertEquals("ok", PoolChatServer.responseFate("session/set_config_option", 3, 3, 8, false, false));
+    }
+
+    /**
+     * The method checks an error on the id this child issued.
+     * That error still fails on the prompt and on the effort step.
+     */
+    @Test
+    void anErrorOnTheIssuedIdStillFails() {
+        assertEquals("error", PoolChatServer.responseFate("session/prompt", 4, 4, -1, false, true));
+        assertEquals("error", PoolChatServer.responseFate("session/set_config_option", 3, 3, -1, false, true));
+    }
+
+    /**
+     * The method checks a stranger id during the open.
+     * A stranger id during {@code session/new} or {@code initialize} still fails. A missing id on that open still fails.
+     */
+    @Test
+    void aStrangerIdDuringSessionNewStillFails() {
+        assertFalse(PoolChatServer.strangerStaysANote("session/new"));
+        assertFalse(PoolChatServer.strangerStaysANote("initialize"));
+        assertEquals("fail", PoolChatServer.responseFate("session/new", 9, 1, -1, false, false));
+        assertEquals("fail", PoolChatServer.responseFate("initialize", 9, 1, -1, false, false));
+        assertEquals("fail", PoolChatServer.responseFate("session/new", -1, 1, -1, false, false));
+    }
+
+    /**
      * The method reads reply text from a string, one object, or a list.
      */
     @Test
@@ -295,6 +344,7 @@ class PoolMoodRulesTest {
      * That value is not a boolean.
      * No child is started and no file is written.
      */
+    // @aa-sdd L40 aetheris-plan-f-340.001.md FINESSE:f-340
     @Test
     void aPoolEffortIsALevel() {
         assertEquals("low", PoolChatServer.poolLevel("low"));

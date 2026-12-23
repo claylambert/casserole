@@ -19,6 +19,7 @@ struct SeatJob
 | Vec<Seat> | [`stored`](#member-stored) |  |
 | layout::LayoutKind | [`kind`](#member-kind) |  |
 | Vec<String> | [`picked`](#member-picked) |  |
+| i32 | [`points`](#member-points) |  |
 
 ## Field Detail
 
@@ -76,6 +77,14 @@ kind: layout::LayoutKind
 
 ```rust
 picked: Vec<String>
+```
+
+### points
+
+<a id="member-points"></a>
+
+```rust
+points: i32
 ```
 
 ---

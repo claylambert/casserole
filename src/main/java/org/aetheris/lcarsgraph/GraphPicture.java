@@ -76,6 +76,15 @@ import java.awt.event.MouseWheelListener;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+// @aa-sdd L40 aetheris-plan-f-309.001.md FINESSE:f-309
+// @aa-sdd L40 aetheris-plan-f-313.001.md FINESSE:f-313
+// @aa-sdd L40 aetheris-plan-f-314.001.md FINESSE:f-314
+// @aa-sdd L40 aetheris-plan-f-317.001.md FINESSE:f-317
+// @aa-sdd L40 aetheris-plan-f-318.001.md FINESSE:f-318
+// @aa-sdd L40 aetheris-plan-f-319.001.md FINESSE:f-319
+// @aa-sdd L40 aetheris-plan-f-320.001.md FINESSE:f-320
+// @aa-sdd L40 aetheris-plan-f-321.001.md FINESSE:f-321
+// @aa-sdd L40 aetheris-plan-f-322.001.md FINESSE:f-322
 public final class GraphPicture extends JComponent {
 
     private static final Color GROUND = new Color(0x0C0C0C);
@@ -478,6 +487,7 @@ public final class GraphPicture extends JComponent {
                     } else if (pane.page() == 10 && !more) {
                         pane.click(x, y);
                     } else {
+                        // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
                         aim(x, y, more);
                     }
                 } else if (dragId != null) {
@@ -574,12 +584,14 @@ public final class GraphPicture extends JComponent {
         int cyBefore = comp(spotY(id));
         // A walk paints the measured size. The drag still fits the virtual space on this event.
         // A posted picture fits once for this drag. Layout does not fit on every size question.
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
         if (walkPaints() || postedReach != null) {
             Map<String, Integer> reach = postedReach;
             if (reach == null) {
                 reach = new HashMap<String, Integer>();
             }
             // A drag paints the marks inside the portal. The full fit waits while those marks stay inside the canvas.
+            // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
             if (walkPaints() || !insideCanvas(id, reach)) {
                 fit(pane.model(), reach);
             }
@@ -678,6 +690,7 @@ public final class GraphPicture extends JComponent {
         int maxY = Math.max(0, size.height - vph);
         int nx = port.getViewPosition().x - ddx;
         int ny = port.getViewPosition().y - ddy;
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
         // A closer picture grows when the drag meets the edge and a node is still outside.
         if (pane.focused() && (nx < 0 || ny < 0 || nx > maxX || ny > maxY)) {
             openOffView();
@@ -793,6 +806,7 @@ public final class GraphPicture extends JComponent {
         shiftY = 0;
         panX = 0;
         panY = 0;
+        // @aa-sdd L40 aetheris-plan-f-336.001.md FINESSE:f-336
         int wide = getWidth();
         int high = getHeight();
         if (wide > grownWide) {
@@ -827,6 +841,7 @@ public final class GraphPicture extends JComponent {
      */
     private void openOffView() {
         JViewport port = port();
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
         // A node left of the origin moves onto the canvas before the scroll range is measured.
         pullIntoCanvas();
         fit();
@@ -893,6 +908,7 @@ public final class GraphPicture extends JComponent {
      * The stored layout seat stays.
      * An open picture that already clears the pad stays where it is.
      */
+    // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
     private void pullIntoCanvas() {
         if (pane == null || !pane.focused()) {
             return;
@@ -1053,6 +1069,7 @@ public final class GraphPicture extends JComponent {
      * The picture is revalidated and repainted.
      * The zoom stays where the user set it. A hidden picture does not move the view.
      */
+    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void frameFocus() {
         String id = pane.focusId();
         if (id == null) {
@@ -1060,6 +1077,7 @@ public final class GraphPicture extends JComponent {
         }
         JViewport port = port();
         if (port != null && port.getWidth() > 0 && port.getHeight() > 0) {
+            // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
             // The ring is seated before the canvas grows, so a door outside the view can be dragged in.
             ensureClose();
             openOffView();
@@ -1081,6 +1099,7 @@ public final class GraphPicture extends JComponent {
      * The picture is revalidated and repainted.
      * The zoom stays where the user set it.
      */
+    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void restoreFrame() {
         dropCluster();
         if (!frameHeld) {
@@ -1125,11 +1144,30 @@ public final class GraphPicture extends JComponent {
     }
 
     /**
+     * The method places the opening ring again.
+     * A picture that is not focused returns.
+     * The close ring is dropped, then seated from the stored layout.
+     * A drag on that ring is not kept.
+     * The stored layout seats are not written.
+     * The zoom stays.
+     */
+    // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
+    void resetCloseRing() {
+        if (!pane.focused()) {
+            return;
+        }
+        dropCluster();
+        ensureClose();
+        centerCluster();
+    }
+
+    /**
      * The method seats the opening ring when the closer picture has none.
      * It asks the close ring to be ensured.
      * A ring already stored for this focus stays.
      * A picture with no focus does not grow a ring.
      */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     void openClose() {
         ensureClose();
     }
@@ -1142,6 +1180,7 @@ public final class GraphPicture extends JComponent {
      * @param id The id is an intent or a meat word.
      * @return The return value is that seat.
      */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     int closeX(String id) {
         return closeSeat(id, true);
     }
@@ -1154,6 +1193,7 @@ public final class GraphPicture extends JComponent {
      * @param id The id is an intent or a meat word.
      * @return The return value is that seat.
      */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     int closeY(String id) {
         return closeSeat(id, false);
     }
@@ -1170,6 +1210,7 @@ public final class GraphPicture extends JComponent {
      * @param token The token is the wave that started this choice.
      * @param post True when the seats land on the event thread.
      */
+    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     void layFocus(String name, String focus, int anchorX, int anchorY, int token, boolean post) {
         if (!pane.focusLive(token, name, focus)) {
             return;
@@ -1209,6 +1250,7 @@ public final class GraphPicture extends JComponent {
                     return;
                 }
                 seatFocus(xs, ys);
+                // @aa-sdd L40 aetheris-plan-f-373.001.md FINESSE:f-373
                 centerCluster();
                 revalidate();
                 repaint();
@@ -1537,6 +1579,7 @@ public final class GraphPicture extends JComponent {
             if (model.hasIntent(id)) {
                 return "intent";
             }
+            // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
             if (model.sharedReferent(id)) {
                 return "referent";
             }
@@ -1560,6 +1603,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is chip or circle.
      */
+    // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
     private String meatShape() {
         if (pane.focused()) {
             return "chip";
@@ -1579,6 +1623,7 @@ public final class GraphPicture extends JComponent {
      * @param to The to intent is the other end.
      * @return The return value is dotted or none.
      */
+    // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
     public String referentLink(String from, String to) {
         if (!pane.focused() || from == null || to == null) {
             return "none";
@@ -1613,9 +1658,11 @@ public final class GraphPicture extends JComponent {
     public Color fill(String id) {
         GraphModel model = pane.model();
         if (model.hasIntent(id)) {
+            // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
             if (model.excluded(id) || model.disabled(id)) {
                 return Color.DARK_GRAY;
             }
+            // @aa-sdd L40 aetheris-plan-f-360.001.md FINESSE:f-360
             if (model.moodLive() && model.moodAim(id)) {
                 return JOIN;
             }
@@ -1690,6 +1737,7 @@ public final class GraphPicture extends JComponent {
      * @param id The id is the painted name.
      * @return The return value is true when the glyph is bare meat.
      */
+    // @aa-sdd L40 aetheris-plan-f-356.001.md FINESSE:f-356
     private boolean bareMeat(String id) {
         return !pane.model().hasIntent(id);
     }
@@ -1701,7 +1749,8 @@ public final class GraphPicture extends JComponent {
      * @param span The span is the lifted width or height.
      * @return The return value is the canvas span.
      */
-    private static int kept(int span) { // @aa-sdd PK-1486 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    // @aa-sdd L40 aetheris-plan-f-356.001.md FINESSE:f-356
+    private static int kept(int span) {
         if (span < 1) {
             return span;
         }
@@ -1824,6 +1873,7 @@ public final class GraphPicture extends JComponent {
             return 56;
         }
         if (pane.model().hasIntent(id)) {
+            // @aa-sdd L40 aetheris-plan-f-462.001.md FINESSE:f-462
             // The stone follows the square root of the reach.
             return GraphSpan.stone(reach(id));
         }
@@ -1841,6 +1891,7 @@ public final class GraphPicture extends JComponent {
      * @return The return value is that count.
      */
     private int reach(String id) {
+        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
         if (EventQueue.isDispatchThread()) {
             Map<String, Integer> held = postedReach;
             if (held != null) {
@@ -1913,6 +1964,7 @@ public final class GraphPicture extends JComponent {
      * @param id The id is the node that owns the edge.
      * @return The return value is that color.
      */
+    // @aa-sdd L40 aetheris-plan-f-396.001.md FINESSE:f-396
     public Color intentColor(String id) {
         GraphModel model = pane.model();
         if (model.hasIntent(id)) {
@@ -2334,6 +2386,7 @@ public final class GraphPicture extends JComponent {
      * A missing selection leaves the view where it is.
      * A hidden picture leaves the view where it is.
      */
+    // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
     void revealSelected() {
         String id = pane.selected();
         if (id == null || pane.model() == null || !pane.model().hasIntent(id)) {
@@ -2372,6 +2425,7 @@ public final class GraphPicture extends JComponent {
      *
      * @param id The id is the intent the view centers.
      */
+    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
     void centerPaletteStone(String id) {
         if (!seatPaletteStone(id)) {
             return;
@@ -2495,6 +2549,7 @@ public final class GraphPicture extends JComponent {
      * The layout seats stay.
      * The zoom stays.
      */
+    // @aa-sdd L40 aetheris-plan-f-373.001.md FINESSE:f-373
     void centerCluster() {
         JViewport port = port();
         if (port == null || port.getWidth() < 1 || port.getHeight() < 1) {
@@ -2571,6 +2626,7 @@ public final class GraphPicture extends JComponent {
             vy = 0;
         }
         port.setViewPosition(new Point(vx, vy));
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
         // A closer layout that leaves a node outside the view still leaves room to drag it in.
         if (pane.focused()) {
             openOffView();
@@ -2704,7 +2760,10 @@ public final class GraphPicture extends JComponent {
      */
     @Override
     public Dimension getPreferredSize() {
+        // @aa-sdd L40 aetheris-plan-f-326.001.md FINESSE:f-326
+        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
         // A posted picture answers with the box the picture lane stored.
+        // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
         if (EventQueue.isDispatchThread() && postedReach != null) {
             int wide = canvasWide;
             int high = canvasHigh;
@@ -2722,6 +2781,7 @@ public final class GraphPicture extends JComponent {
             }
             return new Dimension(wide, high);
         }
+        // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
         if (EventQueue.isDispatchThread() && shellHolding) {
             return new Dimension(canvasWide, canvasHigh);
         }
@@ -2739,6 +2799,7 @@ public final class GraphPicture extends JComponent {
      *
      * @param scroll the scroll pane around this picture
      */
+    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
     void seatWheel(JScrollPane scroll) {
         if (scroll == null) {
             return;
@@ -2759,6 +2820,7 @@ public final class GraphPicture extends JComponent {
         };
         addMouseWheelListener(wheel);
         scroll.addMouseWheelListener(wheel);
+        // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
         // A thumb drag blits the plate. The lift asks once.
         watchDrag(scroll.getVerticalScrollBar(), true);
         watchDrag(scroll.getHorizontalScrollBar(), false);
@@ -2777,6 +2839,7 @@ public final class GraphPicture extends JComponent {
      * @param scroll the scroll pane around this picture
      * @param event the wheel event
      */
+    // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
     private void scrollByDrag(JScrollPane scroll, MouseWheelEvent event) {
         if (event == null || scroll == null) {
             return;
@@ -2885,6 +2948,7 @@ public final class GraphPicture extends JComponent {
         } finally {
             viewMoving = false;
         }
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // A wheel that stays inside the margin blits the plate. A shift that leaves asks once.
         if (plate != null && !coversView()) {
             requestPortal();
@@ -2899,9 +2963,14 @@ public final class GraphPicture extends JComponent {
      */
     @Override
     public void repaint() {
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         // A later repaint asks for a new plate. The first plate comes from the load.
+        // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
         // A bar write blits the plate it already holds.
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // A content repaint asks for the portal. It does not ask for the whole canvas.
+        // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+        // @aa-sdd L40 aetheris-plan-f-464.001.md FINESSE:f-464
         // A thumb drag asks for the portal while the thumb moves. The plate in flight is the latest view.
         if (plate != null && !viewMoving) {
             plateDirty = true;
@@ -2934,19 +3003,23 @@ public final class GraphPicture extends JComponent {
      */
     @Override
     protected void paintComponent(Graphics graphics) {
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         // The event thread blits the plate. The field was painted off this thread.
         int width = Math.max(1, getWidth());
         int height = Math.max(1, getHeight());
         BufferedImage held = plate;
         if (held != null) {
+            // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
             blitPlate(graphics, held, width, height);
         } else {
             graphics.setColor(GROUND);
             graphics.fillRect(0, 0, width, height);
             if (!shellHolding) {
+                // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
                 requestPortal();
             }
         }
+        // @aa-sdd L40 aetheris-plan-f-405.001.md FINESSE:f-405
         // The plate is already scaled by the window. The frame is drawn after it.
         if (graphics instanceof Graphics2D) {
             Graphics2D g = (Graphics2D) graphics.create();
@@ -3002,6 +3075,7 @@ public final class GraphPicture extends JComponent {
      * @param py The pixel row inside the plate.
      * @return The return value is that pixel without the alpha byte.
      */
+    // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
     int platePixel(int x, int y, int wide, int high, int px, int py) {
         PlateDraw drawn = drawPlate(x, y, wide, high, 1d);
         return drawn.image.getRGB(px, py) & 0xFFFFFF;
@@ -3017,6 +3091,7 @@ public final class GraphPicture extends JComponent {
      * @param py The pixel row on the canvas.
      * @return The return value is that pixel without the alpha byte.
      */
+    // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
     int componentPixel(int canvasW, int canvasH, int px, int py) {
         PlateDraw drawn = drawPlate(40, 30, 80, 60, 1d);
         plateX = drawn.ox;
@@ -3046,6 +3121,8 @@ public final class GraphPicture extends JComponent {
      * @param high The plate height in user pixels.
      */
     void paintPlate(int wide, int high) {
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
+        // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
         if (EventQueue.isDispatchThread()) {
             requestPlate(0, 0, wide, high);
             return;
@@ -3106,6 +3183,7 @@ public final class GraphPicture extends JComponent {
      * @param high The plate height in user pixels.
      * @param scale The scale is device pixels per user pixel.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     void paintPlate(int wide, int high, double scale) {
         paintPlateAt(0, 0, wide, high, scale);
     }
@@ -3122,6 +3200,8 @@ public final class GraphPicture extends JComponent {
      * @param high The plate height in user pixels.
      * @param scale The scale is device pixels per user pixel.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private void paintPlateAt(int x, int y, int wide, int high, double scale) {
         int epoch = plateEpoch.incrementAndGet();
         PlateDraw drawn = drawPlate(x, y, wide, high, scale);
@@ -3143,6 +3223,7 @@ public final class GraphPicture extends JComponent {
      * @param scale The scale is device pixels per user pixel.
      * @param queued The epoch this plate was queued at.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private void paintPlatePinned(int x, int y, int wide, int high, double scale, int queued) {
         if (plateEpoch.get() != queued) {
             return;
@@ -3187,6 +3268,7 @@ public final class GraphPicture extends JComponent {
             }
             openPalette();
             try {
+                // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
                 // The fill is the plate rectangle. A canvas translate does not leave the buffer black.
                 paintField(g, ox, oy, w, h);
             } finally {
@@ -3233,6 +3315,7 @@ public final class GraphPicture extends JComponent {
      * The fields do not change after the constructor.
      * A paint reads them and does not write them.
      */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
     private static final class PlateInk {
         private final Stroke solid;
         private final Stroke dotted;
@@ -3261,6 +3344,7 @@ public final class GraphPicture extends JComponent {
      * @param model The model holds the edges.
      * @return The return value is that index.
      */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
     private static Map<String, Map<String, List<String>>> portalEdges(GraphModel model) {
         Map<String, Map<String, List<String>>> index = new HashMap<String, Map<String, List<String>>>();
         if (model == null) {
@@ -3394,12 +3478,15 @@ public final class GraphPicture extends JComponent {
      * @param width The width is the component in user pixels.
      * @param height The height is the component in user pixels.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     private void blitPlate(Graphics graphics, BufferedImage held, int width, int height) {
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // A portal plate is drawn at its origin. It is not stretched across the canvas.
         int ox = plateX;
         int oy = plateY;
         int pw = plateUserWide > 0 ? plateUserWide : width;
         int ph = plateUserHigh > 0 ? plateUserHigh : height;
+        // @aa-sdd L40 aetheris-plan-f-435.001.md FINESSE:f-435
         // A grown canvas paints charcoal on every pixel the plate does not cover.
         graphics.setColor(GROUND);
         graphics.fillRect(0, 0, width, height);
@@ -3441,6 +3528,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is device pixels per user pixel.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     private double deviceScale() {
         if (!isDisplayable()) {
             return 1d;
@@ -3476,6 +3564,7 @@ public final class GraphPicture extends JComponent {
      * A plate that is already queued is marked dirty and is not queued again.
      * The queue is the portal plus one viewport of margin. It is not the whole canvas.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private void requestPortal() {
         if (plateAsked) {
             plateDirty = true;
@@ -3495,6 +3584,7 @@ public final class GraphPicture extends JComponent {
      * @param wide The plate width in user pixels.
      * @param high The plate height in user pixels.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private void requestPlate(final int x, final int y, final int wide, final int high) {
         if (plateAsked) {
             plateDirty = true;
@@ -3534,6 +3624,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is origin x, origin y, width, and height.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private int[] portalBox() {
         int canvasW = Math.max(1, canvasWide);
         int canvasH = Math.max(1, canvasHigh);
@@ -3597,6 +3688,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is true when the view is inside the plate.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private boolean coversView() {
         if (plate == null) {
             return false;
@@ -3628,6 +3720,7 @@ public final class GraphPicture extends JComponent {
      * A shift that leaves the plate asks once.
      * A wheel write is already moving the view, so this watch stays quiet.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private void seatViewWatch() {
         if (viewWatch) {
             return;
@@ -3650,6 +3743,7 @@ public final class GraphPicture extends JComponent {
                 if (viewMoving || plate == null) {
                     return;
                 }
+                // @aa-sdd L40 aetheris-plan-f-464.001.md FINESSE:f-464
                 // A thumb drag asks while the bar moves. A wheel write is already moving and stays quiet.
                 if (barAdjusting() || !coversView()) {
                     requestPortal();
@@ -3671,7 +3765,9 @@ public final class GraphPicture extends JComponent {
     private void paintField(Graphics graphics, int x, int y, int width, int height) {
         Graphics2D g = (Graphics2D) graphics.create();
         try {
+            // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
             // A posted picture paints the generation it already measured.
+            // @aa-sdd L40 aetheris-plan-f-389.001.md FINESSE:f-389
             if (postedReach == null && !walkPaints() && !shellHolding) {
                 paintPosted();
             }
@@ -3695,6 +3791,7 @@ public final class GraphPicture extends JComponent {
                 }
                 float strokeWidth = edgeStrokeWidth();
                 // One solid stroke and one dotted stroke. A mark outside the portal stays off this plate.
+                // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
                 PlateInk ink = new PlateInk(
                         new BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND),
                         new BasicStroke(
@@ -3722,7 +3819,8 @@ public final class GraphPicture extends JComponent {
      * @param bar The bar is the upright bar or the bottom bar.
      * @param vertical True for the upright bar. False for the bottom bar.
      */
-    private void watchDrag(JScrollBar bar, boolean vertical) { // @aa-sdd PK-1523 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
+    private void watchDrag(JScrollBar bar, boolean vertical) {
         if (bar == null) {
             return;
         }
@@ -3749,6 +3847,7 @@ public final class GraphPicture extends JComponent {
                 if (viewMoving || plate == null) {
                     return;
                 }
+                // @aa-sdd L40 aetheris-plan-f-464.001.md FINESSE:f-464
                 // The drag asks while the thumb moves. The lift asks when the plate is still dirty.
                 if (adjusting) {
                     requestPortal();
@@ -3771,6 +3870,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is true while a thumb drag is down.
      */
+    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
     private boolean barAdjusting() {
         JViewport port = port();
         if (port == null || !(port.getParent() instanceof JScrollPane)) {
@@ -3794,6 +3894,7 @@ public final class GraphPicture extends JComponent {
      * @param port The port is the picture viewport.
      * @return The return value is left, top, right, and bottom.
      */
+    // @aa-sdd L40 aetheris-plan-f-461.001.md FINESSE:f-461
     private static int[] framePad(JViewport port) {
         int left = 1;
         int top = 1;
@@ -3853,7 +3954,9 @@ public final class GraphPicture extends JComponent {
      * @param width The picture width in pixels.
      * @param height The picture height in pixels.
      */
-    private void paintPortal(Graphics2D g, int width, int height) { // @aa-sdd PK-1520 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    // @aa-sdd L40 aetheris-plan-f-404.001.md FINESSE:f-404
+    // @aa-sdd L40 aetheris-plan-f-405.001.md FINESSE:f-405
+    private void paintPortal(Graphics2D g, int width, int height) {
         double userX = 1d;
         double userY = 1d;
         double userW = Math.max(1, width - 3);
@@ -3897,7 +4000,7 @@ public final class GraphPicture extends JComponent {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(FRAME);
-        g.setStroke(new BasicStroke((float) (1d / sx), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)); // @aa-sdd PK-1516 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        g.setStroke(new BasicStroke((float) (1d / sx), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
         g.draw(new RoundRectangle2D.Double(ux, uy, uw, uh, 16d, 16d));
     }
 
@@ -3918,6 +4021,7 @@ public final class GraphPicture extends JComponent {
         for (String id : model.intentIds()) {
             Map<String, List<String>> byRelation = index.get(id);
             for (String relation : RELATIONS) {
+                // @aa-sdd L40 aetheris-plan-f-396.001.md FINESSE:f-396
                 Color color = intentColor(id);
                 List<String> targets = byRelation == null ? null : byRelation.get(relation);
                 if (targets == null) {
@@ -3949,12 +4053,14 @@ public final class GraphPicture extends JComponent {
      * @param arrow The arrow is drawn when the picture asks for it.
      * @param ink The ink carries the strokes and the portal.
      */
+    // @aa-sdd L40 aetheris-plan-f-375.001.md FINESSE:f-375
     private void paintKeptEdges(Graphics2D g, boolean arrow, PlateInk ink) {
         GraphModel model = pane.model();
         for (String[] edge : model.heldEdges()) {
             if (model.hasIntent(edge[0])) {
                 continue;
             }
+            // @aa-sdd L40 aetheris-plan-f-396.001.md FINESSE:f-396
             Color color = intentColor(edge[0]);
             boolean grey = model.excluded(edge[0]) || model.disabled(edge[0])
                     || model.excluded(edge[2]) || model.disabled(edge[2]);
@@ -3969,6 +4075,7 @@ public final class GraphPicture extends JComponent {
      * @param g The graphics is the scaled picture.
      * @param ink The ink carries the strokes and the portal.
      */
+    // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
     private void paintReferentEdges(Graphics2D g, PlateInk ink) {
         if (!pane.focused()) {
             return;
@@ -4006,6 +4113,7 @@ public final class GraphPicture extends JComponent {
             }
         }
         for (String end : ends) {
+            // @aa-sdd L40 aetheris-plan-f-396.001.md FINESSE:f-396
             Color color = intentColor(end);
             if (pane.model().excluded(end) || pane.model().disabled(end)) {
                 color = darker(color);
@@ -4045,6 +4153,8 @@ public final class GraphPicture extends JComponent {
         Object strokeControl = g.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL);
         Object antialias = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
         try {
+            // @aa-sdd L40 aetheris-plan-f-398.001.md FINESSE:f-398
+            // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g.setStroke(dotted ? ink.dotted : ink.solid);
@@ -4067,6 +4177,8 @@ public final class GraphPicture extends JComponent {
      * @param g The graphics is the scaled picture.
      * @param ink The ink carries the portal.
      */
+    // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     private void paintNodes(Graphics2D g, PlateInk ink) {
         Stroke kept = g.getStroke();
         Object strokeControl = g.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL);
@@ -4118,6 +4230,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is the stroke width in layout units.
      */
+    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
     float selectionRingWidth() {
         return 2f * ZOOM_BASIS / (float) Math.max(1, zoomPercent);
     }
@@ -4130,6 +4243,7 @@ public final class GraphPicture extends JComponent {
      * @param g The graphics is the scaled picture.
      * @param ring The ring is the ellipse around the node.
      */
+    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
     void markSelection(Graphics2D g, Ellipse2D.Double ring) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
@@ -4380,6 +4494,10 @@ public final class GraphPicture extends JComponent {
                     g.draw(ring);
                 }
                 if (chosen) {
+                    // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
+                    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
+                    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
+                    // @aa-sdd L40 aetheris-plan-f-450.001.md FINESSE:f-450
                     markSelection(g, ring);
                 }
             } finally {
@@ -4392,6 +4510,7 @@ public final class GraphPicture extends JComponent {
         }
         g.setComposite(prior);
         if (pane.model().rejected(id)) {
+            // @aa-sdd L40 aetheris-plan-f-364.001.md FINESSE:f-364
             paintRejectSlash(g, left, top, w, h);
         }
     }
@@ -4406,7 +4525,8 @@ public final class GraphPicture extends JComponent {
      * @param w The width is the node span.
      * @param h The height is the node span.
      */
-    private void paintRejectSlash(Graphics2D g, int left, int top, int w, int h) { // @aa-sdd PK-1494 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    // @aa-sdd L40 aetheris-plan-f-364.001.md FINESSE:f-364
+    private void paintRejectSlash(Graphics2D g, int left, int top, int w, int h) {
         int span = Math.min(w, h);
         int pad = Math.max(6, span / 6);
         int thick = Math.max(6, span / 8);
@@ -4441,7 +4561,8 @@ public final class GraphPicture extends JComponent {
      * @param chosen True when the node is selected.
      * @param pinned True when the intent is pinned.
      */
-    private void paintIntentRing(Graphics2D g, int left, int top, int d, Color ink, boolean chosen, boolean pinned) { // @aa-sdd PK-1499 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    // @aa-sdd L40 aetheris-plan-f-369.001.md FINESSE:f-369
+    private void paintIntentRing(Graphics2D g, int left, int top, int d, Color ink, boolean chosen, boolean pinned) {
         int band = pinned ? Math.max(3, d / 12) : d / 3;
         if (!pinned && band < 10) {
             band = 10;
@@ -4458,6 +4579,8 @@ public final class GraphPicture extends JComponent {
         int y = top + (d - oval) / 2;
         Stroke keptStroke = g.getStroke();
         Paint keptPaint = g.getPaint();
+        // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
+        // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
         double outer = oval + (double) band;
         double inner = oval - (double) band;
         double ringX = x - band / 2.0;
@@ -4516,6 +4639,7 @@ public final class GraphPicture extends JComponent {
      * @param outer The outer diameter is the band.
      * @param inner The inner diameter is the hole.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     private static void fillRing(Graphics2D g, double x, double y, double outer, double inner) {
         Ellipse2D.Double disc = new Ellipse2D.Double(x, y, outer, outer);
         if (inner < 1d) {
@@ -4535,6 +4659,7 @@ public final class GraphPicture extends JComponent {
      * @param g The graphics is the scaled picture.
      * @return The return value is that stroke.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     private static Stroke deviceHairline(Graphics2D g) {
         double scale = g.getTransform().getScaleX();
         float width = 1f;
@@ -4556,7 +4681,8 @@ public final class GraphPicture extends JComponent {
      * @param ink The ink is the meat fill.
      * @param chosen The chosen flag is the seated selection.
      */
-    private void paintReferentMark(Graphics2D g, int left, int top, int w, int h, Color ink, boolean chosen) { // @aa-sdd PK-1492 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
+    private void paintReferentMark(Graphics2D g, int left, int top, int w, int h, Color ink, boolean chosen) {
         Stroke keptStroke = g.getStroke();
         Paint keptPaint = g.getPaint();
         double cx = left + w / 2.0;
@@ -4565,6 +4691,8 @@ public final class GraphPicture extends JComponent {
         double hh = Math.max(1d, h / 2.0);
         int dropX = w < 12 ? 1 : 2;
         int dropY = h < 12 ? 1 : 3;
+        // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
+        // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
         g.setColor(new Color(0, 0, 0, chosen ? 145 : 100));
         g.fill(diamond(cx + dropX, cy + dropY, hw, hh));
         float lit = chosen ? 0.40f : 0.22f;
@@ -4627,6 +4755,7 @@ public final class GraphPicture extends JComponent {
         }
         int dropX = w < 12 ? 1 : 2;
         int dropY = h < 12 ? 1 : 3;
+        // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
         g.setColor(new Color(0, 0, 0, chosen ? 145 : 100));
         if (disc) {
             g.fillOval(left + dropX, top + dropY, w, h);
@@ -4777,6 +4906,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is that color.
      */
+    // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
     static Color selectInk() {
         return SELECT;
     }
@@ -5055,7 +5185,9 @@ public final class GraphPicture extends JComponent {
      */
     void measure(GraphModel source) {
         measureSeat(source);
+        // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         // The plate paints the model this measure already holds. It does not open the vault.
+        // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
         // The first plate is the portal plus one viewport of margin.
         paintPortalPlate();
     }
@@ -5067,6 +5199,7 @@ public final class GraphPicture extends JComponent {
      * @param source The snapshot the model thread handed over.
      */
     private void measureSeat(GraphModel source) {
+        // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
         shellHolding = false;
         GraphModel model = source == null ? pane.model() : source;
         Map<String, Integer> reach = new HashMap<String, Integer>();
@@ -5089,6 +5222,7 @@ public final class GraphPicture extends JComponent {
      *
      * @param queued The epoch this measure was queued at.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private void measurePinned(int queued) {
         measureSeat(null);
         if (plateEpoch.get() != queued) {
@@ -5104,6 +5238,7 @@ public final class GraphPicture extends JComponent {
      * A sized viewport paints the portal plus one viewport of margin.
      * A viewport that is not sized paints the component. It does not paint the whole canvas.
      */
+    // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
     private void paintPortalPlate() {
         int[] box = portalBox();
         if (EventQueue.isDispatchThread()) {
@@ -5129,6 +5264,7 @@ public final class GraphPicture extends JComponent {
      *
      * @return The return value is that count.
      */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
     int portalSkips() {
         return portalSkips;
     }
@@ -5160,6 +5296,7 @@ public final class GraphPicture extends JComponent {
      * A size question on the event thread does not fit.
      */
     public void holdShell() {
+        // @aa-sdd L40 aetheris-plan-f-390.001.md FINESSE:f-390
         if (postedReach != null) {
             return;
         }
@@ -5229,6 +5366,7 @@ public final class GraphPicture extends JComponent {
                         public void run() {
                             measureAsked = false;
                             revalidate();
+                            // @aa-sdd L40 aetheris-plan-f-432.001.md FINESSE:f-432
                             // The measure already painted its plate. This blit does not ask again.
                             showPlate();
                         }
@@ -5258,6 +5396,7 @@ public final class GraphPicture extends JComponent {
      * The component size is not set here.
      */
     private void fit() {
+        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
         if (EventQueue.isDispatchThread()) {
             Map<String, Integer> held = postedReach;
             if (held == null) {
@@ -5383,6 +5522,7 @@ public final class GraphPicture extends JComponent {
      * @param reach The reach is the posted generation. A missing id counts as zero.
      * @return The return value is true when the full fit can wait.
      */
+    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
     private boolean insideCanvas(String id, Map<String, Integer> reach) {
         if (id == null || pane == null || pane.model() == null) {
             return false;
@@ -5482,6 +5622,7 @@ public final class GraphPicture extends JComponent {
      * @param x The x is the layout coordinate.
      * @param y The y is the layout coordinate.
      */
+    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     void aim(int x, int y) {
         aim(x, y, false);
     }
@@ -5495,11 +5636,13 @@ public final class GraphPicture extends JComponent {
      * @param y The y is the layout coordinate.
      * @param more True when the aim keeps the nodes already seated.
      */
+    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     void aim(int x, int y, boolean more) {
         String hit = nodeAt(x, y);
         if (hit == null) {
             return;
         }
+        // @aa-sdd L40 aetheris-plan-f-369.001.md FINESSE:f-369
         boolean liftPin = !more && pane.picked(hit) && pane.model().hasIntent(hit) && pane.model().pinned(hit);
         pane.pick(hit, more);
         if (liftPin) {
@@ -5568,6 +5711,7 @@ public final class GraphPicture extends JComponent {
      * @param pressed True when a button is down.
      * @param inside True when the pointer is on this picture.
      */
+    // @aa-sdd L40 aetheris-plan-f-422.001.md FINESSE:f-422
     void seatGround(int x, int y, long now, boolean moved, boolean pressed, boolean inside) {
         groundX = x;
         groundY = y;
@@ -5931,7 +6075,9 @@ public final class GraphPicture extends JComponent {
      * A paint keeps this choice until it ends.
      * A non-mood intent with no color takes the next palette color and stores it.
      */
-    private void openPalette() { // @aa-sdd PK-1487 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    private void openPalette() {
+        // @aa-sdd L40 aetheris-plan-f-328.001.md FINESSE:f-328
+        // @aa-sdd L40 aetheris-plan-f-357.001.md FINESSE:f-357
         if (paintHex != null) {
             return;
         }
@@ -6205,6 +6351,7 @@ public final class GraphPicture extends JComponent {
      * @param index The index is the palette slot.
      * @return The return value is the hex color.
      */
+    // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
     public String paletteInk(int index) {
         return slots.ink(index);
     }
@@ -6217,6 +6364,7 @@ public final class GraphPicture extends JComponent {
      * @param index The index is the palette slot.
      * @param hex The hex is the new color.
      */
+    // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
     public void recolorPalette(int index, String hex) {
         slots.recolor(pane.model(), index, hex, paletteOwned);
         storePaletteUser();
@@ -6234,6 +6382,7 @@ public final class GraphPicture extends JComponent {
      * @param home The home is the {@code .casserole} directory.
      * @param user The user is the login that owns the overrides.
      */
+    // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
     public void bindPaletteUser(File home, String user) {
         String name = GraphPaletteSeat.userName(user);
         if (home == null || name.length() == 0) {
@@ -6317,6 +6466,7 @@ public final class GraphPicture extends JComponent {
      * @param worn The worn list is the inks already taken.
      * @return The return value is the hex color.
      */
+    // @aa-sdd L40 aetheris-plan-f-357.001.md FINESSE:f-357
     private String takeColor(List<String> worn) {
         for (int i = RING.length; i < PALETTE.length; i++) {
             String ink = PALETTE[i];
@@ -6386,6 +6536,7 @@ public final class GraphPicture extends JComponent {
      * @param y The y is the layout coordinate.
      * @return The return value is that intent, or null.
      */
+    // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
     private String intentAt(int x, int y) {
         List<String> ids = pane.model().intentIds();
         String best = null;
@@ -6440,6 +6591,7 @@ public final class GraphPicture extends JComponent {
      * @param y The y is the layout coordinate.
      * @return The return value is true when the name contains the point.
      */
+    // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
     private boolean nameHits(String id, int x, int y) {
         if (id == null || !pane.model().hasIntent(id)) {
             return false;

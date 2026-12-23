@@ -11,6 +11,10 @@ enum Mode
 The `Mode` enum is the demux state.
 `Wait` is before the first accepted frame. `Mux` is after that frame. `Raw` means the bytes are painted as themselves. `Broken` means a later frame failed its check.
 
+| | |
+| --- | --- |
+| **Specification** | L39 aetheris-stages-1-3.finalize.md |
+
 ## Enum Constant Summary
 
 | Modifier and Type | Member | Description |

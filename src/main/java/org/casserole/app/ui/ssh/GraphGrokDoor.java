@@ -88,6 +88,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * @param end The end closes the thinking block. The value may be null.
      * @param seated The options are the stored model options. The value may be null.
      */
+    // @aa-sdd L40 aetheris-plan-f-324.001.md FINESSE:f-324
     GraphGrokDoor(String engine, GrokLlmService.DeltaSink sink, Runnable end, GrokCallOptions seated) {
         this.model = modelOf(engine);
         this.sink = sink;
@@ -105,6 +106,7 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @param name The name is the open SSH user. The value may be empty.
      */
+    // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
     void seatUser(String name) {
         user = name == null ? "" : name;
     }
@@ -146,6 +148,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * @return The return value is the assistant text.
      * @throws Exception The exception is a door that does not send.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Override
     public String ask(String brief) throws Exception {
         String message = "";
@@ -167,9 +170,11 @@ public final class GraphGrokDoor implements GraphDoor {
             String ask = brief == null ? "" : brief;
             String grammar = teaching();
             String text = session.compose(grammar, ask);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(text);
             List<Message> messages = seatedMessages(grammar, session.rounds(), ask);
             GrokCallOptions options = seatedOptions();
+            // @aa-sdd L40 aetheris-plan-f-349.001.md FINESSE:f-349
             DslTrafficLog.request(user, text);
             sent = true;
             org.springframework.ai.chat.model.ChatResponse response = service.completeFor(
@@ -177,12 +182,14 @@ public final class GraphGrokDoor implements GraphDoor {
             if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
                 message = "";
                 session.land(text, message);
+                // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
                 session.note(session.face());
                 return "";
             }
             String got = response.getResult().getOutput().getText();
             message = got == null ? "" : got;
             session.land(text, message);
+            // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
             session.note(session.face());
             return message;
         } catch (Exception ex) {
@@ -203,6 +210,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * A call that has not published its future returns.
      * The desk does not wait for the cancel.
      */
+    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Override
     public void halt() {
         CompletableFuture<?> future = slot.future;
@@ -215,6 +223,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * The method opens a new DSL session.
      * The next ask sends the preamble.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Override
     public void begin() {
         session.begin();
@@ -238,6 +247,7 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heat() {
         return session.heat();
@@ -249,6 +259,7 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatChars() {
         return session.heatChars();
@@ -260,6 +271,7 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is that count.
      */
+    // @aa-sdd L40 aetheris-plan-f-433.001.md FINESSE:f-433
     @Override
     public int heatBlocks() {
         return session.heatBlocks();
@@ -271,6 +283,8 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @param on The flag is true when the walk sends the fast preamble.
      */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Override
     public void fast(boolean on) {
         session.useGrammar(on);
@@ -283,6 +297,8 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is that preamble.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     String teaching() {
         return grammarFor(fast);
     }
@@ -296,6 +312,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * @param ask The ask is this brief.
      * @return The return value is those messages.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     static List<Message> seatedMessages(String grammar, List<String[]> rounds, String ask) {
         List<Message> messages = new ArrayList<Message>();
         messages.add(new SystemMessage(grammar == null ? "" : grammar));
@@ -337,7 +354,8 @@ public final class GraphGrokDoor implements GraphDoor {
      * @param thinking The flag is true when a thought ear is present.
      * @return The return value is those options.
      */
-    static GrokCallOptions callOptions(boolean thinking) { // @aa-sdd PK-1483 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    // @aa-sdd L40 aetheris-plan-f-353.001.md FINESSE:f-353
+    static GrokCallOptions callOptions(boolean thinking) {
         GrokCallOptions options = new GrokCallOptions();
         options.reasoningEffort = "high";
         options.sendReasoningEffort = true;
@@ -384,6 +402,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * @param fast The flag is true when the walk sends the fast preamble.
      * @return The return value is that preamble.
      */
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     static String grammarFor(boolean fast) {
         return fast ? preamble() : deepPreamble();
     }
@@ -395,6 +414,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * @param fast The flag is true when the walk sends the fast preamble.
      * @return The return value is that boot id.
      */
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     static String bootFor(boolean fast) {
         return fast ? DslSession.BOOT : DslSession.BOOT_DEEP;
     }
@@ -402,6 +422,7 @@ public final class GraphGrokDoor implements GraphDoor {
     /**
      * The method returns the fast session grammar.
      * A fast session sends this text once. Later asks do not repeat it.
+     * The invitation shape opens the grammar and closes it. Deep does not send this text.
      * The pool door sends these same words when Fast is on.
      * The configured aim counts replace the two placeholders.
      * A trailing newline on the template is removed by that fill.
@@ -409,8 +430,12 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is the preamble.
      */
+    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    // @aa-sdd L40 aetheris-plan-f-440.001.md FINESSE:f-440
     static String preamble() {
-        String text = """
+        String shape = GraphDslDriver.FAST_SHAPE;
+        String text = shape + "\n\n" + """
                 You build one graph from one cell at a time. This message is the whole grammar. Later messages are the ask. They name the cell and the graph. They do not repeat this grammar. Do not open a file, a spec, or a source listing.
 
                 Read the window. An aim is a thing that cell is about. Name each aim it carries. Meat is one short word from that cell that belongs to an aim. A relation is how one aim sits with another aim across the window. A meat word on one aim is not that relation. A cell line records that this cell feeds that aim. On opening turn the window may list earlier turns the context still carries, then the sealed turn. The turn line names the sealed turn. Read that reply against those earlier turns. A turn the context left out is absent. You do not decide which turns fit.
@@ -481,13 +506,14 @@ public final class GraphGrokDoor implements GraphDoor {
                 A quiet aim stays quiet. Do not birth it again. A retired act quiets the aim. You do not also write a quiet line.
 
                 If a later ask begins with intent-repair: 1, obey the rule line and answer with a full block.
-                """;
+                """ + "\n" + shape;
         return aimProse(text);
     }
 
     /**
      * The method returns the deep session grammar.
      * A deep session sends this text once. Later asks do not repeat it.
+     * The invitation shape opens the grammar and closes it. Fast does not send this text.
      * The pool door sends these same words when Fast is off.
      * The configured aim counts replace the two placeholders.
      * A trailing newline on the template is removed by that fill.
@@ -495,8 +521,12 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is the deep preamble.
      */
-    static String deepPreamble() { // @aa-sdd PK-1481 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-        String text = """
+    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
+    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
+    // @aa-sdd L40 aetheris-plan-f-439.001.md FINESSE:f-439
+    static String deepPreamble() {
+        String shape = GraphDslDriver.DEEP_SHAPE;
+        String text = shape + "\n\n" + """
                 You maintain one graph from one cell at a time. This message is the deep grammar. Later messages are the ask. They name the cell and the graph. They do not repeat this grammar. Do not open a file, a spec, or a source listing.
 
                 Read the window. An aim is a thing that cell is about. Name each aim it carries. A named person in the window is an aim. A named organization in the window is an aim. A one-word name may be meat on the aim that turn is about. A two-word name is an aim. A three-word name is an aim. A name may expand to {{aim-words-max}} words. Birth a person or an organization only when the window prints that name. Mark that birth stated. Meat is one short word from that cell that belongs to an aim. A relation is how one aim sits with another aim across the window. A meat word on one aim is not that relation. A cell line records that this cell feeds that aim. On opening turn the window may list earlier turns the context still carries, then the sealed turn. The turn line names the sealed turn. Read that reply against those earlier turns. A turn the context left out is absent. You do not decide which turns fit.
@@ -578,7 +608,7 @@ public final class GraphGrokDoor implements GraphDoor {
                 A quiet aim stays quiet. Do not birth it again. A retired act quiets the aim. You do not also write a quiet line.
 
                 If a later ask begins with intent-repair: 1, obey the rule line and answer with a full block.
-                """;
+                """ + "\n" + shape;
         return aimProse(text);
     }
 
@@ -593,6 +623,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * @param text The text is the grammar template.
      * @return The return value is the grammar the walk sends.
      */
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     private static String aimProse(String text) {
         if (text.endsWith("\n")) {
             text = text.substring(0, text.length() - 1);
@@ -608,6 +639,7 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is the system text.
      */
+    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
     static String systemText() {
         return "You assign intent. You read the window lines. You name each aim those lines hold. "
                 + "An aim is one, two, or three words. Two or three words sit in brackets. "
@@ -654,6 +686,8 @@ public final class GraphGrokDoor implements GraphDoor {
      *
      * @return The return value is the light system text.
      */
+    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
+    // @aa-sdd L40 aetheris-plan-f-347.001.md FINESSE:f-347
     static String systemTextLight() {
         return "You assign intent. You read the window lines. You name each aim this cell carries. "
                 + "An aim is one, two, or three words. Two or three words sit in brackets. "

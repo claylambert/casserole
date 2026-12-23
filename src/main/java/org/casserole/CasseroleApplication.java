@@ -45,12 +45,14 @@ public class CasseroleApplication {
      * The {@code args} array is the command-line text passed to the process.
      * A missing home config is written before Spring starts.
      * An existing home config is left as it is.
+     * {@link AetherisYaml#load} seats {@code pool.line-cap}. A missing key keeps 8 mebibytes.
      * Those arguments are handed to {@code SpringApplication.run} together with this class.
      *
      * @param args The command-line arguments for this process.
      */
     public static void main(String[] args) {
         AetherisYaml.ensureHomeFile();
+        AetherisYaml.load(args);
         SpringApplication.run(CasseroleApplication.class, args);
     }
 }

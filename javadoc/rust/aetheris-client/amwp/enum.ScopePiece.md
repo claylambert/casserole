@@ -11,6 +11,10 @@ pub enum ScopePiece
 The [`ScopePiece`](enum.ScopePiece.md) enum is one body kept off the terminal grid.
 `Init` is the facts body. `Later` is channel A data. `Fault` is a channel A error. `Reply` and `End` are the stream turn. `Delta` is a stream thought chunk. The first byte of a delta body is the kind.
 
+| | |
+| --- | --- |
+| **Specification** | L39 aetheris-stages-1-3.finalize.md |
+
 ## Enum Constant Summary
 
 | Modifier and Type | Member | Description |

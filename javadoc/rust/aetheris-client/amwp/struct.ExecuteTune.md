@@ -11,6 +11,10 @@ pub struct ExecuteTune
 The [`ExecuteTune`](struct.ExecuteTune.md) struct is the extra lines on an execute.
 An empty string stays off the wire, except `target`, which is always written. `send_reasoning_effort` writes a line only when it is false. Mood shaping leaves `think` empty and `think_stream` false.
 
+| | |
+| --- | --- |
+| **Specification** | L39 aetheris-stages-1-3.finalize.md |
+
 ## Field Summary
 
 | Modifier and Type | Member | Description |

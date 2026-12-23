@@ -19,6 +19,8 @@ One glyph the picture lane posted. The UI thread tests the pointer against this 
 | f32 | [`pub`](#member-pub) |  |
 | f32 | [`pub`](#member-pub) |  |
 | bool | [`pub`](#member-pub) |  |
+| i32 | [`pub`](#member-pub) | The painted meat width, in layout units. An intent stores 0. |
+| i32 | [`pub`](#member-pub) | The painted meat height, in layout units. An intent stores 0. |
 
 ## Field Detail
 
@@ -61,6 +63,26 @@ pub reach: f32
 ```rust
 pub meat: bool
 ```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub wide: i32
+```
+
+The painted meat width, in layout units. An intent stores 0.
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub high: i32
+```
+
+The painted meat height, in layout units. An intent stores 0.
 
 ---
 

@@ -12,10 +12,32 @@ const MOOD_CLOSER: &str = "Shape your replies around this mood \u{2014} let it b
 const MOOD_GROUP: &str = "Do not write a mood group in the reply.";
 const MAP_CHECK: &str = "This is an intent mapping check.";
 
-/// Java `GraphGrokDoor.deepPreamble`. One trailing newline is already gone.
+/// The invitation on a Fast ask, a Deep ask, and a missing-block repair.
+/// The line names the block. It does not name an aim.
+// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
+pub const FAST_INVITE: &str = "The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.";
+
+/// The shape a Fast preamble shows at the open and at the close.
+/// The six lines of the block have no blank line between them.
+/// `<aim>` and `<turn-label>` are placeholders. They are not aims.
+// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
+pub const FAST_SHAPE: &str = concat!(
+    "The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.",
+    "\nintent-pass: 1\nact:\n- <aim> born inferred\nshift: none\ncell:\n- <turn-label> <aim>",
+);
+
+/// The invitation on a Deep ask and on a Deep repair for a missing block.
+/// The sentence is [`FAST_INVITE`].
+pub const DEEP_INVITE: &str = FAST_INVITE;
+
+/// The shape a Deep preamble shows at the open and at the close.
+/// The shape is [`FAST_SHAPE`]. The deep grammar between the two copies stays the deep grammar.
+pub const DEEP_SHAPE: &str = FAST_SHAPE;
+
+/// Java `GraphGrokDoor.deepPreamble`. The invitation shape opens the grammar and closes it. One trailing newline is already gone.
 const DEEP_PREAMBLE: &str = include_str!("deep_preamble.txt");
 
-/// Java `GraphGrokDoor.preamble`. One trailing newline is already gone.
+/// Java `GraphGrokDoor.preamble`. The invitation shape opens the grammar and closes it. One trailing newline is already gone.
 const FAST_PREAMBLE: &str = include_str!("fast_preamble.txt");
 
 /// The `deep_preamble` function returns the deep grammar with the aim counts filled in.
@@ -150,6 +172,8 @@ pub struct DslSession {
     /// Deep is the grammar until a walk selects Fast. A later ask of this session keeps that choice.
     grammar_set: bool,
     fast_grammar: bool,
+    /// Finished asks and replies. The ask still in flight is not here.
+    rounds: Vec<(String, String)>,
 }
 
 impl Default for DslSession {
@@ -167,6 +191,7 @@ impl Default for DslSession {
             flying: false,
             grammar_set: true,
             fast_grammar: false,
+            rounds: Vec::new(),
         }
     }
 }
@@ -182,6 +207,8 @@ impl DslSession {
         self.warm = false;
         self.sent.clear();
         self.flying = false;
+        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+        self.rounds.clear();
     }
 
     /// The `use_grammar` method stores `fast` as the grammar this session uses.
@@ -207,7 +234,10 @@ impl DslSession {
     pub fn compose(&mut self, preamble: &str, ask: &str) -> String {
         self.pending = ask.to_string();
         if self.warm && !ask_carries_mood(ask) {
+            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
             self.held = drop_quiet_mood(&self.held);
+            // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+            self.quiet_rounds();
         }
         let sent = if !self.warm {
             let mut sent = String::with_capacity(preamble.len() + 1 + ask.len());
@@ -262,13 +292,38 @@ impl DslSession {
             sent.to_string()
         };
         if !ask_carries_mood(&ask) {
+            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
             prefix = drop_quiet_mood(&prefix);
             kept = drop_quiet_mood(&kept);
         }
         self.held = prefix + &kept + &block;
+        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+        self.rounds.push((kept, reply.to_string()));
         self.warm = true;
         self.flying = false;
         self.sent.clear();
+    }
+
+    /// The `fast` method reports the grammar this session has chosen.
+    /// True is the fast preamble. False is the deep preamble.
+    /// A new session is deep. The hold stays. The return is that flag.
+    pub fn fast(&self) -> bool {
+        self.fast_grammar
+    }
+
+    /// The `rounds` method returns the finished asks and replies.
+    /// Each pair is the kept ask, then the reply. The ask in flight is not included.
+    /// The session stays. The return is a copy of those pairs.
+    pub fn rounds(&self) -> Vec<(String, String)> {
+        self.rounds.clone()
+    }
+
+    /// The `quiet_rounds` method leaves a stored mood block off each finished ask.
+    /// The reply on that round stays. A round whose ask has no mood block is copied back the same.
+    fn quiet_rounds(&mut self) {
+        for round in &mut self.rounds {
+            round.0 = drop_quiet_mood(&round.0);
+        }
     }
 }
 
@@ -475,6 +530,172 @@ pub fn held_ask(ask: &str) -> String {
     out
 }
 
+/// One seated message. `role` is `system`, `user`, or `assistant`. `text` is that message.
+pub struct SeatedLine {
+    pub role: &'static str,
+    pub text: String,
+}
+
+/// The `seated_lines` function builds the messages one non-pool ask sends.
+/// The first line is `grammar` as `system`. Each finished round is a user line and then an assistant line.
+/// The last line is `ask` as `user`. A null grammar in Java is empty. An empty `grammar` is sent as empty.
+/// `rounds` and `ask` stay as they are. The return is those lines.
+// @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+pub fn seated_lines(grammar: &str, rounds: &[(String, String)], ask: &str) -> Vec<SeatedLine> {
+    let mut lines = Vec::with_capacity(1 + rounds.len() * 2 + 1);
+    lines.push(SeatedLine {
+        role: "system",
+        text: grammar.to_string(),
+    });
+    for (sent, reply) in rounds {
+        lines.push(SeatedLine {
+            role: "user",
+            text: sent.clone(),
+        });
+        lines.push(SeatedLine {
+            role: "assistant",
+            text: reply.clone(),
+        });
+    }
+    lines.push(SeatedLine {
+        role: "user",
+        text: ask.to_string(),
+    });
+    lines
+}
+
+/// The fields one graph ask reads from the stored seat and the session.
+/// `family` is the provider word. `llama-openapi` is the llama family. Any other unknown word is grok.
+/// `fast` is the session grammar after the walk has adopted it. `thinking` is the ear for this family.
+pub struct GraphCallIn<'a> {
+    pub family: &'a str,
+    pub kept: bool,
+    pub thinking: bool,
+    pub fast: bool,
+    pub effort: &'a str,
+    pub send_effort: bool,
+    pub stream: bool,
+    pub temperature: f64,
+    pub max_tokens: i32,
+    pub ollama_level: &'a str,
+    pub llama_temperature: Option<f64>,
+    pub llama_max_tokens: Option<i32>,
+}
+
+/// The tune one graph ask sends. `seated` is false only for pool, which sends one composed user line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GraphCall {
+    pub think_stream: bool,
+    pub send_reasoning_effort: bool,
+    pub reasoning_effort: String,
+    pub think: String,
+    pub temperature: Option<f64>,
+    pub max_completion_tokens: Option<i32>,
+    pub pool_boot: String,
+    pub seated: bool,
+}
+
+/// The `graph_call` function builds the tune for `input`.
+/// Pool sends no stream, keeps send effort on, and uses `pool_level` for the effort. A blank pool effort becomes `high`.
+/// Pool sets `think` to `true` only when `thinking` is on. The boot is `dsl` when `fast` is on and `dsl-deep` when it is off.
+/// Pool temperature and cap stay absent. Pool is not seated.
+/// A kept Grok seat sends the stored effort, the stored send flag, the stored temperature, and the stored cap.
+/// A stored cap under 1 goes out as 4000. The stream is on when `thinking` is on or the stored stream flag is on.
+/// An unkept Grok seat sends effort `high`, leaves send on, and turns the stream on only when `thinking` is on.
+/// An unkept Grok seat leaves temperature and cap absent. Grok leaves `think` empty and sends no pool boot. Grok is seated.
+/// Ollama leaves the stream off and sends no Grok effort. Thinking off leaves `think` empty. Thinking on sends the stored level, or the word `true` when that level is empty.
+/// Llama leaves the stream off, the effort empty, and `think` empty. A stored llama temperature is sent. A stored llama cap is sent. Absent fields stay absent.
+/// Any other family uses the Grok rule. The input stays. The return is that tune.
+// @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+pub fn graph_call(input: &GraphCallIn<'_>) -> GraphCall {
+    match input.family {
+        "pool" => GraphCall {
+            think_stream: false,
+            send_reasoning_effort: true,
+            reasoning_effort: crate::model::pool_level(input.effort),
+            think: if input.thinking {
+                "true".to_string()
+            } else {
+                String::new()
+            },
+            temperature: None,
+            max_completion_tokens: None,
+            pool_boot: boot_for(input.fast).to_string(),
+            seated: false,
+        },
+        "ollama" => GraphCall {
+            think_stream: false,
+            send_reasoning_effort: true,
+            reasoning_effort: String::new(),
+            think: if input.thinking {
+                if input.ollama_level.is_empty() {
+                    "true".to_string()
+                } else {
+                    input.ollama_level.to_string()
+                }
+            } else {
+                String::new()
+            },
+            temperature: None,
+            max_completion_tokens: None,
+            pool_boot: String::new(),
+            seated: true,
+        },
+        "llama-openapi" => GraphCall {
+            think_stream: false,
+            send_reasoning_effort: true,
+            reasoning_effort: String::new(),
+            think: String::new(),
+            temperature: input.llama_temperature,
+            max_completion_tokens: input.llama_max_tokens,
+            pool_boot: String::new(),
+            seated: true,
+        },
+        _ => {
+            if input.kept {
+                GraphCall {
+                    think_stream: input.thinking || input.stream,
+                    send_reasoning_effort: input.send_effort,
+                    reasoning_effort: input.effort.to_string(),
+                    think: String::new(),
+                    temperature: Some(input.temperature),
+                    max_completion_tokens: Some(if input.max_tokens < 1 {
+                        4000
+                    } else {
+                        input.max_tokens
+                    }),
+                    pool_boot: String::new(),
+                    seated: true,
+                }
+            } else {
+                GraphCall {
+                    think_stream: input.thinking,
+                    send_reasoning_effort: true,
+                    reasoning_effort: "high".to_string(),
+                    think: String::new(),
+                    temperature: None,
+                    max_completion_tokens: None,
+                    pool_boot: String::new(),
+                    seated: true,
+                }
+            }
+        }
+    }
+}
+
+/// The `applied_thought` function returns the thought `settle_grammar` may apply.
+/// Pool returns `thought`. Grok, Ollama, Llama, and any other family return an empty string.
+/// A non-empty thought can still pass when the caller passes it in. This function chooses that text.
+/// `thought` stays as it is.
+// @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+pub fn applied_thought(family: &str, thought: &str) -> String {
+    if family == "pool" {
+        thought.to_string()
+    } else {
+        String::new()
+    }
+}
+
 /// The words of one conversation turn, oldest first.
 #[derive(Clone)]
 pub struct GraphTurn {
@@ -604,6 +825,7 @@ pub fn mood_open(model: &GraphModel) -> bool {
 /// A model that is neither live nor new returns an empty list. A quiet switch returns an empty list.
 /// Otherwise it keeps each mood aim that the model already holds and that `bare_aim` accepts, in mood-aim order.
 /// An unborn aim stays off this list. `model` stays as it is.
+// @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
 pub fn seated_bare_mood(model: &GraphModel) -> Vec<String> {
     if !model.mood_live() && !model.mood_new() {
         return Vec::new();
@@ -756,6 +978,7 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
     if window.is_empty() {
         return String::new();
     }
+    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     let span = mood_span(model, all, window, opening);
     let mut body = String::from("intent-ask: 1\n");
     body.push_str("opening: ");
@@ -865,12 +1088,14 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
         body.push('\n');
         body.push_str(MOOD_CLOSER);
         body.push('\n');
+        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if model.mood_new() {
             body.push_str("An aim that is not on the graph yet is a new intent node. ");
             body.push_str("Insert each new aim through this ask. ");
             body.push_str("Resolve each new aim against the turns up to this point. ");
             body.push_str("Do not write a mood group in the reply.\n");
         } else if mood_open(model) {
+            // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
             body.push_str("Resolve each mood aim against the turns up to this point. ");
             body.push_str("Do not retire them. Do not drop them. ");
             body.push_str("Do not write a mood group in the reply.\n");
@@ -886,6 +1111,26 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
         body.push_str("A relation may change. Omit a birth you are not sure of.\n");
     }
     body
+}
+
+/// The `step_ask_sent` function returns the production ask.
+/// It builds the situation with [`step_ask`], then the invitation and a newline.
+/// Fast uses [`FAST_INVITE`]. Deep uses [`DEEP_INVITE`]. An empty situation stays empty.
+/// `model`, `all`, and `window` stay as they are. The return is that ask.
+// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
+pub fn step_ask_sent(
+    model: &GraphModel,
+    all: &[GraphTurn],
+    window: &[GraphTurn],
+    opening: &str,
+    fast: bool,
+) -> String {
+    let ask = step_ask(model, all, window, opening);
+    if ask.is_empty() {
+        return ask;
+    }
+    let invite = if fast { FAST_INVITE } else { DEEP_INVITE };
+    format!("{ask}{invite}\n")
 }
 
 /// The first seat records the words and does not ask. A later change asks only while the mood is live.
@@ -971,6 +1216,7 @@ pub fn settle(
 /// The reply, or the thought, or one repair, is the return. Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
 /// The model stays as it is. The wire reply is not landed here.
+// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
 pub fn settle_grammar(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -993,15 +1239,25 @@ pub fn settle_grammar(
         return Settle::Miss;
     }
     let problem = fault_grammar(model, known, window, opening, reply, fast).unwrap_or("missing block");
-    Settle::Repair(repair(problem, ask))
+    Settle::Repair(repair_sent(problem, ask, fast))
 }
 
-/// The `repair` function returns the one repair for `problem` and `ask`.
-/// The text is `intent-repair: 1`, the fault, the rule from `rule_for`, and then `ask`.
-/// The original ask follows the rule. The first reply's talk stays out.
+/// The `repair` function returns the one repair for `problem` and `ask` on the deep grammar.
+/// It calls [`repair_sent`] with `fast` false.
+/// A missing block names the invitation. The original ask follows the rule.
 /// `problem` and `ask` stay as they are.
 pub fn repair(problem: &str, ask: &str) -> String {
-    format!("intent-repair: 1\nfault: {problem}\nrule: {}\n{ask}", rule_for(problem))
+    repair_sent(problem, ask, false)
+}
+
+/// The `repair_sent` function returns the one repair for the grammar `fast` selects.
+/// The text is `intent-repair: 1`, the fault, the rule from `rule_for`, and then `ask`.
+/// A missing block names the invitation on Fast and on Deep.
+/// The original ask follows the rule. The first reply's talk stays out.
+/// `problem` and `ask` stay as they are.
+// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
+pub fn repair_sent(problem: &str, ask: &str, fast: bool) -> String {
+    format!("intent-repair: 1\nfault: {problem}\nrule: {}\n{ask}", rule_for(problem, fast))
 }
 
 /// The `fault` function returns the fault in `reply` on the fast grammar.
@@ -1027,6 +1283,7 @@ pub fn fault(
 /// Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
 /// The model stays as it is.
+// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
 pub fn fault_grammar(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -1038,6 +1295,7 @@ pub fn fault_grammar(
     let Some(mut pass) = read(reply, fast) else {
         return Some("missing block");
     };
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     let held = mood_held(model, &pass);
     let pinned = pinned_drop(model, &pass);
     let name_only = forbidden_aim(&pass) && !legal_write(&pass);
@@ -1061,6 +1319,7 @@ pub fn apply_pass(model: &mut GraphModel, reply: &str, known: &[GraphTurn], wind
 /// Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
 /// `reply`, `known`, and `window` stay as they are.
+// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
 pub fn apply_grammar(
     model: &mut GraphModel,
     reply: &str,
@@ -1076,6 +1335,7 @@ pub fn apply_grammar(
 /// `prepare` then edits that block for `model`, `known`, and `opening`. Opening fresh keeps a birth.
 /// `apply_parsed` writes the block using `known` and `window`. The function does not stop for a fault.
 /// `reply`, `known`, and `window` stay as they are.
+// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
 pub fn apply_opened(
     model: &mut GraphModel,
     reply: &str,
@@ -1157,6 +1417,7 @@ fn read(reply: &str, fast: bool) -> Option<Pass> {
             break;
         }
         if let Some(item) = trimmed.strip_prefix("- ") {
+            // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
             take_bullet(&mut pass, &group, item.trim(), fast);
             continue;
         }
@@ -1337,6 +1598,7 @@ fn has_write(pass: &Pass) -> bool {
 /// A relation counts when the source and every target are not forbidden.
 /// A referent counts when both names are not forbidden.
 /// A block of only forbidden names is not a write. `pass` stays as it is.
+// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
 fn legal_write(pass: &Pass) -> bool {
     pass.acts.iter().any(|(aim, _, _)| !forbidden(aim))
         || pass.shifts.iter().any(|(_, aim, _)| !forbidden(aim))
@@ -1666,6 +1928,7 @@ fn relation(parts: &[String], fast: bool) -> Option<(String, String, Vec<String>
     if !aim_ok(&from) {
         return None;
     }
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     let target = parts[at + width..].join(" ");
     if !aim_ok(&target) {
         return None;
@@ -1721,10 +1984,12 @@ fn fault_ready(
 /// The right name is written, then the left name, on that intent.
 /// A meat word that is glue, an aim longer than 64 characters, or an aim the model does not hold is skipped.
 /// A meat word already tethered to a different aim is linked from that aim to the new one, and the word is written as a referent.
-/// A mention of `it`, `that`, or `this` is skipped. Any other mention is added on the intent tethered to the meat, and a missing tether is skipped.
-/// Each relation target is added as an edge.
+/// A mention is read with `take_words` on the intent that holds the meat. The phrase is the meat, a space, and the mention.
+/// A mention of `it`, `that`, or `this` binds to the previous meat and is not stored as a stone. A missing tether is skipped.
+/// Each relation is appended with `relate`, including a repeat. A target that is not an intent is skipped.
 /// Evidence uses the card `card_of` finds for its turn when that card is not empty, and otherwise uses the card of the last turn in `window`.
-/// An aim the model holds receives that evidence. Each quiet aim is marked quiet. Each dropped word is removed from its aim.
+/// An aim the model holds receives that evidence. Each quiet aim is marked quiet.
+/// Each dropped word is removed by writing the remaining meat back. A word that is not on the aim still writes that same text. The referent on a word that stays is kept.
 /// A cell whose label `card_of` cannot find in `known` is skipped. An aim the model holds carries the card that was found.
 /// When the last window card is not empty, a born aim the model holds and that `cites_window` does not cite carries that card.
 /// `settle_mood_new` then clears a new mood whose aims are all intents.
@@ -1782,17 +2047,15 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
         model.referent(&id, aim, &[word.as_str()]);
     }
     for (mention, meat) in &pass.mentions {
-        if matches!(mention.to_ascii_lowercase().as_str(), "it" | "that" | "this") {
-            continue;
-        }
+        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         if let Some(intent) = model.tether(meat).map(str::to_string) {
-            let _ = model.add_word(&intent, mention);
+            model.take_words(&intent, &format!("{meat} {mention}"));
         }
     }
     for (from, relation, targets) in &pass.relations {
-        for target in targets {
-            let _ = model.add_edge(from, relation, target);
-        }
+        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+        let ends: Vec<&str> = targets.iter().map(String::as_str).collect();
+        model.relate(relation, from, &ends);
     }
     let card = window.last().map(|turn| turn.card.clone()).unwrap_or_default();
     for (aim, word, turn) in &pass.evidence {
@@ -1809,7 +2072,17 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
         model.set_quiet(aim, true);
     }
     for (word, aim) in &pass.word_drops {
-        model.drop_meat(aim, word);
+        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
+        if !model.has_intent(aim) {
+            continue;
+        }
+        let remaining = model
+            .meat_words(aim)
+            .into_iter()
+            .filter(|held| held != word)
+            .collect::<Vec<_>>()
+            .join(" ");
+        model.rewrite_meat(aim, &remaining);
     }
     for (label, aim) in &pass.cells {
         let Some(id) = card_of(known, label) else {
@@ -1819,6 +2092,7 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
             model.carry(aim, &id);
         }
     }
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     if !card.is_empty() {
         for (aim, act, _) in &pass.acts {
             if act == "born" && model.has_intent(aim) && !cites_window(pass, aim, window) {
@@ -2092,6 +2366,7 @@ fn flat_name(id: &str) -> String {
 }
 
 /// The `rule_for` function returns the repair sentence for `problem`.
+/// `missing block` returns the invitation. Fast and Deep each name their own invitation.
 /// `missing act` returns `name one act line or the line act none`.
 /// `missing shift` returns `name one shift line or the line shift none`.
 /// `color` returns `a color line is a fault`.
@@ -2108,8 +2383,15 @@ fn flat_name(id: &str) -> String {
 /// `dropped unknown` returns `a node the walk has not accepted cannot be dropped`.
 /// `mood held` returns that a mood intent stays, that it is not retired or dropped, and that another aim is related when the cell sits with that mood.
 /// Any other `problem` returns `pair each act with its shift`. `problem` stays as it is.
-fn rule_for(problem: &str) -> &'static str {
+fn rule_for(problem: &str, fast: bool) -> &'static str {
     match problem {
+        "missing block" => {
+            if fast {
+                FAST_INVITE
+            } else {
+                DEEP_INVITE
+            }
+        }
         "missing act" => "name one act line or the line act none",
         "missing shift" => "name one shift line or the line shift none",
         "color" => "a color line is a fault",
@@ -2366,8 +2648,9 @@ mod tests {
         let mut session = DslSession::default();
         session.begin();
         let sent = session.compose(deep_preamble(), &ask);
-        assert!(sent.starts_with("You maintain one graph"));
+        assert!(sent.starts_with(DEEP_SHAPE));
         assert!(sent.contains("This message is the deep grammar."));
+        assert_eq!(sent.matches("You maintain one graph").count(), 1);
         assert!(sent.contains("\nintent-ask: 1\n"));
         assert!(sent.ends_with(&ask));
         assert!(sent.starts_with(deep_preamble()));
@@ -2429,9 +2712,13 @@ mod tests {
         assert!(fast.contains("One illegal line is dropped."));
         assert!(fast.contains("supports, refines, contains, and pulls against"));
         assert!(!fast.contains("A named person in the window is an aim."));
-        assert!(fast.starts_with(
-            "You build one graph from one cell at a time. This message is the whole grammar."
-        ));
+        assert!(fast.starts_with(FAST_SHAPE));
+        assert!(fast.ends_with(FAST_SHAPE));
+        assert_eq!(
+            fast.matches("You build one graph from one cell at a time. This message is the whole grammar.").count(),
+            1
+        );
+        assert_eq!(fast.matches(FAST_INVITE).count(), 2);
         assert!(fast.contains(
             "Do not write an evidence group, a referent group, a quiet group, or a dropped-word line."
         ));
@@ -2444,9 +2731,14 @@ mod tests {
         assert!(deep.contains("Prefer 3 words."));
         assert!(deep.contains("A named person in the window is an aim."));
         assert!(deep.contains("sits, heads, founded, parent, and partner"));
-        assert!(deep.starts_with(
-            "You maintain one graph from one cell at a time. This message is the deep grammar."
-        ));
+        assert!(deep.starts_with(DEEP_SHAPE));
+        assert!(deep.ends_with(DEEP_SHAPE));
+        assert!(!deep.ends_with('\n'));
+        assert_eq!(
+            deep.matches("You maintain one graph from one cell at a time. This message is the deep grammar.").count(),
+            1
+        );
+        assert_eq!(deep.matches(DEEP_INVITE).count(), 2);
         assert_eq!(grammar_for(true), fast);
         assert_eq!(grammar_for(false), deep);
         assert_eq!(boot_for(true), "dsl");
@@ -2736,6 +3028,7 @@ cell:\n\
     /// `apply_opened` with fast false and opening fresh seats kettle, leaves the five-word aim off the model, and seats supports and sits from kettle.
     /// `aim_limits_of` reads 3 and 4 from a cap of 4, clamps 9 and 20 to 8 and 8, and reads 3 and 4 from text that is not the graph block.
     /// The grammar files stay as they are.
+    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     #[test]
     fn a_passing_line_lands_beside_a_bad_line() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -2792,6 +3085,49 @@ cell:\n\
             settle(&model, &turns, &turns, "fresh", again, "", ask, true),
             Settle::Miss
         ));
+    }
+
+    /// The `a_missing_block_repair_names_the_invitation` test checks the production ask and a missing-block repair.
+    /// `step_ask` stays the situation. `step_ask_sent` ends with the invitation and a newline, on Fast and on Deep.
+    /// A reply with no block repairs once, and the rule line is the invitation.
+    /// The model stays as it is. The grammar files stay as they are.
+    // @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
+    #[test]
+    fn a_missing_block_repair_names_the_invitation() {
+        let turns = vec![turn("turn-1", "bird", "card-1")];
+        let model = GraphModel::new("talk");
+        let situation = step_ask(&model, &turns, &turns, "fresh");
+        assert!(!situation.contains(FAST_INVITE));
+        let fast_ask = step_ask_sent(&model, &turns, &turns, "fresh", true);
+        let deep_ask = step_ask_sent(&model, &turns, &turns, "fresh", false);
+        assert!(fast_ask.ends_with(&format!("{FAST_INVITE}\n")));
+        assert!(deep_ask.ends_with(&format!("{DEEP_INVITE}\n")));
+        assert!(fast_ask.starts_with(&situation));
+        let deep_repair = repair("missing block", &deep_ask);
+        assert!(deep_repair.starts_with("intent-repair: 1\nfault: missing block\n"));
+        assert!(deep_repair.contains(&format!("rule: {DEEP_INVITE}\n")));
+        assert!(deep_repair.ends_with(&deep_ask));
+        assert_eq!(FAST_INVITE, DEEP_INVITE);
+        assert_eq!(FAST_SHAPE, DEEP_SHAPE);
+        assert!(FAST_SHAPE.starts_with(FAST_INVITE));
+        assert!(FAST_SHAPE.contains("- <aim> born inferred\n"));
+        let reply = "talk sits above\n";
+        match settle_grammar(&model, &turns, &turns, "fresh", reply, "", &fast_ask, false, true) {
+            Settle::Repair(brief) => {
+                assert!(brief.starts_with("intent-repair: 1\nfault: missing block\n"));
+                assert!(brief.contains(&format!("rule: {FAST_INVITE}\n")));
+                assert!(brief.ends_with(&fast_ask));
+                assert!(!brief.contains("talk sits above"));
+            }
+            _ => panic!("repair"),
+        }
+        match settle_grammar(&model, &turns, &turns, "fresh", reply, "", &deep_ask, false, false) {
+            Settle::Repair(brief) => {
+                assert!(brief.contains(&format!("rule: {DEEP_INVITE}\n")));
+                assert!(brief.ends_with(&deep_ask));
+            }
+            _ => panic!("repair"),
+        }
     }
 
     /// The `a_passing_thought_applies_when_the_reply_misses` test checks a thought that passes when the reply does not.
@@ -3049,6 +3385,208 @@ cell:\n\
         apply_pass(&mut model, reply, &window, &window);
         assert!(model.has_intent("lane"));
         assert_eq!(model.targets("warm", "supports"), vec!["hearth".to_string()]);
+    }
+
+    /// The `call_in` function builds one [`GraphCallIn`] with the fields a quiet seat holds.
+    /// `family` is the provider word. The seat is not kept. Thinking is off. The grammar is deep.
+    /// Effort is high. Send effort is on. Stream is off. Temperature is 1. The cap is 128000.
+    /// The Ollama level is empty. Llama temperature and cap are absent.
+    fn call_in<'a>(family: &'a str) -> GraphCallIn<'a> {
+        GraphCallIn {
+            family,
+            kept: false,
+            thinking: false,
+            fast: false,
+            effort: "high",
+            send_effort: true,
+            stream: false,
+            temperature: 1.0,
+            max_tokens: 128000,
+            ollama_level: "",
+            llama_temperature: None,
+            llama_max_tokens: None,
+        }
+    }
+
+    /// The `a_finished_round_seats_the_next_ask` test keeps one round and seats the next ask.
+    /// A cold compose of a porch ask lands a pass. The round drops porch and keeps the reply.
+    /// `seated_lines` puts the grammar first, then that round, then the next ask. `begin` clears the rounds.
+    #[test]
+    fn a_finished_round_seats_the_next_ask() {
+        let mut session = DslSession::default();
+        let ask = "intent-ask: 1\nwindow:\n- turn-1 porch\n";
+        let sent = session.compose("GRAMMAR", ask);
+        session.land(&sent, "intent-pass: 1\n");
+        let rounds = session.rounds();
+        assert_eq!(rounds.len(), 1);
+        assert!(!rounds[0].0.contains("porch"));
+        assert!(rounds[0].0.contains("- turn-1"));
+        assert_eq!(rounds[0].1, "intent-pass: 1\n");
+        let lines = seated_lines("GRAMMAR", &rounds, "intent-ask: 1\nwindow:\n- turn-2 lane\n");
+        assert_eq!(lines[0].role, "system");
+        assert_eq!(lines[0].text, "GRAMMAR");
+        assert_eq!(lines[1].role, "user");
+        assert_eq!(lines[1].text, rounds[0].0);
+        assert_eq!(lines[2].role, "assistant");
+        assert_eq!(lines[3].role, "user");
+        assert!(lines[3].text.contains("lane"));
+        session.begin();
+        assert!(session.rounds().is_empty());
+    }
+
+    /// The `a_warm_map_keeps_the_hold_when_the_preamble_changes` test leaves a warm session warm.
+    /// The session lands one deep ask. A later compose passes the fast preamble and does not call `use_grammar`.
+    /// The sent text still holds the assistant line and does not start with the fast preamble. The grammar stays deep.
+    #[test]
+    fn a_warm_map_keeps_the_hold_when_the_preamble_changes() {
+        let mut session = DslSession::default();
+        assert!(!session.fast());
+        let ask = "intent-ask: 1\nwindow:\n- turn-1 porch\n";
+        let sent = session.compose(grammar_for(false), ask);
+        session.land(&sent, "intent-pass: 1\n");
+        let map = session.compose(grammar_for(true), "intent-ask: 1\nopening: map\n");
+        assert!(!session.fast());
+        assert!(map.contains("assistant\n"));
+        assert!(!map.starts_with(fast_preamble()));
+        session.use_grammar(true);
+        assert!(session.fast());
+        assert_eq!(session.context(), "");
+        assert!(session.rounds().is_empty());
+    }
+
+    /// The `a_graph_call_seats_each_family` test checks the tune for each family.
+    /// Pool stays one composed line, boots `dsl-deep`, and lifts a blank effort to high. Thinking on sets `think` to `true`.
+    /// An unkept Grok seat sends effort high and leaves the cap off. Thinking on sets the stream.
+    /// A kept Grok seat sends the stored temperature, a cap under 1 as 4000, and the stream when the stored stream flag is on.
+    /// Ollama thinking on with an empty level sends the word `true`. Llama sends a stored temperature and cap, and sends neither when they are absent.
+    /// Llama thinking stays off. A pool thought is kept. A Grok thought is dropped.
+    #[test]
+    fn a_graph_call_seats_each_family() {
+        let pool = graph_call(&call_in("pool"));
+        assert!(!pool.seated);
+        assert_eq!(pool.pool_boot, "dsl-deep");
+        assert_eq!(pool.reasoning_effort, "high");
+        assert!(pool.think.is_empty());
+        assert!(pool.temperature.is_none());
+        assert!(pool.max_completion_tokens.is_none());
+        let mut thinking = call_in("pool");
+        thinking.thinking = true;
+        thinking.effort = " ";
+        thinking.fast = true;
+        let live = graph_call(&thinking);
+        assert_eq!(live.think, "true");
+        assert_eq!(live.reasoning_effort, "high");
+        assert_eq!(live.pool_boot, "dsl");
+
+        let grok = graph_call(&call_in("grok"));
+        assert!(grok.seated);
+        assert_eq!(grok.reasoning_effort, "high");
+        assert!(!grok.think_stream);
+        assert!(grok.temperature.is_none());
+        assert!(grok.max_completion_tokens.is_none());
+        let mut ear = call_in("grok");
+        ear.thinking = true;
+        assert!(graph_call(&ear).think_stream);
+
+        let mut kept = call_in("grok");
+        kept.kept = true;
+        kept.effort = "low";
+        kept.send_effort = false;
+        kept.stream = true;
+        kept.temperature = 0.2;
+        kept.max_tokens = 0;
+        let stored = graph_call(&kept);
+        assert!(stored.think_stream);
+        assert!(!stored.send_reasoning_effort);
+        assert_eq!(stored.reasoning_effort, "low");
+        assert_eq!(stored.temperature, Some(0.2));
+        assert_eq!(stored.max_completion_tokens, Some(4000));
+        assert!(stored.think.is_empty());
+
+        let mut ollama = call_in("ollama");
+        ollama.thinking = true;
+        assert_eq!(graph_call(&ollama).think, "true");
+        ollama.ollama_level = "high";
+        assert_eq!(graph_call(&ollama).think, "high");
+        ollama.thinking = false;
+        assert!(graph_call(&ollama).think.is_empty());
+
+        let mut llama = call_in("llama-openapi");
+        llama.thinking = true;
+        let quiet = graph_call(&llama);
+        assert!(quiet.seated);
+        assert!(quiet.think.is_empty());
+        assert!(!quiet.think_stream);
+        assert!(quiet.temperature.is_none());
+        assert!(quiet.max_completion_tokens.is_none());
+        llama.llama_temperature = Some(0.4);
+        llama.llama_max_tokens = Some(64);
+        let filled = graph_call(&llama);
+        assert_eq!(filled.temperature, Some(0.4));
+        assert_eq!(filled.max_completion_tokens, Some(64));
+        assert!(filled.think.is_empty());
+
+        assert_eq!(applied_thought("pool", "intent-pass: 1\n"), "intent-pass: 1\n");
+        assert_eq!(applied_thought("grok", "intent-pass: 1\n"), "");
+        assert_eq!(applied_thought("ollama", "intent-pass: 1\n"), "");
+        assert_eq!(applied_thought("llama-openapi", "intent-pass: 1\n"), "");
+    }
+
+    /// The `it_sees_harbor_binds_the_previous_meat` test binds `it` and appends a repeated verb.
+    /// Harbor is born with the meat word roof. `it sees roof` binds `it` to roof and does not add `it`.
+    /// Two supports lines from harbor to lane both stay. Dropping lane writes roof back and keeps its referent.
+    #[test]
+    fn it_sees_harbor_binds_the_previous_meat() {
+        let turns = vec![turn("turn-1", "bird", "card-1")];
+        let reply = "intent-pass: 1\n\
+act:\n\
+- harbor born stated\n\
+- lane born stated\n\
+shift: none\n\
+meat:\n\
+- roof on harbor\n\
+mention:\n\
+- it sees roof\n\
+relation:\n\
+- harbor supports lane\n\
+- harbor supports lane\n";
+        let mut model = GraphModel::new("talk");
+        assert!(fault(&model, &turns, &turns, "fresh", reply).is_none());
+        apply_pass(&mut model, reply, &turns, &turns);
+        assert_eq!(model.binding("it"), Some("roof"));
+        assert!(!model.meat_words("harbor").iter().any(|word| word == "it"));
+        assert!(model.meat_words("harbor").iter().any(|word| word == "roof"));
+        assert_eq!(
+            model.targets("harbor", "supports"),
+            vec!["lane".to_string(), "lane".to_string()]
+        );
+        let referent = model
+            .intent("harbor")
+            .unwrap()
+            .words
+            .iter()
+            .find(|meat| meat.word == "roof")
+            .unwrap()
+            .referent
+            .clone();
+        let drop = "intent-pass: 1\n\
+act:\n\
+- none\n\
+shift:\n\
+- lane dropped word on harbor\n";
+        apply_pass(&mut model, drop, &turns, &turns);
+        assert_eq!(model.meat_words("harbor"), vec!["roof".to_string()]);
+        assert_eq!(
+            model
+                .intent("harbor")
+                .unwrap()
+                .words
+                .iter()
+                .find(|meat| meat.word == "roof")
+                .unwrap()
+                .referent,
+            referent
+        );
     }
 }
 /*****************************************************************************************

@@ -11,6 +11,10 @@ pub struct Frame
 The [`Frame`](struct.Frame.md) struct is one decoded frame.
 The payload is owned. `channel`, `typ`, and `flags` are the header fields. Bytes 6 and 7 of the header are not stored.
 
+| | |
+| --- | --- |
+| **Specification** | L39 aetheris-stages-1-3.finalize.md |
+
 ## Field Summary
 
 | Modifier and Type | Member | Description |

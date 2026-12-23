@@ -81,7 +81,11 @@ struct App
 | Option<Session> | [`session`](#member-session) |  |
 | Option<tokio::runtime::Runtime> | [`vault_rt`](#member-vault_rt) | One runtime for the vault file. This thread blocks on it. It is not the SSH runtime. |
 | Option<crate::vault::Vault> | [`vault`](#member-vault) | Open `aetheris.db` after connect lands, or when the graph draws. None leaves the deck in memory. |
-| String | [`vault_canvas`](#member-vault_canvas) | First canvas on that file. |
+| String | [`vault_canvas`](#member-vault_canvas) | Canvas on the glass. Empty before the file opens. |
+| String | [`vault_canvas_name`](#member-vault_canvas_name) | Stored name of the canvas on the glass. Empty shows the title Canvas. |
+| u32 | [`vault_canvas_order`](#member-vault_canvas_order) | File order of the canvas on the glass. |
+| Vec<CanvasSeat> | [`canvas_seats`](#member-canvas_seats) | Other canvases of this user. One connection. The showing deck is `cards`. |
+| Option<[u8 16]> | [`armed_cell`](#member-armed_cell) | The cell Stop cancels. A click on another card does not move it. |
 | Vec<String> | [`vault_hold`](#member-vault_hold) | Ids on that canvas that this deck does not show. |
 | u64 | [`lane_epoch`](#member-lane_epoch) | The generation a vault note must match. |
 | Option<crate::vault_lane::VaultLane> | [`vault_lane`](#member-vault_lane) | The worker that owns the vault files. None until the paint thread posts. |
@@ -367,7 +371,9 @@ struct App
 | fn | [`plant_showing`](#method-plant_showing) | The method `plant_showing` copies a parked canvas onto the showing fields. |
 | fn | [`remember_deck`](#method-remember_deck) | The method `remember_deck` stores one user's canvas in `decks`. |
 | fn | [`plant_user`](#method-plant_user) | Put a parked user back on the glass. False when that seat is absent. |
-| fn | [`load_user_canvas`](#method-load_user_canvas) | The method `load_user_canvas` reads one user's first canvas from the vault file. |
+| fn | [`exchange_canvas`](#method-exchange_canvas) | Plant one loaded canvas and return the canvas that was showing. |
+| fn | [`show_canvas`](#method-show_canvas) | Show the canvas the tab named. An empty id, the canvas already showing, or a missing seat returns. |
+| fn | [`load_user_canvas`](#method-load_user_canvas) | The method `load_user_canvas` reads one user's canvases from the vault file. |
 | fn | [`store_named_think`](#method-store_named_think) | The method `store_named_think` writes one user's canvas seats. |
 | fn | [`ensure_user_think`](#method-ensure_user_think) | The method `ensure_user_think` loads the showing user's file and seats the showing canvas. |
 | fn | [`adopt_loaded`](#method-adopt_loaded) | The method `adopt_loaded` replaces the showing canvas with a loaded vault canvas. |
@@ -375,6 +381,8 @@ struct App
 | fn | [`seat_canvas_user`](#method-seat_canvas_user) | The named user takes the glass. The user who was showing keeps the seat and the run. |
 | fn | [`card_snap`](#method-card_snap) | The model snap for a cell on the glass or on a parked seat. |
 | fn | [`deliver_scope`](#method-deliver_scope) | Apply canvas pieces to the user who owns them. |
+| fn | [`deliver_showing_scope`](#method-deliver_showing_scope) | Scope for the user on the glass. A cell on another canvas of that user lands on that seat. |
+| fn | [`deliver_parked_scope`](#method-deliver_parked_scope) | Scope for a user who is not on the glass. That user's other canvases take their own cells. |
 | fn | [`close_vault`](#method-close_vault) | The method `close_vault` drops the open vault from the showing fields. |
 | fn | [`vault_home`](#method-vault_home) | The method `vault_home` is the home that holds this user's vault file. |
 | fn | [`ensure_user_vault`](#method-ensure_user_vault) | The method `ensure_user_vault` opens the door user's vault before the graph draws. |
@@ -422,6 +430,7 @@ struct App
 | fn | [`post_field`](#method-post_field) | The method `post_field` sends the field ask the picture recorded. |
 | fn | [`drain_picture`](#method-drain_picture) | The method `drain_picture` applies picture notes for this epoch and this model stamp. |
 | fn | [`store_vault`](#method-store_vault) | Write the open canvas from this thread. A missing file writes nothing. |
+| fn | [`apply_disabled_feeds`](#method-apply_disabled_feeds) | The method `apply_disabled_feeds` marks the intents a deleted card fed and drops those carries. |
 | fn | [`search_vault`](#method-search_vault) | The method `search_vault` searches the open vault and returns a [`SearchSeat`]. |
 | fn | [`store_think_yaml`](#method-store_think_yaml) | The method `store_think_yaml` writes the shared think record. |
 | fn | [`keep_card_think`](#method-keep_card_think) | The five fields for this cell. A match leaves the file alone. |
@@ -476,6 +485,8 @@ struct App
 | fn | [`land_graph_session`](#method-land_graph_session) | The method `land_graph_session` stores one finished ask on this user's DSL hold. |
 | fn | [`graph_dsl_context`](#method-graph_dsl_context) | The method `graph_dsl_context` is the DSL window for the focused login. |
 | fn | [`graph_dsl_counts`](#method-graph_dsl_counts) | The method `graph_dsl_counts` is the estimate, the character count, and the non-blank rows of this login's DSL window. |
+| fn | [`publish_dsl_count`](#method-publish_dsl_count) | The method `publish_dsl_count` stores the heat of the DSL window for this login. |
+| fn | [`adopt_graph_grammar`](#method-adopt_graph_grammar) | The method `adopt_graph_grammar` stores the Fast switch on this user's DSL session. |
 | fn | [`bump_dsl`](#method-bump_dsl) | The method `bump_dsl` advances the DSL generation for the vault user. |
 | fn | [`ensure_dsl`](#method-ensure_dsl) | The method `ensure_dsl` opens the DSL count lane when it is absent. |
 | fn | [`post_dsl_count`](#method-post_dsl_count) | The method `post_dsl_count` asks the DSL lane to count one window. |
@@ -516,7 +527,7 @@ struct App
 | fn | [`paint_model_body`](#method-paint_model_body) | The method `paint_model_body` paints the family picker and the pane for the open model dialog. The parameter `ui` is the egui surface. The parameter `session` is the [`ModelSession`] being edited. |
 | fn | [`paint_ollama_pane`](#method-paint_ollama_pane) | The method `paint_ollama_pane` paints the Ollama model fields and lands each edit. The parameter `ui` is the egui surface. The parameter `session` is the [`ModelSession`]. The console flag and the cell come from that session. |
 | fn | [`paint_grok_pane`](#method-paint_grok_pane) | The method `paint_grok_pane` paints the Grok model fields and lands each edit. The parameter `ui` is the egui surface. The parameter `session` is the [`ModelSession`]. The console flag and the cell come from that session. The labels `API` and `chat` are fixed text. |
-| fn | [`paint_pool_pane`](#method-paint_pool_pane) | The method `paint_pool_pane` paints the pool sentence and the thinking checkbox. The parameter `ui` is the egui surface. The parameter `session` is the [`ModelSession`]. The label is `POOL_SENTENCE`. |
+| fn | [`paint_pool_pane`](#method-paint_pool_pane) | The method `paint_pool_pane` paints the pool sentence, the effort pull-down, and the thinking checkbox. The parameter `ui` is the egui surface. The parameter `session` is the [`ModelSession`]. |
 | fn | [`paint_llama_pane`](#method-paint_llama_pane) | The method `paint_llama_pane` paints the llama-openapi model, temperature, and cap. The parameter `ui` is the egui surface. The parameter `session` is the [`ModelSession`]. The card has no think box. |
 | fn | [`disconnect`](#method-disconnect) | The method `disconnect` stores the account file, closes it, and drops the live session. The connect epoch moves first so a late connect note is dropped. The busy flag clears. `store_vault` runs next. `close_vault` runs next. `clear_canvas` clears the facts and the scope text. `drop_plate_docs` forgets the card model records. `clear_deck` clears the cards and the focus. |
 | fn | [`note_live_chars`](#method-note_live_chars) | The unsent line on the focused pane. Enter submits it. Backspace drops one character. |
@@ -539,7 +550,8 @@ struct App
 | fn | [`seat_mood_canvas`](#method-seat_mood_canvas) | The showing canvas. The pin map keys on this id. A missing id reads the head. |
 | fn | [`land_mood_pin`](#method-land_mood_pin) | A live frame consumes a pending define. A refused frame leaves pending. |
 | fn | [`try_run`](#method-try_run) | The method `try_run` starts a run for the focused card, or for the whole group when the ask says so. `seat_mood_canvas` runs first. `ask_run_doc` returns the [`RunAsk`] and any dropped mood notice. `seat_mood_slide` stores that notice. |
-| fn | [`try_stop`](#method-try_stop) | The method `try_stop` cancels the focused run and may send the next group frame. `halt_run` returns the cell to cancel. A missing halt sets the status to `Nothing is running.` and returns. |
+| fn | [`try_stop`](#method-try_stop) | The method `try_stop` cancels the armed cell when that cell is still running. |
+| fn | [`stop_armed`](#method-stop_armed) | Cancel the armed cell on the showing canvas, or on one parked canvas of this user. |
 | fn | [`try_pipe`](#method-try_pipe) | The method `try_pipe` starts a chained run from the focused card. `seat_mood_canvas` runs first. `plan_chain_doc` returns the [`ChainAsk`] and any dropped mood notice. `seat_mood_slide` stores that notice. |
 | fn | [`try_clear`](#method-try_clear) | The method `try_clear` wipes the deck back to one card and cancels cards that are still running. `seat_mood_canvas` runs first. When the mood is not blocked and the canvas id is not empty, the mood pin for that canvas becomes `head`. `pending` becomes false. The mood file is stored. |
 | fn | [`try_delete`](#method-try_delete) | The method `try_delete` removes the planned cards and cancels any of them that are still running. `plan_delete` returns the cut. A missing plan returns without a change. |
@@ -1201,7 +1213,47 @@ Open `aetheris.db` after connect lands, or when the graph draws. None leaves the
 vault_canvas: String
 ```
 
-First canvas on that file.
+Canvas on the glass. Empty before the file opens.
+
+### vault_canvas_name
+
+<a id="member-vault_canvas_name"></a>
+
+```rust
+vault_canvas_name: String
+```
+
+Stored name of the canvas on the glass. Empty shows the title Canvas.
+
+### vault_canvas_order
+
+<a id="member-vault_canvas_order"></a>
+
+```rust
+vault_canvas_order: u32
+```
+
+File order of the canvas on the glass.
+
+### canvas_seats
+
+<a id="member-canvas_seats"></a>
+
+```rust
+canvas_seats: Vec<CanvasSeat>
+```
+
+Other canvases of this user. One connection. The showing deck is `cards`.
+
+### armed_cell
+
+<a id="member-armed_cell"></a>
+
+```rust
+armed_cell: Option<[u8; 16]>
+```
+
+The cell Stop cancels. A click on another card does not move it.
 
 ### vault_hold
 
@@ -1664,6 +1716,10 @@ roux_used: Option<i32>
 
 Roux session count for the focused pane. None until the reply is held.
 
+| | |
+| --- | --- |
+| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-163 |
+
 ### roux_chars
 
 <a id="member-roux_chars"></a>
@@ -1703,6 +1759,10 @@ live_line: String
 ```
 
 Characters typed on the focused pane and not yet submitted.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-177 |
 
 ### shell_line
 
@@ -1803,6 +1863,10 @@ ssh_users: Vec<(String, bool)>
 ```
 
 SSH mood armed by canvas user. The shared mood file does not carry this.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-176 |
 
 ### ssh_mood_blocked
 
@@ -1930,10 +1994,7 @@ run_pane: Option<u64>
 
 Pane that carries the showing deck's run. None uses the focused pane.
 A parked user's run stays on that user's pane.
-
-| | |
-| --- | --- |
-| **Specification** | PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### pipe_live
 
@@ -2605,10 +2666,7 @@ heat: HeatQueue
 ```
 
 Newest-only heatbar queue. The walk runs off the frame.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### token_pick
 
@@ -2775,10 +2833,7 @@ decks: Vec<ParkedDeck>
 ```
 
 Canvas seats that are not on the glass. Each keeps its own run.
-
-| | |
-| --- | --- |
-| **Specification** | PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-578 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### canvas_user
 
@@ -3321,7 +3376,7 @@ The method `drain_link` reads the focused session after the parked panes and ret
 
 A token reply stores the focused Roux counts. An export file calls `land_transfer_export` when `transfer_pane` is this pane, or is held for `hold_session_export` when `export_pane` is this pane. A replace file calls `land_transfer_replace` when `transfer_roux` is true, and the file is consumed either way. `intake_mood` keeps a pass, drops a quiet piece, remembers a resend, or opens a slide and sets [`MOOD_KEYWORD`](../chrome.md#constant-mood_keyword).
 
-`land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note`. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`. A canvas reply then seals the enabled graph. Enable Graph off does not ask. A vault that is not this login does not ask.
+`land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note` before the graph cell can claim that piece. The graph walk does not see that body, and the notebook does not open a card from it. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`. A canvas reply then seals the enabled graph. Enable Graph off does not ask. A vault that is not this login does not ask.
 
 A changed notebook log reveals the strip and stores the yaml when the blocks are not empty, and that user's thinking file is written either way. A piece that `console_piece_opens` accepts sets `vt_think_on`. `route_console_thought` runs only for a piece whose offered flag is false. A terminal log that gains text opens the strip and may store the terminal yaml. `ask_shell_once` runs next.
 
@@ -3970,10 +4025,7 @@ fn land_focused_canvas(&mut self, glass: &str, pieces: &[ScopePiece]) -> bool
 Seat focused canvas pieces on the user who owns this pane.
 Showing returns false so the caller keeps the glass path.
 Parked updates that seat and does not paint. Hold waits on this pane.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1074 docs/specs/common/formal-plan.spec.md |
+// @aa-sdd PK-1074 docs/specs/common/formal-plan.spec.md
 
 ### note_replaced_run
 
@@ -4064,6 +4116,31 @@ fn plant_user(&mut self, user: &str) -> bool
 
 Put a parked user back on the glass. False when that seat is absent.
 
+### exchange_canvas
+
+<a id="method-exchange_canvas"></a>
+
+```rust
+fn exchange_canvas(&mut self, next: CanvasSeat) -> CanvasSeat
+```
+
+Plant one loaded canvas and return the canvas that was showing.
+`next` is the seat the tab named. The showing id, name, order, cards, focus, edits, prompt focus, join, hold, group, and pipe move into the returned seat.
+The call returns that seat. The graph and the vault write stay with the caller.
+
+### show_canvas
+
+<a id="method-show_canvas"></a>
+
+```rust
+fn show_canvas(&mut self, id: &str)
+```
+
+Show the canvas the tab named. An empty id, the canvas already showing, or a missing seat returns.
+The leaving graph is stored when this canvas was poured. The leaving deck is written. The seat is planted.
+A one-shot prompt focus and a one-shot land do not cross the tab. The next graph pour reads the canvas now showing.
+The call returns nothing.
+
 ### load_user_canvas
 
 <a id="method-load_user_canvas"></a>
@@ -4072,7 +4149,7 @@ Put a parked user back on the glass. False when that seat is absent.
 fn load_user_canvas(&self, user: &str) -> Option<LoadedCanvas>
 ```
 
-The method `load_user_canvas` reads one user's first canvas from the vault file.
+The method `load_user_canvas` reads one user's canvases from the vault file.
 `user` is that user text. The return is a [`LoadedCanvas`](struct.LoadedCanvas.md), or `None` when the read does not yield cards.
 
 If `vault_home` returns nothing, the method returns `None`. If `vault_rt` is absent, the method returns `None`.
@@ -4080,11 +4157,10 @@ The path is `crate::vault::vault_file` of that home directory and `user`. The pa
 
 `crate::vault::Vault::open` runs on that path and `user`. If the open fails, the method returns `None`.
 `load_or_create` then runs on the open vault. If that load fails, the method returns `None`.
-The first canvas is kept. If the canvas list is empty, the method returns `None`.
+The first canvas that has a card is the one on the glass. Later canvases with cards are seats. A canvas with no cards is skipped.
+If no canvas has a card, the method returns `None`.
 
-`cards_from_canvas` splits that canvas into cards and held ids. If the card list is empty, the method returns `None`.
-The held ids alone do not produce a [`LoadedCanvas`](struct.LoadedCanvas.md). If the card list is not empty, the method returns a [`LoadedCanvas`](struct.LoadedCanvas.md).
-`vault` is the open vault. `cards` and `hold` are that split. `canvas_id` is the canvas id.
+`vault` is the open vault. `cards` and `hold` belong to the canvas on the glass. `canvas_id` is that canvas id. `canvas_name` is the stored name. `seats` holds the other canvases.
 
 ### store_named_think
 
@@ -4148,6 +4224,9 @@ fn adopt_rows(
     cards: Vec<TurnCard>,
     hold: Vec<String>,
     canvas_id: String,
+    canvas_name: String,
+    canvas_order: u32,
+    seats: Vec<CanvasSeat>,
     prior_user: &str,
     prior_canvas: &str,
 )
@@ -4202,6 +4281,38 @@ Apply canvas pieces to the user who owns them.
 `pane` is the session that carried the pieces. `paint` writes the status line.
 The thinking log is that user's canvas seat. The glass file is written when that user is showing and `paint` is true.
 A parked user opens that seat and leaves the glass file alone.
+
+### deliver_showing_scope
+
+<a id="method-deliver_showing_scope"></a>
+
+```rust
+fn deliver_showing_scope(
+    &mut self,
+    pieces: &[ScopePiece],
+    mux: bool,
+    paint: bool,
+) -> Vec<Vec<u8>>
+```
+
+Scope for the user on the glass. A cell on another canvas of that user lands on that seat.
+The showing canvas is fed last, so its pin is the armed cell.
+
+### deliver_parked_scope
+
+<a id="method-deliver_parked_scope"></a>
+
+```rust
+fn deliver_parked_scope(
+    &mut self,
+    user: &str,
+    pieces: &[ScopePiece],
+    mux: bool,
+    paint: bool,
+) -> Vec<Vec<u8>>
+```
+
+Scope for a user who is not on the glass. That user's other canvases take their own cells.
 
 ### close_vault
 
@@ -4837,6 +4948,20 @@ fn store_vault(&mut self)
 
 Write the open canvas from this thread. A missing file writes nothing.
 
+### apply_disabled_feeds
+
+<a id="method-apply_disabled_feeds"></a>
+
+```rust
+fn apply_disabled_feeds(&mut self, disabled: &[String], removed: &[String])
+```
+
+The method `apply_disabled_feeds` marks the intents a deleted card fed and drops those carries.
+`disabled` is the names the vault marked. `removed` is the cell ids that left.
+Each stored intent is marked disabled. Each removed card loses its carry rows.
+A change then calls `store_graph`. A picture that did not change is not written.
+The SQL act is already stored. This call keeps the showing model on that act before the next save.
+
 ### search_vault
 
 <a id="method-search_vault"></a>
@@ -4892,10 +5017,7 @@ fn remember_live_expanded(&mut self)
 Checked cards join the file. An unchecked card is left as it was.
 Other ids stay. A nil id stays out. A blocked file stays.
 A memory door updates the seat and writes nothing.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1077 docs/specs/common/formal-plan.spec.md |
+// @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md
 
 ### keep_card_expanded
 
@@ -4982,10 +5104,7 @@ fn shell_status_facts(&self) -> String
 
 Vault, mode, air-gap, and engine. AMWP stays on the Aetheris strip.
 The engine is this pane's model. A canvas cell is not this word.
-
-| | |
-| --- | --- |
-| **Specification** | PK-994 docs/specs/common/stages.spec.md |
+// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 
 ### aetheris_status_face
 
@@ -5542,11 +5661,12 @@ fn compose_graph_session(&mut self, ask: &str) -> String
 ```
 
 The method `compose_graph_session` is the text this user's ask sends.
-`ask` is the brief. Fast is `graph_fast_on`. The preamble is `grammar_for` of that flag.
-A present session uses that grammar and composes the preamble with `ask`.
-An empty owner builds a temporary session, composes the same way, and keeps no hold.
-`bump_dsl` runs. The method returns the composed text.
-Fast sends the fast preamble. Deep sends the deep preamble. A change opens a new session.
+`ask` is the brief. The preamble is the grammar the session already chose.
+A present session composes that preamble with `ask` and does not adopt a new grammar.
+An empty owner builds a temporary cold session, composes the deep preamble, and keeps no hold.
+`bump_dsl` runs, then `publish_dsl_count` stores the triple for that text.
+The method returns the composed text.
+A walk adopts the grammar once before the first ask. A map and a repair do not.
 
 ### land_graph_session
 
@@ -5591,6 +5711,36 @@ On the UI thread a changed window posts `post_dsl_count` once for that generatio
 An empty window counts as one token. The character count is the UTF-16 length.
 A missing last triple returns `(1, 0, 0)`. Another user's triple stays.
 The method returns that triple.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-425.001.md FINESSE:f-425 |
+
+### publish_dsl_count
+
+<a id="method-publish_dsl_count"></a>
+
+```rust
+fn publish_dsl_count(&mut self)
+```
+
+The method `publish_dsl_count` stores the heat of the DSL window for this login.
+An empty vault user returns. The text is `graph_dsl_context`. The triple is `count_dsl_text` of that text.
+The seen generation becomes the generation `bump_dsl` just stored. The triple is stored for that user.
+The lane can still paint a later window. This call does not post to that lane.
+An empty window stores one token, zero characters, and zero rows.
+
+### adopt_graph_grammar
+
+<a id="method-adopt_graph_grammar"></a>
+
+```rust
+fn adopt_graph_grammar(&mut self)
+```
+
+The method `adopt_graph_grammar` stores the Fast switch on this user's DSL session.
+The flag is `graph_fast_on`. A present session calls `use_grammar`. A change of grammar opens a new session.
+The same grammar leaves the hold. An empty owner does nothing. The call does not compose an ask.
 
 ### bump_dsl
 
@@ -5743,7 +5893,7 @@ A missing send pane returns. An empty carried window returns.
 The steps become that window. The index is 0. The opening-turn flag is cleared. The mapping flag is set.
 The repair flag is cleared. The reply is cleared. The load count is 0. The walk clock starts.
 The context asks for another paint. The foot is seated.
-`step_ask` builds the brief with the opening word `map`. `wire_graph_ask` sends it.
+`step_ask_sent` builds the brief with the opening word `map` and the invitation. `wire_graph_ask` sends it.
 The call returns nothing.
 
 ### seal_graph
@@ -5821,7 +5971,7 @@ fn send_graph_step(&mut self)
 The method `send_graph_step` asks the turn at `graph_at`.
 An index past the steps calls `finish_graph_walk` and returns. A missing send pane sets the status to `Disconnected`, finishes the walk, and returns.
 The repair flag is cleared and the reply buffer is cleared. The load count is `turns_left`. The foot is seated.
-The opening word and the window are read. `step_ask` builds the brief. `wire_graph_ask` sends it.
+The opening word and the window are read. `step_ask_sent` builds the brief and the invitation. `wire_graph_ask` sends it.
 The foot count is the turns after that ask. The call returns nothing.
 
 ### send_graph_repair
@@ -5863,8 +6013,9 @@ fn wire_graph_ask(&mut self, pane: u64, ask: &str)
 The method `wire_graph_ask` sends one graph brief on the DSL session.
 `pane` is the pane id. `ask` is the brief. The thought buffer is cleared. The thought for the previous ask is cleared.
 `compose_graph_session` builds the sent text. That text and `ask` are stored.
-The engine word and the thinking flag are read. Pool fills the effort and, when thinking is on, sets `think` to `true`.
-Pool also sets the boot word from `graph_fast_on`. `execute_tuned` builds the frame for the graph cell.
+The tune comes from `graph_call` for the stored seat and the session grammar.
+Pool sends one user line of that composed text. Every other family sends the seated lines.
+`execute_tuned` builds the frame for the graph cell.
 A missing frame finishes the walk and returns. A frame is sent with `wire_pane`. The call returns nothing.
 
 ### stop_graph_load
@@ -5964,6 +6115,7 @@ fn take_graph_piece(&mut self, piece: &crate::amwp::ScopePiece) -> bool
 
 The method `take_graph_piece` handles one scope piece for the graph cell.
 `piece` is that piece. Init returns false. A cell that is not the graph cell returns false.
+A later model note is not this path. The focused drain takes that note first.
 A thought delta with a body appends to the thought while a walk is in flight, binds the graph log, and, when thinking is on, opens the pane and offers the text.
 A pane that was closed is persisted. A reply fragment appends while a walk is in flight.
 An end takes the reply buffer and calls `land_graph_reply` while a walk is in flight.
@@ -6008,10 +6160,7 @@ fn ask_shell_once(&mut self)
 ```
 
 The mux asks once. The answer seats the family and the model. The modal stays shut.
-
-| | |
-| --- | --- |
-| **Specification** | PK-994 docs/specs/common/stages.spec.md |
+// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 
 ### seat_pane_engine
 
@@ -6024,10 +6173,7 @@ fn seat_pane_engine(&mut self, pane: u64, word: &str)
 The method `seat_pane_engine` stores one pane's model word.
 `pane` is that pane. `word` is the engine word. The focused pane stores it on `engine_label`.
 Any other pane stores it on that parked pane. A canvas cell is not this word.
-
-| | |
-| --- | --- |
-| **Specification** | PK-994 docs/specs/common/stages.spec.md |
+// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 
 ### sync_list_slide
 
@@ -6040,10 +6186,7 @@ fn sync_list_slide(&mut self)
 The method `sync_list_slide` copies a new model-list notice onto the error slide.
 A generation that was already copied returns. A notice opens a red slide.
 A cleared notice closes the slide only when the slide is still one of the two list sentences.
-
-| | |
-| --- | --- |
-| **Specification** | PK-994 docs/specs/common/stages.spec.md |
+// @aa-sdd PK-994 docs/specs/common/stages.spec.md
 
 ### take_model_note
 
@@ -6179,8 +6322,11 @@ The temperature field is a single line of width 80 and uses `TEMPERATURE_TIP`. A
 fn paint_pool_pane(&mut self, ui: &mut egui::Ui, session: &mut crate::model::ModelSession)
 ```
 
-The method `paint_pool_pane` paints the pool sentence and the thinking checkbox. The parameter `ui` is the egui surface. The parameter `session` is the `ModelSession`. The label is `POOL_SENTENCE`.
+The method `paint_pool_pane` paints the pool sentence, the effort pull-down, and the thinking checkbox. The parameter `ui` is the egui surface. The parameter `session` is the `ModelSession`.
 
+Java paints one sentence on the canvas, the console, and the graph. The sentence is `GRAPH_POOL_SENTENCE`.
+The effort pull-down lists `low`, `medium`, `high`, and `xhigh`. The hover text is `POOL_EFFORT_TIP`. An empty stored word shows `high`.
+A choice calls `set_pool_effort` and lands the effect. The canvas stores the word on the cell. The console sends `pool_effort`. The graph keeps the word on the seat.
 The checkbox is `Thinking` and uses `POOL_THINK_TIP`. A change reads the think snap from `model_card`, calls `set_pool_think`, and lands the effect. A checkbox that did not change leaves the session as it was.
 
 ### paint_llama_pane
@@ -6241,10 +6387,7 @@ fn note_grid(&mut self)
 ```
 
 The grid changed. The cached console text is stale.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### bump_heat
 
@@ -6308,10 +6451,7 @@ fn post_canvas_heat(
 ```
 
 Post the canvas beat when the seat changed. The frame paints the last integer.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### post_vt_heat
 
@@ -6322,10 +6462,7 @@ fn post_vt_heat(&mut self, ctx: &egui::Context)
 ```
 
 Post the VT100 beat when the line or the grid changed. The key does not walk the grid.
-
-| | |
-| --- | --- |
-| **Specification** | PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md |
+// @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
 
 ### focused_pane_user
 
@@ -6437,7 +6574,7 @@ An open bar paints two rows and then the product tabs. The first row shows the f
 
 The account list comes from [`Door`](../door/struct.Door.md), which stores saved accounts and window settings. Choosing a name sets `user`. A stored password for that name sets `password`. That choice also sets `remember` and marks a save. Changing the remember checkbox marks a save. Leaving the host field, the port field, the user field, or the password field marks a save. `paint_link_status` shows `status`.
 
-The second row shows Connect, Disconnect, Reconnect, Clear Terminal, Load File, New Term, and Close Pane. Connect is enabled by `connect_allowed`. Disconnect is enabled when a session is present. The other buttons follow `shell_enables` for the current link phase and pane count. A click sets the matching flag. New Term sets `new_term_ask` and does not open a pane in this method. The minus and plus buttons step `term_font` by one. A changed size is stored with `store_font`. The front tab's spinner paints on this row when that seat has a clock. A present `door_note` is drawn under the row. A separator sits above the product tabs from `seat_plate_tabs`.
+The second row shows Connect, Disconnect, Reconnect, Clear Terminal, Load File, New Term, and Close Pane. One `focused_link` read sits above Connect, and Connect, Disconnect, and Reconnect share that phase. Connect is enabled by `shell_enables.connect`. That flag is `connect_armed` for the phase, the busy flag, the trimmed field user, and the trimmed live name. The live name is `last_connect.user` while the phase is up, and it is empty on any other phase. `connect_allowed` stays in the file and is not the button flag. Disconnect is enabled when a session is present. Reconnect, Clear Terminal, Load File, New Term, and Close Pane keep the flags `shell_enables` already gives them. A click sets the matching flag. New Term sets `new_term_ask` and does not open a pane in this method. The minus and plus buttons step `term_font` by one. A changed size is stored with `store_font`. The front tab's spinner paints on this row when that seat has a clock. A present `door_note` is drawn under the row. A separator sits above the product tabs from `seat_plate_tabs`.
 
 A folded bar uses one row. That row shows the fold mark, the link status, and the product tabs. A docked menu follows a separator. The front tab's spinner is on the right when that seat has a clock. A present `door_note` is drawn under the row. A clicked fold mark steps `link_up` with [`ControlBeat::Mark`](enum.ControlBeat.md#member-mark) and then steps `control_open`. `step_product_tab` may arm console focus, replace `plate`, set `restore_aetheris`, set `land_newest`, and store a [`TabWord`](enum.TabWord.md).
 
@@ -6451,7 +6588,7 @@ On any other plate, the body is `paint_shell` and the method posts the terminal 
 
 After the panel, strokes apply when the grid was focused and the plate is [`Plate::Ssh`](enum.Plate.md#member-ssh). A stored paste opens the paste dialog. A pane-focus request focuses that pane. A console-return id focuses that pane when it is not the current pane, arms console focus, and asks for another paint.
 
-The click flags run as one chain, so only the first set flag acts. A model click calls `ring_model`. Connect on the paint thread posts the door write and the session start and returns. Off that thread, Connect calls `connect`. Disconnect, reconnect, clear terminal, send file, and close pane call the matching methods. Import starts a console import. Stop calls `try_stop`. Delete calls `try_delete`. Clear calls `try_clear`. New appends a card. It copies the previous card's Grok entry when one exists. It keeps the think record and the expanded flag. It focuses the new card and asks the deck to land on it. Pipe calls `try_pipe` and clears the run flag first. Run calls `try_run`. A pending save calls `write_door` only when no earlier flag in the chain was set. The method then paints the shell dialogs and calls `relay_ssh_moods`.
+The click flags run as one chain, so only the first set flag acts. A model click calls `ring_model`. A Connect click whose flag is off does nothing. That covers an opening phase, a busy connect, and an up phase whose live name is not empty and equals the field. An up phase whose flag is on, with a session present, calls `reconnect` with the fields now on the bar. An up phase whose flag is on and whose session is absent falls through. A down phase falls through. The paint thread posts the door write and returns. Off that thread, the fall-through calls `connect`. Neither path checks an empty host, an empty user, or an empty password before it starts. Disconnect, reconnect, clear terminal, send file, and close pane call the matching methods. Import starts a console import. Stop calls `try_stop`. Delete calls `try_delete`. Clear calls `try_clear`. New appends a card. It copies the previous card's Grok entry when one exists. It keeps the think record and the expanded flag. It focuses the new card and asks the deck to land on it. Pipe calls `try_pipe` and clears the run flag first. Run calls `try_run`. A pending save calls `write_door` only when no earlier flag in the chain was set. The method then paints the shell dialogs and calls `relay_ssh_moods`.
 
 ### relay_ssh_moods
 
@@ -6508,11 +6645,21 @@ The method `try_run` starts a run for the focused card, or for the whole group w
 fn try_stop(&mut self)
 ```
 
-The method `try_stop` cancels the focused run and may send the next group frame. `halt_run` returns the cell to cancel. A missing halt sets the status to `Nothing is running.` and returns.
+The method `try_stop` cancels the armed cell when that cell is still running.
+The cell may sit on the showing canvas or on another canvas of this user.
+A missing cell, or a cell that is not running, sets the status to `Nothing is running.` and cancels nothing.
+A running cell is cancelled. The reply already stored stays. Other running cards keep running.
+The pipe on the deck that held the cell goes quiet. The next group frame is not sent.
 
-The method writes a cancel frame for that cell with `wire_owned`. `close_thought` clears the thinking strip. The status becomes `Stopped.`. The pipe remainder is cleared and `pipe_live` becomes false. A halt that does not follow returns here.
+### stop_armed
 
-A follow halt sends the first frame still in `group_rest` when `wire_owned` accepts it. That frame is then removed. `begin_run` marks the card for that cell. An empty remainder, or a refused write, leaves the rest of the group as it was.
+<a id="method-stop_armed"></a>
+
+```rust
+fn stop_armed(&mut self) -> Option<[u8; 16]>
+```
+
+Cancel the armed cell on the showing canvas, or on one parked canvas of this user.
 
 ### try_pipe
 

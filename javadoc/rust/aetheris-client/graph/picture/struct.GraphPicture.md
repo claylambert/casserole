@@ -13,6 +13,7 @@ pub struct GraphPicture
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
 | i32 | [`pub`](#member-pub) |  |
+| i32 | [`pub`](#member-pub) | The seated type size. An unseated picture is 20. Intent names and meat words share its letter face. |
 | i32 | [`pub`](#member-pub) |  |
 | i32 | [`pub`](#member-pub) |  |
 | i32 | [`pub`](#member-pub) | Pulls a node that crossed the top or the left back into the virtual space. |
@@ -32,6 +33,7 @@ pub struct GraphPicture
 | i32 | [`coast_dy`](#member-coast_dy) |  |
 | f64 | [`coast_at`](#member-coast_at) | The last coast step, in seconds. Zero means the timer is not running. |
 | Option<String> | [`close_for`](#member-close_for) | The intent the closer picture is seated on. |
+| i32 | [`page`](#member-page) | The strip page. Pages 10 through 13 paint a wide-view meat word as a disc. |
 | Vec<CloseNode> | [`close`](#member-close) |  |
 | bool | [`frame_held`](#member-frame_held) |  |
 | i32 | [`held_pan_x`](#member-held_pan_x) |  |
@@ -111,6 +113,8 @@ pub struct GraphPicture
 | fn | [`intent_name_hits`](#method-intent_name_hits) | Whether a layout point lands on the painted intent name. |
 | fn | [`meat_letter_hits`](#method-meat_letter_hits) | Whether a layout point lands on the meat letters. |
 | fn | [`seat_filter`](#method-seat_filter) | The host allow-list for this frame. REICHENBACH reads it. WHOLE clears the lens. |
+| fn | [`seat_page`](#method-seat_page) | The strip page the meat stone reads. |
+| fn | [`seat_type`](#method-seat_type) | The seated type size the field lane measures. |
 | fn | [`paint_lost`](#method-paint_lost) | An orange oval three layout units outside a node the sink will not carry. |
 | fn | [`stroke_lost`](#method-stroke_lost) | The lost ring for one id. |
 | fn | [`field_stamp`](#method-field_stamp) | The stamp of one painted field. A later show with the same stamp paints the keep. |
@@ -149,6 +153,16 @@ pub struct GraphPicture
 ```rust
 pub zoom: i32
 ```
+
+### pub
+
+<a id="member-pub"></a>
+
+```rust
+pub type_points: i32
+```
+
+The seated type size. An unseated picture is 20. Intent names and meat words share its letter face.
 
 ### pub
 
@@ -313,6 +327,16 @@ close_for: Option<String>
 ```
 
 The intent the closer picture is seated on.
+
+### page
+
+<a id="member-page"></a>
+
+```rust
+page: i32
+```
+
+The strip page. Pages 10 through 13 paint a wide-view meat word as a disc.
 
 ### close
 
@@ -957,9 +981,9 @@ fn grow_bounds(
 
 One seat grows the four fit bounds.
 `name` is a character count. The name width is `name` times 12. The center is the origin plus the pan plus `x` and `y`.
-The left and top sit half of `d` before that center. The right adds half of `d`, plus 8, plus the name width. The bottom adds half of `d`, plus 24.
+The left sits half of `d` before that center. The top sits half of `d`, plus 8, plus the letter face in layout units, above that center. The right adds half of `d`, plus 8, plus the name width. The bottom adds half of `d`, plus 24.
 `min_left`, `min_top`, `max_right`, and `max_bottom` move only when this seat is farther out.
-The picture's pan is read and not written. There is no returned value.
+The picture's pan and the seated size are read and not written. There is no returned value.
 
 ### span_known
 
@@ -985,7 +1009,7 @@ fn fit_stamp(&self, model: &GraphModel, seats: &[Seat], view: egui::Vec2) -> u64
 ```
 
 The inputs that decide whether the canvas is already fitted.
-The hash mixes the edit stamp of `model` with the reach stamp, then the zoom, both pans, both shifts, the bits of `view` x and y, and the close focus.
+The hash mixes the edit stamp of `model` with the reach stamp, then the zoom, the seated size, both pans, both shifts, the bits of `view` x and y, and the close focus.
 Each close row mixes its id, x, and y. The held flag is not mixed. Each seat in `seats` mixes its id, x, and y.
 The picture, `model`, and `seats` are not changed.
 Returns that hash.
@@ -1008,7 +1032,7 @@ Keeps the dragged node inside the viewport.
 `before` is the screen spot after the nudge and before this fit. `after` is the screen spot after the fit.
 The scroll starts at `offset` plus the difference from `before` to `after`.
 When `view` is under 1 on either axis, `offset` is returned and the canvas stays.
-A 4-pixel edge is kept. On an axis whose viewport is wider than twice that edge, the scroll moves so the `after` spot stays inside the edge.
+A 4-pixel edge is kept. The top edge also keeps the letter face, so the name stays inside that edge. On an axis whose viewport is wider than twice the 4-pixel edge, the scroll moves so the `after` spot stays inside its edge.
 The canvas then grows to cover the scroll plus `view`, and a negative scroll is cleared.
 The grown size advances to the ceiled width and height when those are larger. The canvas becomes the larger of itself and the grown size. It does not shrink.
 The scroll is then clamped to the canvas minus `view`.
@@ -1105,7 +1129,7 @@ The intent or the meat word under the pointer. A painted edge is not this tip.
 `pos` is converted from `rect` into layout units with the geometry scale, the origin, the pan, and the shift.
 When the posted hit list is the read for this thread, that list is searched for an intent and then a meat word.
 Otherwise each shown intent is tested. The glyph reach is half the diameter plus 5. The painted name is tested as well. The smallest glyph area wins.
-When no intent contains the point, each meat word is tested. The stone is 24 by 16 around its seat, and the letters have their own box. The first hit is kept.
+When no intent contains the point, each meat word is tested. The stone box is the painted width and height around its seat, and the letters have their own box. The first hit is kept.
 The picture, `model`, and `seats` are not changed.
 Returns that id, or none.
 
@@ -1140,6 +1164,10 @@ A spent tip stays spent and paints nothing.
 An open tip that has been up for the hold time becomes spent. A younger open tip asks for a repaint at the remaining hold and paints the canvas hint at `pos`.
 An idle tip that is not yet quiet asks for a repaint at the remaining delay. A quiet idle tip opens at the current time, asks for a repaint after the hold, and paints the hint.
 The model and the seats stay. There is no returned value.
+
+| | |
+| --- | --- |
+| **Specification** | L40 aetheris-plan-f-421.001.md FINESSE:f-421 |
 
 ### paint_tip
 
@@ -1195,12 +1223,12 @@ Returns that end's id, or none.
 <a id="method-intent_name_hits"></a>
 
 ```rust
-fn intent_name_hits(sx: f32, sy: f32, id: &str, x: f32, y: f32) -> bool
+fn intent_name_hits(sx: f32, sy: f32, id: &str, x: f32, y: f32, units: f32) -> bool
 ```
 
 Whether a layout point lands on the painted intent name.
-The letters are drawn left-top at the seat, eight units right and eight up. The face is twenty layout units, widened by the geometry ratio. The box is the painted name.
-`id` contributes its character count, and at least 1. The left is `sx` plus 8. The top is `sy` minus 8. The width is the face times the count. The height is the face plus 8.
+The letters sit eight right and eight up from the seat, and the face sits above that baseline. `units` is the letter face. The hit face widens it by the geometry ratio so one em matches the painted height.
+`id` contributes its character count, and at least 1. The left is `sx` plus 8. The top is `sy` minus 8 minus the hit face. The width is the hit face times the count. The height is the hit face plus 8, down to the seat.
 `x` must sit in that width and `y` in that height. The right and bottom edges are outside the box.
 Nothing is stored. A press there belongs to the intent.
 Returns true when the point is inside.
@@ -1210,12 +1238,12 @@ Returns true when the point is inside.
 <a id="method-meat_letter_hits"></a>
 
 ```rust
-fn meat_letter_hits(wx: f32, wy: f32, word: &str, x: f32, y: f32) -> bool
+fn meat_letter_hits(wx: f32, wy: f32, word: &str, x: f32, y: f32, wide: i32, units: f32) -> bool
 ```
 
 Whether a layout point lands on the meat letters.
-The meat letters sit eighteen units right and four down from the stone. The face is sixteen layout units, widened by the geometry ratio. The box covers those letters, including one extra em.
-`word` contributes its character count, and at least 1. The left is `wx` plus 18. The top is `wy` plus 4. The width is the face times the count, plus one more face. The height is the face plus 8.
+The baseline is half of `wide` plus four units to the right of the stone, and four down. `units` is the letter face. The hit face widens it by the geometry ratio. The box covers the glyphs above that baseline and eight units below it.
+`word` contributes its character count, and at least 1. The left is `wx` plus half of `wide` plus 4. The top is the baseline minus the hit face. The width is the hit face times the count. The height is the hit face plus 8.
 `x` must sit in that width and `y` in that height. The right and bottom edges are outside the box.
 Nothing is stored.
 Returns true when the point is inside.
@@ -1231,6 +1259,30 @@ pub(crate) fn seat_filter(&mut self, reichenbach: bool, allowed: Vec<String>)
 The host allow-list for this frame. REICHENBACH reads it. WHOLE clears the lens.
 `reichenbach` is stored on the picture. `allowed` replaces the id list.
 The model, the seats, and the zoom stay. There is no returned value.
+
+### seat_page
+
+<a id="method-seat_page"></a>
+
+```rust
+pub(crate) fn seat_page(&mut self, page: i32)
+```
+
+The strip page the meat stone reads.
+`page` is stored. Zoom, seats, and the close ring stay.
+There is no returned value.
+
+### seat_type
+
+<a id="method-seat_type"></a>
+
+```rust
+pub(crate) fn seat_type(&mut self, points: i32)
+```
+
+The seated type size the field lane measures.
+`points` is stored. The desk already floors a size below 8. Zoom and the seats stay.
+There is no returned value.
 
 ### paint_lost
 
@@ -1275,7 +1327,7 @@ fn stroke_lost(
 The lost ring for one id.
 When `id` is in the allow-list, nothing is painted.
 When `lens` has no draw place for `id` in `model` and `seats`, nothing is painted.
-An intent uses the lens diameter. Any other id uses 28. `scale` turns that into pixels.
+An intent uses the lens diameter. Any other id uses the painted meat span. `scale` turns that into pixels.
 The center comes from `lens` and `rect`. Excluded and disabled nodes stay fully opaque. A quiet node uses alpha 0.28. Any other node stays fully opaque.
 An orange circle is stroked at half the pixel diameter plus 3 times `scale`, one pixel wide.
 When `picked` contains `id`, the same oval is stroked again in the selection color, two pixels wide.
@@ -1481,7 +1533,7 @@ The posted glyph under one layout point.
 Intent marks are tested first. A meat mark is skipped in that pass. The glyph contains the point when `x` and `y` are within the mark's reach of its seat, and the painted name is tested as well. The smallest reach area wins.
 When an intent wins, that id is returned.
 When `intents_only` is set, meat marks are not tested and the result is none.
-Otherwise the first meat mark whose stone is within 24 by 16, or whose letters contain the point, is returned.
+Otherwise the first meat mark whose painted box contains the point, or whose letters contain the point, is returned.
 The picture is not changed.
 Returns that id, or none.
 
@@ -1648,8 +1700,8 @@ fn meat_mark(&self, rect: egui::Rect, x: f32, y: f32, label: &str) -> egui::Rect
 ```
 
 The meat stone and its letters, in screen pixels.
-The stone is 28 times the geometry scale, centered on `x` and `y` mapped through `rect`.
-The letters sit at `x` plus 18 and `y` plus 4. Their width is the character count of `label` times the meat letter times the letter scale, and at least 1. Their height is that letter size, and at least 1.
+The stone is the tethered span for this zoom, this focus, and this page, centered on `x` and `y` mapped through `rect`.
+The letters sit at `x` plus half that width plus 4, and `y` plus 4. Their width is the character count of `label` times the meat letter times the letter scale, and at least 1. Their height is that letter size, and at least 1.
 Nothing is painted. The picture is not changed.
 Returns the stone union the letter box.
 

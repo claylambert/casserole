@@ -19,7 +19,10 @@ This module does not write seats and it does not import egui. The box covers the
 
 | Modifier and Type | Member | Description |
 | --- | --- | --- |
+| fn | [`letter_face`](#function-letter_face) | The `letter_face` function returns the letter size a fresh layout measures. |
 | fn | [`box_of`](#function-box_of) | The `box_of` function returns the left, right, up, and down extents around one center. |
+| fn | [`stone`](#function-stone) | The `stone` function returns the intent diameter for a reached count. |
+| fn | [`root`](#function-root) | The `root` function returns the integer square root. |
 | fn | [`gather`](#function-gather) | The `gather` function counts intents reached from `start`. The start itself is not counted. |
 | fn | [`word_boxes`](#function-word_boxes) | The `word_boxes` function sizes each meat word. |
 | fn | [`word_seats`](#function-word_seats) | The `word_seats` function places meat words in one centered row under the intent. Each row is dx, dy. |
@@ -48,6 +51,18 @@ pub const TYPE_POINTS: i32 = 20;
 
 ## Function Detail
 
+### letter_face
+
+<a id="function-letter_face"></a>
+
+```rust
+pub fn letter_face(points: i32) -> i32
+```
+
+The `letter_face` function returns the letter size a fresh layout measures.
+`points` below 1 is read as 1. The face is that size times 3, divided by 2.
+It does not read a font. It returns that face.
+
 ### box_of
 
 <a id="function-box_of"></a>
@@ -57,8 +72,35 @@ pub fn box_of(id: &str, intent: bool, reached: i32, points: i32) -> [i32; 4]
 ```
 
 The `box_of` function returns the left, right, up, and down extents around one center.
-`points` below 1 is read as 1. The letter run is that size times the character count of `id`. An `intent` uses a glyph of 48 plus 8 times `reached`. Any other id uses a glyph of 28. The radius is that glyph divided by 2. The return is radius, radius plus 8 plus the letter run, radius plus 8 plus the size, and radius.
+The letter face is [`letter_face`](#function-letter_face) of `points`. The letter run is that face times the character count of `id`. An `intent` uses [`stone`](#function-stone) of `reached`. Any other id uses a glyph of 28. The radius is that glyph divided by 2. The return is radius, radius plus 8 plus the letter run, radius plus 8 plus the face, and radius. The left and the down stay the radius.
 It does not read the model. It returns those four extents.
+
+### stone
+
+<a id="function-stone"></a>
+
+```rust
+pub fn stone(reached: i32) -> i32
+```
+
+The `stone` function returns the intent diameter for a reached count.
+A count below 0 is read as 0. The integer square root of that count is taken.
+The diameter is 48 plus 12 times that root. A count of 0 is 48.
+It does not build a box. It returns that diameter.
+
+### root
+
+<a id="function-root"></a>
+
+```rust
+fn root(value: i32) -> i32
+```
+
+The `root` function returns the integer square root.
+A value below 1 returns 0. The guess starts at 0 and steps by 1 while the guess is below 46340.
+The next guess is tried as a wider integer. When its square is greater than the value, the current guess returns.
+A guess that reaches 46340 returns 46340. No table is stored.
+It returns the greatest integer whose square fits in the value.
 
 ### gather
 
