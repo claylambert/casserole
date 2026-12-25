@@ -1283,6 +1283,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`land_export`](#function-land_export) | The status word after the bytes land. A miss names the reason. |
 | fn | [`chooser_line`](#function-chooser_line) | The function `chooser_line` runs a PowerShell script and returns its first output line. |
 | fn | [`ask_keep_burners`](#function-ask_keep_burners) | The function `ask_keep_burners` asks whether burner bodies should be kept in an export. |
+| fn | [`aetheris_export_path`](#function-aetheris_export_path) | The function `aetheris_export_path` applies `.aetheris` when the dialog returns a bare name. |
 | fn | [`pick_export_path`](#function-pick_export_path) | The function `pick_export_path` asks for a path for a canvas export file. |
 | fn | [`session_export_file`](#function-session_export_file) | `None` when the body is not a session export. The table text keeps its header line. |
 | fn | [`session_export_file_of`](#function-session_export_file_of) | The function `session_export_file_of` reads a session-export reply from one scope piece. |
@@ -4175,7 +4176,7 @@ The status line is this text, and the turns already on the canvas stay.
 <a id="constant-canvas_import_chooser"></a>
 
 ```rust
-const CANVAS_IMPORT_CHOOSER: &str = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = 'Import'; $d.Filter = 'Aetheris files (*.aetheris)|*.aetheris|All files (*.*)|*.*'; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::Out.WriteLine($d.FileName) }";
+const CANVAS_IMPORT_CHOOSER: &str = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = 'Import'; $d.Filter = 'Aetheris files (*.aetheris)|*.aetheris|All files (*.*)|*.*'; $d.FilterIndex = 1; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::Out.WriteLine($d.FileName) }";
 ```
 
 System open dialog. No path from the person is spliced into this script.
@@ -13737,7 +13738,7 @@ Each flank is `flank_band` filled with [`EDGE_ARMED`](#constant-edge_armed). Tha
 <a id="function-prompt_caret_segment"></a>
 
 ```rust
-fn prompt_caret_segment(
+fn prompt_caret_segment( // @aa-sdd PK-1432 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     widget: egui::Rect,
     galley_pos: egui::Pos2,
     row_h: f32,
@@ -14570,7 +14571,7 @@ The rectangle `band` is the span under the columns. The bar is painted in its ow
 <a id="function-paint_bar_lane"></a>
 
 ```rust
-fn paint_bar_lane<R>(
+fn paint_bar_lane<R>( // @aa-sdd PK-1441 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     ui: &mut egui::Ui,
     salt: &'static str,
     width: f32,
@@ -15063,6 +15064,22 @@ The printed word is mapped with `keep_word`.
 The return is that [`KeepBurners`](chrome/enum.KeepBurners.md) value.
 If the chooser fails, the error text is returned as `Err`.
 
+### aetheris_export_path
+
+<a id="function-aetheris_export_path"></a>
+
+```rust
+fn aetheris_export_path(path: std::path::PathBuf) -> std::path::PathBuf
+```
+
+The function `aetheris_export_path` applies `.aetheris` when the dialog returns a bare name.
+`path` is the path the save dialog printed.
+
+A name that already ends in `.aetheris`, in any letter case, stays.
+A name whose last dot sits after the first character already states an extension, and that path stays.
+Every other name gains `.aetheris` on the same folder.
+The save dialog shows `*.aetheris` and still returns a bare name, so this function applies the suffix.
+
 ### pick_export_path
 
 <a id="function-pick_export_path"></a>
@@ -15075,9 +15092,10 @@ The function `pick_export_path` asks for a path for a canvas export file.
 The dialog title is `Export`.
 The filter offers `*.aetheris` files and all files.
 The default extension is `aetheris`.
+A bare name gains `.aetheris` through `aetheris_export_path`.
 
 An empty printed line means cancel, and the return is `Ok` with `None`.
-Any other line is returned as `Ok` with that path.
+Any other line is returned as `Ok` with that path, and a bare name gains `.aetheris`.
 If the chooser fails, the error text is returned as `Err`.
 
 ### session_export_file
@@ -15291,7 +15309,7 @@ The merge card's stored reply. JOIN lines stay.
 <a id="function-seat_transferred"></a>
 
 ```rust
-fn seat_transferred(
+fn seat_transferred( // @aa-sdd PK-1419 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
     cards: &mut Vec<TurnCard>,
     focus: &mut usize,
     seq: &mut u64,
@@ -15560,6 +15578,7 @@ fn pick_canvas_file() -> Result<Option<std::path::PathBuf>, String>
 The function `pick_canvas_file` asks for a path to a canvas import file.
 The dialog title is `Import`.
 The filter offers `*.aetheris` files and all files.
+The selected type is the first filter, `*.aetheris`.
 
 An empty printed line means cancel, and the return is `Ok` with `None`.
 Any other line is returned as `Ok` with that path.
