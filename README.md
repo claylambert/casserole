@@ -1,6 +1,6 @@
 # Casserole AI CHAT/SSH/MCP Server & Aetheris Canvas
 
-![Casserole & Aetheris](figures/casserole-01.jpg)
+![Casserole & Aetheris](figures/casserole-01.jpg) <!-- @aa-sdd PK-1462 docs/specs/common.spec.md -->
 
 ***Casserole*** and ***The Aetheris Canvas*** is a **Sovereign** local conversation platform for working with language models. Instead of a browser tab whose history lives in someone else’s service, it gives you a Java agentic server (using SpringAI) and two desktop clients (a pure-Java Swing version and a matching Rust binary) that you build and run on a machine you control. The conversation, the terminal session, and the durable record of what you asked, received, and decided **all stay on your disk.**
 

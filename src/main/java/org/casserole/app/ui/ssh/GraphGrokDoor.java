@@ -355,7 +355,7 @@ public final class GraphGrokDoor implements GraphDoor {
      * @return The return value is those options.
      */
     // @aa-sdd L40 aetheris-plan-f-353.001.md FINESSE:f-353
-    static GrokCallOptions callOptions(boolean thinking) {
+    static GrokCallOptions callOptions(boolean thinking) { // @aa-sdd PK-1483 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         GrokCallOptions options = new GrokCallOptions();
         options.reasoningEffort = "high";
         options.sendReasoningEffort = true;
@@ -524,7 +524,7 @@ public final class GraphGrokDoor implements GraphDoor {
     // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
     // @aa-sdd L40 aetheris-plan-f-439.001.md FINESSE:f-439
-    static String deepPreamble() {
+    static String deepPreamble() { // @aa-sdd PK-1481 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         String shape = GraphDslDriver.DEEP_SHAPE;
         String text = shape + "\n\n" + """
                 You maintain one graph from one cell at a time. This message is the deep grammar. Later messages are the ask. They name the cell and the graph. They do not repeat this grammar. Do not open a file, a spec, or a source listing.

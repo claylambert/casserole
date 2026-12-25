@@ -5878,7 +5878,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      *
      * @return the footer panel
      */
-    private JPanel buildFooter() {
+    private JPanel buildFooter() { // @aa-sdd PK-49 docs/specs/java/org/aetheris/swing/swing.spec.md
         JPanel footer = new JPanel(new BorderLayout());
         theme.applyPanel(footer);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
@@ -6501,10 +6501,10 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         });
         // The spinner and its clock sit on the control bar. BB1 keeps the combo.
         // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md
-        footerOpenBody = new JPanel(new BorderLayout());
+        footerOpenBody = new JPanel(new BorderLayout()); // @aa-sdd PK-36 docs/specs/java/org/aetheris/swing/swing.spec.md
         theme.applyPanel(footerOpenBody);
         footerOpenBody.add(stack, BorderLayout.WEST);
-        footerOpenBody.add(userCombo, BorderLayout.EAST);
+        footerOpenBody.add(userCombo, BorderLayout.EAST); // @aa-sdd PK-47 docs/specs/java/org/aetheris/swing/swing.spec.md
         /**
          * The folded line sizes itself to the unfold glyph and paints a gray rule beside that glyph.
          */

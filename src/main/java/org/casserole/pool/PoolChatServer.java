@@ -149,7 +149,7 @@ public final class PoolChatServer implements PoolChat {
      * @param seat The seat is {@link PoolChat.Seat#SSH} or {@link PoolChat.Seat#CANVAS}.
      * @return The return value is the map key.
      */
-    static String seatKey(String user, PoolChat.Seat seat) {
+    static String seatKey(String user, PoolChat.Seat seat) { // @aa-sdd PK-1460 docs/specs/java/org/casserole/pool/pool.spec.md
         String name = user == null ? "" : user;
         PoolChat.Seat which = seat == null ? PoolChat.Seat.SSH : seat;
         return name + "\0" + which.name();
@@ -654,7 +654,7 @@ public final class PoolChatServer implements PoolChat {
      * @param error The flag is true when the response carries a non-null error.
      * @return The return value is {@code ignore}, {@code note}, {@code fail}, {@code error}, or {@code ok}.
      */
-    static String responseFate(String step, int id, int expectId, int cancelId, boolean retired, boolean error) {
+    static String responseFate(String step, int id, int expectId, int cancelId, boolean retired, boolean error) { // @aa-sdd PK-995 docs/specs/java/org/casserole/pool/pool.spec.md
         boolean cancel = cancelId > 0 && id == cancelId;
         if (cancel || retired) {
             return "ignore";
@@ -689,7 +689,7 @@ public final class PoolChatServer implements PoolChat {
      *
      * @param child The child loses its remote session and its hold.
      */
-    private void releaseSession(Child child) {
+    private void releaseSession(Child child) { // @aa-sdd PK-1463 docs/specs/java/org/casserole/pool/pool.spec.md
         sendCancel(child);
         dropHold(child);
         child.cancelSent = false;

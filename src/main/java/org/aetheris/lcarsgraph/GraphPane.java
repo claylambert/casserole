@@ -795,7 +795,7 @@ public final class GraphPane extends JPanel {
      * @param band The supplier builds the thinking pane, or returns null.
      */
     // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
-    public void seatFoot(final Supplier<JComponent> band) {
+    public void seatFoot(final Supplier<JComponent> band) { // @aa-sdd PK-1515 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
                 /**
@@ -1339,7 +1339,7 @@ public final class GraphPane extends JPanel {
      * @param more True when the click keeps the nodes already seated.
      */
     // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
-    public void pick(String id, boolean more) {
+    public void pick(String id, boolean more) { // @aa-sdd PK-1491 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || id.isEmpty()) {
             if (!more) {
                 picks.clear();
@@ -1510,7 +1510,7 @@ public final class GraphPane extends JPanel {
      * @param id The id is the intent under the double-click.
      */
     // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
-    void focusIntent(String id) {
+    void focusIntent(String id) { // @aa-sdd PK-1489 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || !model.hasIntent(id)) {
             return;
         }
@@ -1752,7 +1752,7 @@ public final class GraphPane extends JPanel {
      * @param name The name is layered, force, or radial.
      */
     // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
-    private void showFocusLayout(String name) {
+    private void showFocusLayout(String name) { // @aa-sdd PK-1502 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (focusId == null || name == null) {
             return;
         }
@@ -2184,7 +2184,7 @@ public final class GraphPane extends JPanel {
      * @param line The line is the reason. A null line hides it.
      */
     // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
-    void caution(final String line) {
+    void caution(final String line) { // @aa-sdd PK-1506 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
                 /**
@@ -3069,7 +3069,7 @@ public final class GraphPane extends JPanel {
      * @param mode The mode is the pass that just placed.
      * @param center True when the shown cluster should move to the center of the view.
      */
-    private void paintLayout(int mode, boolean center) {
+    private void paintLayout(int mode, boolean center) { // @aa-sdd PK-1503 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (mode == 1) {
             picture.resetFrame();
         } else if (center) {

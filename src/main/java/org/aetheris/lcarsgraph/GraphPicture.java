@@ -1070,7 +1070,7 @@ public final class GraphPicture extends JComponent {
      * The zoom stays where the user set it. A hidden picture does not move the view.
      */
     // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
-    void frameFocus() {
+    void frameFocus() { // @aa-sdd PK-1493 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         String id = pane.focusId();
         if (id == null) {
             return;
@@ -1655,7 +1655,7 @@ public final class GraphPicture extends JComponent {
      * @param id The id is an intent or a meat word.
      * @return The return value is that fill.
      */
-    public Color fill(String id) {
+    public Color fill(String id) { // @aa-sdd PK-1498 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         GraphModel model = pane.model();
         if (model.hasIntent(id)) {
             // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
@@ -1750,7 +1750,7 @@ public final class GraphPicture extends JComponent {
      * @return The return value is the canvas span.
      */
     // @aa-sdd L40 aetheris-plan-f-356.001.md FINESSE:f-356
-    private static int kept(int span) {
+    private static int kept(int span) { // @aa-sdd PK-1486 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (span < 1) {
             return span;
         }
@@ -2550,7 +2550,7 @@ public final class GraphPicture extends JComponent {
      * The zoom stays.
      */
     // @aa-sdd L40 aetheris-plan-f-373.001.md FINESSE:f-373
-    void centerCluster() {
+    void centerCluster() { // @aa-sdd PK-1503 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         JViewport port = port();
         if (port == null || port.getWidth() < 1 || port.getHeight() < 1) {
             return;
@@ -2962,7 +2962,7 @@ public final class GraphPicture extends JComponent {
      * The superclass repaint still runs. This method does not paint the field.
      */
     @Override
-    public void repaint() {
+    public void repaint() { // @aa-sdd PK-1523 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         // @aa-sdd L40 aetheris-plan-f-391.001.md FINESSE:f-391
         // A later repaint asks for a new plate. The first plate comes from the load.
         // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
@@ -3956,7 +3956,7 @@ public final class GraphPicture extends JComponent {
      */
     // @aa-sdd L40 aetheris-plan-f-404.001.md FINESSE:f-404
     // @aa-sdd L40 aetheris-plan-f-405.001.md FINESSE:f-405
-    private void paintPortal(Graphics2D g, int width, int height) {
+    private void paintPortal(Graphics2D g, int width, int height) { // @aa-sdd PK-1520 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         double userX = 1d;
         double userY = 1d;
         double userW = Math.max(1, width - 3);
@@ -4526,7 +4526,7 @@ public final class GraphPicture extends JComponent {
      * @param h The height is the node span.
      */
     // @aa-sdd L40 aetheris-plan-f-364.001.md FINESSE:f-364
-    private void paintRejectSlash(Graphics2D g, int left, int top, int w, int h) {
+    private void paintRejectSlash(Graphics2D g, int left, int top, int w, int h) { // @aa-sdd PK-1494 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int span = Math.min(w, h);
         int pad = Math.max(6, span / 6);
         int thick = Math.max(6, span / 8);
@@ -4562,7 +4562,7 @@ public final class GraphPicture extends JComponent {
      * @param pinned True when the intent is pinned.
      */
     // @aa-sdd L40 aetheris-plan-f-369.001.md FINESSE:f-369
-    private void paintIntentRing(Graphics2D g, int left, int top, int d, Color ink, boolean chosen, boolean pinned) {
+    private void paintIntentRing(Graphics2D g, int left, int top, int d, Color ink, boolean chosen, boolean pinned) { // @aa-sdd PK-1499 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         int band = pinned ? Math.max(3, d / 12) : d / 3;
         if (!pinned && band < 10) {
             band = 10;
@@ -4660,7 +4660,7 @@ public final class GraphPicture extends JComponent {
      * @return The return value is that stroke.
      */
     // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
-    private static Stroke deviceHairline(Graphics2D g) {
+    private static Stroke deviceHairline(Graphics2D g) { // @aa-sdd PK-1516 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         double scale = g.getTransform().getScaleX();
         float width = 1f;
         if (scale > 0d) {
@@ -4682,7 +4682,7 @@ public final class GraphPicture extends JComponent {
      * @param chosen The chosen flag is the seated selection.
      */
     // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
-    private void paintReferentMark(Graphics2D g, int left, int top, int w, int h, Color ink, boolean chosen) {
+    private void paintReferentMark(Graphics2D g, int left, int top, int w, int h, Color ink, boolean chosen) { // @aa-sdd PK-1492 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         Stroke keptStroke = g.getStroke();
         Paint keptPaint = g.getPaint();
         double cx = left + w / 2.0;
@@ -6147,7 +6147,7 @@ public final class GraphPicture extends JComponent {
      *
      * @param model The model is the graph. A null model stores nothing.
      */
-    private void sealIntentColors(GraphModel model) {
+    private void sealIntentColors(GraphModel model) { // @aa-sdd PK-1487 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (model == null || sealing) {
             return;
         }

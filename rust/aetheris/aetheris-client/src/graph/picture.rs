@@ -40,7 +40,7 @@ pub fn scale_of(zoom: i32) -> f32 {
 /// Displayed 100 paints at three quarters of [`scale_of`]. Letters stay on [`scale_of`].
 /// `zoom` is not stored.
 /// Returns that geometry scale.
-pub fn geom_of(zoom: i32) -> f32 {
+pub fn geom_of(zoom: i32) -> f32 { // @aa-sdd PK-1517 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
     scale_of(zoom) * (GEOM_NUM as f32 / GEOM_DEN as f32)
 }
 
