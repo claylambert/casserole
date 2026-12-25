@@ -231,10 +231,7 @@ class GraphPickTest {
                 pane.pick("fire", true);
                 GraphPicture picture = pane.picture();
                 picture.setSize(900, 500);
-                BufferedImage image = new BufferedImage(900, 500, BufferedImage.TYPE_INT_RGB);
-                Graphics graphics = image.getGraphics();
-                picture.paint(graphics);
-                graphics.dispose();
+                BufferedImage image = picture.fieldImage(900, 500);
                 assertTrue(wearsBlue(image,
                         picture.screen(picture.spotX("warm")),
                         picture.screen(picture.spotY("warm") - picture.height("warm") / 2 - 3)));

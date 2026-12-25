@@ -195,10 +195,7 @@ class GraphReferentMarkTest {
      */
     private static int[] sample(GraphPicture picture) {
         picture.setSize(980, 640);
-        BufferedImage image = new BufferedImage(980, 640, BufferedImage.TYPE_INT_RGB);
-        Graphics graphics = image.getGraphics();
-        picture.paint(graphics);
-        graphics.dispose();
+        BufferedImage image = picture.fieldImage(980, 640);
         int x1 = picture.screen(picture.spotX("shelter"));
         int y1 = picture.screen(picture.spotY("shelter"));
         int x2 = picture.screen(picture.spotX("lane"));

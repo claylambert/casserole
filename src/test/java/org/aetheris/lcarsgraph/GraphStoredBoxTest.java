@@ -38,7 +38,7 @@ class GraphStoredBoxTest {
      * A held shell answers with the empty box.
      * The model holds house. The shell is held. The picture is 800 by 500.
      * On the event thread the preferred size is 640 by 480.
-     * Paint does not add a measure walk or a gather walk.
+     * Paint does not add a measure walk or an event-thread gather.
      * The reach is not posted.
      * The test does not open a window.
      */
@@ -54,13 +54,13 @@ class GraphStoredBoxTest {
             @Override
             public void run() {
                 int walks = picture.measureWalks();
-                int gathers = GraphPicture.gatherWalks();
+                int gathers = GraphPicture.eventGathers();
                 Dimension box = picture.getPreferredSize();
                 assertEquals(640, box.width);
                 assertEquals(480, box.height);
                 paint(picture);
                 assertEquals(walks, picture.measureWalks());
-                assertEquals(gathers, GraphPicture.gatherWalks());
+                assertEquals(gathers, GraphPicture.eventGathers());
                 assertFalse(picture.reachPosted());
             }
         });
@@ -71,7 +71,7 @@ class GraphStoredBoxTest {
      * The model holds house and bird with supports.
      * The picture is 800 by 500. The caller is not the event thread.
      * Measure posts the plate and adds plate paints.
-     * Paint on the event thread leaves the plate-paint count, the measure walks, and the gather walks.
+     * Paint on the event thread leaves the plate-paint count, the measure walks, and the event-thread gathers.
      * The test does not open a window.
      */
     @Test
@@ -93,11 +93,11 @@ class GraphStoredBoxTest {
             public void run() {
                 int paints = picture.platePaints();
                 int walks = picture.measureWalks();
-                int gathers = GraphPicture.gatherWalks();
+                int gathers = GraphPicture.eventGathers();
                 paint(picture);
                 assertEquals(paints, picture.platePaints());
                 assertEquals(walks, picture.measureWalks());
-                assertEquals(gathers, GraphPicture.gatherWalks());
+                assertEquals(gathers, GraphPicture.eventGathers());
             }
         });
     }
@@ -107,7 +107,7 @@ class GraphStoredBoxTest {
      * The model holds house and bird with supports.
      * The picture is 800 by 500. Measure posts the reach.
      * The test waits up to two seconds while a graph-picture thread is alive.
-     * Preferred size and paint on the event thread leave the measure walks and the gather walks.
+     * Preferred size and paint on the event thread leave the measure walks and the event-thread gathers.
      * The test does not hold the shell and does not open a window.
      */
     @Test
@@ -129,11 +129,11 @@ class GraphStoredBoxTest {
             @Override
             public void run() {
                 int walks = picture.measureWalks();
-                int gathers = GraphPicture.gatherWalks();
+                int gathers = GraphPicture.eventGathers();
                 picture.getPreferredSize();
                 paint(picture);
                 assertEquals(walks, picture.measureWalks());
-                assertEquals(gathers, GraphPicture.gatherWalks());
+                assertEquals(gathers, GraphPicture.eventGathers());
             }
         });
     }

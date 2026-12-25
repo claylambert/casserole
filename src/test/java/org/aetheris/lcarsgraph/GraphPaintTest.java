@@ -178,7 +178,7 @@ class GraphPaintTest {
      * The test records the force seat of {@code house}, sizes the picture to 640 by 480, and paints it into an image.
      * The test checks that both antialias hints are on.
      * The test checks that the force seat and the picture seat of {@code house} are still the recorded pair.
-     * The test checks that the picture tip contains Drag.
+     * The test checks that the picture tip contains drag.
      * The paint does not move the seat. The test does not open a window.
      *
      * @return The method returns nothing.
@@ -193,17 +193,14 @@ class GraphPaintTest {
         int y = force.y("house");
         GraphPicture picture = pane.picture();
         picture.setSize(640, 480);
-        BufferedImage image = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = image.createGraphics();
-        picture.paint(graphics);
-        graphics.dispose();
+        picture.fieldImage(640, 480);
         assertTrue(picture.antialias());
         assertTrue(picture.textAntialias());
         assertEquals(x, force.x("house"));
         assertEquals(y, force.y("house"));
         assertEquals(x, picture.x("house"));
         assertEquals(y, picture.y("house"));
-        assertTrue(picture.getToolTipText().contains("Drag"));
+        assertTrue(picture.getToolTipText().contains("drag"));
     }
 
     /**
@@ -1339,7 +1336,7 @@ class GraphPaintTest {
 
     /**
      * The test builds the shared pane {@code pt-type} and sets the type size to 28.
-     * The test checks 28 on the pane, on MODEL and RELOAD, on the zoom field, on the zoom label, on the minus and plus buttons, on the picture, and on the inspector.
+     * The test checks 28 on the pane, on MODEL and LOAD, on the zoom field, on the zoom label, on the minus and plus buttons, on the picture, and on the inspector.
      * The test sets the type size to 4.
      * The test checks the clamp 8 on the pane, on WHOLE, on the zoom field, on the picture, and on the inspector.
      * The test does not leave the type size at 4.
@@ -1352,7 +1349,7 @@ class GraphPaintTest {
         pane.typeSize(28);
         assertEquals(28, pane.typePoints());
         assertEquals(28, pane.strip().buttonPoints("MODEL"));
-        assertEquals(28, pane.strip().buttonPoints("RELOAD"));
+        assertEquals(28, pane.strip().buttonPoints("LOAD"));
         assertEquals(28, zoomField(pane).getFont().getSize());
         assertEquals(28, ((JLabel) named(pane.strip(), "graph-zoom-label")).getFont().getSize());
         assertEquals(28, ((JButton) named(pane.strip(), "graph-zoom-minus")).getFont().getSize());
@@ -1369,11 +1366,11 @@ class GraphPaintTest {
 
     /**
      * The test builds the shared pane {@code pt-reload}.
-     * The test checks that RELOAD and STOP are visible and that each tip starts with that name.
-     * The test presses STOP, then hears reload, then presses RELOAD.
+     * The test checks that LOAD and STOP are visible and that each tip starts with that name.
+     * The test presses STOP, then hears reload, then presses LOAD.
      * The test checks that the heard runnable ran once.
-     * The test opens page 1 and checks that RELOAD and MODEL are visible.
-     * The STOP press happens before the listener and does not add a hit. The test does not press RELOAD a second time.
+     * The test opens page 1 and checks that LOAD and MODEL are visible.
+     * The STOP press happens before the listener and does not add a hit. The test does not press LOAD a second time.
      *
      * @return The method returns nothing.
      */
@@ -1381,8 +1378,8 @@ class GraphPaintTest {
     void reloadSitsOnTheBar() {
         GraphPane pane = fixture("pt-reload");
         GraphStrip strip = pane.strip();
-        assertTrue(strip.visible("RELOAD"));
-        assertTrue(strip.tip("RELOAD").startsWith("RELOAD"));
+        assertTrue(strip.visible("LOAD"));
+        assertTrue(strip.tip("LOAD").startsWith("LOAD"));
         assertTrue(strip.visible("STOP"));
         assertTrue(strip.tip("STOP").startsWith("STOP"));
         strip.press("STOP");
@@ -1393,10 +1390,10 @@ class GraphPaintTest {
                 hits[0]++;
             }
         });
-        strip.press("RELOAD");
+        strip.press("LOAD");
         assertEquals(1, hits[0]);
         pane.showPage(1);
-        assertTrue(strip.visible("RELOAD"));
+        assertTrue(strip.visible("LOAD"));
         assertTrue(strip.visible("MODEL"));
     }
 
@@ -1469,9 +1466,9 @@ class GraphPaintTest {
      * The test checks that the bars, both rows, both fold buttons, and the fold line exist.
      * The test checks that the bars are visible, that the second row and the fold line are not, that both fold buttons read {@code v}, and that both are parented by the first row.
      * The test checks that both rows use a left flow layout with horizontal and vertical gaps of 4.
-     * The first row holds WHOLE, REICHENBACH, MODEL, RELOAD, STOP, PALETTE, EVERYTHING, LAYERED, FORCE, and RADIAL. The second row does not hold those names.
+     * The first row holds WHOLE, REICHENBACH, MODEL, LOAD, STOP, PALETTE, EVERYTHING, LAYERED, FORCE, and RADIAL. The second row does not hold those names.
      * The second row holds RESET LAYOUT, PIN, SPLIT, MERGE, REJECT, and PROMOTE. The first row does not hold those names.
-     * WHOLE sits before RADIAL, and RADIAL sits before the tools fold. RELOAD sits before STOP, and STOP sits before PALETTE.
+     * WHOLE sits before RADIAL, and RADIAL sits before the tools fold. LOAD sits before STOP, and STOP sits before PALETTE.
      * On the second row, RESET LAYOUT sits before the zoom panel, the zoom panel sits before the divider tip, and that tip sits before PIN. ZOOM IN and ZOOM OUT are absent.
      * The zoom panel is a left flow with horizontal gap 4 and vertical gap 0. Its children are Zoom, {@code -}, {@code 100}, and {@code +}.
      * The tools tip contains Zoom and does not contain ZOOM IN or ZOOM OUT. The divider tip is absent from the first row. PIN and RADIAL are visible. The bridge is not.
@@ -1535,7 +1532,7 @@ class GraphPaintTest {
         assertEquals(4, rest.getHgap());
         assertEquals(4, rest.getVgap());
         String[] first = {
-            "WHOLE", "REICHENBACH", "MODEL", "RELOAD", "STOP", "PALETTE",
+            "WHOLE", "REICHENBACH", "MODEL", "LOAD", "STOP", "PALETTE",
             "EVERYTHING", "LAYERED", "FORCE", "RADIAL"
         };
         String[] second = {
@@ -1555,7 +1552,7 @@ class GraphPaintTest {
         int toolsAt = indexOfName(bb1, "graph-bb2-fold");
         assertTrue(whole < radial);
         assertTrue(radial < toolsAt);
-        assertTrue(indexOfText(bb1, "RELOAD") < indexOfText(bb1, "STOP"));
+        assertTrue(indexOfText(bb1, "LOAD") < indexOfText(bb1, "STOP"));
         assertTrue(indexOfText(bb1, "STOP") < indexOfText(bb1, "PALETTE"));
         int resetAt = indexOfText(bb2, "RESET LAYOUT");
         int zoomAt = indexOfName(bb2, "graph-zoom");
@@ -1956,14 +1953,7 @@ class GraphPaintTest {
     private static BufferedImage paintOf(GraphPicture picture) {
         Dimension size = picture.getPreferredSize();
         picture.setSize(size);
-        BufferedImage image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D graphics = image.createGraphics();
-        try {
-            picture.paint(graphics);
-        } finally {
-            graphics.dispose();
-        }
-        return image;
+        return picture.fieldImage(size.width, size.height);
     }
 
     /**

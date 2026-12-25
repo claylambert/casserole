@@ -58,15 +58,19 @@ Search is on the second bar, at the left. The field is the text to find on this 
 
 ## The thinking pane
 
-Tools, then Show Thinking, opens the thinking pane for the selected tab. This tab is Aetheris, which is the canvas. The pane has a fold mark. It has a clear mark. It has Close. The top edge sets the height. A thought arrives when three things are true. The card is Included. Thinking is checked. Stream is true. The banner is the model name. It is drawn between characters that form a box.
+Tools, then Show Thinking, opens the thinking pane for the selected tab. This tab is Aetheris, which is the canvas. The pane has a fold mark. It has a clear mark. It has Close. The top edge sets the height. A new thought opens a closed pane. A folded pane stays folded. When the thought ends, the pane stays as you left it. Close hides the pane. The text stays in that pane.
+
+This canvas keeps one thinking pane for the account that is connected. Every card on that canvas writes that same pane. Each SSH pane keeps its own thinking pane. The canvas pane and an SSH pane are not the same pane.
+
+A thought arrives when three things are true. The card is Included. Thinking is checked. Stream is true. On the Grok family, checking Thinking sets Stream to true. Turning Thinking off leaves Stream as it is. A family other than Grok leaves Stream as it is. The banner is the model name. It is drawn between characters that form a box.
 
 | |
 | --- |
 | <h2>Show Thinking</h2><br><br>![Show Thinking is the Tools item.](images/think-01-menu_130.png)<br><br>Show Thinking is the Tools item. It opens the thinking pane for this tab. |
 | <h2>The pane</h2><br><br>![The thinking pane is open.](images/think-02-pane_130.png)<br><br>The thinking pane is open. It sits above the first bar. v folds the text. C clears the log. Close hides the pane. |
-| <h2>Folded</h2><br><br>![The fold mark reads ^.](images/think-03-fold_130.png)<br><br>The fold mark reads ^. The text row is hidden. C and Close stay on the folded row. A click on ^ opens the text again. |
+| <h2>Folded</h2><br><br>![The fold mark reads ^.](images/think-03-fold_130.png)<br><br>The fold mark reads ^. The text row is hidden. C and Close stay on the folded row. A click on ^ opens the text again. A thought that arrives while the pane is folded leaves the fold in place. |
 | <h2>The height</h2><br><br>![The top edge sets the height.](images/think-04-drag_130.png)<br><br>The top edge sets the height. The pane in this screen-shot is the taller one. Drag that edge up to grow the text row. |
-| <h2>Thinking</h2><br><br>![Thinking is checked and Stream is true.](images/think-05-thinking_130.png)<br><br>Thinking is checked and Stream is true. Model Config is still on grok-4.3. Family is Grok. Effort stays high. Send effort stays checked. Temperature is 1. Max tokens is 128000. Stream is what sends the reasoning into this pane. |
+| <h2>Thinking</h2><br><br>![Thinking is checked and Stream is true.](images/think-05-thinking_130.png)<br><br>Thinking is checked and Stream is true. Model Config is still on grok-4.3. Family is Grok. Effort stays high. Send effort stays checked. Temperature is 1. Max tokens is 128000. Checking Thinking on this Grok family sets Stream to true. Stream is what sends the reasoning into this pane. Turning Thinking off leaves Stream as it is. |
 | <h2>The banner</h2><br><br>![The pane reads grok-4.3 and the thought.](images/think-06-banner_130.png)<br><br>The pane reads grok-4.3 and the thought. The banner is the model word. The thought is I need to name one ridge. The included card holds Name one ridge. The status says running. |
 | <h2>Clear</h2><br><br>![C cleared the thinking log.](images/think-07-clear_130.png)<br><br>C cleared the thinking log. The pane is empty. The status reads Stopped. The card still holds Name one ridge. |
-| <h2>Close</h2><br><br>![Close is the mark on the thinking pane.](images/think-08-close_130.png)<br><br>Close is the mark on the thinking pane. It hides the pane. The picture shows Close before you click it. |
+| <h2>Close</h2><br><br>![Close is the mark on the thinking pane.](images/think-08-close_130.png)<br><br>Close is the mark on the thinking pane. It hides the pane. The text stays in that pane. A later thought opens the pane again. The picture shows Close before you click it. |

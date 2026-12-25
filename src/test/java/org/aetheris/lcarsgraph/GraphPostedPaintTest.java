@@ -39,11 +39,12 @@ class GraphPostedPaintTest {
      * A posted picture is painted on the event thread without a gather walk.
      * The model holds house and bird with supports.
      * The picture is 800 by 500.
-     * Preferred size and paint on the event thread leave the gather count where it was.
+     * Preferred size and paint on the event thread leave the event-thread gather count where it was.
+     * A picture lane may finish its own walk during that call. That walk is not an event-thread gather.
      * The test waits up to four seconds until the reach is posted.
      * House then has a posted count, and the gather count has moved.
-     * Preferred size and paint on the event thread leave that count.
-     * A short wait after that paint leaves the count as well.
+     * Preferred size and paint on the event thread leave the event-thread gather count.
+     * A short wait after that paint leaves the lane count as well.
      * The test does not read seats and does not open a window.
      */
     @Test
@@ -59,10 +60,10 @@ class GraphPostedPaintTest {
         SwingUtilities.invokeAndWait(new Runnable() {
             @Override
             public void run() {
-                int seen = GraphPicture.gatherWalks();
+                int seen = GraphPicture.eventGathers();
                 picture.getPreferredSize();
                 paint(picture);
-                assertEquals(seen, GraphPicture.gatherWalks());
+                assertEquals(seen, GraphPicture.eventGathers());
             }
         });
         long end = System.currentTimeMillis() + 4000L;
@@ -76,8 +77,10 @@ class GraphPostedPaintTest {
         SwingUtilities.invokeAndWait(new Runnable() {
             @Override
             public void run() {
+                int seen = GraphPicture.eventGathers();
                 picture.getPreferredSize();
                 paint(picture);
+                assertEquals(seen, GraphPicture.eventGathers());
                 assertEquals(after, GraphPicture.gatherWalks());
             }
         });

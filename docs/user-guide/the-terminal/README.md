@@ -185,7 +185,7 @@ The commands, in the order of these screen-shots, are help, help for one command
 
 ## Select model
 
-`select-model` and a family switch the console. The families are grok, ollama, and pool. A line with no family opens Model Config.
+`select-model` and a family switch the console. The families are grok, ollama, pool, and llama-openapi. A word outside those four prints `usage: select-model {grok, ollama, pool, llama-openapi}`. A line with no family opens Model Config. The screen-shot below is the word grok.
 
 | |
 | --- |
@@ -193,7 +193,15 @@ The commands, in the order of these screen-shots, are help, help for one command
 
 ## Model Config
 
-A bare `select-model` opens the modal. The terminal prints `Model Config`. The dialog title is Model Config.
+A bare `select-model` opens the modal. The terminal prints `Model Config`. The dialog title is Model Config. Family is the group this dialog is using. The groups are Ollama, Grok, Pool, and llama-openapi. This screen-shot shows Grok. The Grok fields are the ones in the picture.
+
+Ollama settings are the model list, Thinking, and Effort. The arrow on the model list reads the models registered on the Ollama host. A typed id that is not in the list stays. Effort appears when that model offers levels. The chosen level is what think sends.
+
+Pool settings are a sentence, an Effort pull-down, and a Thinking box. The sentence says this cell chats on the Heavy pool, with no API key, no model id, and no temperature. Effort is the level sent as reasoning_effort. The words on the pull-down are low, medium, high, and xhigh. High is the word a fresh Pool card shows. The tip says high is the factory word. The same dialog serves the card and the console. Thinking on Pool keeps its text on the footer strip between sessions. That text is not stored on the turn.
+
+llama-openapi settings are Model, Temperature, and Max tokens. Model is the id on that host. The arrow on Model reads the list with GET /v1/models. A chosen id is stored as llama-openapi/ plus that id. A typed id that is not in the list stays. An empty list prints `llama-openapi model list is empty.` Temperature is the sampling value on that call. A blank Temperature leaves temperature off the call. Max tokens is the cap sent as max_tokens. A blank Max tokens leaves that cap off the call. An id that contains a slash, a backslash, or ends in .gguf shows the alias configured for that host. The status line then reads llama-openapi/ plus that alias. An id that is not a path stays as stored. An empty id reads llama-openapi.
+
+On the Grok family, checking Thinking sets the Stream combo to true. Turning Thinking off leaves Stream as it is. A family other than Grok leaves Stream as it is. The card and the console use this same dialog. This screen-shot shows Thinking unchecked and Stream false, which is the state before that check.
 
 | |
 | --- |

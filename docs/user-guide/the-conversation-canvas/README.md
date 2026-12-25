@@ -8,7 +8,7 @@ A fresh canvas holds Canvas 1. Canvas 1 is the name a new vault gives its first 
 
 The inspector sits on the right of the notebook. In these screen-shots the inspector stays under 30 percent of the width. The canvas and the cards keep the rest of the width.
 
-New turn adds the next included card and puts the cursor in its prompt. The prompt is the text you type for that turn. The heatbar estimates that text as you type. A heatbar is the thin mark that shows the estimate against the context window. Run sends the focused card to its model. The reply appears on that card. Delete removes the card that has focus.
+New turn adds the next included card and puts the cursor in its prompt. The prompt is the text you type for that turn. The heatbar estimates that text as you type. A heatbar is the thin mark that shows the estimate against the context window. On this canvas the count is taken from the keystrokes. That count does not ask the host. The thin heat bar on the SSH status line is a different bar. That bar posts the shell prompt to `/tokenize` when the engine word begins with llama-openapi. The same prompt as the last call paints the stored count. That call does not run again. A miss with no stored count falls back to the local count. Run sends the focused card to its model. The reply appears on that card. Delete removes the card that has focus.
 
 | |
 | --- |

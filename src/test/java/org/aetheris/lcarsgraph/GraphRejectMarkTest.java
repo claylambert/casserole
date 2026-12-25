@@ -117,10 +117,7 @@ class GraphRejectMarkTest {
      */
     private static int orangeOn(GraphPicture picture, String id) {
         picture.setSize(980, 640);
-        BufferedImage image = new BufferedImage(980, 640, BufferedImage.TYPE_INT_RGB);
-        Graphics graphics = image.getGraphics();
-        picture.paint(graphics);
-        graphics.dispose();
+        BufferedImage image = picture.fieldImage(980, 640);
         int cx = picture.screen(picture.spotX(id));
         int cy = picture.screen(picture.spotY(id));
         int orange = 0;

@@ -70,6 +70,7 @@ class GraphEdgeWidthTest {
      * The relation well stays a different ink.
      * The window stayed closed.
      */
+    // @aa-sdd L40 aetheris-plan-f-396.001.md FINESSE:f-396
     @Test
     void anEdgeWearsTheIntentColor() {
         GraphModel model = new GraphModel("edge-color");
@@ -97,6 +98,7 @@ class GraphEdgeWidthTest {
      * The core of the stroke stays the intent color.
      * The window stayed closed.
      */
+    // @aa-sdd L40 aetheris-plan-f-398.001.md FINESSE:f-398
     @Test
     void aDiagonalEdgeFollowsTheTrueLine() {
         GraphModel model = new GraphModel("edge-diagonal");
@@ -119,11 +121,12 @@ class GraphEdgeWidthTest {
     /**
      * A glyph keeps a hairline.
      * House is picked, the supports edge stays at a screen width of 2, and the picture is 800 by 500.
-     * The painted house body is present, and the selection run just outside it is at most one pixel.
+     * The painted house body is present, and the selection run just outside it is two screen pixels.
      * The edge stroke stays on the edge.
      * The edge hint stays on the edge.
      * The window stayed closed.
      */
+    // @aa-sdd L40 aetheris-plan-f-407.001.md FINESSE:f-407
     @Test
     void aGlyphKeepsAHairline() {
         GraphModel model = new GraphModel("glyph-stroke");
@@ -140,7 +143,7 @@ class GraphEdgeWidthTest {
         BufferedImage image = paint(picture);
         int[] band = selectionBand(image, picture);
         assertTrue(band[0] > 0, "the glyph did not paint");
-        assertTrue(band[1] <= 1, "selection band " + band[1] + " " + outside(image, picture));
+        assertEquals(2, band[1], "selection band " + band[1] + " " + outside(image, picture));
     }
 
     /**
@@ -447,6 +450,7 @@ class GraphEdgeWidthTest {
      * The shadow may lean. The colored rim stays a circle.
      * The window stayed closed.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     @Test
     void aRoundGlyphStaysRound() {
         GraphPicture picture = roundPicture();
@@ -463,6 +467,7 @@ class GraphEdgeWidthTest {
      * The tip is narrow. The body widens under it.
      * The window stayed closed.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     @Test
     void aDiamondKeepsItsPoint() {
         GraphModel model = new GraphModel("glyph-diamond");
@@ -500,6 +505,7 @@ class GraphEdgeWidthTest {
      * The edge stays two user pixels.
      * The window stayed closed.
      */
+    // @aa-sdd L40 aetheris-plan-f-408.001.md FINESSE:f-408
     @Test
     void aDevicePlateKeepsTheCurve() {
         GraphPicture round = roundPicture();

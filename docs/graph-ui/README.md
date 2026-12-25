@@ -1,6 +1,6 @@
 # Graph
 
-The Graph tab is a picture of the conversation. The canvas keeps each turn as a card. This tab keeps those same turns as named aims. An intent is a named aim the model read from the turns. A meat word is a concrete word the model attached to an intent. The picture draws the intents, the meat words, and the lines that join them.
+The Graph tab is a picture of the conversation. The canvas keeps each turn as a card. This tab keeps those same turns as named aims. An intent is a named aim the model read from the turns. An intent and a concept are the same kind of node. A term is a piece of information related to its parent intent. On the picture that term is a term node. The picture draws the intents, the term nodes, and the lines that join them.
 
 Every picture in this guide is a screen-shot of the Java desktop. Swing is the Java toolkit that renders the client. The Rust desktop follows the same behavior and look and feel, and Rust matches the Java theme.
 
@@ -10,11 +10,11 @@ You open this tab when you want to see what the conversation is about, rather th
 
 ## Purpose
 
-You use the tab to read the intents, and to choose which of them the picture shows. You lay the picture out. You shape a selected intent or a selected meat word. You store a color on an intent. You ask the model to draw the picture again from the conversation. Each new turn keeps that picture current.
+You use the tab to read the intents, and to choose which of them the picture shows. You lay the picture out. You shape a selected intent or a selected term. You store a color on an intent. You ask the model to draw the picture again from the conversation. Each new turn keeps that picture current.
 
 ## What the tab provides
 
-The tab gives you the picture, two bars of controls, an inspector, and a closer picture. The bars hold the filter, the load, the layouts, and the shaping controls. The inspector lists the intents on the graph. A click in that list centers the intent. A double-click on the picture opens the closer picture, which keeps one intent, the meat words of that intent, and a door intent. A door intent is an intent the focused intent connects to.
+The tab gives you the picture, two bars of controls, an inspector, and a closer picture. The bars hold the filter, the load, the layouts, and the shaping controls. The inspector lists the intents on the graph. A click in that list centers the intent. A double-click on the picture opens the closer picture, which keeps one intent, the term nodes of that intent, and a door intent. A door intent is an intent the focused intent connects to.
 
 A thinking strip shows the model while it builds the picture. The build is the request that asks the model to draw the picture. The status line shows the link, the mood words, and the facts. The token estimate stays on the bar that paints "est. tokens" and the count.
 
@@ -36,13 +36,13 @@ The status line shows the link, which is the connection state. The status line s
 
 The thinking strip is the pane that shows the model building the picture. The build is the request that asks the model to draw the picture. The fold button is the letter at the left of the first bar. An open fold button reads v. A folded fold button reads ^. The window does not remember whether you left the bar open. The second bar starts hidden. A hidden second bar shows v. An open second bar shows ^. The user list shows only while that bar is on screen. Choosing a name switches the graph to that connected user. The palette colors stored for that user return with the name. The width stored for that user returns with the name.
 
-The divider is eleven pixels between the picture and the inspector. The width is the space each side keeps. A drag on the bar moves the width. Each arrow moves the width. The short divider on the second bar separates the layout controls from the buttons that change a selected intent or a selected word.
+The divider between the picture and the inspector is a vertical bar. The bar is eleven pixels wide. The picture keeps the space on the left of that bar. The inspector keeps the space on the right. A bar you have not moved gives the picture 72 percent of the space beside the bar. A drag on the bar body moves that split at once. The tip on the bar body reads "Drag the bar. The picture and the inspector share the width." The upper arrow points left. Its tip reads "Hide the picture. The inspector takes the width." The lower arrow points right. Its tip reads "Hide the inspector. The picture takes the width." A press that hides one side remembers the split you had. The arrow for the side that then fills the row brings that remembered split back. The window stores that split for the connected user. The short divider on the second bar is a different mark. It sits after the zoom control and before PIN. Its tip reads "Divider. The mark separates the layout icons from the act buttons." The buttons to the right of that mark change a selected intent or a selected term.
 
 ### The picture
 
-The picture draws intents, meat words, and edges. An intent is a ring. A meat word is a smaller mark. An edge joins an intent to a meat word, and an edge can join one intent to another intent. An intent draws larger as more intents are gathered on it. That count is the number of gathered intents. A lone intent is 48 pixels across. The added width is twelve times the whole-number square root of that count. A count below 1 adds no width.
+The picture draws intents, term nodes, and edges. An intent is a ring. A term node is a smaller mark. An edge joins an intent to a term node, and an edge can join one intent to another intent. An intent draws larger as more intents are gathered on it. That count is the number of gathered intents. A lone intent is 48 pixels across. The added width is twelve times the whole-number square root of that count. A count below 1 adds no width.
 
-A referent is the shared identity of words that name the same thing. A meat word that uses a referent is drawn with the referent mark. A meat word that stands alone is drawn as a small filled mark. On the zoomed-out view of the whole conversation the lone word is drawn as a circle.
+A referent is the shared identity of words that name the same thing. A term node that uses a referent is drawn with the referent mark. A term node that stands alone is drawn as a small filled mark. On the zoomed-out view of the whole conversation the lone word is drawn as a circle.
 
 A press selects a node. The node is drawn with an electric blue ring. Electric blue is RGB 0, 215, 255. A drag moves that node. A drag that reaches the edge of the view scrolls that edge. Ctrl-drag moves the canvas. The background is the empty part of the picture. The hover text of the empty picture reads "ctrl-drag to move canvas." The picture scrolls on the Apple bar. The Apple bar is the scroll bar. A drag on the moving part of the scroll bar draws the orange frame. The frame is RGB 255, 102, 0.
 
@@ -64,13 +64,13 @@ EVERYTHING opens the clustered wrap when the closer picture is closed. The clust
 
 PIN stores the pin on each selected intent. PIN clears that pin when the intent is already pinned. A stored pin fills the center of the ring with a disk of the same color. The tip reads "PIN. Store or clear the pin on each selected intent." The button acts on an intent.
 
-SPLIT splits each selected meat word. The word must use a shared referent. A shared referent is a meat word that more than one surface uses. A surface is a meat word that uses that shared identity. The tip reads "SPLIT. Split each selected meat word." MERGE merges the selected meat words onto one referent. A referent is the shared identity of words that name the same thing. The tip reads "MERGE. Merge the selected meat words."
+SPLIT splits each selected term. The term must use a shared referent. A shared referent is a term that more than one surface uses. A surface is a term that uses that shared identity. The tip reads "SPLIT. Split each selected meat word." MERGE merges the selected terms onto one referent. A referent is the shared identity of words that name the same thing. The tip reads "MERGE. Merge the selected meat words."
 
 REJECT stores the reject on each selected intent. REJECT clears that reject when the intent is already rejected. A stored reject paints an orange slash across the ring. A stored reject fades the intent. Clearing a reject that caused the fade restores the intent. The tip reads "REJECT. Store or clear the reject on each selected intent."
 
-PROMOTE promotes each selected meat word into an intent. The tip reads "PROMOTE. Promote each selected meat word." DEMOTE turns each selected intent into a meat word of every intent it joins. The tip reads "DEMOTE. Turn each selected intent into a meat word of every intent it joins."
+PROMOTE promotes each selected term into an intent. The tip reads "PROMOTE. Promote each selected meat word." DEMOTE turns each selected intent into a term of every intent it joins. The tip reads "DEMOTE. Turn each selected intent into a meat word of every intent it joins."
 
-A right-click on an intent opens a menu. The menu offers Exclude or Include. The menu offers Color. Exclude draws the intent dark gray. Exclude writes the letter E on the cards that intent names. Include releases that gray. Include writes the letter I on the cards the include releases. A command the selection does not allow shows the yellow caution line under the actions. The color of the line is RGB 255, 225, 74. Pin is not possible when the selection is a meat word. Split is not possible when the selection is an intent.
+A right-click on an intent opens a menu. The menu offers Exclude or Include. The menu offers Color. Exclude draws the intent dark gray. Exclude writes the letter E on the cards that intent names. Include releases that gray. Include writes the letter I on the cards the include releases. A command the selection does not allow shows the yellow caution line under the actions. The color of the line is RGB 255, 225, 74. Pin is not possible when the selection is a term. Split is not possible when the selection is an intent.
 
 ### Color
 
@@ -96,7 +96,7 @@ The inspector lists the intents on this graph. The tip reads "Inspector. Read th
 
 ### The closer picture
 
-A double-click opens the closer picture. The picture keeps that intent, the meat words of that intent, and a door intent. A referent mate is another intent that uses a referent. The mate comes in with the surfaces that use the referent. A surface is a meat word that uses that shared identity. A door intent draws alone on a ring around the focused intent. The ring is the opening layout. A drag in this picture stays in this picture.
+A double-click opens the closer picture. The picture keeps that intent, the term nodes of that intent, and a door intent. A referent mate is another intent that uses a referent. The mate comes in with the surfaces that use the referent. A surface is a term that uses that shared identity. A door intent draws alone on a ring around the focused intent. The ring is the opening layout. A drag in this picture stays in this picture.
 
 A later choice of LAYERED lays out this picture only. A later choice of FORCE lays out this picture only. A later choice of RADIAL lays out this picture only. The places of the open layout stay. The zoom stays. EVERYTHING leaves the closer picture. EVERYTHING opens the clustered wrap.
 
@@ -109,12 +109,12 @@ A sealed turn is a turn the canvas has finished. The turn sends an update. The s
 The pages below are the sections of this guide. Each page stays on one part of the Graph tab.
 
 - **[The Graph tab](the-graph-tab/README.md)** describes the controls around the picture. You read about Enable Graph, the return after connect, the status line, the thinking strip, the folds, the user list, and the divider.
-- **[The picture](the-picture/README.md)** is the drawing of intents, meat words, and edges. You read about the size of an intent, the referent mark, selection, drag, the edge scroll, ctrl-drag, the scroll bar, the orange frame, and zoom.
+- **[The picture](the-picture/README.md)** is the drawing of intents, term nodes, and edges. You read about the size of an intent, the referent mark, selection, drag, the edge scroll, ctrl-drag, the scroll bar, the orange frame, and zoom.
 - **[The filter](the-filter/README.md)** is the pair of buttons that choose which intents stay in view. You read about WHOLE and about REICHENBACH. An intent the selected turn does not allow stays on the picture, drawn with an orange hairline.
 - **[Layout](layout/README.md)** is the way the picture places each node. You read about LAYERED, FORCE, RADIAL, RESET LAYOUT, and EVERYTHING.
-- **[Shaping](shaping/README.md)** is the change you make to a selected intent or a selected meat word. You read about PIN, SPLIT, MERGE, REJECT, PROMOTE, DEMOTE, Exclude, Include, and the caution line.
+- **[Shaping](shaping/README.md)** is the change you make to a selected intent or a selected term. You read about PIN, SPLIT, MERGE, REJECT, PROMOTE, DEMOTE, Exclude, Include, and the caution line.
 - **[Color](color/README.md)** is the palette color stored on an intent. You read about PALETTE, a color edit, Color, the missing-color line, and a color in use.
 - **[Load](load/README.md)** is the request that asks the model to draw the picture. You read about the empty graph, LOAD, STOP, Deep, Fast, MODEL, Clear turns, and the mood aim.
 - **[The inspector](the-inspector/README.md)** is the list of intents. You read about the list, the click, the ctrl-click, electric blue, sapphire, and the quiet mood.
-- **[The closer picture](the-closer-picture/README.md)** is the neighborhood a double-click opens. You read about that intent, its meat words, the referent mate, the door intent, the closer layout, and the return to the view of the whole conversation.
+- **[The closer picture](the-closer-picture/README.md)** is the neighborhood a double-click opens. You read about that intent, its term nodes, the referent mate, the door intent, the closer layout, and the return to the view of the whole conversation.
 - **[Turn updates](turn-updates/README.md)** is the update each sealed turn sends to the model. A sealed turn is a turn the canvas has finished. You read about the update sent at that moment, the queue, and the pending line.

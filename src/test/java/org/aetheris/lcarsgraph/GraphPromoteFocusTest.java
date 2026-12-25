@@ -103,6 +103,7 @@ class GraphPromoteFocusTest {
             model.relate("supports", "shelter", other);
         }
         final GraphPane pane = pane(model);
+        pane.picture().measure(model);
         SwingUtilities.invokeAndWait(new Runnable() {
             @Override
             public void run() {

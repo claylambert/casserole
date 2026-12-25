@@ -138,10 +138,7 @@ class GraphInspectorTest {
                 pane.select("home");
                 GraphPicture picture = pane.picture();
                 picture.setSize(640, 480);
-                BufferedImage image = new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB);
-                Graphics graphics = image.getGraphics();
-                picture.paint(graphics);
-                graphics.dispose();
+                BufferedImage image = picture.fieldImage(640, 480);
                 int cx = picture.screen(picture.spotX("home"));
                 int top = picture.screen(picture.spotY("home") - picture.height("home") / 2 - 3);
                 assertTrue(wearsBlue(image, cx, top), Integer.toHexString(image.getRGB(cx, top)));
@@ -155,6 +152,7 @@ class GraphInspectorTest {
      * A zero count hides the row.
      * Scrolling the list leaves the row at the bottom.
      */
+    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     @Test
     void aPendingRowStaysUnderTheInspector() throws Exception {
         GraphModel model = new GraphModel("pending-row");
@@ -267,6 +265,7 @@ class GraphInspectorTest {
      * A disabled intent name paints grey.
      * The selected row still wears the electric blue stroke.
      */
+    // @aa-sdd L40 aetheris-plan-f-343.001.md FINESSE:f-343
     @Test
     void aDisabledIntentNameIsGrey() throws Exception {
         GraphModel model = new GraphModel("inspector-grey");
@@ -503,6 +502,7 @@ class GraphInspectorTest {
      * The pending row stays under the scroll pane.
      * The frame sits off the screen and is disposed.
      */
+    // @aa-sdd L40 aetheris-plan-f-443.001.md FINESSE:f-443
     @Test
     void theInspectorListScrollsOnTheAppleBar() throws Exception {
         GraphModel model = new GraphModel("inspector-scroll");
