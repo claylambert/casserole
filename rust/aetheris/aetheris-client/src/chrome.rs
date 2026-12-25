@@ -877,7 +877,7 @@ const TERMINAL_CONFIRM_CHOOSER: &str = "Add-Type -AssemblyName System.Windows.Fo
 /// The status line is this text, and the turns already on the canvas stay.
 const IMPORT_VERSION: &str = "import refused: version";
 /// System open dialog. No path from the person is spliced into this script.
-const CANVAS_IMPORT_CHOOSER: &str = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = 'Import'; $d.Filter = 'Aetheris files (*.aetheris)|*.aetheris|All files (*.*)|*.*'; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::Out.WriteLine($d.FileName) }";
+const CANVAS_IMPORT_CHOOSER: &str = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = 'Import'; $d.Filter = 'Aetheris files (*.aetheris)|*.aetheris|All files (*.*)|*.*'; $d.FilterIndex = 1; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::Out.WriteLine($d.FileName) }";
 /// `SEARCH_FIELD_TIP` is the hover text on the search field in the canvas tool row.
 /// The tip says the field is the text to find on this canvas.
 /// The tip says Search selects the first turn whose text contains the field.
@@ -14924,20 +14924,44 @@ fn ask_keep_burners() -> Result<KeepBurners, String> {
     Ok(keep_word(&chooser_line(EXPORT_ASK_CHOOSER)?))
 }
 
+/// The function `aetheris_export_path` applies `.aetheris` when the dialog returns a bare name.
+/// `path` is the path the save dialog printed.
+///
+/// A name that already ends in `.aetheris`, in any letter case, stays.
+/// A name whose last dot sits after the first character already states an extension, and that path stays.
+/// Every other name gains `.aetheris` on the same folder.
+/// The save dialog shows `*.aetheris` and still returns a bare name, so this function applies the suffix.
+fn aetheris_export_path(path: std::path::PathBuf) -> std::path::PathBuf {
+    let Some(name) = path.file_name().and_then(|item| item.to_str()) else {
+        return path;
+    };
+    let bytes = name.as_bytes();
+    if bytes.len() >= 9 && bytes[bytes.len() - 9..].eq_ignore_ascii_case(b".aetheris") {
+        return path;
+    }
+    if name.rfind('.').is_some_and(|dot| dot > 0) {
+        return path;
+    }
+    let mut named = path.into_os_string();
+    named.push(".aetheris");
+    std::path::PathBuf::from(named)
+}
+
 /// The function `pick_export_path` asks for a path for a canvas export file.
 /// The dialog title is `Export`.
 /// The filter offers `*.aetheris` files and all files.
 /// The default extension is `aetheris`.
+/// A bare name gains `.aetheris` through `aetheris_export_path`.
 ///
 /// An empty printed line means cancel, and the return is `Ok` with `None`.
-/// Any other line is returned as `Ok` with that path.
+/// Any other line is returned as `Ok` with that path, and a bare name gains `.aetheris`.
 /// If the chooser fails, the error text is returned as `Err`.
 fn pick_export_path() -> Result<Option<std::path::PathBuf>, String> {
     let line = chooser_line(EXPORT_SAVE_CHOOSER)?;
     if line.is_empty() {
         Ok(None)
     } else {
-        Ok(Some(std::path::PathBuf::from(line)))
+        Ok(Some(aetheris_export_path(std::path::PathBuf::from(line))))
     }
 }
 
@@ -15842,6 +15866,7 @@ fn seat_canvas_import(cards: &mut Vec<TurnCard>, seq: &mut u64, bytes: &[u8]) ->
 /// The function `pick_canvas_file` asks for a path to a canvas import file.
 /// The dialog title is `Import`.
 /// The filter offers `*.aetheris` files and all files.
+/// The selected type is the first filter, `*.aetheris`.
 ///
 /// An empty printed line means cancel, and the return is `Ok` with `None`.
 /// Any other line is returned as `Ok` with that path.
@@ -49612,6 +49637,33 @@ mod tests {
         assert_eq!(search_word(None), "no hits");
     }
 
+    /// `a_bare_export_name_gains_aetheris` adds `.aetheris` when the save dialog returns a bare name.
+    /// A name that already ends in `.aetheris` stays, in either letter case.
+    /// A name that already states another extension stays.
+    #[test]
+    fn a_bare_export_name_gains_aetheris() {
+        assert_eq!(
+            super::aetheris_export_path(std::path::PathBuf::from("C:/box/canvas")),
+            std::path::PathBuf::from("C:/box/canvas.aetheris")
+        );
+        assert_eq!(
+            super::aetheris_export_path(std::path::PathBuf::from("C:/box/canvas.aetheris")),
+            std::path::PathBuf::from("C:/box/canvas.aetheris")
+        );
+        assert_eq!(
+            super::aetheris_export_path(std::path::PathBuf::from("C:/box/canvas.AETHERIS")),
+            std::path::PathBuf::from("C:/box/canvas.AETHERIS")
+        );
+        assert_eq!(
+            super::aetheris_export_path(std::path::PathBuf::from("C:/box/canvas.txt")),
+            std::path::PathBuf::from("C:/box/canvas.txt")
+        );
+        assert_eq!(
+            super::aetheris_export_path(std::path::PathBuf::from("canvas")),
+            std::path::PathBuf::from("canvas.aetheris")
+        );
+    }
+
     /// `the_export_writes_the_canvas` writes a `.aetheris` body and strips burner text unless the answer is `Yes`.
     /// The label is `Export`.
     /// The question is `Keep burner bodies?`.
@@ -49903,6 +49955,7 @@ mod tests {
     /// A bad version is `import refused: version`.
     /// The tip names `.aetheris`, a new id, a file over 1 MiB, and turns that stay.
     /// The chooser names `OpenFileDialog`, title `Import`, and `*.aetheris`.
+    /// The selected type is filter 1.
     /// The chooser omits `*.txt`.
     /// Both tool tips name Import.
     /// The show tip also names Search and Export.
@@ -49964,6 +50017,7 @@ mod tests {
         assert!(CANVAS_IMPORT_CHOOSER.contains("OpenFileDialog"));
         assert!(CANVAS_IMPORT_CHOOSER.contains("Title = 'Import'"));
         assert!(CANVAS_IMPORT_CHOOSER.contains("*.aetheris"));
+        assert!(CANVAS_IMPORT_CHOOSER.contains("FilterIndex = 1"));
         assert!(!CANVAS_IMPORT_CHOOSER.contains("*.txt"));
         assert!(TOOL_SHOW_TIP.contains("Import"));
         assert!(TOOL_HIDE_TIP.contains("Import"));

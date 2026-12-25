@@ -85,6 +85,7 @@ import javax.swing.JComponent;
 import javax.swing.ImageIcon;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
@@ -119,6 +120,7 @@ import org.aetheris.lcarsgraph.GraphDoor;
 import org.aetheris.lcarsgraph.GraphPane;
 import org.aetheris.lcarsgraph.GraphPicture;
 import org.aetheris.lcarsgraph.GraphTurn;
+import org.aetheris.swing.AetherisFileName;
 import org.aetheris.swing.AetherisNotebookPanel;
 import org.aetheris.swing.GraphPaletteDialog;
 import org.aetheris.swing.AetherisWorker;
@@ -4976,7 +4978,59 @@ public class SshClientApp extends JFrame
      */
     @Override
     public File chooseRememberedFile(Component parent) {
+        return openRememberedFile(parent, false, false);
+    }
+
+    /**
+     * The {@code chooseAetherisExport} method opens the canvas export dialog.
+     * The {@code .aetheris} filter is the selected type.
+     * A bare approved name gains {@code .aetheris}.
+     * A name that already states an extension stays.
+     *
+     * @param parent The component that owns the dialog.
+     * @return The file the export writes, or null.
+     */
+    @Override
+    public File chooseAetherisExport(Component parent) {
+        return openRememberedFile(parent, true, true);
+    }
+
+    /**
+     * The {@code chooseAetherisImport} method opens the canvas import dialog.
+     * The {@code .aetheris} filter is the selected type.
+     * The approved name stays as the operator chose it.
+     *
+     * @param parent The component that owns the dialog.
+     * @return The selected file, or null.
+     */
+    @Override
+    public File chooseAetherisImport(Component parent) {
+        return openRememberedFile(parent, true, false);
+    }
+
+    /**
+     * The {@code openRememberedFile} method opens the remembered file dialog.
+     * A stored directory is used when it is a directory.
+     * When {@code aetherisFilter} is true, the {@code .aetheris} type is selected and All Files stays available.
+     * Approve records the selected file.
+     * Cancel records no file.
+     * A dialog rectangle with a positive width and height is stored.
+     * An approved file stores its parent directory when that parent is a directory.
+     * When {@code appendAetheris} is true, a bare name gains {@code .aetheris}.
+     * The dialog is disposed.
+     * A cancel, or a null file, returns null.
+     *
+     * @param parent The component that owns the dialog.
+     * @param aetherisFilter True when the {@code .aetheris} type is the selected filter.
+     * @param appendAetheris True when a bare name gains {@code .aetheris}.
+     * @return The selected file, or null.
+     */
+    private File openRememberedFile(Component parent, boolean aetherisFilter, boolean appendAetheris) {
         final RememberedChooser chooser = new RememberedChooser();
+        if (aetherisFilter) {
+            chooser.setAcceptAllFileFilterUsed(true);
+            chooser.setFileFilter(new FileNameExtensionFilter("Aetheris files (*.aetheris)", "aetheris"));
+        }
         String dirPath = properties.getChooserDirectory();
         if (dirPath != null && dirPath.length() > 0) {
             File dir = new File(dirPath);
@@ -5025,6 +5079,9 @@ public class SshClientApp extends JFrame
         dialog.dispose();
         if (!approved[0] || selected == null) {
             return null;
+        }
+        if (appendAetheris) {
+            return AetherisFileName.withExportExtension(selected);
         }
         return selected;
     }

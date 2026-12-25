@@ -587,6 +587,27 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         File chooseRememberedFile(Component parent);
 
         /**
+         * The method opens the canvas export chooser.
+         * The {@code .aetheris} filter is the selected type.
+         * A bare approved name gains {@code .aetheris}.
+         * A name that already states an extension stays.
+         *
+         * @param parent the dialog owner, which is the window the chooser sits on
+         * @return the file the export writes, or {@code null} when the operator cancels
+         */
+        File chooseAetherisExport(Component parent);
+
+        /**
+         * The method opens the canvas import chooser.
+         * The {@code .aetheris} filter is the selected type.
+         * The approved name stays as the operator chose it.
+         *
+         * @param parent the dialog owner, which is the window the chooser sits on
+         * @return the approved file, or {@code null} when the operator cancels
+         */
+        File chooseAetherisImport(Component parent);
+
+        /**
          * The method moves the focused session to the connected user named {@code username}.
          * The name is the sanitized connected user.
          *
@@ -23521,7 +23542,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * If {@link #currentCanvas} is absent, the method returns.
      * The confirm dialog asks {@code Keep burner bodies?} under the title {@code Export}.
      * Cancel and a closed dialog both return.
-     * {@link Host#chooseRememberedFile} supplies the file.
+     * {@link Host#chooseAetherisExport} supplies the file.
+     * The {@code .aetheris} filter is the selected type.
+     * A bare approved name gains {@code .aetheris}.
      * If that file is absent, the method returns.
      * Yes passes true to {@link AetherisStage2#exportToon}, and No passes false.
      * The arguments are the canvas name and {@link #orderedCells}.
@@ -23542,7 +23565,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         if (choice == JOptionPane.CANCEL_OPTION || choice == JOptionPane.CLOSED_OPTION) {
             return;
         }
-        File file = host.chooseRememberedFile(this);
+        File file = host.chooseAetherisExport(this);
         if (file == null) {
             return;
         }
@@ -23569,7 +23592,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     /**
      * The method importCanvas appends cells from a chosen file onto the showing canvas.
      * If {@link #currentCanvas} is absent or the vault is absent, the method returns.
-     * {@link Host#chooseRememberedFile} supplies the file.
+     * {@link Host#chooseAetherisImport} supplies the file.
+     * The {@code .aetheris} filter is the selected type.
      * If that file is absent, the method returns.
      * If the file length is greater than 1,024 times 1,024 bytes, the status shows {@code import refused: over 1 MiB} and the worker returns.
      * The worker reads the file bytes and decodes them as UTF-8.
@@ -23589,7 +23613,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         if (canvas == null || vault == null) {
             return;
         }
-        final File file = host.chooseRememberedFile(this);
+        final File file = host.chooseAetherisImport(this);
         if (file == null) {
             return;
         }
