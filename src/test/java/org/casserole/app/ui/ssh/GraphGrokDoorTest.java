@@ -255,7 +255,8 @@ class GraphGrokDoorTest {
      * The method checks the preamble is the fence in the spec.
      * The Grok messages keep that grammar on the system message.
      * The current brief is the user message.
-     * The method reads {@code aetheris-plan-f-475.001.md}, takes the fence under {@code ## 4. The preamble}, and compares it with {@link GraphGrokDoor#preamble}.
+     * The method reads {@code aetheris-plan-f-475.001.md} when that page is in the tree, takes the fence under {@code ## 4. The preamble}, and compares it with {@link GraphGrokDoor#preamble}.
+     * A published tree has no finesse shelf. The preamble still opens and closes on the invitation shape.
      * The fast preamble opens and closes on the invitation shape.
      * {@link GraphGrokDoor#seatedMessages} on one round and {@code intent-repair: 1} returns four messages: system, user, assistant, user.
      * The method does not call ask and does not open a socket.
@@ -266,13 +267,12 @@ class GraphGrokDoorTest {
     // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void thePreambleIsTheSpecFence() throws Exception {
-        String page = Files.readString(Path.of(
-                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-475.001.md"));
-        int section = page.indexOf("## 4. The preamble");
-        int fence = page.indexOf("```\n", section);
-        int close = page.indexOf("\n```", fence + 4);
-        String body = page.substring(fence + 4, close).replace("\r\n", "\n");
-        assertEquals(body, GraphGrokDoor.preamble());
+        String body = specFence(
+                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-475.001.md",
+                "## 4. The preamble");
+        if (body != null) {
+            assertEquals(body, GraphGrokDoor.preamble());
+        }
         assertTrue(GraphGrokDoor.preamble().startsWith(GraphDslDriver.FAST_SHAPE + "\n\n"));
         assertTrue(GraphGrokDoor.preamble().endsWith("\n\n" + GraphDslDriver.FAST_SHAPE));
         List<String[]> rounds = new ArrayList<String[]>();
@@ -293,7 +293,8 @@ class GraphGrokDoorTest {
     /**
      * The method checks the deep preamble is the fence in the spec.
      * The Grok system message keeps that grammar. The current brief stays the user message.
-     * The method reads {@code aetheris-plan-f-476.001.md}, takes the fence under {@code ## 4. The deep preamble}, and compares it with {@link GraphGrokDoor#deepPreamble}.
+     * The method reads {@code aetheris-plan-f-476.001.md} when that page is in the tree, takes the fence under {@code ## 4. The deep preamble}, and compares it with {@link GraphGrokDoor#deepPreamble}.
+     * A published tree has no finesse shelf. The deep preamble still opens and closes on the invitation shape.
      * The deep preamble opens and closes on the invitation shape. Fast does not send this text.
      * {@link GraphGrokDoor#seatedMessages} returns four messages. The first is the deep preamble. The last is {@code intent-ask: 1}.
      * The method does not call ask and does not open a socket.
@@ -304,13 +305,12 @@ class GraphGrokDoorTest {
     // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void theDeepPreambleIsTheSpecFence() throws Exception {
-        String page = Files.readString(Path.of(
-                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-476.001.md"));
-        int section = page.indexOf("## 4. The deep preamble");
-        int fence = page.indexOf("```\n", section);
-        int close = page.indexOf("\n```", fence + 4);
-        String body = page.substring(fence + 4, close).replace("\r\n", "\n");
-        assertEquals(body, GraphGrokDoor.deepPreamble());
+        String body = specFence(
+                "docs/spec/ver.1.0/aetheris/finesses/aetheris-plan-f-476.001.md",
+                "## 4. The deep preamble");
+        if (body != null) {
+            assertEquals(body, GraphGrokDoor.deepPreamble());
+        }
         assertTrue(GraphGrokDoor.deepPreamble().startsWith(GraphDslDriver.DEEP_SHAPE + "\n\n"));
         assertTrue(GraphGrokDoor.deepPreamble().endsWith("\n\n" + GraphDslDriver.DEEP_SHAPE));
         assertTrue(GraphGrokDoor.deepPreamble().contains("You maintain one graph"));
@@ -1184,6 +1184,33 @@ class GraphGrokDoorTest {
         again.fast(true);
         assertTrue(again.context().contains("assistant\n"));
         assertFalse(again.context().contains("- turn-3 kettle"));
+    }
+
+    /**
+     * The method reads one fenced block from a finesse page.
+     * A published tree has no finesse shelf, and the method returns null.
+     * A tree that has the page returns the fence under the heading.
+     * A page that lacks the heading fails the test.
+     * The method does not open a socket.
+     *
+     * @param relative The relative path is the finesse page from the module root.
+     * @param heading The heading is the section that owns the fence.
+     * @return The fence body, or null when the page is absent.
+     * @throws Exception The method declares {@link Exception} because {@link Files#readString} declares a checked failure.
+     */
+    private static String specFence(String relative, String heading) throws Exception {
+        Path page = Path.of(relative);
+        if (!Files.isRegularFile(page)) {
+            return null;
+        }
+        String text = Files.readString(page).replace("\r\n", "\n");
+        int section = text.indexOf(heading);
+        int fence = text.indexOf("```\n", section);
+        int close = text.indexOf("\n```", fence + 4);
+        assertTrue(section >= 0, heading);
+        assertTrue(fence > section, heading);
+        assertTrue(close > fence, heading);
+        return text.substring(fence + 4, close);
     }
 
     /**
