@@ -269,3 +269,7 @@ The Rust graph Ollama call stays on the execute frame. The client does not post 
 
 The first layer of intents that cite an excluded intent's turns is excluded, and a cell excluded on the canvas excludes the enabled intents that cite it. Relate means the intent cites the same card. A relation edge is not walked. One cycle stops at that card set. A disabled intent stays. The layer does not speak.
 **semantic-key:** PK-1526
+## A graph model error on the red or yellow error notice starts with Graph Error:
+
+A graph model error on the red or yellow error notice starts with Graph Error:. The notice line is Graph Error:, one space, and the failure line. An empty failure line is execute failed, and that line then takes the prefix. A line that already starts with Graph Error: keeps a single prefix. A stop stays off the notice. A card failure keeps the line it already shows. The graph wire uses the red skin. A yellow skin shows the same prefixed line. The Rust notice is the same line. paint_slide draws that notice at the top of the Aetheris pane.
+**semantic-key:** PK-1528

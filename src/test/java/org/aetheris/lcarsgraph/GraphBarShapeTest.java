@@ -267,6 +267,83 @@ class GraphBarShapeTest {
     }
 
     /**
+     * Enable Graph stays inside the host row when that row wraps.
+     * The seat keeps its preferred height.
+     * The seat sits on a later line than the first host child.
+     * The button row starts at least four pixels below Enable Graph.
+     * The test does not open a window.
+     */
+    @Test
+    void enableGraphStaysVisibleWhenTheControlRowWraps() {
+        SshClientProperties properties = new SshClientProperties();
+        SshConnectionPanel panel = new SshConnectionPanel(properties, new SshClientTheme(properties),
+                new SshConnectionPanel.Listener() {
+                    @Override
+                    public void connectRequested() {
+                    }
+
+                    @Override
+                    public void disconnectRequested() {
+                    }
+
+                    @Override
+                    public void reconnectRequested() {
+                    }
+
+                    @Override
+                    public void fontSizeChanged(int fontSize) {
+                    }
+
+                    @Override
+                    public void modeChangeRequested(SshSessionMode mode) {
+                    }
+
+                    @Override
+                    public void clearTerminalRequested() {
+                    }
+
+                    @Override
+                    public void sendFileRequested() {
+                    }
+
+                    @Override
+                    public void newTermRequested() {
+                    }
+
+                    @Override
+                    public void closePaneRequested() {
+                    }
+
+                    @Override
+                    public void usernameChosen() {
+                    }
+
+                    @Override
+                    public void graphEnabled(boolean on) {
+                    }
+                });
+        Component seat = named(panel, "graph-enable");
+        Container host = seat.getParent();
+        int oneLine = host.getPreferredSize().width;
+        int narrow = oneLine - seat.getPreferredSize().width;
+        if (narrow < 240) {
+            narrow = 240;
+        }
+        panel.setSize(narrow, 640);
+        panel.doLayout();
+        panel.doLayout();
+        host.doLayout();
+        assertEquals(seat.getPreferredSize().height, seat.getHeight());
+        assertTrue(seat.getY() + seat.getHeight() <= host.getHeight());
+        assertTrue(seat.getY() > host.getComponent(0).getY());
+        JButton connect = buttonText(panel, "Connect");
+        Container buttons = connect.getParent();
+        assertEquals(host.getParent(), buttons.getParent());
+        int graphBottom = host.getY() + seat.getY() + seat.getHeight();
+        assertTrue(buttons.getY() - graphBottom >= 4);
+    }
+
+    /**
      * The method returns the child index of the component, or -1 when the container does not hold it.
      * It does not add the child.
      *

@@ -34,6 +34,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
 import javax.swing.AbstractButton;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -60,6 +61,7 @@ import javax.swing.event.DocumentListener;
  * Connect, disconnect, and the other buttons call the {@link Listener}.
  * The frame owns the panel.
  * The bottom pad is 4 pixels, which keeps the buttons clear of the joint.
+ * Four pixels sit between the host row and the button row.
  *
  *
  * @author clayl (2026-08-24)
@@ -810,11 +812,12 @@ public class SshConnectionPanel extends JPanel {
 
     /**
      * The method lays the host fields on the first row.
-     * The button row sits under that row.
+     * The button row sits four pixels under that row.
+     * When the host row wraps, Enable Graph stays inside the host row.
      * The font control sits on the button row, after Close Pane.
      * A thin rule separates Close Pane from the font label.
      */
-    private void layoutControls() {
+    private void layoutControls() { // @aa-sdd PK-1527 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
         FlowRow host = new FlowRow();
         theme.applyPanel(host);
         host.add(flowLabel("Mode", MODE_TIP));
@@ -853,6 +856,7 @@ public class SshConnectionPanel extends JPanel {
         host.setAlignmentX(Component.LEFT_ALIGNMENT);
         buttonRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         add(host);
+        add(Box.createVerticalStrut(4));
         add(buttonRow);
     }
 
@@ -1358,24 +1362,25 @@ public class SshConnectionPanel extends JPanel {
         }
 
         /**
-         * The method measures this row when the children wrap inside the width.
+         * The method measures this row the way the flow lays it.
+         * The content width leaves the horizontal gap on both sides.
+         * The first line starts after the vertical gap.
          * Hidden children are skipped.
          * A child that does not fit the remaining width starts a new line.
-         * The height adds the tallest child on each line, the vertical gap, and the insets.
+         * The height ends at the bottom of the last line and the insets.
          *
          * @param width The width is the bar width in pixels.
          * @return The return value is the wrapped size.
          */
-        private Dimension wrapped(int width) {
+        private Dimension wrapped(int width) { // @aa-sdd PK-1527 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
             FlowLayout layout = (FlowLayout) getLayout();
             Insets insets = getInsets();
-            int max = width - insets.left - insets.right;
-            if (max < 1) {
-                max = 1;
-            }
+            int hgap = layout.getHgap();
+            int vgap = layout.getVgap();
+            int max = width - insets.left - insets.right - (hgap * 2);
             int x = 0;
             int rowH = 0;
-            int h = insets.top;
+            int y = insets.top + vgap;
             int used = 0;
             Component[] kids = getComponents();
             for (int i = 0; i < kids.length; i++) {
@@ -1384,23 +1389,30 @@ public class SshConnectionPanel extends JPanel {
                     continue;
                 }
                 Dimension pref = kid.getPreferredSize();
-                int gap = x == 0 ? 0 : layout.getHgap();
-                if (x > 0 && x + gap + pref.width > max) {
-                    h = h + rowH + layout.getVgap();
-                    x = 0;
-                    rowH = 0;
-                    gap = 0;
-                }
-                x = x + gap + pref.width;
-                if (x > used) {
-                    used = x;
-                }
-                if (pref.height > rowH) {
+                if (x == 0 || x + pref.width <= max) {
+                    if (x > 0) {
+                        x = x + hgap;
+                    }
+                    x = x + pref.width;
+                    if (pref.height > rowH) {
+                        rowH = pref.height;
+                    }
+                } else {
+                    int span = insets.left + hgap + x;
+                    if (span > used) {
+                        used = span;
+                    }
+                    y = y + vgap + rowH;
+                    x = pref.width;
                     rowH = pref.height;
                 }
             }
-            h = h + rowH + insets.bottom;
-            return new Dimension(used + insets.left + insets.right, h);
+            int span = insets.left + hgap + x;
+            if (span > used) {
+                used = span;
+            }
+            int h = y + rowH + insets.bottom;
+            return new Dimension(used + insets.right + hgap, h);
         }
     }
 

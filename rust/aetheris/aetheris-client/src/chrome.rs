@@ -17465,6 +17465,50 @@ fn slide_text(raw: &str) -> String {
     }
 }
 
+
+/// The function `graph_fault_line` is the line a graph fault shows before the prefix.
+/// `raw` is the fault body. A structured body uses the message.
+/// An empty message uses the reason. An empty reason becomes [`SLIDE_EMPTY`].
+/// An unstructured body uses the trimmed text. An empty unstructured body becomes [`SLIDE_EMPTY`].
+/// A card fault does not call this function.
+fn graph_fault_line(raw: &str) -> String {
+    let miss = parse_miss(raw);
+    if miss.structured {
+        let message = miss.message.trim();
+        if !message.is_empty() {
+            return message.to_string();
+        }
+        let reason = miss.reason.trim();
+        if !reason.is_empty() {
+            return reason.to_string();
+        }
+        return SLIDE_EMPTY.to_string();
+    }
+    let text = raw.trim();
+    if text.is_empty() {
+        SLIDE_EMPTY.to_string()
+    } else {
+        text.to_string()
+    }
+}
+
+/// The function `graph_banner` names a graph failure on the error notice.
+/// `raw` is the failure line. The line is trimmed.
+/// An empty line becomes [`SLIDE_EMPTY`].
+/// A line that already starts with `Graph Error:` stays that line.
+/// Any other line is `Graph Error:`, one space, and that line.
+/// A card failure does not call this function.
+/// The red skin and the yellow skin both show this line.
+fn graph_banner(raw: &str) -> String { // @aa-sdd PK-1528 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+    let text = raw.trim();
+    let text = if text.is_empty() { SLIDE_EMPTY } else { text };
+    if text.starts_with("Graph Error:") {
+        text.to_string()
+    } else {
+        format!("Graph Error: {text}")
+    }
+}
+
 /// @aa-sdd L37 rust-aetheris-client.draft.001.md
 /// The struct `FaultSeat` is the status text and the optional notice for one wire fault.
 /// A caller applies `status` to the status line and opens `slide` when it is present.
@@ -29743,7 +29787,7 @@ impl App {
     /// A thought delta with a body appends to the thought while a walk is in flight, binds the graph log, and, when thinking is on, opens the pane and offers the text.
     /// A pane that was closed is persisted. A reply fragment appends while a walk is in flight.
     /// An end takes the reply buffer and calls `land_graph_reply` while a walk is in flight.
-    /// A fault with trimmed text stores that text as the status and finishes the walk.
+    /// A fault with trimmed text stores that text as the status. A stop stays off the notice. Any other fault opens the error notice. The notice line starts with `Graph Error:`. The skin is red. The walk finishes.
     /// A scope piece for the graph cell stays off the notebook.
     /// Reply fragments accumulate. The stream end settles that ask, then the next turn.
     /// The foot shows the turns still sitting after the ask in flight. The last turn hides the row.
@@ -29794,6 +29838,13 @@ impl App {
                 let text = text.trim();
                 if !text.is_empty() {
                     self.status = text.to_string();
+                }
+                let line = graph_fault_line(text);
+                if line != "stop" {
+                    self.slide = Some(ErrorNotice {
+                        body: graph_banner(&line), // @aa-sdd PK-1528 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+                        hard: true,
+                    });
                 }
                 self.finish_graph_walk();
             }
@@ -44732,6 +44783,69 @@ mod tests {
         let mut lone = vec![TurnCard::fresh(3)];
         assert_eq!(seat_duplicate(&mut lone, 0, &mut seq, &mut join), GROUP_MISS);
         assert!(seat_fault(&lone, 0, &lone[0].cell, b"").is_none());
+    }
+
+    /// A graph model fault names the graph on the error notice.
+    /// The structured message is the line after `Graph Error:`. The skin is red.
+    /// An empty fault becomes `Graph Error: execute failed`. A stop stays off the notice.
+    /// A line that already starts with `Graph Error:` is not prefixed again.
+    /// A yellow notice shows that same prefix. A card fault stays bare.
+    /// `paint_slide` draws this body at the top of the Aetheris pane.
+    #[test]
+    fn a_graph_fault_names_the_graph_on_the_notice() {
+        assert_eq!(
+            super::graph_banner("404 Not Found from POST http://localhost:11434/api/chat"),
+            "Graph Error: 404 Not Found from POST http://localhost:11434/api/chat"
+        );
+        assert_eq!(super::graph_banner(""), "Graph Error: execute failed");
+        assert_eq!(super::graph_banner("Graph Error: already"), "Graph Error: already");
+        let yellow = super::ErrorNotice {
+            body: super::graph_banner("model missing"),
+            hard: false,
+        };
+        assert!(!yellow.hard);
+        assert_eq!(yellow.body, "Graph Error: model missing");
+        assert_eq!(super::slide_skin(false).fill, super::SLIDE_YELLOW_FILL);
+        assert_eq!(super::slide_skin(true).fill, super::SLIDE_RED_FILL);
+        let card = seat_fault(&[], 0, &[0u8; 16], b"404 Not Found from POST").expect("card");
+        assert_eq!(card.slide.expect("card slide").body, "404 Not Found from POST");
+
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        let cell = crate::model::graph_cell();
+        app.graph_walk = Some(std::time::Instant::now());
+        let body = b"reason: engine-down\nmessage: 404 Not Found from POST http://localhost:11434/api/chat\n";
+        assert!(app.take_graph_piece(&crate::amwp::ScopePiece::Fault {
+            cell,
+            body: body.to_vec(),
+        }));
+        let notice = app.slide.clone().expect("graph notice");
+        assert!(notice.hard);
+        assert_eq!(
+            notice.body,
+            "Graph Error: 404 Not Found from POST http://localhost:11434/api/chat"
+        );
+        assert!(app.graph_walk.is_none());
+        assert!(app.status.contains("reason: engine-down"));
+
+        app.slide = None;
+        app.take_graph_piece(&crate::amwp::ScopePiece::Fault {
+            cell,
+            body: b"stop".to_vec(),
+        });
+        assert!(app.slide.is_none());
+
+        app.take_graph_piece(&crate::amwp::ScopePiece::Fault {
+            cell,
+            body: Vec::new(),
+        });
+        assert_eq!(
+            app.slide.clone().expect("empty").body,
+            "Graph Error: execute failed"
+        );
+        assert!(!app.take_graph_piece(&crate::amwp::ScopePiece::Fault {
+            cell: [9u8; 16],
+            body: b"404 Not Found from POST".to_vec(),
+        }));
     }
 
     #[test]

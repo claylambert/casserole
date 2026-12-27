@@ -1125,12 +1125,13 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private final GraphOllamaChannel graphChannel = new GraphOllamaChannel(new GraphOllamaChannel.Notice() {
         /**
          * The method paints the failure with the red skin.
+         * The notice line starts with {@code Graph Error:}.
          *
          * @param text The text is the failure line.
          */
         @Override
         public void red(String text) {
-            showErrorSlide(text);
+            showErrorSlide(graphBanner(text));
         }
     });
     private JDialog moodDialog;
@@ -15845,13 +15846,37 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     }
 
     /**
+     * The method {@code graphBanner} names a graph failure on the error notice.
+     * A null line is empty. The line is trimmed.
+     * An empty line becomes {@code execute failed}.
+     * A line that already starts with {@code Graph Error:} stays that line.
+     * Any other line is {@code Graph Error:}, one space, and that line.
+     * A card failure does not call this method.
+     * The red skin and the yellow skin both show this line.
+     *
+     * @param raw The text is the failure line. The value may be null.
+     * @return The return value is the notice line.
+     */
+    static String graphBanner(String raw) { // @aa-sdd PK-1528 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        String text = raw == null ? "" : raw.trim();
+        if (text.length() == 0) {
+            text = "execute failed";
+        }
+        if (text.startsWith("Graph Error:")) {
+            return text;
+        }
+        return "Graph Error: " + text;
+    }
+
+    /**
      * The method {@code graphRed} opens the notice with the red skin.
+     * The notice line starts with {@code Graph Error:}.
      * The call is {@link #showErrorSlide(String)}. A stop does not call this method.
      *
      * @param text The text is the failure line.
      */
-    public void graphRed(String text) {
-        showErrorSlide(text);
+    public void graphRed(String text) { // @aa-sdd PK-1528 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        showErrorSlide(graphBanner(text));
     }
 
     /**

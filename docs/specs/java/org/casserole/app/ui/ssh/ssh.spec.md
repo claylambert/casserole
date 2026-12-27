@@ -1022,3 +1022,7 @@ A fresh tab painter keeps one rectangle per tab. A failed exit question still le
 
 The exit arc turns on its own thread. A blocked event thread does not stall it.
 **semantic-key:** PK-1511
+## When the control row wraps, Enable Graph stays fully visible, and a few pixels stay between that row and the button bar.
+
+When the control row wraps, Enable Graph stays fully visible, and a few pixels stay between that row and the button bar. The host row height follows the flow. Four pixels sit between that row and the button bar.
+**semantic-key:** PK-1527
