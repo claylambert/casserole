@@ -476,7 +476,7 @@ A kept Grok seat sends the stored effort, the stored send flag, the stored tempe
 A stored cap under 1 goes out as 4000. The stream is on when `thinking` is on or the stored stream flag is on.
 An unkept Grok seat sends effort `high`, leaves send on, and turns the stream on only when `thinking` is on.
 An unkept Grok seat leaves temperature and cap absent. Grok leaves `think` empty and sends no pool boot. Grok is seated.
-Ollama leaves the stream off and sends no Grok effort. Thinking off leaves `think` empty. Thinking on sends the stored level, or the word `true` when that level is empty.
+Ollama leaves the Grok stream flag off and sends no Grok effort. Thinking off leaves `think` empty. Thinking on sends the stored level, or the word `true` when that level is empty. That word is the think string the shared Ollama service already reads. This client does not post its own chat.
 Llama leaves the stream off, the effort empty, and `think` empty. A stored llama temperature is sent. A stored llama cap is sent. Absent fields stay absent.
 Any other family uses the Grok rule. The input stays. The return is that tune.
 

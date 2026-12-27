@@ -193,6 +193,8 @@ import org.casserole.app.ui.ssh.SshClientTheme;
 import org.casserole.chat.ReasonSpinner;
 import org.casserole.edit.EditMemory;
 import org.casserole.llm.GrokCallOptions;
+import org.casserole.llm.GrokLlmService;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.casserole.llm.LlamaCppCallOptions;
 import org.casserole.llm.LlamaCppLlmService;
 import org.casserole.mood.MoodDesk;
@@ -1012,7 +1014,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private String focusedCellId;
     /**
      * RAM undo for each cell prompt. A restart drops it. A deleted cell drops it.
-     * @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+     // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
      */
     private final HashMap<String, EditMemory> editMemories = new HashMap<String, EditMemory>();
     private String moodLine = "";
@@ -1021,7 +1023,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     /**
      * A define or an update waits for the next Run.
      * A transcript of more than one turn then splices that turn.
-     * @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1084 docs/specs/common/formal-plan.spec.md
      */
     private boolean moodPending;
     /** Canvas id to the cell that wears the splice. Absent, or head, means the first turn. */
@@ -1116,6 +1118,21 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     private static final Pattern MOOD_FENCE = Pattern.compile(
             "(?is)```\\s*mood\\s*\\r?\\n(.*?)```");
     private final ArrayList<String> moodWireIds = new ArrayList<String>();
+    /**
+     * The channel is the graph Ollama execute wire.
+     * An unhandled failure on that wire paints the red slide.
+     */
+    private final GraphOllamaChannel graphChannel = new GraphOllamaChannel(new GraphOllamaChannel.Notice() {
+        /**
+         * The method paints the failure with the red skin.
+         *
+         * @param text The text is the failure line.
+         */
+        @Override
+        public void red(String text) {
+            showErrorSlide(text);
+        }
+    });
     private JDialog moodDialog;
     /** Private glass for this dialog. Not the live terminal. */
     private JediTermWidget moodWidget;
@@ -5176,6 +5193,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * @param shellResultOpens true when this shell-model result should open Model Config
      */
     public void acceptFrame(final String username, final AmwpFrame frame, final boolean shellResultOpens) {
+        if (graphChannel.accept(frame)) {
+            return;
+        }
         if (frame.getType() == AmwpConstants.TYPE_DATA
                 && frame.getChannel() == AmwpConstants.CHANNEL_A) {
             final String text = new String(AmwpCodec.stripFragPrefix(frame.getPayload()),
@@ -5232,6 +5252,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                  * The runnable applies the llama model list for the cell named in the frame.
                  */
                 SwingUtilities.invokeLater(new Runnable() {
+                    // @aa-sdd aetheris-plan-f-278.001.md
                     /**
                      * The method calls {@code applyLlamaModelsResult} with the frame's cell id and text.
                      */
@@ -6644,7 +6665,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * Another canvas keeps its own spinner off this seat.
      * A quiet canvas hides its spinner.
      * BB1 keeps the user combo.
-     * @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1099 docs/specs/common/formal-plan.spec.md
      *
      * @return the seat for the open canvas spinner
      */
@@ -6670,7 +6691,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * A cell that left the deck waits until Show.
      * A null focused id returns without storing a pending focus.
      * The pending focus is not aimed at the assistant text, and it does not land on the input.
-     * @aa-sdd PK-1079 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1079 docs/specs/common/formal-plan.spec.md
      */
     private void seatCollapsedFocus() {
         if (focusedCellId == null) {
@@ -6850,7 +6871,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The new cell is armed and the caret lands in its prompt.
      * The status is {@code cleared turns on } plus the canvas name.
      * A database failure sets the status to {@code clear turns failed: } plus the message.
-     * @aa-sdd PK-1087 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1087 docs/specs/common/formal-plan.spec.md
      */
     private void clearTurns() {
         final CanvasRecord canvas = currentCanvas();
@@ -10837,7 +10858,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * Turning the id off removes it when the file list holds it.
      * Turning the id off returns when the file list does not hold it.
      * A list that changed is sorted, stored with {@link ExpandedSeat#withCells(ArrayList)}, and written by {@link #storeExpanded()}.
-     * @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1077 docs/specs/common/formal-plan.spec.md
      *
      * @param cellId the card id
      * @param on {@code true} when the cell is checked
@@ -11585,7 +11606,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * A cell id that is not the splice id returns the block unchanged.
      * A block that does not open with {@code user} and two spaces is left as it is.
      * Any other block is {@link #inspectorMoodHead()} followed by the original block.
-     * @aa-sdd PK-1082 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1082 docs/specs/common/formal-plan.spec.md
      *
      * @param block the role lines, oldest first inside the card, or {@code null}
      * @param cellId the cell that owns the block, or {@code null}
@@ -11610,7 +11631,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The head text is {@link MoodDesk#spliceTurn(String, String)} with an empty prompt.
      * Each non-empty physical line is prefixed with {@code MOOD_DEBUG_MARK} and a newline.
      * An empty physical line is skipped.
-     * @aa-sdd PK-1082 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1082 docs/specs/common/formal-plan.spec.md
      *
      * @return the marked lines, or an empty string when the line is blank
      */
@@ -12038,7 +12059,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * {@link #paintInspectorView()} runs first.
      * {@link #measureTokensNow()} runs second.
      * A cell key paints the text on a later beat and posts the walk.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      */
     private void refreshInspector() {
         paintInspectorView();
@@ -12064,7 +12085,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The next line is {@code working set →} plus the target id.
      * A line of dashes separates blocks after the first.
      * Each block is numbered by {@link #appendNumbered(StringBuilder, String, int[])}.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      */
     private void paintInspectorView() {
         harvestCards();
@@ -12169,7 +12190,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     /**
      * Claim the next sequence, walk the armed transcript, and paint that integer
      * when the sequence is still current. The EDT runs this for a click.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      */
     /**
      * The method {@code measureTokensNow} measures the token integer for the armed cell.
@@ -12492,7 +12513,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * A waiting cell-input edit is dropped through {@link TokenEditQueue#dropPending()}.
      * The in-flight walk still finishes.
      * That walk paints only when its stamp is still current.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      *
      * @return the sequence this measure owns
      */
@@ -12529,7 +12550,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * {@code inspectorViewQueued} already true returns without a second post.
      * The flag is set before the post.
      * The posted task clears the flag and calls {@link #paintInspectorView()}.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      */
     private void scheduleInspectorView() {
         if (inspectorViewQueued) {
@@ -12589,7 +12610,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The method {@code offerTokenEdit} posts one cell-input beat.
      * The call is {@link TokenEditQueue#offer(String)}.
      * The queue keeps the newest beat only.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      *
      * @param cellId the card that edited
      */
@@ -12639,7 +12660,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The mood head is attached only when that cell exists.
      * The cloud flag comes from the armed cell's outbound target.
      * The list is {@link #orderedCells(CanvasRecord)} and the head is {@link #moodHead()}.
-     * @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.md
      *
      * @return the rendered source for the token estimator
      */
@@ -12664,8 +12685,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * Each group id is emitted once, through {@link #addGroupTurn}.
      * A cell with no group id is emitted through {@link #addOrdinaryTurn}.
      * A null cell is skipped.
-     * @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.md
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1105 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      *
      * @param ordered the canvas order, live or copied
      * @param selected the armed card, or {@code null}
@@ -12939,7 +12960,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * A null cell is skipped.
      * A cell in another group is skipped.
      * A cell whose {@code columnPosition} is {@code 0} or less is skipped.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      *
      * @param ordered the canvas order, live or copied, or {@code null}
      * @param groupId the group id, or empty
@@ -13401,6 +13422,31 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         }
         if ("included".equals(mark)) {
             seatMark(cell, CellState.INCLUDED);
+        }
+    }
+
+    /**
+     * The method excludes each enabled graph intent that cites this card.
+     * A null cell returns.
+     * A missing pane returns.
+     * {@link GraphModel#excludeForCard(String)} marks those intents.
+     * A change repaints the picture and asks the desk to save.
+     * A disabled intent stays as it stands.
+     * The call does not speak.
+     *
+     * @param cell The card the canvas just excluded.
+     */
+    private void excludeGraphForCard(CellRecord cell) {
+        if (cell == null) {
+            return;
+        }
+        GraphPane pane = GraphDesk.held(openUsername());
+        if (pane == null || pane.model() == null) {
+            return;
+        }
+        if (pane.model().excludeForCard(cell.id)) {
+            pane.picture().repaint();
+            GraphDesk.written(pane.model());
         }
     }
 
@@ -13870,6 +13916,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     seatMark(target, CellState.INCLUDED);
                 } else if (e.getKeyCode() == KeyEvent.VK_E) {
                     seatMark(target, CellState.EXCLUDED);
+                    excludeGraphForCard(target);
                 } else if (e.getKeyCode() == KeyEvent.VK_P) {
                     seatMark(target, CellState.INPUT_ONLY);
                 } else if (e.getKeyCode() == KeyEvent.VK_O) {
@@ -15754,6 +15801,60 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     }
 
     /**
+     * The method {@code graphOllama} sends one graph ask on the focused AMWP session.
+     * The body is the execute frame the canvas already uses. The model id, the think word, and the seated messages go on that frame.
+     * Kind {@code t} returns on the sink. The assistant text is the return value.
+     * An error paints the red slide and throws that line. A stop throws and does not paint.
+     * A missing session throws {@code Aetheris tab needs an AMWP session}.
+     *
+     * @param model The model is the id after the slash.
+     * @param prompt The prompt is the seated messages.
+     * @param think The think text is the level, the word true, or empty.
+     * @param slot The slot receives the cancel future. The value may be null.
+     * @param sink The sink hears kind {@code t}. The value may be null.
+     * @return The return value is the assistant text.
+     * @throws Exception The method throws this exception when the session is closed or the call fails.
+     */
+    public String graphOllama(String model, Prompt prompt, String think, GrokLlmService.HttpSlot slot,
+            GrokLlmService.DeltaSink sink) throws Exception {
+        final SshTtyConnector connector = host.focusedAmwpConnector();
+        return graphChannel.ask(new GraphOllamaChannel.Post() {
+            /**
+             * The method reports whether the focused session can carry an execute frame.
+             *
+             * @return The return value is true when that session is AMWP.
+             */
+            @Override
+            public boolean open() {
+                return connector != null && connector.isAmwp();
+            }
+
+            /**
+             * The method writes one frame on the focused session.
+             *
+             * @param channel The channel is the AMWP channel.
+             * @param type The type is the AMWP frame type.
+             * @param payload The payload is the frame body.
+             * @throws Exception The method throws this exception when the write fails.
+             */
+            @Override
+            public void write(int channel, int type, byte[] payload) throws Exception {
+                connector.writeAmwp(channel, type, payload);
+            }
+        }, model, prompt, think, slot, sink);
+    }
+
+    /**
+     * The method {@code graphRed} opens the notice with the red skin.
+     * The call is {@link #showErrorSlide(String)}. A stop does not call this method.
+     *
+     * @param text The text is the failure line.
+     */
+    public void graphRed(String text) {
+        showErrorSlide(text);
+    }
+
+    /**
      * The method {@code showErrorSlide} opens the notice with the red skin.
      * The call is {@link #showErrorSlide(String, boolean)} with yellow false.
      * A later miss replaces the text.
@@ -15990,7 +16091,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * @param id The id is the UUID text.
      * @return The return value is those 16 bytes.
      */
-    private static byte[] uuidBytes(String id) {
+    static byte[] uuidBytes(String id) {
         try {
             UUID u = UUID.fromString(id);
             byte[] out = new byte[16];
@@ -16020,7 +16121,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * @param id The id is the 16-byte value, or null.
      * @return The return value is the UUID text, or an empty string.
      */
-    private static String uuidFrom(byte[] id) {
+    static String uuidFrom(byte[] id) {
         if (id == null || id.length != 16) {
             return "";
         }
@@ -16827,8 +16928,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * {@link #noteLiveDraft()} writes the cell text and posts the edit.
          * This method does not count tokens itself.
          * The posted edit is what the heat bar reads on its beat.
-         * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
-         * @aa-sdd PK-1080 docs/specs/common/formal-plan.spec.md
+         // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+         // @aa-sdd PK-1080 docs/specs/common/formal-plan.spec.md
          *
          * @param event The event is the document change.
          */
@@ -17442,6 +17543,9 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         return;
                     }
                     seatMark(cell, state);
+                    if (state == CellState.EXCLUDED) {
+                        excludeGraphForCard(cell);
+                    }
                     e.consume();
                 }
             });
@@ -19988,7 +20092,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      *
      * An older edit that has not started is dropped.
      * An edit whose sequence is no longer current is not painted.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      */
     // @aa-sdd PK-770 docs/specs/common/stages.spec.md
     // @aa-sdd PK-646 docs/specs/common/formal-plan.spec.md
@@ -20198,7 +20302,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     /**
      * Copy the armed seat on the EDT. Strings are already immutable.
      * A beat whose card is no longer armed is dropped.
-     * @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1090 docs/specs/common/formal-plan.spec.md
      *
      * @param edit the cell-input beat
      * @return the copied seat, or null when a later arm owns the count
@@ -20271,7 +20375,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     /**
      * The window the canvas beat fills against. The focused cell's model wins.
      * An Ollama model uses 131072. Token Calc still reports session num-ctx.
-     * @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
+     // @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
      *
      * @return the context window, or 0 when that model has none
      */
@@ -20329,6 +20433,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         return 0;
     }
 
+    // @aa-sdd aetheris-plan-f-280.001.md
     /**
      * The {@code llamaHeatWindow} method returns the llama-openapi context window.
      * A stored window greater than 0 is that window.
@@ -20347,7 +20452,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
 
     /**
      * The window the beat fills against. The focused cell's model wins.
-     * @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
+     // @aa-sdd PK-1165 docs/specs/java/org/aetheris/swing/swing.spec.md
      *
      * @return the context window, or 0 when that model has none
      */
@@ -21563,7 +21668,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
      * The card the mood dialog shapes.
      * F-151 keeps an armed readable cell and falls through when the arm misses.
      * F-188 reads that arm on the showing canvas. A readable cell on a hidden canvas is a stale arm.
-     * @aa-sdd PK-1091 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1091 docs/specs/common/formal-plan.spec.md
      *
      * @return a readable cell on the showing canvas, or null when that canvas has none
      */
@@ -25916,6 +26021,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * {@link #storeLlamaFields} reads both fields.
          */
         DocumentListener llamaSampling = new DocumentListener() {
+            // @aa-sdd aetheris-plan-f-278.001.md
             @Override
             public void insertUpdate(DocumentEvent e) {
                 storeLlamaFields();
@@ -25938,6 +26044,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * If {@code dialogAdjusting} is true, the listener returns.
          */
         dialogLlamaModel.addItemListener(new ItemListener() {
+            // @aa-sdd aetheris-plan-f-278.001.md
             @Override
             public void itemStateChanged(ItemEvent e) {
                 if (dialogAdjusting || e.getStateChange() != ItemEvent.SELECTED) {
@@ -25951,6 +26058,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * If {@code dialogAdjusting} is true, the listener returns.
          */
         dialogLlamaModel.addActionListener(new ActionListener() {
+            // @aa-sdd aetheris-plan-f-278.001.md
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (dialogAdjusting) {
@@ -25963,6 +26071,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * The popup listener asks for llama model names when the list is about to open.
          */
         dialogLlamaModel.addPopupMenuListener(new PopupMenuListener() {
+            // @aa-sdd aetheris-plan-f-278.001.md
             @Override
             public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
                 if (dialogAdjusting) {
@@ -26767,6 +26876,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         return "";
     }
 
+    // @aa-sdd aetheris-plan-f-280.001.md
     /**
      * The {@code llamaShownId} method returns the model id to display.
      * The alias comes from the classpath yaml.
@@ -26809,6 +26919,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         return raw;
     }
 
+    // @aa-sdd aetheris-plan-f-280.001.md
     /**
      * The {@code shownEngine} method returns the engine word for a status strip.
      * {@link Vt100StatusLine#engineWord} supplies the stored word.
@@ -27416,7 +27527,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
     /**
      * The Ollama pane writes the cell while that family is the selected item.
      * A missing combo keeps the old write. The console path does not call this.
-     * @aa-sdd PK-1091 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1091 docs/specs/common/formal-plan.spec.md
      *
      * @return true when an ollama id may land on the cell
      */
@@ -27998,6 +28109,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         return names;
     }
 
+    // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The method returns the red notice for an empty llama-openapi model list.
      *
@@ -28258,6 +28370,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
          * The run action sends the llama model request on the frame channel.
          */
         Thread worker = new Thread(new Runnable() {
+            // @aa-sdd aetheris-plan-f-278.001.md
             @Override
             public void run() {
                 try {
@@ -28322,6 +28435,7 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
              * The runnable moves the miss onto the event thread.
              */
             SwingUtilities.invokeLater(new Runnable() {
+                // @aa-sdd aetheris-plan-f-278.001.md
                 /**
                  * The method calls {@link #missLlamaList(String)} on the event thread.
                  */
@@ -31079,4 +31193,3 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
 /*****************************************************************************************
  * End of Class: AetherisNotebookPanel.java 090226
  ****************************************************************************************/
-

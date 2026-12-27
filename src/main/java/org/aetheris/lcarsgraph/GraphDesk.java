@@ -19,11 +19,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
+
+import org.casserole.llm.GrokLlmService;
 
 /**
  * Each login keeps one graph.
@@ -41,6 +45,8 @@ public final class GraphDesk {
     private static final Map<String, Boolean> PASSING = new LinkedHashMap<>();
     private static final Map<String, Lanes> LANES = new LinkedHashMap<>();
     private static final ThreadLocal<String> LANE = new ThreadLocal<String>();
+    /** The notice paints an unhandled walk failure. A stop does not call it. */
+    private static volatile Consumer<String> redNotice;
 
     /**
      * The constructor keeps callers from building a desk.
@@ -48,6 +54,82 @@ public final class GraphDesk {
      * No pane, seat, or lane is created.
      */
     private GraphDesk() {
+    }
+
+    /**
+     * The method seats the red notice for a walk that cannot handle a failure.
+     * A null consumer clears the seat. A stop does not call the consumer.
+     *
+     * @param notice The notice paints the red line. The value may be null.
+     */
+    public static void seatRed(Consumer<String> notice) {
+        redNotice = notice;
+    }
+
+    /**
+     * The method reports a stop the walk already handles.
+     * {@link GrokLlmService.CallStopped}, a cancellation, an interrupt, and the message {@code stop} are quiet.
+     * The cause chain is read. Any other failure returns false.
+     *
+     * @param ex The exception is the caught failure. The value may be null.
+     * @return The return value is true when the failure is a stop.
+     */
+    static boolean quietStop(Throwable ex) {
+        Throwable current = ex;
+        while (current != null) {
+            if (current instanceof GrokLlmService.CallStopped) {
+                return true;
+            }
+            if (current instanceof CancellationException) {
+                return true;
+            }
+            if (current instanceof InterruptedException) {
+                return true;
+            }
+            if ("stop".equals(current.getMessage())) {
+                return true;
+            }
+            Throwable next = current.getCause();
+            if (next == current) {
+                return false;
+            }
+            current = next;
+        }
+        return false;
+    }
+
+    /**
+     * The method builds the red line for one failure.
+     * A null exception, or an empty message, becomes {@code execute failed}.
+     * A carriage return becomes a space. A newline becomes a space.
+     *
+     * @param ex The exception is the failure. The value may be null.
+     * @return The return value is one line.
+     */
+    static String redText(Exception ex) {
+        String text = ex == null || ex.getMessage() == null ? "" : ex.getMessage();
+        text = text.replace('\r', ' ').replace('\n', ' ').trim();
+        if (text.length() == 0) {
+            text = "execute failed";
+        }
+        return text;
+    }
+
+    /**
+     * The method paints one unhandled failure.
+     * A stop returns. A missing notice returns. Any other failure is handed to the seated notice.
+     *
+     * @param ex The exception is the failure. The value may be null.
+     */
+    static void showRed(Exception ex) { // @aa-sdd PK-1524 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        if (quietStop(ex)) {
+            return;
+        }
+        Consumer<String> notice = redNotice;
+        if (notice == null) {
+            return;
+        }
+        notice.accept(redText(ex));
     }
 
     /**
@@ -405,7 +487,7 @@ public final class GraphDesk {
      *
      * @param model The model that holds the graph.
      */
-    static void written(final GraphModel model) {
+    public static void written(final GraphModel model) {
         if (model == null) {
             return;
         }
@@ -1874,7 +1956,7 @@ public final class GraphDesk {
      * Each remaining count updates the load countdown. A remaining count of zero shows the pending cards instead. A changed token zeros that countdown.
      * The driver then grows the model from the turns.
      * A born walk that holds a real aim clears the fresh flag when the token still matches.
-     * A door that does not send leaves the graph as it stands.
+     * A stop leaves the graph as it stands. Any other failure shows the red notice and leaves the graph as it stands.
      * The live door's window and the three heat counts are stored when this door is still the live door.
      * The walker and the live door are cleared. Walking stops. The load countdown is cleared.
      * A token that changed posts one more paint step for the new epoch.
@@ -2131,7 +2213,8 @@ public final class GraphDesk {
                 }
             }
         } catch (Exception ex) {
-            // a door that does not send leaves the graph as it stands
+            // A stop stays quiet. Any other failure is the red notice.
+            showRed(ex);
         } finally {
             int settle = -1;
             GraphDoor ended = null;
@@ -2869,7 +2952,7 @@ public final class GraphDesk {
      * A missing pane, model, turn list, or door returns. The model is not asked.
      * An empty carried window leaves the model as the seat left it.
      * The pane is marked rendering, the map check runs, and rendering is cleared even when the door throws.
-     * A door that does not send leaves the graph as it stands.
+     * A stop leaves the graph as it stands. Any other failure shows the red notice and leaves the graph as it stands.
      * The picture is painted after the check.
      *
      * @param username The login that owns the graph.
@@ -2905,7 +2988,8 @@ public final class GraphDesk {
         try {
             GraphDslDriver.mapCheck(pane.model(), turns, door, null, pane.fast());
         } catch (Exception ex) {
-            // a door that does not send leaves the graph as it stands
+            // A stop stays quiet. Any other failure is the red notice.
+            showRed(ex);
         } finally {
             pane.rendering(false);
         }

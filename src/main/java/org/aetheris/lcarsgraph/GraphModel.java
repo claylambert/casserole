@@ -913,6 +913,74 @@ public final class GraphModel {
     }
 
     /**
+     * The method excludes the first layer of intents that cite a card this intent cites.
+     * A missing intent returns.
+     * An intent that is not excluded returns.
+     * Each other intent that cites one of those cards is marked excluded.
+     * A disabled intent stays as it stands.
+     * An intent that is already excluded stays.
+     * The call does not speak.
+     * The other cards those intents cite stay.
+     * An intent that cites only a further card stays.
+     *
+     * @param id The intent that was excluded.
+     */
+    public void excludeLayer(String id) { // @aa-sdd PK-1526 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        Intent intent = intents.get(id);
+        if (intent == null || !intent.excluded) {
+            return;
+        }
+        List<String> cards = cardsOf(intent);
+        List<String> layer = new ArrayList<String>();
+        for (Intent other : intents.values()) {
+            if (other.id.equals(id) || other.excluded || other.disabled) {
+                continue;
+            }
+            List<String> cited = cardsOf(other);
+            for (int i = 0; i < cards.size(); i++) {
+                if (cited.contains(cards.get(i))) {
+                    layer.add(other.id);
+                    break;
+                }
+            }
+        }
+        for (int i = 0; i < layer.size(); i++) {
+            seatExcluded(layer.get(i), true);
+        }
+    }
+
+    /**
+     * The method excludes each enabled intent that cites one card.
+     * A null card returns false.
+     * An empty card returns false.
+     * A disabled intent stays as it stands.
+     * An intent that is already excluded stays.
+     * The call does not speak.
+     * An intent that does not cite the card stays.
+     *
+     * @param card The canvas card.
+     * @return True when one intent was marked excluded.
+     */
+    public boolean excludeForCard(String card) { // @aa-sdd PK-1526 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        if (card == null || card.length() == 0) {
+            return false;
+        }
+        List<String> layer = new ArrayList<String>();
+        for (Intent other : intents.values()) {
+            if (other.excluded || other.disabled) {
+                continue;
+            }
+            if (cardsOf(other).contains(card)) {
+                layer.add(other.id);
+            }
+        }
+        for (int i = 0; i < layer.size(); i++) {
+            seatExcluded(layer.get(i), true);
+        }
+        return !layer.isEmpty();
+    }
+
+    /**
      * The method reports the excluded mark.
      * A missing intent returns false.
      * The flag stays.

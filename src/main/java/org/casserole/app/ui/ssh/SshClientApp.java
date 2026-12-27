@@ -76,6 +76,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import java.awt.Container;
@@ -111,6 +112,7 @@ import org.aetheris.config.AetherisYaml;
 import org.casserole.chat.ReasonSpinner;
 import org.casserole.llm.GrokCallOptions;
 import org.casserole.llm.GrokLlmService;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.casserole.llm.LlamaCppCallOptions;
 import org.casserole.llm.LlamaCppLlmService;
 import org.casserole.mood.MoodDesk;
@@ -464,6 +466,20 @@ public class SshClientApp extends JFrame
         this.aetherisWorker = new AetherisWorker();
         this.aetherisPanel = new AetherisNotebookPanel(theme, aetherisWorker, this.aetherisYaml, this,
                 properties.getFontSize());
+        GraphDesk.seatRed(new Consumer<String>() {
+            /**
+             * The method shows one unhandled graph failure on the red slide.
+             * A missing notebook returns.
+             *
+             * @param text The text is the failure line.
+             */
+            @Override
+            public void accept(String text) {
+                if (aetherisPanel != null) {
+                    aetherisPanel.graphRed(text);
+                }
+            }
+        });
         this.termSettings = new DarkJediTermSettings(properties);
         this.sessions = new ArrayList<TerminalSession>();
         this.connectionPanel = new SshConnectionPanel(properties, theme, this);
@@ -2085,7 +2101,7 @@ public class SshClientApp extends JFrame
      * A missing pane or panel returns one.
      * The value is the panel's live count.
      *
-     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @return The focused pane's stored estimate.
      */
@@ -2107,7 +2123,7 @@ public class SshClientApp extends JFrame
      * Any other unheld snapshot counts the memory alone.
      * Those unheld counts use {@link Vt100TokenWindow#heuristic}.
      *
-     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @param held True when a Roux tally is the base.
      * @param base The held integer.
@@ -2134,6 +2150,7 @@ public class SshClientApp extends JFrame
         return Vt100TokenWindow.heuristic(memory);
     }
 
+    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code llamaBase} method reads {@code spring.ai.llama-openapi.base-url}.
      * A missing resource, a bad document, or a blank value returns {@code http://127.0.0.1:3333}.
@@ -2152,6 +2169,7 @@ public class SshClientApp extends JFrame
         return base;
     }
 
+    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code llamaKey} method reads {@code spring.ai.llama-openapi.api-key}.
      * A missing key returns an empty string.
@@ -2225,6 +2243,7 @@ public class SshClientApp extends JFrame
         return null;
     }
 
+    // @aa-sdd aetheris-plan-f-281.001.md
     /**
      * The {@code askTokenizer} method posts one prompt to {@code /tokenize}.
      * The call uses the yaml base URL.
@@ -2293,7 +2312,7 @@ public class SshClientApp extends JFrame
      * The edit number increases by one.
      * Older edits that have not started are dropped by the queue.
      *
-     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      *
      * @param session The pane whose line changed, or the pane now in front.
      */
@@ -2416,7 +2435,7 @@ public class SshClientApp extends JFrame
      * The worker does not paint.
      * The keyboard path does not wait for the worker.
      *
-     * @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
+     // @aa-sdd PK-1088 docs/specs/common/formal-plan.spec.md
      */
     // @aa-sdd PK-1328 docs/specs/java/org/casserole/app/ui/ssh/ssh.spec.md
     // @aa-sdd PK-773 docs/specs/common/stages.spec.md
@@ -2537,6 +2556,7 @@ public class SshClientApp extends JFrame
             }
         }
 
+        // @aa-sdd aetheris-plan-f-281.001.md
         /**
          * The {@code countSeat} method counts one snapshot.
          * A word that does not start with {@code llama-openapi} calls {@link SshClientApp#countDraft}.
@@ -3686,6 +3706,28 @@ public class SshClientApp extends JFrame
         String ollamaThink = aetherisPanel == null ? "" : aetherisPanel.graphOllamaThink(user);
         final String ear = login;
         DslSession session = graphSession(login);
+        final GraphOllamaDoor.Wire ollamaWire = new GraphOllamaDoor.Wire() {
+            /**
+             * The method sends the seated prompt on the canvas session.
+             * A missing notebook throws before a frame is written.
+             *
+             * @param model The model is the id after the slash.
+             * @param prompt The prompt is the seated messages.
+             * @param think The think text is the level, the word true, or empty.
+             * @param slot The slot receives the cancel future. The value may be null.
+             * @param sink The sink hears kind {@code t}. The value may be null.
+             * @return The return value is the assistant text.
+             * @throws Exception The method throws this exception when the session is closed or the call fails.
+             */
+            @Override
+            String complete(String model, Prompt prompt, String think, GrokLlmService.HttpSlot slot,
+                    GrokLlmService.DeltaSink sink) throws Exception {
+                if (aetherisPanel == null) {
+                    throw new Exception("Aetheris tab needs an AMWP session");
+                }
+                return aetherisPanel.graphOllama(model, prompt, think, slot, sink);
+            }
+        };
         if (thinking) {
             return GraphDoors.openSeated(engine, user, true, new GrokLlmService.DeltaSink() {
                 /**
@@ -3719,9 +3761,10 @@ public class SshClientApp extends JFrame
                         aetherisPanel.graphThoughtEnd(ear);
                     }
                 }
-            }, options, llama, ollamaThink, session);
+            }, options, llama, ollamaThink, session, ollamaWire);
         }
-        return GraphDoors.openSeated(engine, user, false, null, null, options, llama, ollamaThink, session);
+        return GraphDoors.openSeated(engine, user, false, null, null, options, llama, ollamaThink, session,
+                ollamaWire);
     }
 
     /**
@@ -5271,7 +5314,7 @@ public class SshClientApp extends JFrame
      * The byte is {@code 0x1A}.
      * A failure is ignored.
      *
-     * @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
+     // @aa-sdd PK-1163 docs/specs/java/org/casserole/edit/edit.spec.md
      */
     private void writeUndoChord() {
         try {

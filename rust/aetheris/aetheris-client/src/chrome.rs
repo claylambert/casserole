@@ -3183,7 +3183,6 @@ fn think_snap_of_block(block: &ThinkCellBlock) -> crate::model::ThinkSnap {
             "ollama_id" => snap.ollama_id = value,
             "grok_on" => snap.grok_on = think_flag(&value),
             "pool_on" => snap.pool_on = think_flag(&value),
-            // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
             "pool_effort" => snap.pool_effort = value,
             "llama_id" => snap.llama_id = value,
             "llama_temperature" => snap.llama_temperature = value,
@@ -3269,7 +3268,6 @@ fn patch_think_block(block: &mut ThinkCellBlock, snap: &crate::model::ThinkSnap)
         let word = if snap.pool_on { "true" } else { "false" };
         changed |= put_think_field(&mut block.lines, "pool_on", word);
     }
-    // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
     if have.pool_effort != snap.pool_effort {
         changed |= put_think_field(
             &mut block.lines,
@@ -3329,7 +3327,6 @@ fn seat_cell_think(cards: &mut [TurnCard], yaml: &ThinkYaml) {
         card.ollama_id = snap.ollama_id;
         card.grok_on = snap.grok_on;
         card.pool_on = snap.pool_on;
-        // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
         card.pool_effort = snap.pool_effort;
         card.llama_id = snap.llama_id;
         card.llama_temperature = snap.llama_temperature;
@@ -3351,7 +3348,6 @@ fn think_open_echo(
         && prior.ollama_level == next.ollama_level
         && prior.grok_on == next.grok_on
         && prior.pool_on == next.pool_on
-        // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
         && prior.pool_effort == next.pool_effort
         && prior.llama_id == next.llama_id
         && prior.llama_temperature == next.llama_temperature
@@ -5013,7 +5009,6 @@ struct MoodTurn {
     text: String,
 }
 
-/// @aa-sdd L40 aa-sdd-source-prose.md#MoodDesk
 /// The struct `MoodDesk` is the mood glass for one selected card.
 /// `open` is true while the dialog is showing. `card_index` is that card's place in the deck. `card_cell` is the card's sixteen-byte id. `turns` is the chat. `line` is the typed send. `draft` is the mood-string field.
 /// `tries` counts replies that did not carry a mood line. `busy` is true while a reply is in flight. `current` is the wire id of that send. `wires` keeps every mood wire id. Those ids stay after the dialog closes so a late frame stays off the cell.
@@ -6206,7 +6201,6 @@ fn think_paint_span(blocks: &[ThinkBlock], budget: usize) -> (usize, usize) {
 /// A newline within four hundred bytes of that boundary, with a byte still after it, starts the tail on the next line.
 /// A newline farther away leaves the cut on that boundary. The function returns that byte index.
 /// `body` is not written. The stored body stays whole.
-/// @aa-sdd L40 aetheris-plan-f-441.001.md FINESSE:f-441
 fn think_body_cut(body: &str, budget: usize) -> usize {
     if budget >= body.len() {
         return 0;
@@ -6232,7 +6226,6 @@ fn think_body_cut(body: &str, budget: usize) -> usize {
 /// Folded chrome paints no text. Open chrome paints a scroll whose height is `think_scroll_height`, cut to `cap`, when that height is at least 1. The field is the dark `THINK_FIELD`. The scroll sticks to the bottom. A longer buffer, from `think_tail_pin`, also jumps to the tail with no animation.
 /// Each block paints its tag in cyan and, when the body is not empty, the body in the lighter sapphire. A blank monospace row separates blocks. The notebook strip adds one more blank row so the latest line stays above the footer. The VT100 strip does not add that row. The function returns whether Close was clicked.
 /// A log longer than the strip paints the latest rows. The head stays in the log and is not laid out.
-/// @aa-sdd L40 aetheris-plan-f-438.001.md FINESSE:f-438
 fn paint_think_row(
     ui: &mut egui::Ui,
     blocks: &[ThinkBlock],
@@ -7838,7 +7831,6 @@ fn push_kept(block: &mut Vec<(&'static str, String)>, mark: Mark, prompt: &str, 
 /// The string `target` is the stored model word. A llama-openapi target shows the alias when the id is a path. `short_model_name` is tried for every other family. A non-empty short name is returned.
 ///
 /// An empty llama id returns `llama-openapi`. An empty short name falls back to `target` trimmed. An empty trimmed target returns `ollama`. Any other trimmed target is returned as it is.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-168
 fn join_word(target: &str) -> String {
     if provider_id(target) == "llama-openapi" {
         let id = model_after_slash(target);
@@ -7868,7 +7860,6 @@ fn join_word(target: &str) -> String {
 /// The string `line` is that line. A banner is `JOIN` plus one model token. The legacy literal and a legacy full target are that shape.
 ///
 /// The literal [`JOIN_BANNER`], which is `JOIN ollama`, returns true. A line that starts with `JOIN ` returns true when the rest is non-empty and contains no whitespace. A line without that prefix returns false. An empty token returns false. A token that contains whitespace returns false.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-168
 fn join_banner_line(line: &str) -> bool {
     if line == JOIN_BANNER {
         return true;
@@ -8221,7 +8212,6 @@ fn estimate_tokens(text: &str) -> usize {
 ///
 /// A present integer stays the base. An empty unsent line adds nothing. A non-empty unsent line adds `estimate_tokens` of that line, as an `i32`.
 /// When nothing is held, an empty unsent line counts `memory` alone. An unsent line that `memory` already ends with is also counted from `memory` alone. The screen estimate then already includes the echoed line. Any other unsent line is concatenated after `memory`, and that joined text is counted.
-/// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-177
 fn ssh_live_count(held: Option<i32>, memory: &str, live: &str) -> i32 {
     if let Some(base) = held {
         if live.is_empty() {
@@ -9885,7 +9875,6 @@ fn token_budgets_from_path(path: &std::path::Path) -> TokenBudgets {
 /// The function `application_yaml_budgets` reads the token budgets from the bundled YAML file.
 /// The path comes from `application_yaml_path`. On the UI thread the last integers stay until the lane reloads.
 /// A test thread reads the file in this call.
-/// @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
 fn application_yaml_budgets() -> TokenBudgets {
     cached_yaml_budgets(&application_yaml_path())
 }
@@ -15036,7 +15025,6 @@ fn session_replace_file_of(piece: &ScopePiece) -> Option<Result<(), String>> {
 
 /// `used`, `chars`, and `blocks` from `session_tokens_result:`.
 /// None when the body is not that reply.
-/// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
 fn session_tokens_of(piece: &ScopePiece) -> Option<(i32, i32, i32)> {
     let ScopePiece::Later { body, .. } = piece else {
         return None;
@@ -18843,7 +18831,7 @@ struct ViewPane {
 
 /// Menu lines. The reply omits Import. Duplicate group shows on a grouped card.
 /// A card outside a group omits that line. A merge cell and any member keep it.
-/// // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-140
+///
 fn card_menu(on_reply: bool, in_group: bool) -> &'static [&'static str] {
     if on_reply {
         if in_group {
@@ -19223,7 +19211,7 @@ fn select_all_span(grid: &Grid) -> ((usize, usize), (usize, usize)) {
 /// Open as URL stays dark unless the highlight is a URL. Copy stays dark without a highlight.
 /// Paste stays dark when the clipboard has no string. Page, line, and clear stay lit.
 /// Clear on the alternate screen still leaves that grid as it stands.
-/// // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-143
+///
 fn console_menu_gates(
     grid: &Grid,
     anchor: Option<(usize, usize)>,
@@ -19641,7 +19629,6 @@ struct ShellEnables {
 /// [`PaneLink::Up`] treats the names as the same only when the live name is not empty and the two strings are equal. The same names return false. Different names return true. An empty live name returns true, including when the field is also empty.
 /// [`PaneLink::Down`] returns true. An empty host, an empty password, and a port that does not parse stay true. This function does not start a session, does not read the password, and does not change Disconnect, Reconnect, Clear Terminal, Load File, New Term, or Close Pane.
 fn connect_armed(phase: PaneLink, busy: bool, field_user: &str, live_user: &str) -> bool {
-    // @aa-sdd L40 aetheris-plan-f-466.001.md FINESSE:f-466
     if busy || phase == PaneLink::Opening {
         return false;
     }
@@ -21457,7 +21444,6 @@ struct ParkedPane {
     /// The name on this session's thought strip. Empty reads as ollama. Another session's result does not replace it.
     vt_think_tag: String,
     /// Roux session count for this pane. None until the reply is held.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
     roux_used: Option<i32>,
     /// Characters in the held Roux messages.
     roux_chars: i32,
@@ -21889,7 +21875,6 @@ struct GraphWalk {
 
 /// Bytes of card text one UI pass may copy onto the deck lane.
 /// The lane runs `graph_line`. This thread does not.
-// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
 const DECK_BUDGET: usize = 4096;
 
 /// One card on its way to the deck lane. The prompt and the reply fill across passes.
@@ -22030,7 +22015,6 @@ fn deck_turns(cards: &[DeckPiece]) -> Vec<crate::graph::picture::TurnSeat> {
 /// The function returns true only when `plate` is Graph and `waiting` is true.
 /// A Graph pass wants another paint while its field is still walking.
 /// SSH and the canvas do not wake for that walk. The arguments are not written.
-// @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
 fn graph_wants_repaint(plate: Plate, waiting: bool) -> bool {
     plate == Plate::Graph && waiting
 }
@@ -22238,7 +22222,6 @@ struct App {
     /// The name on the focused session's thought strip. A parked session keeps its own.
     vt_think_tag: String,
     /// Roux session count for the focused pane. None until the reply is held.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
     roux_used: Option<i32>,
     /// Characters in the held Roux messages.
     roux_chars: i32,
@@ -22247,7 +22230,6 @@ struct App {
     /// The session_tokens ask has been sent for the focused pane.
     tokens_asked: bool,
     /// Characters typed on the focused pane and not yet submitted.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-177
     live_line: String,
     /// The line the focused pane last submitted. An empty host reply sends it once.
     shell_line: String,
@@ -22268,7 +22250,6 @@ struct App {
     /// Mood footer box for the canvas user now on the glass. The map is the store.
     ssh_mood: bool,
     /// SSH mood armed by canvas user. The shared mood file does not carry this.
-    /// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-176
     ssh_users: Vec<(String, bool)>,
     /// An SSH mood file whose version is not 1. Left unread and not overwritten.
     ssh_mood_blocked: bool,
@@ -23432,7 +23413,6 @@ impl App {
                             session.wire(&frame);
                         }
                         // One ask for this pane once the mux is up.
-                        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                         pane.tokens_asked = true;
                     }
                 }
@@ -23467,7 +23447,6 @@ impl App {
                     }
                     pane.link = PaneLink::Down;
                     // The dropped pane leaves the Roux count.
-                    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                     pane.roux_used = None;
                     pane.roux_chars = 0;
                     pane.roux_blocks = 0;
@@ -23515,7 +23494,6 @@ impl App {
                 note_ssh_spin(&mut pane.vt_spin, &piece, accept, Instant::now());
                 if let Some((used, chars, blocks)) = session_tokens_of(&piece) {
                     // Held Roux count for this parked pane.
-                    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                     pane.roux_used = Some(used);
                     pane.roux_chars = chars;
                     pane.roux_blocks = blocks;
@@ -23693,7 +23671,6 @@ impl App {
                         session.wire(&frame);
                     }
                     // One ask for the focused pane once the mux is up.
-                    // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                     self.tokens_asked = true;
                 }
             }
@@ -23727,7 +23704,6 @@ impl App {
         for (piece, _offered) in &scope {
             if let Some((used, chars, blocks)) = session_tokens_of(piece) {
                 // Held Roux count for the focused pane.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                 self.roux_used = Some(used);
                 self.roux_chars = chars;
                 self.roux_blocks = blocks;
@@ -23771,7 +23747,6 @@ impl App {
         for piece in &canvas_scope {
             // A model note is taken before the graph cell claims the piece.
             // Java acceptFrame applies the catalog and returns. The walk does not see that body.
-            // @aa-sdd L40 aetheris-plan-f-479.001.md FINESSE:f-479
             if let ScopePiece::Later { cell, body } = piece {
                 if crate::model::model_note(body) {
                     self.take_model_note(self.pane_id, cell, body);
@@ -23967,7 +23942,6 @@ impl App {
             self.land_newest = false;
             if let Some(session) = self.session.take() {
                 // The dropped session leaves the Roux count.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                 self.roux_used = None;
                 self.roux_chars = 0;
                 self.roux_blocks = 0;
@@ -24034,7 +24008,6 @@ impl App {
     /// A port that `parse_port` rejects clears the busy flag, sets the status to `Disconnected`, and does not post.
     /// This method does not call `session_opened` and does not call `seat_canvas_user`.
     fn post_connect(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
         self.remember_connect();
         self.door.set_host(self.host.clone());
         self.door.set_username(self.user.clone());
@@ -24138,7 +24111,6 @@ impl App {
         if let Some(session) = self.session.take() {
             // A reconnect collects the Roux count again.
             // This pane's thinking spinner stops. Another pane keeps its clock.
-            // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
             self.roux_used = None;
             self.roux_chars = 0;
             self.roux_blocks = 0;
@@ -24920,7 +24892,6 @@ impl App {
             let _ = session.shutdown(JOIN_BOUND);
         }
         // The closed pane leaves the Roux count. The sibling brings its own.
-        // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
         self.roux_used = None;
         self.roux_chars = 0;
         self.roux_blocks = 0;
@@ -26302,7 +26273,6 @@ impl App {
             self.graph_launch = false;
             self.apply_stored_graph_fast();
             self.apply_stored_graph_palette();
-            // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
             self.graph.bind_palette_user(&self.graph_owner);
             return;
         }
@@ -26323,7 +26293,6 @@ impl App {
             self.apply_stored_graph_fast();
             self.apply_stored_graph_palette();
         }
-        // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
         self.graph.bind_palette_user(&self.graph_owner);
     }
 
@@ -26465,7 +26434,6 @@ impl App {
     /// The first startup load shows Loading on the graph tab.
     /// The call returns nothing.
     fn note_startup_graph(&mut self, in_flight: bool) {
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         if self.graph_boot_spent {
             return;
         }
@@ -26490,7 +26458,6 @@ impl App {
         self.seat_graph_user();
         if self.graph_poured == self.vault_canvas || self.vault_canvas.is_empty() {
             if self.graph_poured == self.vault_canvas && !self.vault_canvas.is_empty() {
-                // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
                 self.note_startup_graph(false);
             }
             return;
@@ -26498,14 +26465,12 @@ impl App {
         if crate::lane::on_ui() {
             if self.pour_posted || (!self.vault_lane_open && self.vault.is_none()) {
                 if self.pour_posted {
-                    // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
                     self.note_startup_graph(true);
                 }
                 return;
             }
             self.post_pour();
             self.pour_posted = true;
-            // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
             self.note_startup_graph(true);
             return;
         }
@@ -26522,13 +26487,11 @@ impl App {
         let Ok((model, seats)) = loaded else {
             return;
         };
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         let generation = self.graph.advance_generation();
         if !self.graph.land_poured(generation, model, &seats) {
             return;
         }
         self.stamp_graph_poured(canvas_id);
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         self.note_startup_graph(false);
     }
 
@@ -26579,7 +26542,6 @@ impl App {
     /// `_canvas_id` is the canvas that failed. The body is empty.
     /// A failed save leaves the memory model.
     /// The last committed rows stay in the vault. This call does not pour them back. The call returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
     fn recall_committed_graph(&mut self, _canvas_id: &str) {}
 
     /// The method `delete_graph_rows` drops the stored graph for one canvas.
@@ -26624,12 +26586,10 @@ impl App {
     /// Enable Graph is not required. An empty login returns. Another login's parked desk stays.
     /// A desk poured for a different canvas keeps that picture. That canvas's rows still go.
     fn zero_graph(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
         self.seat_graph_user();
         if self.graph_owner.is_empty() || self.vault_canvas.is_empty() {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.graph.advance_generation();
         self.graph_armed = None;
         self.graph_armed_cards.clear();
@@ -26744,7 +26704,6 @@ impl App {
             return;
         }
         self.ensure_lane();
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         let generation = self.graph.advance_generation();
         let epoch = self.lane_epoch;
         let canvas = self.vault_canvas.clone();
@@ -27105,12 +27064,10 @@ impl App {
                 if epoch != self.lane_epoch || canvas != self.vault_canvas {
                     return;
                 }
-                // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
                 if !self.graph.land_poured(generation, model, &seats) {
                     return;
                 }
                 self.stamp_graph_poured(canvas);
-                // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
                 self.note_startup_graph(false);
                 self.pour_posted = true;
                 self.ask_redraw();
@@ -27139,7 +27096,6 @@ impl App {
                 if epoch != self.lane_epoch || canvas != self.vault_canvas {
                     return;
                 }
-                // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
                 if !self.graph.recall_is_current(generation) {
                     return;
                 }
@@ -27160,7 +27116,6 @@ impl App {
                         for card in &mut self.cards {
                             card.vault_status = vault_status_of(card);
                         }
-                        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
                         if canvas == self.vault_canvas && self.graph_poured == canvas {
                             self.apply_disabled_feeds(&disabled, &removed);
                         }
@@ -27368,7 +27323,6 @@ impl App {
             for card in &mut self.cards {
                 card.vault_status = vault_status_of(card);
             }
-            // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
             if self.graph_poured == canvas_id {
                 self.apply_disabled_feeds(&note.disabled, &note.removed);
             }
@@ -28563,7 +28517,6 @@ impl App {
     /// A managed token count does not replace that window.
     /// An empty target counts as ollama. The heat bar uses the same model table.
     /// The method returns that window. The cards are not written.
-    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
     fn cell_model_window(&self) -> i32 {
         let target = self
             .cards
@@ -28578,7 +28531,6 @@ impl App {
     /// The body calls `feed_graph_deck_budget` with that budget and returns.
     /// Copy at most one budget of card text, then return.
     /// A finished stamp posts the deck. `graph_line` runs on `aetheris-deck`.
-    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
     fn feed_graph_deck(&mut self) {
         let budget = if crate::lane::on_ui() {
             DECK_BUDGET
@@ -28703,7 +28655,6 @@ impl App {
     /// A live note stores the seats, stores the cell window, marks the feed ready, seats the turns, and seats the sink.
     /// `refresh_deck_window` runs after those notes. A changed cell window seats the posted list again.
     /// The call returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
     fn take_deck_note(&mut self) {
         let notes = {
             let Some(lane) = self.deck_lane.as_ref() else {
@@ -28753,7 +28704,6 @@ impl App {
     /// A smaller host is not filled. The context asks for another paint.
     /// The Graph body on the pass that landed here. Charcoal fills the host. The desk waits.
     /// The desk is not changed. The call returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-437.001.md FINESSE:f-437
     fn paint_graph_hold(&mut self, ui: &mut egui::Ui) {
         let host = ui.available_rect_before_wrap();
         if host.width() >= 1.0 && host.height() >= 1.0 {
@@ -28868,7 +28818,6 @@ impl App {
         });
         if began {
             self.bump_dsl();
-            // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
             self.publish_dsl_count();
         }
     }
@@ -28996,7 +28945,6 @@ impl App {
     /// The method returns the composed text.
     /// A walk adopts the grammar once before the first ask. A map and a repair do not.
     fn compose_graph_session(&mut self, ask: &str) -> String {
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         let text = if let Some(session) = self.graph_session_mut() {
             let preamble = crate::graph::walk::grammar_for(session.fast());
             session.compose(preamble, ask)
@@ -29019,7 +28967,6 @@ impl App {
             session.land(sent, reply);
         }
         self.bump_dsl();
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         self.publish_dsl_count();
     }
 
@@ -29047,7 +28994,6 @@ impl App {
     /// An empty window counts as one token. The character count is the UTF-16 length.
     /// A missing last triple returns `(1, 0, 0)`. Another user's triple stays.
     /// The method returns that triple.
-    /// @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
     fn graph_dsl_counts(&mut self) -> (i32, i32, i32) {
         let user = self.graph_vault_user();
         let text = self.graph_dsl_context();
@@ -29224,7 +29170,6 @@ impl App {
         let aims = crate::graph::model::mood_words(&line);
         self.seat_graph_user();
         self.pour_graph();
-        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
         self.graph.release_mood();
         self.graph.model.seat_mood(&aims, on, &line);
         let decision = crate::graph::walk::mood_token_check(
@@ -29235,8 +29180,6 @@ impl App {
         );
         self.graph_mood_seen = decision.seen;
         self.graph_mood_aims = aims;
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
-        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
         // An empty graph or a mood-only graph replaces the nodes and does not ask.
         if decision.ask
             && !self.graph.model.mood_new()
@@ -29245,7 +29188,6 @@ impl App {
         {
             self.start_mood_map();
         }
-        // @aa-sdd L40 aetheris-plan-f-447.001.md FINESSE:f-447
         self.graph.hold_mood();
     }
 
@@ -29339,10 +29281,8 @@ impl App {
         self.graph_reply.clear();
         self.graph_load_left = 0;
         self.graph_walk = Some(Instant::now());
-        // @aa-sdd L40 aetheris-plan-f-419.001.md FINESSE:f-419
         self.ctx.request_repaint();
         self.seat_graph_foot();
-        // @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
         let fast = self.graph_fast_on();
         let ask = crate::graph::walk::step_ask_sent(&self.graph.model, &window, &window, "map", fast);
         self.wire_graph_ask(pane, &ask);
@@ -29408,7 +29348,6 @@ impl App {
         if !newest {
             self.begin_graph_session();
         }
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         self.adopt_graph_grammar();
         self.graph_walk = Some(Instant::now());
         self.seat_graph_foot();
@@ -29441,9 +29380,7 @@ impl App {
     /// Pool thinking sends `think: true`. Fast boots `dsl`. Deep boots `dsl-deep`. The first ask sends that grammar.
     /// The call returns nothing.
     fn start_graph_load(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.graph.advance_generation();
-        // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
         self.graph.begin_quiet_load(self.mood.on);
         self.graph.inspector.pending = 0;
         self.graph_steps.clear();
@@ -29472,7 +29409,6 @@ impl App {
         }
         self.graph_steps = turns;
         self.graph_at = 0;
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         self.adopt_graph_grammar();
         self.send_graph_step();
     }
@@ -29500,7 +29436,6 @@ impl App {
         self.seat_graph_foot();
         let opening = self.graph_opening();
         let window = self.graph_window();
-        // @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
         let fast = self.graph_fast_on();
         let ask = crate::graph::walk::step_ask_sent(
             &self.graph.model,
@@ -29552,7 +29487,6 @@ impl App {
         let sent = self.compose_graph_session(ask);
         self.graph_sent = sent.clone();
         self.graph_ask = ask.to_string();
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         let (engine, kept, effort, send_effort, stream, temperature, max_tokens, ollama_level, llama_temperature, llama_max_tokens) = {
             let seat = self.model.graph_seat();
             (
@@ -29655,7 +29589,6 @@ impl App {
             self.graph.inspector.pending = 0;
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.graph.advance_generation();
         if let Some(pane) = self.live_glass_pane() {
             let frame = crate::amwp::cancel_frame(&crate::model::graph_cell());
@@ -29715,7 +29648,6 @@ impl App {
         if self.graph_mapping {
             return self.graph_steps.clone();
         }
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         crate::graph::walk::step_window(self.graph.model.mood_new(), &self.graph_steps, self.graph_at)
     }
 
@@ -29740,14 +29672,12 @@ impl App {
     fn land_graph_reply(&mut self, wire: &str) {
         let sent = self.graph_sent.clone();
         let ask = self.graph_ask.clone();
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         let family = crate::model::provider_id(&self.model.graph_seat().engine_word());
         let thought = crate::graph::walk::applied_thought(&family, &self.graph_thought);
         let repaired = self.graph_repairing;
         let opening = self.graph_opening();
         let window = self.graph_window();
         let known = self.graph_known(&window);
-        // @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
         let fast = self.graph_fast_on();
         let decision = crate::graph::walk::settle_grammar(
             &self.graph.model,
@@ -29771,10 +29701,8 @@ impl App {
                     fast,
                     opening,
                 );
-                // @aa-sdd L40 aetheris-plan-f-423.001.md FINESSE:f-423
                 self.graph.land_walk();
                 self.ctx.request_repaint();
-                // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
                 if opening != "map" {
                     self.store_graph();
                 }
@@ -30545,7 +30473,6 @@ impl App {
     /// The effort pull-down lists `low`, `medium`, `high`, and `xhigh`. The hover text is `POOL_EFFORT_TIP`. An empty stored word shows `high`.
     /// A choice calls `set_pool_effort` and lands the effect. The canvas stores the word on the cell. The console sends `pool_effort`. The graph keeps the word on the seat.
     /// The checkbox is `Thinking` and uses `POOL_THINK_TIP`. A change reads the think snap from `model_card`, calls `set_pool_think`, and lands the effect. A checkbox that did not change leaves the session as it was.
-    // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
     fn paint_pool_pane(&mut self, ui: &mut egui::Ui, session: &mut crate::model::ModelSession) {
         let console = session.console;
         let cell = session.cell;
@@ -30683,10 +30610,8 @@ impl App {
     ///
     /// When a session is present, the held count fields are cleared before shutdown. `roux_used` becomes absent. `roux_chars` and `roux_blocks` become 0. `tokens_asked` becomes false. `shutdown` is called with `JOIN_BOUND`, which is two seconds. A shutdown error sets the status to `Disconnected: read thread did not stop` and returns. A clean shutdown, and a missing session, set the status to `Disconnected`.
     fn disconnect(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
         if self.graph_boot_load.is_some() {
             // A disconnect during the first load spends the word. The desk stays.
-            // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
             self.graph_boot_load = None;
             self.graph_boot_spent = true;
         }
@@ -30712,7 +30637,6 @@ impl App {
         if let Some(session) = self.session.take() {
             // Disconnect leaves the Roux count.
             // This pane's thinking spinner stops. Another pane keeps its clock.
-            // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
             self.roux_used = None;
             self.roux_chars = 0;
             self.roux_blocks = 0;
@@ -31150,7 +31074,6 @@ impl App {
         });
         let focused = self.grid_focus;
 
-        // @aa-sdd L40 aetheris-plan-f-397.001.md FINESSE:f-397
         let panel = egui::Frame::new()
             .fill(PLATE)
             .inner_margin(egui::Margin::same(0));
@@ -31281,7 +31204,6 @@ impl App {
             });
             ui.horizontal_wrapped(|ui| {
                 seat_bar_font(ui, self.term_font);
-                // @aa-sdd L40 aetheris-plan-f-466.001.md FINESSE:f-466
                 // One phase serves Connect, Disconnect, and Reconnect. Connect uses that phase.
                 // Disconnect still follows a present session. Reconnect still follows an up phase.
                 let phase = focused_link(self.session.is_some(), &self.status, self.link_up);
@@ -31345,7 +31267,6 @@ impl App {
                     self.close_pane_clicked = true;
                 }
                 // The font control follows Close Pane. The host row keeps the fields.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-172
                 ui.separator();
                 ui.label("Font size").on_hover_text(FONT_TIP);
                 if ui.button("-").on_hover_text(FONT_MINUS_TIP).clicked() {
@@ -31758,7 +31679,6 @@ impl App {
                     egui::vec2(rest.width(), bar_h.min(rest.height())),
                 );
                 // The held Roux count stays the base. The unsent line posts. The walk is off the key.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163 FINESSE:f-177
                 // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
                 self.post_vt_heat(ui.ctx());
                 let used = self.vt_used;
@@ -31836,7 +31756,6 @@ impl App {
                 self.paint_token(ui.ctx(), used, chars, blocks);
             } else if self.plate != Plate::Aetheris {
                 // Token Calc opens on the same integer the heatbar wears.
-                // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-163
                 // @aa-sdd PK-1171 docs/specs/rust/aetheris/aetheris-client/src/chrome.spec.md
                 let used = self.vt_used;
                 let chars = if self.roux_used.is_some() {
@@ -31879,7 +31798,6 @@ impl App {
         if self.connect_clicked {
             self.connect_clicked = false;
             self.save_pending = false;
-            // @aa-sdd L40 aetheris-plan-f-466.001.md FINESSE:f-466
             // The flag was set with this frame's phase. Off does not start a second session.
             // Up with a session reconnects. Every other armed click posts or connects.
             // An empty host, an empty user, and an empty password are not refused here.
@@ -31887,7 +31805,6 @@ impl App {
                 if connect_phase.get() == PaneLink::Up && self.session.is_some() {
                     self.reconnect();
                 } else if crate::connect_lane::connect_leaves_the_ui(crate::lane::on_ui()) {
-                    // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
                     self.post_connect();
                 } else {
                     self.connect();
@@ -32789,7 +32706,6 @@ impl App {
         self.take_prompt_undo(ui);
         self.prompt_focus = None;
         let any_running = self.cards.iter().any(|card| card.running);
-        // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
         // A quiet card keeps its face. The paint borrows the stored lines.
         self.sync_faces();
         let mut prompts = std::mem::take(&mut self.face_prompts);
@@ -32911,6 +32827,12 @@ impl App {
         let mut pin_bar_next = pin_bar_open;
         let mut pin_commit = false;
         let mut mark_press = false;
+        let cell_keys: Vec<String> = self
+            .cards
+            .iter()
+            .map(|card| crate::amwp::cell_text(&card.cell))
+            .collect();
+        let mut excluded_now: Vec<String> = Vec::new();
         let mut column_write: Option<u32> = None;
         let mut cancel_type = false;
         let mut field_dirty = false;
@@ -33237,6 +33159,9 @@ impl App {
                                     seat_mark(&mut marks, i, Mark::Excluded);
                                     locks = repair_locks(&marks, &locks, head_count);
                                     clicked_card = Some(i);
+                                    if let Some(key) = cell_keys.get(i) {
+                                        excluded_now.push(key.clone());
+                                    }
                                 }
                                 if mark_pressed(&seat_mark_button(
                                     ui,
@@ -33917,7 +33842,6 @@ impl App {
             }
             // The editors have written this frame. The heatbar wears that count
             // when the inspector column is closed and when it is open.
-            // @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-171
             self.seat_mood_canvas();
             let debug = mood_debug_seat(
                 self.debug_mood,
@@ -34198,6 +34122,13 @@ impl App {
             if i < targets.len() {
                 self.cards[i].target = targets[i].clone();
             }
+        }
+        let mut graph_excluded = false;
+        for key in &excluded_now {
+            graph_excluded |= self.graph.model.exclude_for_card(key);
+        }
+        if graph_excluded {
+            self.graph.ask_save();
         }
         self.edits.end_apply();
         let mut inserted_at: Option<usize> = None;
@@ -35312,7 +35243,6 @@ impl App {
                 let clip = ui.clip_rect();
                 {
                     let painter = ui.painter();
-                    // @aa-sdd L40 aetheris-plan-f-425.001.md FINESSE:f-425
                     // The scroll keeps the full height. The paint starts at the first visible row.
                     let (first, last) = if row_h > 0.0 {
                         let top = (clip.min.y - rect.min.y) / row_h;
@@ -47013,7 +46943,6 @@ mod tests {
     /// An empty word sends `high`. The word `xhigh` sends `xhigh`. The word `nope` sends `high`.
     /// The frame still names `execution_target: pool`.
     /// `the_pool_effort_stays_on_the_think_file` writes `pool_effort` on the cell and reads it back onto the card.
-    // @aa-sdd L40 aetheris-plan-f-480.001.md FINESSE:f-480
     #[test]
     fn the_pool_effort_rides_the_canvas_frame() {
         let mut card = TurnCard::fresh(1);
@@ -48231,7 +48160,6 @@ mod tests {
     /// The test opens no socket and calls no model.
     #[test]
     fn the_startup_graph_shows_loading() {
-        // @aa-sdd L40 aetheris-plan-f-394.001.md FINESSE:f-394
         struct Guard;
         impl Drop for Guard {
             /// The method `drop` clears the UI-thread flag.
@@ -54246,7 +54174,7 @@ casserole:
     /// The dialog then stores `grok/grok-4.3` and opens again. The same catalog keeps `grok-4.3` selected.
     /// An empty catalog clears the combo and shows `Grok model list is empty.` The stored id stays `grok-4.3`.
     /// The test returns nothing.
-    /// // @aa-sdd L40 aetheris-plan-f-479.001.md FINESSE:f-479
+    ///
     #[test]
     fn a_graph_grok_catalog_fills_the_model_list() {
         let mut app = super::App::new(crate::door::Door::memory_only(), None);
@@ -55119,7 +55047,6 @@ notes:
     /// The letter a-circumflex is two bytes. A budget that starts on the second byte moves to the next boundary.
     /// A newline within four hundred bytes of that boundary starts the tail on the next line.
     /// A newline farther away leaves the cut on that boundary. The stored body stays whole.
-    /// @aa-sdd L40 aetheris-plan-f-441.001.md FINESSE:f-441
     #[test]
     fn a_think_cut_lands_on_a_character() {
         let head = "HEAD-MARK\n";

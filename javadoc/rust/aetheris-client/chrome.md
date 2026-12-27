@@ -10325,10 +10325,6 @@ A newline within four hundred bytes of that boundary, with a byte still after it
 A newline farther away leaves the cut on that boundary. The function returns that byte index.
 `body` is not written. The stored body stays whole.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aetheris-plan-f-441.001.md FINESSE:f-441 |
-
 ### paint_think_row
 
 <a id="function-paint_think_row"></a>
@@ -10352,10 +10348,6 @@ The fold button shows `think_mark` for the current fold, and a click calls `fold
 Folded chrome paints no text. Open chrome paints a scroll whose height is `think_scroll_height`, cut to `cap`, when that height is at least 1. The field is the dark `THINK_FIELD`. The scroll sticks to the bottom. A longer buffer, from `think_tail_pin`, also jumps to the tail with no animation.
 Each block paints its tag in cyan and, when the body is not empty, the body in the lighter sapphire. A blank monospace row separates blocks. The notebook strip adds one more blank row so the latest line stays above the footer. The VT100 strip does not add that row. The function returns whether Close was clicked.
 A log longer than the strip paints the latest rows. The head stays in the log and is not laid out.
-
-| | |
-| --- | --- |
-| **Specification** | L40 aetheris-plan-f-438.001.md FINESSE:f-438 |
 
 ### button_outer_height
 
@@ -11417,10 +11409,6 @@ The option `held` is the stored Roux integer. The string `memory` is the pane te
 A present integer stays the base. An empty unsent line adds nothing. A non-empty unsent line adds `estimate_tokens` of that line, as an `i32`.
 When nothing is held, an empty unsent line counts `memory` alone. An unsent line that `memory` already ends with is also counted from `memory` alone. The screen estimate then already includes the echoed line. Any other unsent line is concatenated after `memory`, and that joined text is counted.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-177 |
-
 ### keep_pending
 
 <a id="function-keep_pending"></a>
@@ -12231,10 +12219,6 @@ fn application_yaml_budgets() -> TokenBudgets
 The function `application_yaml_budgets` reads the token budgets from the bundled YAML file.
 The path comes from `application_yaml_path`. On the UI thread the last integers stay until the lane reloads.
 A test thread reads the file in this call.
-
-| | |
-| --- | --- |
-| **Specification** | L40 aetheris-plan-f-425.001.md FINESSE:f-425 |
 
 ### budget_state
 
@@ -15166,10 +15150,6 @@ fn session_tokens_of(piece: &ScopePiece) -> Option<(i32, i32, i32)>
 `used`, `chars`, and `blocks` from `session_tokens_result:`.
 None when the body is not that reply.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-163 |
-
 ### parse_message_table
 
 <a id="function-parse_message_table"></a>
@@ -17272,7 +17252,6 @@ fn card_menu(on_reply: bool, in_group: bool) -> &'static [&'static str]
 
 Menu lines. The reply omits Import. Duplicate group shows on a grouped card.
 A card outside a group omits that line. A merge cell and any member keep it.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-140
 
 ### import_refused
 
@@ -17431,7 +17410,6 @@ fn console_menu_gates(
 Open as URL stays dark unless the highlight is a URL. Copy stays dark without a highlight.
 Paste stays dark when the clipboard has no string. Page, line, and clear stay lit.
 Clear on the alternate screen still leaves that grid as it stands.
-// @aa-sdd L40 aa-sdd-source-prose.md FINESSE:f-143
 
 ### console_menu_tip
 

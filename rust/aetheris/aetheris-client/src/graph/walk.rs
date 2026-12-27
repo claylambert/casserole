@@ -14,13 +14,11 @@ const MAP_CHECK: &str = "This is an intent mapping check.";
 
 /// The invitation on a Fast ask, a Deep ask, and a missing-block repair.
 /// The line names the block. It does not name an aim.
-// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
 pub const FAST_INVITE: &str = "The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.";
 
 /// The shape a Fast preamble shows at the open and at the close.
 /// The six lines of the block have no blank line between them.
 /// `<aim>` and `<turn-label>` are placeholders. They are not aims.
-// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
 pub const FAST_SHAPE: &str = concat!(
     "The reply is one block. The first line is intent-pass: 1. act and shift are present. There is no blank line and no prose.",
     "\nintent-pass: 1\nact:\n- <aim> born inferred\nshift: none\ncell:\n- <turn-label> <aim>",
@@ -207,7 +205,6 @@ impl DslSession {
         self.warm = false;
         self.sent.clear();
         self.flying = false;
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         self.rounds.clear();
     }
 
@@ -234,9 +231,7 @@ impl DslSession {
     pub fn compose(&mut self, preamble: &str, ask: &str) -> String {
         self.pending = ask.to_string();
         if self.warm && !ask_carries_mood(ask) {
-            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
             self.held = drop_quiet_mood(&self.held);
-            // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
             self.quiet_rounds();
         }
         let sent = if !self.warm {
@@ -292,12 +287,10 @@ impl DslSession {
             sent.to_string()
         };
         if !ask_carries_mood(&ask) {
-            // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
             prefix = drop_quiet_mood(&prefix);
             kept = drop_quiet_mood(&kept);
         }
         self.held = prefix + &kept + &block;
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         self.rounds.push((kept, reply.to_string()));
         self.warm = true;
         self.flying = false;
@@ -540,7 +533,6 @@ pub struct SeatedLine {
 /// The first line is `grammar` as `system`. Each finished round is a user line and then an assistant line.
 /// The last line is `ask` as `user`. A null grammar in Java is empty. An empty `grammar` is sent as empty.
 /// `rounds` and `ask` stay as they are. The return is those lines.
-// @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
 pub fn seated_lines(grammar: &str, rounds: &[(String, String)], ask: &str) -> Vec<SeatedLine> {
     let mut lines = Vec::with_capacity(1 + rounds.len() * 2 + 1);
     lines.push(SeatedLine {
@@ -603,11 +595,10 @@ pub struct GraphCall {
 /// A stored cap under 1 goes out as 4000. The stream is on when `thinking` is on or the stored stream flag is on.
 /// An unkept Grok seat sends effort `high`, leaves send on, and turns the stream on only when `thinking` is on.
 /// An unkept Grok seat leaves temperature and cap absent. Grok leaves `think` empty and sends no pool boot. Grok is seated.
-/// Ollama leaves the stream off and sends no Grok effort. Thinking off leaves `think` empty. Thinking on sends the stored level, or the word `true` when that level is empty.
+/// Ollama leaves the Grok stream flag off and sends no Grok effort. Thinking off leaves `think` empty. Thinking on sends the stored level, or the word `true` when that level is empty. That word is the think string the shared Ollama service already reads. This client does not post its own chat.
 /// Llama leaves the stream off, the effort empty, and `think` empty. A stored llama temperature is sent. A stored llama cap is sent. Absent fields stay absent.
 /// Any other family uses the Grok rule. The input stays. The return is that tune.
-// @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
-pub fn graph_call(input: &GraphCallIn<'_>) -> GraphCall {
+pub fn graph_call(input: &GraphCallIn<'_>) -> GraphCall { // @aa-sdd PK-1525 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
     match input.family {
         "pool" => GraphCall {
             think_stream: false,
@@ -687,7 +678,6 @@ pub fn graph_call(input: &GraphCallIn<'_>) -> GraphCall {
 /// Pool returns `thought`. Grok, Ollama, Llama, and any other family return an empty string.
 /// A non-empty thought can still pass when the caller passes it in. This function chooses that text.
 /// `thought` stays as it is.
-// @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
 pub fn applied_thought(family: &str, thought: &str) -> String {
     if family == "pool" {
         thought.to_string()
@@ -825,7 +815,6 @@ pub fn mood_open(model: &GraphModel) -> bool {
 /// A model that is neither live nor new returns an empty list. A quiet switch returns an empty list.
 /// Otherwise it keeps each mood aim that the model already holds and that `bare_aim` accepts, in mood-aim order.
 /// An unborn aim stays off this list. `model` stays as it is.
-// @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
 pub fn seated_bare_mood(model: &GraphModel) -> Vec<String> {
     if !model.mood_live() && !model.mood_new() {
         return Vec::new();
@@ -978,7 +967,6 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
     if window.is_empty() {
         return String::new();
     }
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     let span = mood_span(model, all, window, opening);
     let mut body = String::from("intent-ask: 1\n");
     body.push_str("opening: ");
@@ -1088,14 +1076,12 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
         body.push('\n');
         body.push_str(MOOD_CLOSER);
         body.push('\n');
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if model.mood_new() {
             body.push_str("An aim that is not on the graph yet is a new intent node. ");
             body.push_str("Insert each new aim through this ask. ");
             body.push_str("Resolve each new aim against the turns up to this point. ");
             body.push_str("Do not write a mood group in the reply.\n");
         } else if mood_open(model) {
-            // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
             body.push_str("Resolve each mood aim against the turns up to this point. ");
             body.push_str("Do not retire them. Do not drop them. ");
             body.push_str("Do not write a mood group in the reply.\n");
@@ -1117,7 +1103,6 @@ pub fn step_ask(model: &GraphModel, all: &[GraphTurn], window: &[GraphTurn], ope
 /// It builds the situation with [`step_ask`], then the invitation and a newline.
 /// Fast uses [`FAST_INVITE`]. Deep uses [`DEEP_INVITE`]. An empty situation stays empty.
 /// `model`, `all`, and `window` stay as they are. The return is that ask.
-// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
 pub fn step_ask_sent(
     model: &GraphModel,
     all: &[GraphTurn],
@@ -1216,7 +1201,6 @@ pub fn settle(
 /// The reply, or the thought, or one repair, is the return. Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
 /// The model stays as it is. The wire reply is not landed here.
-// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
 pub fn settle_grammar(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -1255,7 +1239,6 @@ pub fn repair(problem: &str, ask: &str) -> String {
 /// A missing block names the invitation on Fast and on Deep.
 /// The original ask follows the rule. The first reply's talk stays out.
 /// `problem` and `ask` stay as they are.
-// @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
 pub fn repair_sent(problem: &str, ask: &str, fast: bool) -> String {
     format!("intent-repair: 1\nfault: {problem}\nrule: {}\n{ask}", rule_for(problem, fast))
 }
@@ -1283,7 +1266,6 @@ pub fn fault(
 /// Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
 /// The model stays as it is.
-// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
 pub fn fault_grammar(
     model: &GraphModel,
     known: &[GraphTurn],
@@ -1295,7 +1277,6 @@ pub fn fault_grammar(
     let Some(mut pass) = read(reply, fast) else {
         return Some("missing block");
     };
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     let held = mood_held(model, &pass);
     let pinned = pinned_drop(model, &pass);
     let name_only = forbidden_aim(&pass) && !legal_write(&pass);
@@ -1319,7 +1300,6 @@ pub fn apply_pass(model: &mut GraphModel, reply: &str, known: &[GraphTurn], wind
 /// Fast reads supports, refines, contains, and pulls against.
 /// Deep also reads sits, heads, founded, parent, and partner.
 /// `reply`, `known`, and `window` stay as they are.
-// @aa-sdd L40 aetheris-plan-f-444.001.md FINESSE:f-444
 pub fn apply_grammar(
     model: &mut GraphModel,
     reply: &str,
@@ -1335,7 +1315,6 @@ pub fn apply_grammar(
 /// `prepare` then edits that block for `model`, `known`, and `opening`. Opening fresh keeps a birth.
 /// `apply_parsed` writes the block using `known` and `window`. The function does not stop for a fault.
 /// `reply`, `known`, and `window` stay as they are.
-// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
 pub fn apply_opened(
     model: &mut GraphModel,
     reply: &str,
@@ -1417,7 +1396,6 @@ fn read(reply: &str, fast: bool) -> Option<Pass> {
             break;
         }
         if let Some(item) = trimmed.strip_prefix("- ") {
-            // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
             take_bullet(&mut pass, &group, item.trim(), fast);
             continue;
         }
@@ -1598,7 +1576,6 @@ fn has_write(pass: &Pass) -> bool {
 /// A relation counts when the source and every target are not forbidden.
 /// A referent counts when both names are not forbidden.
 /// A block of only forbidden names is not a write. `pass` stays as it is.
-// @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
 fn legal_write(pass: &Pass) -> bool {
     pass.acts.iter().any(|(aim, _, _)| !forbidden(aim))
         || pass.shifts.iter().any(|(_, aim, _)| !forbidden(aim))
@@ -1928,7 +1905,6 @@ fn relation(parts: &[String], fast: bool) -> Option<(String, String, Vec<String>
     if !aim_ok(&from) {
         return None;
     }
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     let target = parts[at + width..].join(" ");
     if !aim_ok(&target) {
         return None;
@@ -2047,13 +2023,11 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
         model.referent(&id, aim, &[word.as_str()]);
     }
     for (mention, meat) in &pass.mentions {
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         if let Some(intent) = model.tether(meat).map(str::to_string) {
             model.take_words(&intent, &format!("{meat} {mention}"));
         }
     }
     for (from, relation, targets) in &pass.relations {
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         let ends: Vec<&str> = targets.iter().map(String::as_str).collect();
         model.relate(relation, from, &ends);
     }
@@ -2072,7 +2046,6 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
         model.set_quiet(aim, true);
     }
     for (word, aim) in &pass.word_drops {
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         if !model.has_intent(aim) {
             continue;
         }
@@ -2092,7 +2065,6 @@ fn apply_parsed(model: &mut GraphModel, known: &[GraphTurn], window: &[GraphTurn
             model.carry(aim, &id);
         }
     }
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     if !card.is_empty() {
         for (aim, act, _) in &pass.acts {
             if act == "born" && model.has_intent(aim) && !cites_window(pass, aim, window) {
@@ -3028,7 +3000,6 @@ cell:\n\
     /// `apply_opened` with fast false and opening fresh seats kettle, leaves the five-word aim off the model, and seats supports and sits from kettle.
     /// `aim_limits_of` reads 3 and 4 from a cap of 4, clamps 9 and 20 to 8 and 8, and reads 3 and 4 from text that is not the graph block.
     /// The grammar files stay as they are.
-    // @aa-sdd L40 aetheris-plan-f-446.001.md FINESSE:f-446
     #[test]
     fn a_passing_line_lands_beside_a_bad_line() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -3091,7 +3062,6 @@ cell:\n\
     /// `step_ask` stays the situation. `step_ask_sent` ends with the invitation and a newline, on Fast and on Deep.
     /// A reply with no block repairs once, and the rule line is the invitation.
     /// The model stays as it is. The grammar files stay as they are.
-    // @aa-sdd L40 aetheris-plan-f-477.001.md FINESSE:f-477
     #[test]
     fn a_missing_block_repair_names_the_invitation() {
         let turns = vec![turn("turn-1", "bird", "card-1")];
@@ -3505,7 +3475,9 @@ cell:\n\
 
         let mut ollama = call_in("ollama");
         ollama.thinking = true;
-        assert_eq!(graph_call(&ollama).think, "true");
+        let ollama_call = graph_call(&ollama);
+        assert_eq!(ollama_call.think, "true");
+        assert!(!ollama_call.think_stream);
         ollama.ollama_level = "high";
         assert_eq!(graph_call(&ollama).think, "high");
         ollama.thinking = false;

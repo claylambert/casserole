@@ -159,7 +159,6 @@ impl GraphModel {
     /// A mood aim that is still a bare intent.
     /// Meat, an edge, evidence, a carry, or a referent means the ask has already related it.
     /// A missing intent returns false. Words, edges, or evidence on that intent return false. A held edge whose source or target is `id` returns false. An evidence row or a carry row whose aim is `id` returns false. A referent row whose owning intent is `id` returns false. Any other stored intent returns true. `self` is not changed.
-    // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
     pub fn bare_aim(&self, id: &str) -> bool {
         let Some(node) = self.intent(id) else {
             return false;
@@ -192,7 +191,6 @@ impl GraphModel {
     /// A new mood keeps each aim that was still a bare intent. An unborn aim stays off.
     /// It advances `edited`. It copies `mood_aims` and reads `mood_live`. When `mood_new` is set, each aim that `bare_aim` accepts is kept aside. It then clears intents, acts, word maps, referents, evidence, carries, and loose edges. Notices, the conversation, the mood line, the mood lists, and the mood flags stay. When `mood_new` is set, it adds each kept aim, excludes that aim when the mood is quiet, and returns. Otherwise it adds every copied aim and excludes each one when the mood is quiet.
     pub fn vacant(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
         self.touch();
         let aims = self.mood_aims.clone();
         let live = self.mood_live;
@@ -213,9 +211,7 @@ impl GraphModel {
         self.evidence.clear();
         self.carries.clear();
         self.loose_edges.clear();
-        // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
         self.bindings.clear();
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if self.mood_new {
             for aim in &seated {
                 self.add_intent(aim);
@@ -240,7 +236,6 @@ impl GraphModel {
             return false;
         };
         node.quiet = quiet;
-        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
         if !quiet {
             node.quiet_by_reject = false;
         }
@@ -311,7 +306,6 @@ impl GraphModel {
     /// A target that is not an intent is skipped. A target that is an intent is appended, including when that pair is already stored.
     /// The relation is not checked against [`RELATIONS`]. A return `pulls against` is appended when the caller names it.
     /// The lookup of the kept targets happens before `intent_mut`. `edited` advances when `from` is an intent.
-    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
     pub fn relate(&mut self, relation: &str, from: &str, targets: &[&str]) {
         if relation.is_empty() || !self.has_intent(from) {
             return;
@@ -365,7 +359,6 @@ impl GraphModel {
     /// A missing intent returns. A blank phrase adds nothing. Glue is dropped. A mention binds to the previous meat and is not stored.
     /// Any other token is appended once, in its own spelling, and tethered. A word that already has a referent keeps that referent.
     /// A new token stores `name_uuid` of the intent, a newline, and the word on the meat row. The referent map stays.
-    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
     pub fn take_words(&mut self, intent: &str, phrase: &str) {
         self.read_words(intent, phrase, false);
     }
@@ -375,7 +368,6 @@ impl GraphModel {
     /// Referents, word links, bindings, edges, evidence, and carries stay through that clear.
     /// A blank phrase leaves the meat empty. Any other phrase is read onto the cleared intent.
     /// A word that already had a meat referent keeps that referent. A new token stores `name_uuid` on the meat row.
-    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
     pub fn rewrite_meat(&mut self, intent: &str, phrase: &str) {
         self.read_words(intent, phrase, true);
     }
@@ -401,7 +393,6 @@ impl GraphModel {
     /// The `drop_card_carries` method removes carry rows whose card is `card`.
     /// A card that is not carried returns false and does not advance `edited`.
     /// A card that is carried is removed, `edited` advances, and the method returns true. Intents stay.
-    // @aa-sdd L40 aetheris-plan-f-470.001.md FINESSE:f-470
     pub fn drop_card_carries(&mut self, card: &str) -> bool {
         let before = self.carries.len();
         self.carries.retain(|(_, held)| held != card);
@@ -1253,7 +1244,6 @@ impl GraphModel {
             }
             "reject" => {
                 node.rejected = !node.rejected;
-                // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
                 if node.rejected {
                     node.quiet_by_reject = !node.quiet;
                     node.quiet = true;
@@ -1313,7 +1303,6 @@ impl GraphModel {
             return false;
         };
         node.rejected = on;
-        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
         if on && node.quiet {
             node.quiet_by_reject = true;
         }
@@ -1416,6 +1405,48 @@ impl GraphModel {
         }
         self.intent_mut(name).unwrap().excluded = false;
         self.speak(name, NoticeMark::Included);
+    }
+
+    /// The `exclude_layer` method excludes the first layer of intents that cite a card `name` cites.
+    /// A missing intent returns. An intent that is not excluded returns.
+    /// Each other intent that cites one of those cards is marked excluded. A disabled intent stays. An intent that is already excluded stays.
+    /// The call does not speak. The other cards those intents cite stay. An intent that cites only a further card stays.
+    pub fn exclude_layer(&mut self, name: &str) { // @aa-sdd PK-1526 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        if !self.excluded(name) {
+            return;
+        }
+        let cards = self.referenced_cards(name);
+        let names: Vec<String> = self.intents.iter().map(|node| node.name.clone()).collect();
+        for other in names {
+            if other == name || self.excluded(&other) || self.disabled(&other) {
+                continue;
+            }
+            let cited = self.referenced_cards(&other);
+            if cards.iter().any(|card| cited.iter().any(|held| held == card)) {
+                let _ = self.set_excluded(&other, true);
+            }
+        }
+    }
+
+    /// The `exclude_for_card` method excludes each enabled intent that cites `card`.
+    /// An empty card returns false. A disabled intent stays. An intent that is already excluded stays.
+    /// The call does not speak. An intent that does not cite the card stays.
+    /// It returns true when one intent was marked excluded.
+    pub fn exclude_for_card(&mut self, card: &str) -> bool { // @aa-sdd PK-1526 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
+        if card.is_empty() {
+            return false;
+        }
+        let names: Vec<String> = self.intents.iter().map(|node| node.name.clone()).collect();
+        let mut changed = false;
+        for name in names {
+            if self.excluded(&name) || self.disabled(&name) {
+                continue;
+            }
+            if self.referenced_cards(&name).iter().any(|held| held == card) {
+                changed |= self.set_excluded(&name, true);
+            }
+        }
+        changed
     }
 
     /// The `take_notices` method returns the speaks waiting for the canvas and clears that queue.
@@ -1602,7 +1633,6 @@ impl GraphModel {
                     self.mood_spent.push(old.clone());
                 }
                 if self.has_intent(old) {
-                    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
                     // A pin does not keep a word that left the line.
                     self.forget_intent(old);
                 }
@@ -1613,7 +1643,6 @@ impl GraphModel {
         self.mood_line = line.trim().to_string();
         let was_live = self.mood_live;
         self.mood_live = on && !self.mood_aims.is_empty();
-        // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
         if self.mood_turn && !on {
             self.mood_aims.clear();
             self.mood_live = false;
@@ -1637,7 +1666,6 @@ impl GraphModel {
                     let _ = self.set_disabled(&aim, false);
                 }
             } else if painted && (was_live || self.disabled(&aim) || !self.excluded(&aim)) {
-                // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
                 if !self.disabled(&aim) {
                     let _ = self.set_disabled(&aim, true);
                 }
@@ -1658,7 +1686,6 @@ impl GraphModel {
     /// The `forget_intent` method removes the intent named `name`, including a pin, and the rows that belong to it.
     /// Removes one intent, including a pin, and every edge that names it.
     /// It clears `pinned` on that intent when the intent exists. The lookup advances `edited` even when `name` is missing. The intent is then dropped. Edges on other intents whose target is `name` are dropped. Loose edges whose source or target is `name` are dropped. Evidence and carries whose aim is `name` are dropped. `word_intent` drops rows whose owner is `name`. `word_links` drops rows whose end is `name`. Referent rows whose owner is `name` are dropped, and `word_referent` drops ids that no longer have a row. A `word_intent` row whose word is `name` and whose owner is another intent stays. A word link whose word is `name` and whose end is another intent stays. Mood aims, acts, and notices stay.
-    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
     fn forget_intent(&mut self, name: &str) {
         if let Some(node) = self.intent_mut(name) {
             node.pinned = false;
@@ -2085,7 +2112,6 @@ mod tests {
     /// The same words on a quiet switch stay, and the pin stays.
     /// An empty line leaves no mood intent. A remaining house intent is not mood-only.
     /// A live seat of `warm hearth` pins `warm`, adds `bird`, adds `supports` from `bird` to `warm`, and carries `card-1` on `warm`. A live seat of `quiet` drops `warm` and `hearth`, marks `warm` spent, keeps `quiet` and `bird`, stays above zero intents, is not mood-only, and drops the `supports` edge and the carry. A second model that moves from `warm` to `quiet rain` drops `warm`, keeps both new intents, and is mood-only. A third model that pins `warm` and then seats an empty quiet line drops `warm` and holds no intents. A fourth model that pins `warm` and then quiets the same word keeps `warm`, keeps the pin, disables `warm`, and does not exclude it. The test takes no parameters and returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
     #[test]
     fn a_departed_mood_word_leaves_the_graph() {
         let mut model = GraphModel::new("talk");
@@ -2239,6 +2265,55 @@ mod tests {
         let (cards, marks) = spoke(model.take_notices());
         assert_eq!(cards, vec!["only-hearth"]);
         assert_eq!(marks, vec!["excluded"]);
+    }
+
+    /// The `one_layer_excludes_the_intents_on_those_turns` test excludes the first co-citing intent and stops.
+    /// Shelter cites `card-a`. Hearth cites `card-a` and `card-b`. Nest cites `card-b`. Lane cites `card-a` and is disabled.
+    /// `exclude` of shelter speaks `card-a`. `exclude_layer` excludes hearth and leaves nest and lane. The test takes no parameters and returns nothing.
+    #[test]
+    fn one_layer_excludes_the_intents_on_those_turns() {
+        let mut model = GraphModel::new("conversation-1");
+        model.add_intent("shelter");
+        model.add_intent("hearth");
+        model.add_intent("nest");
+        model.add_intent("lane");
+        model.evidence("shelter", "card-a", "house");
+        model.evidence("hearth", "card-a", "fire");
+        model.evidence("hearth", "card-b", "fire");
+        model.evidence("nest", "card-b", "twig");
+        model.evidence("lane", "card-a", "path");
+        assert!(model.set_disabled("lane", true));
+        model.exclude("shelter");
+        let (cards, _) = spoke(model.take_notices());
+        assert_eq!(cards, vec!["card-a"]);
+        model.exclude_layer("shelter");
+        assert!(model.excluded("shelter"));
+        assert!(model.excluded("hearth"));
+        assert!(!model.excluded("nest"));
+        assert!(!model.excluded("lane"));
+    }
+
+    /// The `a_card_excludes_the_enabled_intents_that_cite_it` test excludes enabled citers of one card.
+    /// Shelter and hearth cite `card-a`. Nest cites `card-b`. Lane cites `card-a` and is disabled.
+    /// `exclude_for_card` returns true, excludes shelter and hearth, and leaves nest and lane. The notice queue stays empty. The test takes no parameters and returns nothing.
+    #[test]
+    fn a_card_excludes_the_enabled_intents_that_cite_it() {
+        let mut model = GraphModel::new("conversation-1");
+        model.add_intent("shelter");
+        model.add_intent("hearth");
+        model.add_intent("nest");
+        model.add_intent("lane");
+        model.evidence("shelter", "card-a", "house");
+        model.evidence("hearth", "card-a", "fire");
+        model.evidence("nest", "card-b", "twig");
+        model.evidence("lane", "card-a", "path");
+        assert!(model.set_disabled("lane", true));
+        assert!(model.exclude_for_card("card-a"));
+        assert!(model.take_notices().is_empty());
+        assert!(model.excluded("shelter"));
+        assert!(model.excluded("hearth"));
+        assert!(!model.excluded("nest"));
+        assert!(!model.excluded("lane"));
     }
 
     /// The `an_intent_exclude_speaks_nothing_the_second_time` test speaks on the first exclude only.

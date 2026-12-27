@@ -1716,10 +1716,6 @@ roux_used: Option<i32>
 
 Roux session count for the focused pane. None until the reply is held.
 
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-163 |
-
 ### roux_chars
 
 <a id="member-roux_chars"></a>
@@ -1759,10 +1755,6 @@ live_line: String
 ```
 
 Characters typed on the focused pane and not yet submitted.
-
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-177 |
 
 ### shell_line
 
@@ -1863,10 +1855,6 @@ ssh_users: Vec<(String, bool)>
 ```
 
 SSH mood armed by canvas user. The shared mood file does not carry this.
-
-| | |
-| --- | --- |
-| **Specification** | L40 aa-sdd-source-prose.md FINESSE:f-176 |
 
 ### ssh_mood_blocked
 
@@ -5711,10 +5699,6 @@ On the UI thread a changed window posts `post_dsl_count` once for that generatio
 An empty window counts as one token. The character count is the UTF-16 length.
 A missing last triple returns `(1, 0, 0)`. Another user's triple stays.
 The method returns that triple.
-
-| | |
-| --- | --- |
-| **Specification** | L40 aetheris-plan-f-425.001.md FINESSE:f-425 |
 
 ### publish_dsl_count
 

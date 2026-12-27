@@ -15,6 +15,7 @@ package org.casserole.llm;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -27,6 +28,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.ollama.api.ThinkOption;
@@ -101,6 +103,37 @@ public class SpringAiOllamaLlmService implements LlmService, LlmProvider {
     }
 
     /**
+     * The {@code open} method builds the same service a graph door can call without a second chat client.
+     * A null base URL, or a blank base URL, uses {@code http://localhost:11434}. A trailing slash is removed.
+     * A context window below {@code 1} is stored as {@code 0}, so {@code num_ctx} stays off the request.
+     * A null configured model is stored as an empty string. The API and the chat model use that base URL.
+     * The chat model carries no tool manager of its own. The stream path and the one-shot path are the methods this class already has.
+     *
+     * @param baseUrl The base URL is the Ollama server. Empty uses the local default.
+     * @param numCtx The context window is {@code num_ctx}. Zero leaves it off the request.
+     * @param configuredModel The text is the model id used when the caller model is empty.
+     * @return The return value is a service on that server.
+     */
+    public static SpringAiOllamaLlmService open(String baseUrl, int numCtx, String configuredModel) {
+        String base = baseUrl == null ? "" : baseUrl.trim();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        if (base.length() == 0) {
+            base = "http://localhost:11434";
+        }
+        int window = numCtx < 1 ? 0 : numCtx;
+        String model = configuredModel == null ? "" : configuredModel;
+        OllamaApi api = OllamaApi.builder().baseUrl(base).build();
+        OllamaChatOptions defaults = new OllamaChatOptions();
+        if (model.trim().length() > 0) {
+            defaults.setModel(model.trim());
+        }
+        OllamaChatModel chat = OllamaChatModel.builder().ollamaApi(api).defaultOptions(defaults).build();
+        return new SpringAiOllamaLlmService(chat, api, window, model);
+    }
+
+    /**
      * The {@code getId} method returns the provider id.
      *
      * @return The return value is {@code ollama}.
@@ -156,12 +189,31 @@ public class SpringAiOllamaLlmService implements LlmService, LlmProvider {
      */
     public ChatResponse complete(Prompt prompt, String model, String think, GrokLlmService.DeltaSink sink)
             throws Exception {
+        return complete(prompt, model, think, sink, null);
+    }
+
+    /**
+     * The {@code complete} method chooses a stream or a one-shot call and keeps a halt slot.
+     * The model text is trimmed. A null model becomes an empty string. {@link #thinkOptionOf} turns the think text into an option.
+     * If the option is null, the sink is null, or {@link #textOnly} is false, the method calls {@link #callOnce}. Otherwise the method calls {@link #streamThink}.
+     * A non-null slot receives the stream halt while the frames are read. Cancel closes that stream. A one-shot call does not publish a future.
+     *
+     * @param prompt The prompt is the assembled request.
+     * @param model The model is the id after {@code ollama/}. An empty model keeps the configured model when the stream must resolve one.
+     * @param think The think text is empty or {@code false} to leave think unset, {@code true} for the enabled flag, or another non-empty text for a level.
+     * @param sink The sink receives kind {@code t} pieces. A null sink keeps the one-shot call.
+     * @param slot The slot receives the stream halt. The value may be null.
+     * @return The return value is the completion.
+     * @throws Exception The method throws this exception when the client returns nothing or the read is stopped.
+     */
+    public ChatResponse complete(Prompt prompt, String model, String think, GrokLlmService.DeltaSink sink,
+            GrokLlmService.HttpSlot slot) throws Exception {
         String modelId = model == null ? "" : model.trim();
         ThinkOption option = thinkOptionOf(think);
         if (option == null || sink == null || !textOnly(prompt)) {
             return callOnce(prompt, modelId, option);
         }
-        return streamThink(prompt, modelId, option, sink);
+        return streamThink(prompt, modelId, option, sink, slot);
     }
 
     /**
@@ -349,17 +401,19 @@ public class SpringAiOllamaLlmService implements LlmService, LlmProvider {
     /**
      * The {@code streamThink} method pulls each frame on this thread.
      * The sink runs inside {@link #acceptStreamChunk} before the next frame is taken. Closing the stream cancels the HTTP call. An empty pull returns empty content and does not throw.
-     * A runtime exception from the pull is passed to {@link #raiseStreamFailure}. The reply is built by {@link #replyOf}, so the generation metadata has no thinking text.
+     * A runtime exception from the pull is passed to {@link #raiseStreamFailure}. A cancelled slot throws {@link GrokLlmService.CallStopped}. The reply is built by {@link #replyOf}, so the generation metadata has no thinking text.
+     * A non-null slot holds a {@link StreamHalt} for this stream. Cancel closes the stream.
      *
      * @param prompt The prompt is a text-only request.
      * @param modelId The model id is the trimmed caller model.
      * @param option The option is the set think option.
      * @param sink The sink receives kind {@code t} pieces.
+     * @param slot The slot receives the stream halt. The value may be null.
      * @return The return value is the completion with empty thinking metadata.
      * @throws Exception The method throws this exception when no model is defined, the read is stopped, or the client fails.
      */
-    private ChatResponse streamThink(Prompt prompt, String modelId, ThinkOption option, GrokLlmService.DeltaSink sink)
-            throws Exception {
+    private ChatResponse streamThink(Prompt prompt, String modelId, ThinkOption option, GrokLlmService.DeltaSink sink,
+            GrokLlmService.HttpSlot slot) throws Exception {
         OllamaChatOptions options = streamOptions(modelId, option);
         OllamaApi.ChatRequest request = OllamaApi.ChatRequest.builder(options.getModel())
                 .stream(true)
@@ -368,13 +422,34 @@ public class SpringAiOllamaLlmService implements LlmService, LlmProvider {
                 .think(option)
                 .build();
         StringBuilder content = new StringBuilder();
-        try (Stream<OllamaApi.ChatResponse> frames = ollamaApi.streamingChat(request).limitRate(1).toStream()) {
+        Stream<OllamaApi.ChatResponse> frames = ollamaApi.streamingChat(request).limitRate(1).toStream();
+        StreamHalt halt = null;
+        if (slot != null) {
+            halt = new StreamHalt(frames);
+            slot.future = halt;
+        }
+        try {
             Iterator<OllamaApi.ChatResponse> it = frames.iterator();
             while (it.hasNext()) {
+                if (halt != null && halt.isCancelled()) {
+                    throw new GrokLlmService.CallStopped();
+                }
                 acceptStreamChunk(it.next(), content, sink);
             }
         } catch (RuntimeException ex) {
+            if (halt != null && halt.isCancelled()) {
+                throw new GrokLlmService.CallStopped();
+            }
             raiseStreamFailure(ex);
+        } finally {
+            try {
+                frames.close();
+            } catch (RuntimeException ignored) {
+                // The halt already closed the stream.
+            }
+            if (halt != null && !halt.isDone()) {
+                halt.complete(null);
+            }
         }
         return replyOf(content.toString());
     }
@@ -447,6 +522,40 @@ public class SpringAiOllamaLlmService implements LlmService, LlmProvider {
             out.add(OllamaApi.Message.builder(role).content(text == null ? "" : text).build());
         }
         return out;
+    }
+
+    /**
+     * The {@code StreamHalt} class is the future a graph halt cancels.
+     * Cancel closes the stream. The frames stay on this future.
+     */
+    private static final class StreamHalt extends CompletableFuture<Void> {
+
+        private final Stream<?> frames;
+
+        /**
+         * The constructor stores the open stream.
+         *
+         * @param frames The frames are the chat stream.
+         */
+        private StreamHalt(Stream<?> frames) {
+            this.frames = frames;
+        }
+
+        /**
+         * The {@code cancel} method closes the stream and cancels the future.
+         *
+         * @param mayInterruptIfRunning The flag is the interrupt request. This method closes the stream either way.
+         * @return The return value is true when the future is cancelled.
+         */
+        @Override
+        public boolean cancel(boolean mayInterruptIfRunning) {
+            try {
+                frames.close();
+            } catch (RuntimeException ignored) {
+                // The read is already finished.
+            }
+            return super.cancel(mayInterruptIfRunning);
+        }
     }
 }
 /*****************************************************************************************

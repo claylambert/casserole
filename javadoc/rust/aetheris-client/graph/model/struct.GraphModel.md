@@ -123,6 +123,8 @@ One conversation. A later update does not replace the instance.
 | fn | [`set_excluded`](#method-set_excluded) | The `set_excluded` method stores `excluded` on `name` and does not speak. |
 | fn | [`exclude`](#method-exclude) | The `exclude` method sets the excluded flag on `name` and speaks for the cards it cites. |
 | fn | [`include`](#method-include) | The `include` method clears the excluded flag on `name` and speaks for the cards it cited. |
+| fn | [`exclude_layer`](#method-exclude_layer) | The `exclude_layer` method excludes the first layer of intents that cite a card `name` cites. |
+| fn | [`exclude_for_card`](#method-exclude_for_card) | The `exclude_for_card` method excludes each enabled intent that cites `card`. |
 | fn | [`take_notices`](#method-take_notices) | The `take_notices` method returns the speaks waiting for the canvas and clears that queue. |
 | fn | [`speak`](#method-speak) | The `speak` method appends a notice for each card `name` cites, except a card another excluded intent holds. |
 | fn | [`held_by_another`](#method-held_by_another) | The `held_by_another` method reports whether another excluded intent cites `card`. |
@@ -1310,6 +1312,32 @@ Clears the flag and speaks `included` for each cited card.
 A card another excluded intent still holds stays off this speak.
 A missing intent returns. An intent that is already clear returns.
 A missing intent, or an intent that is not excluded, returns and leaves the model. Otherwise `intent_mut` clears the flag and `speak` is called with [`NoticeMark::Included`](../notice/enum.NoticeMark.md#member-included).
+
+### exclude_layer
+
+<a id="method-exclude_layer"></a>
+
+```rust
+pub fn exclude_layer(&mut self, name: &str)
+```
+
+The `exclude_layer` method excludes the first layer of intents that cite a card `name` cites.
+A missing intent returns. An intent that is not excluded returns.
+Each other intent that cites one of those cards is marked excluded. A disabled intent stays. An intent that is already excluded stays.
+The call does not speak. The other cards those intents cite stay. An intent that cites only a further card stays.
+
+### exclude_for_card
+
+<a id="method-exclude_for_card"></a>
+
+```rust
+pub fn exclude_for_card(&mut self, card: &str) -> bool
+```
+
+The `exclude_for_card` method excludes each enabled intent that cites `card`.
+An empty card returns false. A disabled intent stays. An intent that is already excluded stays.
+The call does not speak. An intent that does not cite the card stays.
+It returns true when one intent was marked excluded.
 
 ### take_notices
 

@@ -101,6 +101,7 @@ pub struct GraphDesk
 | fn | [`take_model_ask`](#method-take_model_ask) | The model ask, taken once. |
 | fn | [`take_load_ask`](#method-take_load_ask) | The load ask, taken once. |
 | fn | [`take_stop_ask`](#method-take_stop_ask) | The stop ask, taken once. |
+| fn | [`ask_save`](#method-ask_save) | The method `ask_save` asks the window to store the graph. |
 | fn | [`take_save_ask`](#method-take_save_ask) | The save ask, taken once. |
 | fn | [`take_keep_ask`](#method-take_keep_ask) | The keep ask, taken once. |
 | fn | [`filter`](#method-filter) | The inspector filter word. |
@@ -1047,6 +1048,17 @@ The stop ask, taken once.
 It reads the stop ask, clears it, and does not change the model or the seats.
 It has no parameters.
 It returns whether STOP was waiting.
+
+### ask_save
+
+<a id="method-ask_save"></a>
+
+```rust
+pub fn ask_save(&mut self)
+```
+
+The method `ask_save` asks the window to store the graph.
+It sets the save ask. The model stays. The call returns nothing.
 
 ### take_save_ask
 

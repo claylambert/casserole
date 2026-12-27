@@ -777,6 +777,7 @@ public class AmwpFacade {
         return grokLlm.catalogBody();
     }
 
+    // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The {@code llamaModelsAsk} method reports whether the body asks for llama-openapi models.
      * A null body returns false.
@@ -815,6 +816,7 @@ public class AmwpFacade {
          * The runnable sends the llama model result on channel A.
          */
         Thread worker = new Thread(new Runnable() {
+            // @aa-sdd aetheris-plan-f-278.001.md
             @Override
             public void run() {
                 String text = llamaModelsResult();
@@ -1486,7 +1488,7 @@ public class AmwpFacade {
      * A cell status failure replies {@code failed} and throws {@link QuietStop}.
      * A console status failure throws {@link #garnered}.
      * A cell whose token died during the retry throws {@link QuietStop} without a second reply.
-     * An Ollama exception replies {@code engine-down} for a cell and throws {@code engine-down} for a console.
+     * An Ollama exception replies reason {@code engine-down} for a cell. The message is {@link #garnered}. A console Ollama exception throws {@code engine-down}.
      * The shell paints that console token in yellow and names the model selected for the SSH session.
      * The canvas paints that cell token as a yellow notice and names the model selected for the cell.
      * {@link GrokLlmService.CallStopped} is thrown again.
@@ -1660,7 +1662,7 @@ public class AmwpFacade {
             }
             if (cell) {
                 if ("ollama".equals(provider)) {
-                    replyReason(replyTo, cellId, "engine-down", "engine-down");
+                    replyReason(replyTo, cellId, "engine-down", garnered(ex));
                 } else {
                     replyReason(replyTo, cellId, "failed", garnered(ex));
                 }
@@ -2286,6 +2288,7 @@ public class AmwpFacade {
         return options;
     }
 
+    // @aa-sdd aetheris-plan-f-278.001.md
     /**
      * The {@code llamaCallOptions} method builds llama options from the execute frame and the yaml.
      * A present cell temperature is copied.
@@ -2332,6 +2335,7 @@ public class AmwpFacade {
         return llamaOpenApi.getChat().getOptions();
     }
 
+    // @aa-sdd aetheris-plan-f-282.001.md
     /**
      * The {@code llamaSlotAllowance} method returns the llama slot minus the reply reserve.
      * A missing options block uses {@code 4096}.
@@ -2359,6 +2363,9 @@ public class AmwpFacade {
         return allowance;
     }
 
+    // @aa-sdd aetheris-plan-f-282.001.md
+    // @aa-sdd aetheris-plan-f-283.001.md
+    // @aa-sdd aetheris-plan-f-284.001.md
     /**
      * The {@code fitLlamaSlot} method keeps the llama prompt inside the slot.
      * A null list returns unchanged.
@@ -2467,6 +2474,7 @@ public class AmwpFacade {
         }
     }
 
+    // @aa-sdd aetheris-plan-f-283.001.md
     /**
      * The {@code measureLlama} method counts one rendered llama prompt.
      * The count comes from {@link #llamaRendered}.
@@ -2489,6 +2497,7 @@ public class AmwpFacade {
         return count;
     }
 
+    // @aa-sdd aetheris-plan-f-284.001.md
     /**
      * The {@code cutHolds} method reports a cut that did not shrink.
      * A seen count below zero is the first cut.
@@ -2503,6 +2512,7 @@ public class AmwpFacade {
         return seen >= 0 && kept == seen;
     }
 
+    // @aa-sdd aetheris-plan-f-283.001.md
     /**
      * The {@code spreadGap} method adds the gap between a rendered total and the included weights.
      * A null weight array returns.
@@ -2550,6 +2560,7 @@ public class AmwpFacade {
         }
     }
 
+    // @aa-sdd aetheris-plan-f-283.001.md
     /**
      * The {@code chosenSlot} method walks the messages that are still included.
      * A piece {@code omit} marks is left out.

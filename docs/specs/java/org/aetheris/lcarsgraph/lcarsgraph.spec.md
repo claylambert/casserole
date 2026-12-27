@@ -254,3 +254,18 @@ A mood word that leaves the line leaves the graph. A pin does not keep that word
 
 A thumb drag repaints the portal while the thumb moves. The held frame is the portal plate. The drag asks for that plate while the thumb moves. The plate in flight is the latest view. A wheel still does not ask.
 **semantic-key:** PK-1523
+
+## The graph Ollama call uses the server the canvas already uses, and an unhandled failure shows as a red error
+
+The graph Ollama call uses the server the canvas already uses, and an unhandled failure shows as a red error. The seated wire sends the execute frame. The slot rides the server call. A stop stays quiet. Any other failure shows the red notice.
+**semantic-key:** PK-1524
+
+## The Rust graph Ollama call stays on the execute frame
+
+The Rust graph Ollama call stays on the execute frame. The client does not post its own chat.
+**semantic-key:** PK-1525
+
+## The first layer of intents that cite an excluded intent's turns is excluded, and a cell excluded on the canvas excludes the enabled intents that cite it
+
+The first layer of intents that cite an excluded intent's turns is excluded, and a cell excluded on the canvas excludes the enabled intents that cite it. Relate means the intent cites the same card. A relation edge is not walked. One cycle stops at that card set. A disabled intent stays. The layer does not speak.
+**semantic-key:** PK-1526

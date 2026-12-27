@@ -300,7 +300,6 @@ fn seat_worker(rx: std::sync::mpsc::Receiver<DeskJob>, tx: std::sync::mpsc::Send
 /// The page-10 wait for one double-click interval.
 /// `click_ms` is that interval. Eighty is added.
 /// The clock is not read. The sum is returned.
-// @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
 fn place_gap(click_ms: u64) -> u64 {
     click_ms.saturating_add(80)
 }
@@ -559,7 +558,6 @@ impl GraphDesk {
     /// user is the login passed to the slots.
     /// It returns nothing.
     pub fn bind_palette_user(&mut self, user: &str) {
-        // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
         self.slots.bind_user(user);
     }
 
@@ -784,6 +782,12 @@ impl GraphDesk {
         asked
     }
 
+    /// The method `ask_save` asks the window to store the graph.
+    /// It sets the save ask. The model stays. The call returns nothing.
+    pub fn ask_save(&mut self) {
+        self.save_ask = true;
+    }
+
     /// The save ask, taken once.
     /// It reads the save ask, clears it, and does not change the model or the seats.
     /// It has no parameters.
@@ -818,8 +822,6 @@ impl GraphDesk {
     /// window is the cell's model window.
     /// seats are the canvas cards the slot walk measures.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
-    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     pub fn seat_sink(&mut self, window: i32, seats: Vec<crate::graph::sink::Seat>) {
         self.sink_window = window;
         self.sink_seats = seats;
@@ -860,7 +862,6 @@ impl GraphDesk {
     /// It does not change the filter or the picture seats.
     /// It has no parameters.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     fn fill_reichenbach(&mut self) {
         if !self.sink_seated {
             return;
@@ -995,7 +996,6 @@ impl GraphDesk {
     /// It adds one to the generation with wrapping and does not change the model, the seats, or the mood hold.
     /// It has no parameters.
     /// It returns the generation it stored.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
     pub(crate) fn advance_generation(&mut self) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         self.generation
@@ -1010,7 +1010,6 @@ impl GraphDesk {
     /// model is the stored graph.
     /// seats are the stored seat rows.
     /// It returns whether this pour landed.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
     pub(crate) fn land_poured(
         &mut self,
         generation: u64,
@@ -1024,7 +1023,6 @@ impl GraphDesk {
             self.model = model;
             self.absorb_seats(seats);
         }
-        // @aa-sdd L40 aetheris-plan-f-399.001.md FINESSE:f-399
         self.model.ignore_mood();
         self.hold_mood();
         true
@@ -1034,7 +1032,6 @@ impl GraphDesk {
     /// It compares generation with the desk generation and does not change the desk or the model.
     /// generation is the generation to test.
     /// It returns that match.
-    // @aa-sdd L40 aetheris-plan-f-424.001.md FINESSE:f-424
     pub(crate) fn recall_is_current(&self, generation: u64) -> bool {
         generation == self.generation
     }
@@ -1077,11 +1074,9 @@ impl GraphDesk {
     /// It does not change the zoom.
     /// mood_on is whether the footer mood is live.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-400.001.md FINESSE:f-400
     pub(crate) fn begin_quiet_load(&mut self, mood_on: bool) {
         if !mood_on {
             self.model.ignore_mood();
-            // @aa-sdd L40 aetheris-plan-f-402.001.md FINESSE:f-402
             self.model.arm_mood_turn();
             self.hold_mood();
         }
@@ -1189,7 +1184,6 @@ impl GraphDesk {
                 let visible = full_row.intersect(ui.clip_rect());
                 // The strip above can run past the window. The share row stays in the visible clip,
                 // so a closed inspector keeps the 11 px bar on the right edge of the screen.
-                // @aa-sdd L40 aetheris-plan-f-420.001.md FINESSE:f-420
                 let row = if visible.width() >= 1.0 && visible.height() >= 1.0 {
                     visible
                 } else {
@@ -1261,7 +1255,6 @@ impl GraphDesk {
                         // scroll_offset leaves kinetic velocity, which moves the view again next frame.
                         // The drag resized the virtual space last frame. A reset centers the cluster. This frame scrolls to that size.
                         // A saved offset grows the canvas first. The portal then paints across its whole width.
-                        // @aa-sdd L40 aetheris-plan-f-401.001.md FINESSE:f-401
                         let offset = self.cover_view(offset.x, offset.y);
                         if let Some(id) = self.picture_scroll_id {
                             egui::containers::scroll_area::State::default().store(ui.ctx(), id);
@@ -1349,10 +1342,8 @@ impl GraphDesk {
                 }
             },
         );
-        // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
         if self.slots.is_open() {
             let ctx = ui.ctx().clone();
-            // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
             if let Some(index) = self.slots.ui(&ctx, &mut self.model) {
                 self.focus_palette(index);
             }
@@ -1366,11 +1357,6 @@ impl GraphDesk {
     /// It does not change the slot inks.
     /// index is the color bar index.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
-    // @aa-sdd L40 aetheris-plan-f-449.001.md FINESSE:f-449
-    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
-    // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
-    // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
     fn focus_palette(&mut self, index: i32) {
         let names = self.slots.names_for(&self.model, index);
         if names.is_empty() {
@@ -1980,7 +1966,6 @@ impl GraphDesk {
         let zoom = self.picture.zoom;
         if self.focus_id.is_none() {
             self.held_layout = self.layout_kind;
-            // @aa-sdd L40 aetheris-plan-f-426.001.md FINESSE:f-426
             // Pages 1 through 8 hide layered, force, and radial. The closer picture shows them.
             self.held_page = match self.layout_kind {
                 layout::LayoutKind::Layered => 11,
@@ -2000,7 +1985,6 @@ impl GraphDesk {
         self.picture.place_close(&self.model, &self.seats, id);
         self.picture.zoom = zoom;
         if opening {
-            // @aa-sdd L40 aetheris-plan-f-436.001.md FINESSE:f-436
             // The opening seats are the held layout. A second call on the same intent keeps a drag.
             self.show_focus_layout(self.layout_kind);
         } else {
@@ -2018,8 +2002,6 @@ impl GraphDesk {
     /// It has no parameters.
     /// It returns nothing.
     pub(crate) fn zero_showing(&mut self) {
-        // @aa-sdd L40 aetheris-plan-f-310.001.md FINESSE:f-310
-        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         let kept = crate::graph::walk::seated_bare_mood(&self.model);
         let live = self.model.mood_live();
         self.model.vacant();
@@ -2039,7 +2021,6 @@ impl GraphDesk {
         self.walk_seats = Some(Vec::new());
         self.inspector.pending = 0;
         self.release_focus();
-        // @aa-sdd L40 aetheris-plan-f-463.001.md FINESSE:f-463
         // Clear Turns replaces a seated mood line. An unborn aim stays off. An empty line leaves none.
         if !self.model.mood_new() {
             let line = self.model.mood_line().to_string();
@@ -2244,7 +2225,6 @@ impl GraphDesk {
     /// Escape closes the menu.
     /// ui is the egui surface.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-472.001.md FINESSE:f-472
     fn paint_menu(&mut self, ui: &mut egui::Ui) {
         let Some((id, pos)) = self.menu.clone() else {
             self.menu_born = false;
@@ -2262,11 +2242,9 @@ impl GraphDesk {
                     let word = if self.model.excluded(&id) { "Include" } else { "Exclude" };
                     let mut item = ui.button(word);
                     if word == "Include" {
-                        // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
                         item = item.on_hover_text("Include. Seat I on the cards this include releases.");
                     }
                     if word == "Exclude" {
-                        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
                         item = item.on_hover_text("Exclude. Seat E on the cards this intent names.");
                     }
                     if item.clicked() {
@@ -2323,6 +2301,7 @@ impl GraphDesk {
             self.model.include(&id);
         } else {
             self.model.exclude(&id);
+            self.model.exclude_layer(&id);
         }
         self.caution.clear();
         self.save_ask = true;
@@ -2490,7 +2469,6 @@ impl GraphDesk {
             .as_deref()
             .and_then(layout::kind_of)
             .unwrap_or(self.layout_kind);
-        // @aa-sdd L40 aetheris-plan-f-468.001.md FINESSE:f-468
         // The promoted word is an intent still sitting on the meat seat. That ring covers the next word.
         self.picture.drop_cluster();
         self.show_focus_layout(kind);
@@ -2614,7 +2592,6 @@ impl GraphDesk {
         if gap < 96 {
             gap = 96;
         }
-        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
         let open = self.layout_kind.word();
         for word in ["FORCE", "LAYERED", "RADIAL"] {
             let home_at = if word == open {
@@ -2822,12 +2799,10 @@ impl GraphDesk {
     /// It returns nothing.
     fn reset_layout(&mut self) {
         if self.focus_id.is_some() {
-            // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
             self.reset_neighborhood();
             return;
         }
         self.forget_word(self.layout_kind.word());
-        // @aa-sdd L40 aetheris-plan-f-465.001.md FINESSE:f-465
         // The page stays. The open layout is placed again.
         let focus = self.layout_focus(self.layout_kind);
         self.seats = layout::place(self.layout_kind, &self.model, focus.as_deref(), self.inspector.type_points);
@@ -2842,7 +2817,6 @@ impl GraphDesk {
         self.home_scroll = true;
         self.follow_scroll = None;
         self.note.clear();
-        // @aa-sdd L40 aetheris-plan-f-418.001.md FINESSE:f-418
         self.keep_open_mood();
     }
 
@@ -2854,7 +2828,6 @@ impl GraphDesk {
     /// It does not ask for a home scroll and it does not forget the wide seats.
     /// It has no parameters.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
     fn reset_neighborhood(&mut self) {
         let Some(focus) = self.focus_id.clone() else {
             return;
@@ -2917,7 +2890,6 @@ impl GraphDesk {
     /// It does not change the model.
     /// It has no parameters.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-423.001.md FINESSE:f-423
     pub(crate) fn land_walk(&mut self) {
         let ids = painted_ids(&self.model);
         if ids.is_empty() {
@@ -3156,7 +3128,6 @@ impl GraphDesk {
     /// It does not use the reset-layout path.
     /// It has no parameters.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-434.001.md FINESSE:f-434
     fn reseat(&mut self) {
         if self.model.intent_count() == 0 {
             if !self.seats.is_empty() {
@@ -3566,9 +3537,6 @@ impl GraphDesk {
                 self.note.clear();
             }
             "PALETTE" => {
-                // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
-                // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
-                // @aa-sdd L40 aetheris-plan-f-453.001.md FINESSE:f-453
                 self.slots.open(&self.model);
             }
             _ => {}
@@ -4047,7 +4015,6 @@ mod tests {
     /// The page-10 gap is the supplied interval plus 80.
     /// Five hundred becomes 580. Zero becomes 80. Three hundred fifty becomes 430.
     /// It does not read the system interval. It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-473.001.md FINESSE:f-473
     #[test]
     fn place_gap_adds_eighty() {
         assert_eq!(place_gap(500), 580);
@@ -4688,7 +4655,6 @@ mod tests {
     /// It does not open a file.
     /// It has no parameters.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
     #[test]
     fn reset_layout_in_the_neighborhood_keeps_the_zoom() {
         let mut desk = GraphDesk::default();
@@ -5547,7 +5513,6 @@ mod tests {
     /// It does not open a window.
     /// It has no parameters.
     /// It returns nothing.
-    // @aa-sdd L40 aetheris-plan-f-472.001.md FINESSE:f-472
     #[test]
     fn a_click_away_closes_the_act_menu() {
         let ctx = egui::Context::default();

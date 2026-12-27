@@ -212,7 +212,7 @@ final class GraphDoors {
 
     /**
      * The method opens the door and uses an injected ollama wire.
-     * A null wire on an ollama word uses the ollama server.
+     * A null wire on an ollama word throws when the ask runs.
      * A pool word ignores the wire.
      * A llama-openapi word ignores the wire.
      * Any other word ignores the wire and opens the Grok door.
@@ -245,7 +245,7 @@ final class GraphDoors {
      * A null options value leaves the Grok door on its own call options.
      * The word pool still opens the pool door.
      * The family llama-openapi opens the llama door.
-     * The family ollama opens the ollama door.
+     * The family ollama opens the ollama door. A null ollama wire throws when that ask runs.
      *
      * @param engineWord The engine is the card's execution target.
      * @param user The user is the open SSH name.
@@ -255,11 +255,12 @@ final class GraphDoors {
      * @param options The options are the stored model options. The value may be null.
      * @param llamaOptions The options are the stored llama fields. The value may be null.
      * @param ollamaThink The think text is the level, the word true, or empty.
+     * @param ollamaWire The wire sends the ollama completion. The value may be null.
      * @return The door for this walk.
      */
     static GraphDoor openSeated(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, GrokCallOptions options,
-            LlamaCppCallOptions llamaOptions, String ollamaThink) {
+            LlamaCppCallOptions llamaOptions, String ollamaThink, GraphOllamaDoor.Wire ollamaWire) {
         if (poolWord(engineWord)) {
             String level = options == null ? "" : options.reasoningEffort;
             return new GraphPoolDoor(null, true, user, thinking, sink, end, level);
@@ -268,7 +269,7 @@ final class GraphDoors {
             return llama(engineWord, user, thinking, sink, end, null, llamaOptions);
         }
         if (ollamaWord(engineWord)) {
-            return ollama(engineWord, user, thinking, sink, end, null, ollamaThink);
+            return ollama(engineWord, user, thinking, sink, end, ollamaWire, ollamaThink);
         }
         GraphGrokDoor door = thinking
                 ? new GraphGrokDoor(engineWord, sink, end, options)
@@ -291,12 +292,15 @@ final class GraphDoors {
      * @param llamaOptions The options are the stored llama fields. The value may be null.
      * @param ollamaThink The think text is the level, the word true, or empty.
      * @param session The session is that login's DSL window. The value may be null.
+     * @param ollamaWire The wire sends the ollama completion. The value may be null.
      * @return The door for this walk.
      */
     static GraphDoor openSeated(String engineWord, String user, boolean thinking,
             GrokLlmService.DeltaSink sink, Runnable end, GrokCallOptions options,
-            LlamaCppCallOptions llamaOptions, String ollamaThink, DslSession session) {
-        GraphDoor door = openSeated(engineWord, user, thinking, sink, end, options, llamaOptions, ollamaThink);
+            LlamaCppCallOptions llamaOptions, String ollamaThink, DslSession session,
+            GraphOllamaDoor.Wire ollamaWire) {
+        GraphDoor door = openSeated(engineWord, user, thinking, sink, end, options, llamaOptions, ollamaThink,
+                ollamaWire);
         seat(door, session);
         return door;
     }
@@ -397,7 +401,7 @@ final class GraphDoors {
     /**
      * The method opens the ollama door.
      * Thinking off leaves the call unstreamed and omits think.
-     * A null wire uses the ollama server.
+     * A null wire throws when the ask runs.
      *
      * @param engineWord The engine is the card's execution target.
      * @param user The user is the open SSH name.

@@ -190,7 +190,6 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void aPoolAskReturnsTheDoneMessage() throws Exception {
         Fake fake = new Fake();
@@ -222,7 +221,6 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void aDslSessionSendsThePreambleOnce() throws Exception {
         Fake fake = new Fake();
@@ -264,7 +262,6 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because {@link java.nio.file.Files#readString} declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
     @Test
     void thePreambleIsTheSpecFence() throws Exception {
         String body = specFence(
@@ -302,7 +299,6 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because {@link java.nio.file.Files#readString} declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void theDeepPreambleIsTheSpecFence() throws Exception {
         String body = specFence(
@@ -418,7 +414,6 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because {@link Thread#sleep} declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Test
     void aPoolHaltCutsThePrompt() throws Exception {
         final Fake fake = new Fake();
@@ -463,7 +458,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-335.001.md FINESSE:f-335
     @Test
     void aFreshGrokHaltCancelsTheFuture() {
         GraphGrokDoor fresh = new GraphGrokDoor("grok/grok-4.7");
@@ -484,9 +478,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
-    // @aa-sdd L40 aetheris-plan-f-350.001.md FINESSE:f-350
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void aFastDoorUsesTheLightTeaching() {
         GraphGrokDoor door = new GraphGrokDoor("grok/grok-4.7");
@@ -526,7 +517,6 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask declares a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-351.001.md FINESSE:f-351
     @Test
     void aDeepSessionKeepsItsOwnBoot() throws Exception {
         Fake fake = new Fake();
@@ -569,9 +559,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-355.001.md FINESSE:f-355
-    // @aa-sdd L40 aetheris-plan-f-439.001.md FINESSE:f-439
-    // @aa-sdd L40 aetheris-plan-f-440.001.md FINESSE:f-440
     @Test
     void theGrammarReadsAimToAim() {
         String fast = GraphGrokDoor.preamble();
@@ -636,7 +623,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
     @Test
     void aLaterTurnKeepsTheWindowOnce() {
         DslSession session = new DslSession();
@@ -677,7 +663,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-382.001.md FINESSE:f-382
     @Test
     void aLongWalkKeepsOneCopyOfEachWindow() {
         DslSession session = new DslSession();
@@ -729,7 +714,6 @@ class GraphGrokDoorTest {
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask and the file read declare a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     @Test
     void aLlamaSeatAsksTheLlamaServer() throws Exception {
         Path dir = Files.createTempDirectory("f383-llama");
@@ -778,7 +762,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-383.001.md FINESSE:f-383
     @Test
     void aLlamaWordWithoutAModelDoesNotPost() {
         LlamaWire wire = new LlamaWire();
@@ -814,13 +797,12 @@ class GraphGrokDoorTest {
      * {@code grok/grok-4.7} opens a Grok door. {@code pool} opens a pool door. {@code llama-openapi/Falcon3-3B} opens a llama door.
      * {@link GraphGrokDoor#modelOf} on the ollama id returns {@link GraphGrokDoor#FRONTIER}. {@link AetherisStage2#grokId} on that id is empty.
      * The ask returns {@code intent-pass: 1}. The wire ran once with model {@code deepseek-r1:7b} and think {@code high}.
-     * A zero context omits {@code options}. Think {@code true} with context {@code 131072} writes a boolean think and {@code num_ctx}. An empty think omits the think field.
+     * The door does not build a chat body. The service the canvas uses owns that body.
      * The traffic log contains the reply and does not contain {@code Grok HTTP}. The door is halted.
      *
      * @return The method returns nothing.
      * @throws Exception The method declares {@link Exception} because the ask and the file read declare a checked failure.
      */
-    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     @Test
     void aOllamaSeatAsksTheOllamaServer() throws Exception {
         Path dir = Files.createTempDirectory("f384-ollama");
@@ -843,20 +825,6 @@ class GraphGrokDoorTest {
             assertEquals(1, wire.calls);
             assertEquals("deepseek-r1:7b", wire.model);
             assertEquals("high", wire.think);
-            String json = GraphOllamaDoor.requestBody(wire.model, wire.prompt.getInstructions(), wire.think, 0);
-            JsonNode root = new ObjectMapper().readTree(json);
-            assertEquals("deepseek-r1:7b", root.get("model").asText());
-            assertEquals("high", root.get("think").asText());
-            assertFalse(root.has("options"));
-            assertFalse(root.get("stream").asBoolean());
-            String wide = GraphOllamaDoor.requestBody(wire.model, wire.prompt.getInstructions(), "true", 131072);
-            JsonNode wideRoot = new ObjectMapper().readTree(wide);
-            assertTrue(wideRoot.get("think").isBoolean());
-            assertTrue(wideRoot.get("think").asBoolean());
-            assertEquals(131072, wideRoot.get("options").get("num_ctx").asInt());
-            String quiet = GraphOllamaDoor.requestBody(wire.model, wire.prompt.getInstructions(), "", 0);
-            JsonNode quietRoot = new ObjectMapper().readTree(quiet);
-            assertFalse(quietRoot.has("think"));
             String log = Files.readString(dir.resolve("dsl.log"));
             assertTrue(log.contains("intent-pass: 1"));
             assertFalse(log.contains("Grok HTTP"));
@@ -875,7 +843,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-384.001.md FINESSE:f-384
     @Test
     void aOllamaWordWithoutAModelDoesNotPost() {
         OllamaWire wire = new OllamaWire();
@@ -993,7 +960,6 @@ class GraphGrokDoorTest {
      *
      * @return The method returns nothing.
      */
-    // @aa-sdd L40 aetheris-plan-f-414.001.md FINESSE:f-414
     @Test
     void aQuietMoodLeavesTheDslConversation() {
         String reply = "intent-pass: 1\nmood:\n- [harbor]\n" + MoodDesk.OPENER + "\necho rain\n" + MoodDesk.CLOSER

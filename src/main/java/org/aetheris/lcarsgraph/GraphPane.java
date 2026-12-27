@@ -58,15 +58,6 @@ import org.casserole.chat.ReasonSpinner;
  * @author clayl (2026-11-24)
  */
 // @aa-sdd PK-1474 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
-// @aa-sdd L40 aetheris-plan-f-308.001.md FINESSE:f-308
-// @aa-sdd L40 aetheris-plan-f-309.001.md FINESSE:f-309
-// @aa-sdd L40 aetheris-plan-f-311.001.md FINESSE:f-311
-// @aa-sdd L40 aetheris-plan-f-313.001.md FINESSE:f-313
-// @aa-sdd L40 aetheris-plan-f-320.001.md FINESSE:f-320
-// @aa-sdd L40 aetheris-plan-f-321.001.md FINESSE:f-321
-// @aa-sdd L40 aetheris-plan-f-331.001.md FINESSE:f-331
-// @aa-sdd L40 aetheris-plan-f-333.001.md FINESSE:f-333
-// @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
 public final class GraphPane extends JPanel {
 
     public static final String LABEL = "INTENT SHAPE GRAPH";
@@ -168,11 +159,9 @@ public final class GraphPane extends JPanel {
         JPanel markSeat = new JPanel(new BorderLayout());
         markSeat.setOpaque(false);
         markSeat.add(new GraphMark(), BorderLayout.NORTH);
-        // @aa-sdd L40 aetheris-plan-f-379.001.md FINESSE:f-379
         markSeat.add(strip.userSeat(), BorderLayout.SOUTH);
         north.add(strip, BorderLayout.CENTER);
         north.add(markSeat, BorderLayout.EAST);
-        // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
         north.add(cautionLabel, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
         this.share = new ShareRow();
@@ -207,7 +196,6 @@ public final class GraphPane extends JPanel {
                 seatHeldView();
             }
         });
-        // @aa-sdd L40 aetheris-plan-f-388.001.md FINESSE:f-388
         if (!EventQueue.isDispatchThread()) {
             placeActive();
         }
@@ -262,7 +250,6 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask reads the selected cell and fills the allow list.
      */
-    // @aa-sdd L40 aetheris-plan-f-428.001.md FINESSE:f-428
     public void hearSink(Runnable ask) {
         sinkAsk = ask;
     }
@@ -273,7 +260,6 @@ public final class GraphPane extends JPanel {
      *
      * @param pick The pick focuses that connected user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     public void hearUser(Consumer<String> pick) {
         userPick = pick;
     }
@@ -289,7 +275,6 @@ public final class GraphPane extends JPanel {
      * @param names The names are the connected users.
      * @param selected The selected name is the focused user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     public void showUsers(List<String> names, String selected) {
         final List<String> copy = distinctUsers(names);
         final String chosen = selected == null ? "" : selected;
@@ -317,7 +302,6 @@ public final class GraphPane extends JPanel {
      * @param names The names are the connected users.
      * @param selected The selected name is the focused user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     void applyUsers(List<String> names, String selected) {
         strip.showUsers(names, selected);
     }
@@ -328,7 +312,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that pull-down.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     public JComboBox<String> userCombo() {
         return strip.userCombo();
     }
@@ -342,7 +325,6 @@ public final class GraphPane extends JPanel {
      *
      * @param name The name is the connected user.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     void pickUser(String name) {
         if (name == null || name.isEmpty()) {
             return;
@@ -363,7 +345,6 @@ public final class GraphPane extends JPanel {
      * @param names The names are the connected users.
      * @return The return value is that copy.
      */
-    // @aa-sdd L40 aetheris-plan-f-377.001.md FINESSE:f-377
     private static List<String> distinctUsers(List<String> names) {
         List<String> copy = new ArrayList<String>();
         if (names == null) {
@@ -385,7 +366,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     public boolean fast() {
         return fast;
     }
@@ -396,7 +376,6 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask stores the flag for this user.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     public void hearFast(Runnable ask) {
         fastAsk = ask;
     }
@@ -435,7 +414,6 @@ public final class GraphPane extends JPanel {
      *
      * @param on The flag is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     void seatFast(boolean on) {
         fast = on;
         strip.showFast(on);
@@ -450,7 +428,6 @@ public final class GraphPane extends JPanel {
      *
      * @param on The flag is true when the light brief is sent.
      */
-    // @aa-sdd L40 aetheris-plan-f-337.001.md FINESSE:f-337
     public void showFast(boolean on) {
         fast = on;
         strip.showFast(on);
@@ -473,7 +450,6 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask opens the color chooser for this graph.
      */
-    // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
     public void hearPaletteOpen(Runnable ask) {
         paletteOpenAsk = ask;
     }
@@ -507,7 +483,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is those slot indexes.
      */
-    // @aa-sdd L40 aetheris-plan-f-452.001.md FINESSE:f-452
     public List<Integer> wornPaletteSlots() {
         List<Integer> worn = new ArrayList<Integer>();
         int span = paletteSpan();
@@ -548,7 +523,6 @@ public final class GraphPane extends JPanel {
      * @param home The home is the {@code .casserole} directory.
      * @param user The user is the login that owns the overrides.
      */
-    // @aa-sdd L40 aetheris-plan-f-448.001.md FINESSE:f-448
     public void bindPaletteUser(File home, String user) {
         picture.bindPaletteUser(home, user);
     }
@@ -565,7 +539,6 @@ public final class GraphPane extends JPanel {
      *
      * @param index The index is the palette slot.
      */
-    // @aa-sdd L40 aetheris-plan-f-445.001.md FINESSE:f-445
     public void focusPalette(int index) {
         focusPalette(index, null);
     }
@@ -581,7 +554,6 @@ public final class GraphPane extends JPanel {
      * @param index The index is the palette slot.
      * @param palette The palette is the open chooser. The window stays where it is.
      */
-    // @aa-sdd L40 aetheris-plan-f-451.001.md FINESSE:f-451
     public void focusPalette(int index, Window palette) {
         String want = GraphPalette.normalize(paletteInk(index));
         List<String> matched = new ArrayList<String>();
@@ -649,7 +621,6 @@ public final class GraphPane extends JPanel {
      *
      * @param ask The ask stores the share for this user.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     public void hearDivider(Runnable ask) {
         dividerAsk = ask;
     }
@@ -660,7 +631,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is from 0 through 1000.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     public int dividerPerMille() {
         return divider.perMille();
     }
@@ -671,7 +641,6 @@ public final class GraphPane extends JPanel {
      *
      * @param perMille The share is from 0 through 1000.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     public void showDivider(int perMille) {
         divider.recall(perMille);
     }
@@ -680,7 +649,6 @@ public final class GraphPane extends JPanel {
      * The method tells the saver that the operator moved the divider.
      * A null saver leaves the share on the pane.
      */
-    // @aa-sdd L40 aetheris-plan-f-367.001.md FINESSE:f-367
     void noteDivider() {
         if (dividerAsk != null) {
             dividerAsk.run();
@@ -762,7 +730,6 @@ public final class GraphPane extends JPanel {
             return;
         }
         if (band == foot) {
-            // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
             if (band != null && band.isVisible() && band.getHeight() < 1 && getHeight() > 0) {
                 doLayout();
                 repaint();
@@ -778,7 +745,6 @@ public final class GraphPane extends JPanel {
         }
         revalidate();
         repaint();
-        // @aa-sdd L40 aetheris-plan-f-406.001.md FINESSE:f-406
         if (band != null && band.isVisible() && getHeight() > 0) {
             doLayout();
         }
@@ -794,7 +760,6 @@ public final class GraphPane extends JPanel {
      *
      * @param band The supplier builds the thinking pane, or returns null.
      */
-    // @aa-sdd L40 aetheris-plan-f-403.001.md FINESSE:f-403
     public void seatFoot(final Supplier<JComponent> band) { // @aa-sdd PK-1515 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
@@ -865,7 +830,6 @@ public final class GraphPane extends JPanel {
      * @param dx The dx is the horizontal move.
      * @param dy The dy is the vertical move.
      */
-    // @aa-sdd L40 aetheris-plan-f-455.001.md FINESSE:f-455
     void moveSeat(String id, int dx, int dy) {
         if (id == null) {
             return;
@@ -1025,7 +989,6 @@ public final class GraphPane extends JPanel {
      *
      * @param frozen The snapshot the model thread handed over.
      */
-    // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
     void landWalk(GraphModel frozen) {
         GraphModel source = frozen == null ? model : frozen;
         if (source == null || source.intentIds().isEmpty()) {
@@ -1098,7 +1061,6 @@ public final class GraphPane extends JPanel {
      * A loaded picture calls this method.
      * The next walk keeps the seats already held.
      */
-    // @aa-sdd L40 aetheris-plan-f-348.001.md FINESSE:f-348
     void forgetWalk() {
         walkSeats = null;
     }
@@ -1220,7 +1182,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that page.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     public int page() {
         if (focusLayout != null) {
             return pageFor(focusLayout);
@@ -1245,7 +1206,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     public String layoutName() {
         if (focusLayout != null) {
             return focusLayout;
@@ -1259,7 +1219,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     String openLayout() {
         return active;
     }
@@ -1273,7 +1232,6 @@ public final class GraphPane extends JPanel {
      * @param button The button is LAYERED, FORCE, or RADIAL.
      * @return The return value is true when that button is the choice.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     boolean layoutMarked(String button) {
         int shown = page();
         if (button == null || shown < 10 || shown > 13) {
@@ -1324,7 +1282,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is an intent or a meat word.
      */
     public void select(String id) {
-        // @aa-sdd L40 aetheris-plan-f-341.001.md FINESSE:f-341
         pick(id, false);
     }
 
@@ -1338,7 +1295,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is an intent or a meat word.
      * @param more True when the click keeps the nodes already seated.
      */
-    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     public void pick(String id, boolean more) { // @aa-sdd PK-1491 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || id.isEmpty()) {
             if (!more) {
@@ -1375,7 +1331,6 @@ public final class GraphPane extends JPanel {
      *
      * @param id The id is the selected intent.
      */
-    // @aa-sdd L40 aetheris-plan-f-369.001.md FINESSE:f-369
     void liftPin(String id) {
         if (id == null || !model.hasIntent(id) || !picked(id) || !model.pinned(id)) {
             return;
@@ -1393,7 +1348,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is an intent or a meat word.
      * @return The return value is true when the blue stroke belongs on it.
      */
-    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     public boolean picked(String id) {
         return id != null && picks.contains(id);
     }
@@ -1468,7 +1422,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is the intent.
      */
     void centerIntent(String id) {
-        // @aa-sdd L40 aetheris-plan-f-339.001.md FINESSE:f-339
         if (id == null || !model.hasIntent(id)) {
             return;
         }
@@ -1484,7 +1437,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is the intent.
      * @param more True when the click keeps the nodes already seated.
      */
-    // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
     void centerIntent(String id, boolean more) {
         if (id == null || !model.hasIntent(id)) {
             return;
@@ -1509,7 +1461,6 @@ public final class GraphPane extends JPanel {
      *
      * @param id The id is the intent under the double-click.
      */
-    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void focusIntent(String id) { // @aa-sdd PK-1489 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (id == null || !model.hasIntent(id)) {
             return;
@@ -1527,7 +1478,6 @@ public final class GraphPane extends JPanel {
         select(id);
         page = heldPage;
         picture.frameFocus();
-        // @aa-sdd L40 aetheris-plan-f-352.001.md FINESSE:f-352
         strip.sync();
         picture.repaint();
     }
@@ -1538,7 +1488,6 @@ public final class GraphPane extends JPanel {
      * A layout choice on the closer picture leaves with it.
      * The zoom stays where the user set it.
      */
-    // @aa-sdd L40 aetheris-plan-f-359.001.md FINESSE:f-359
     void releaseFocus() {
         if (focusId == null) {
             return;
@@ -1574,7 +1523,6 @@ public final class GraphPane extends JPanel {
      * @param focus The focus is the intent that was open.
      * @return The return value is true when that choice is still current.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     boolean focusLive(int token, String name, String focus) {
         return token == focusWave && name != null && name.equals(focusLayout) && focus != null
                 && focus.equals(focusId);
@@ -1608,7 +1556,6 @@ public final class GraphPane extends JPanel {
             return true;
         }
         if (model.hasIntent(id)) {
-            // @aa-sdd L40 aetheris-plan-f-362.001.md FINESSE:f-362
             return door(id) || model.referentMates(focusId).contains(id);
         }
         if (model.meatWords(focusId).contains(id)) {
@@ -1626,7 +1573,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that copy.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     GraphModel shownCopy() {
         GraphModel copy = new GraphModel(model.conversation());
         if (focusId == null || !model.hasIntent(focusId)) {
@@ -1751,7 +1697,6 @@ public final class GraphPane extends JPanel {
      *
      * @param name The name is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-372.001.md FINESSE:f-372
     private void showFocusLayout(String name) { // @aa-sdd PK-1502 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (focusId == null || name == null) {
             return;
@@ -1791,7 +1736,6 @@ public final class GraphPane extends JPanel {
      * The opening ring clears a drag and places the ring again.
      * The stored seats stay. The zoom stays. The focus stays.
      */
-    // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
     private void resetNeighborhood() {
         if (focusId == null) {
             return;
@@ -2086,7 +2030,6 @@ public final class GraphPane extends JPanel {
      *
      * @param count The count is the number of turns waiting for a walk.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     void pendingUpdates(final int count) {
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
@@ -2118,7 +2061,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is the line, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     String pendingLine() {
         if (!pendingLabel.isVisible()) {
             return null;
@@ -2132,7 +2074,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that row.
      */
-    // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
     JComponent pendingRow() {
         return pendingLabel;
     }
@@ -2183,7 +2124,6 @@ public final class GraphPane extends JPanel {
      *
      * @param line The line is the reason. A null line hides it.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     void caution(final String line) { // @aa-sdd PK-1506 docs/specs/java/org/aetheris/lcarsgraph/lcarsgraph.spec.md
         if (!EventQueue.isDispatchThread()) {
             SwingUtilities.invokeLater(new Runnable() {
@@ -2216,7 +2156,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is the line, or null.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     String cautionLine() {
         if (!cautionLabel.isVisible()) {
             return null;
@@ -2230,7 +2169,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is that ink.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     Color cautionInk() {
         return cautionLabel.getForeground();
     }
@@ -2240,7 +2178,6 @@ public final class GraphPane extends JPanel {
      * A missing intent names that block.
      * A missing palette color names that block.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     void colorSelected() {
         String id = selected;
         String ink = stored("intent");
@@ -2261,8 +2198,8 @@ public final class GraphPane extends JPanel {
      * The method toggles exclude on the selected intent.
      * A missing intent names that block.
      * A stored intent changes its mark.
+     * An exclude also excludes the first layer of intents that cite those turns.
      */
-    // @aa-sdd L40 aetheris-plan-f-376.001.md FINESSE:f-376
     void excludeSelected() {
         String id = selected;
         if (id == null || !model.hasIntent(id)) {
@@ -2273,6 +2210,7 @@ public final class GraphPane extends JPanel {
             model.include(id);
         } else {
             model.exclude(id);
+            model.excludeLayer(id);
         }
         caution(null);
         GraphDesk.written(model);
@@ -2313,7 +2251,6 @@ public final class GraphPane extends JPanel {
      */
     public void typeSize(int size) {
         int seated = size < 8 ? 8 : size;
-        // @aa-sdd L40 aetheris-plan-f-386.001.md FINESSE:f-386
         boolean held = seated == typePoints;
         typePoints = seated;
         strip.seatType(seated);
@@ -2458,7 +2395,6 @@ public final class GraphPane extends JPanel {
      *
      * @param next The next page is layered, force, or radial.
      */
-    // @aa-sdd L40 aetheris-plan-f-373.001.md FINESSE:f-373
     private void showOpenLayout(int next) {
         placeCenters = true;
         showPage(next);
@@ -2530,7 +2466,6 @@ public final class GraphPane extends JPanel {
             }
             strip.sync();
             return;
-        // @aa-sdd L40 aetheris-plan-f-338.001.md FINESSE:f-338
         } else if ("LOAD".equals(name)) {
             if (reloadAsk != null) {
                 reloadAsk.run();
@@ -2542,13 +2477,11 @@ public final class GraphPane extends JPanel {
             strip.sync();
             return;
         } else if ("PALETTE".equals(name)) {
-            // @aa-sdd L40 aetheris-plan-f-442.001.md FINESSE:f-442
             if (paletteOpenAsk != null) {
                 paletteOpenAsk.run();
             }
             strip.sync();
             return;
-        // @aa-sdd L40 aetheris-plan-f-352.001.md FINESSE:f-352
         } else if ("EVERYTHING".equals(name)) {
             if (focusId != null) {
                 releaseFocus();
@@ -2578,7 +2511,6 @@ public final class GraphPane extends JPanel {
             showOpenLayout(13);
             return;
         } else if ("RESET LAYOUT".equals(name)) {
-            // @aa-sdd L40 aetheris-plan-f-478.001.md FINESSE:f-478
             if (focusId != null) {
                 resetNeighborhood();
                 return;
@@ -2594,7 +2526,6 @@ public final class GraphPane extends JPanel {
             inspector.repaint();
             return;
         } else if ("PIN".equals(name)) {
-            // @aa-sdd L40 aetheris-plan-f-361.001.md FINESSE:f-361
             if (!markIntents(true)) {
                 refreshPick();
                 return;
@@ -2764,7 +2695,6 @@ public final class GraphPane extends JPanel {
      *
      * @return The return value is true when one intent became meat.
      */
-    // @aa-sdd L40 aetheris-plan-f-374.001.md FINESSE:f-374
     private boolean demotePicked() {
         boolean any = false;
         boolean release = false;
@@ -2852,7 +2782,6 @@ public final class GraphPane extends JPanel {
             if (!model.promote(word)) {
                 continue;
             }
-            // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
             seatApart(word, home);
             any = true;
         }
@@ -2868,7 +2797,6 @@ public final class GraphPane extends JPanel {
      * @param id The id is the promoted intent.
      * @param home The home is the intent that held the word.
      */
-    // @aa-sdd L40 aetheris-plan-f-363.001.md FINESSE:f-363
     private void seatApart(String id, String home) {
         if (id == null || home == null || home.equals(id)) {
             return;
@@ -3106,7 +3034,6 @@ public final class GraphPane extends JPanel {
         if (covered(active)) {
             return;
         }
-        // @aa-sdd L40 aetheris-plan-f-385.001.md FINESSE:f-385
         if (EventQueue.isDispatchThread() && !knowsSeats(active) && GraphDesk.holdsSeat(this)) {
             GraphDesk.seats(this);
             return;
@@ -3608,7 +3535,6 @@ public final class GraphPane extends JPanel {
             pictureScroll.setOpaque(false);
             pictureScroll.getViewport().setOpaque(true);
             pictureScroll.getViewport().setBackground(new Color(0x0C0C0C));
-            // @aa-sdd L40 aetheris-plan-f-431.001.md FINESSE:f-431
             picture.seatWheel(pictureScroll);
             inspectorScroll = new JScrollPane(inspector);
             inspectorScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -3635,7 +3561,6 @@ public final class GraphPane extends JPanel {
             inspectorColumn.setOpaque(true);
             inspectorColumn.setBackground(new Color(0x2A1B42));
             inspectorColumn.add(inspectorScroll, BorderLayout.CENTER);
-            // @aa-sdd L40 aetheris-plan-f-371.001.md FINESSE:f-371
             inspectorColumn.add(pendingLabel, BorderLayout.SOUTH);
             add(pictureScroll);
             add(divider);

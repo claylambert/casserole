@@ -228,6 +228,65 @@ class GraphNoticeTest {
         assertEquals(List.of("excluded", "included"), second.marks);
     }
 
+    /**
+     * Shelter cites card-a. Hearth cites card-a and card-b. Nest cites card-b.
+     * Excluding shelter speaks card-a. The layer excludes hearth and leaves nest.
+     * A disabled lane that also cites card-a stays included.
+     */
+    @Test
+    void n8OneLayerExcludesTheIntentsOnThoseTurns() {
+        GraphModel model = new GraphModel("conversation-1");
+        model.addIntent("shelter");
+        model.addIntent("hearth");
+        model.addIntent("nest");
+        model.addIntent("lane");
+        model.evidence("shelter", "card-a", "house");
+        model.evidence("hearth", "card-a", "fire");
+        model.evidence("hearth", "card-b", "fire");
+        model.evidence("nest", "card-b", "twig");
+        model.evidence("lane", "card-a", "path");
+        model.seatDisabled("lane", true);
+        Heard heard = new Heard();
+        model.hear(heard);
+
+        model.exclude("shelter");
+        model.excludeLayer("shelter");
+
+        assertEquals(List.of("card-a"), heard.cards);
+        assertTrue(model.excluded("shelter"));
+        assertTrue(model.excluded("hearth"));
+        assertFalse(model.excluded("nest"));
+        assertFalse(model.excluded("lane"));
+    }
+
+    /**
+     * Shelter and hearth cite card-a. Nest cites card-b. Lane cites card-a and is disabled.
+     * The card excludes shelter and hearth. Nest and lane stay included. The call speaks nothing.
+     */
+    @Test
+    void n9ACardExcludesTheEnabledIntentsThatCiteIt() {
+        GraphModel model = new GraphModel("conversation-1");
+        model.addIntent("shelter");
+        model.addIntent("hearth");
+        model.addIntent("nest");
+        model.addIntent("lane");
+        model.evidence("shelter", "card-a", "house");
+        model.evidence("hearth", "card-a", "fire");
+        model.evidence("nest", "card-b", "twig");
+        model.evidence("lane", "card-a", "path");
+        model.seatDisabled("lane", true);
+        Heard heard = new Heard();
+        model.hear(heard);
+
+        assertTrue(model.excludeForCard("card-a"));
+
+        assertTrue(heard.cards.isEmpty());
+        assertTrue(model.excluded("shelter"));
+        assertTrue(model.excluded("hearth"));
+        assertFalse(model.excluded("nest"));
+        assertFalse(model.excluded("lane"));
+    }
+
     private static final class Heard implements GraphModelListener {
         private final List<String> cards = new ArrayList<>();
         private final List<String> marks = new ArrayList<>();

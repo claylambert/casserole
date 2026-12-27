@@ -19,12 +19,11 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 
-// @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md FINESSE:f-22
-// @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md FINESSE:f-25
+// @aa-sdd PK-1072 docs/specs/common/formal-plan.spec.md
+// @aa-sdd PK-1065 docs/specs/common/formal-plan.spec.md
 /**
  * The {@code LlmRouter} class is the map from a provider id to a {@link LlmProvider}.
  * The caller supplies the prompt. The complete methods do not take a cell record. The router does not read stored chat memory. The router does not add a mood line.
- * // @aa-sdd G-05 aetheris-stages-1-3.finalize.md
  *
  * @author clayl (2026-10-20)
  */
@@ -95,7 +94,7 @@ public class LlmRouter {
      * The method sends the prompt to Grok, to Ollama, or to another mapped provider.
      * The id {@code grok} calls {@link GrokLlmService#completeFor}. The id {@code ollama} calls {@link SpringAiOllamaLlmService#complete(Prompt, String, String, GrokLlmService.DeltaSink)}. Any other id uses {@link LlmProvider#complete(Prompt)}. A missing provider throws {@link UnknownProviderException}.
      *
-     * Grok uses {@code options}, the slot, and the sink. Ollama uses the model text after the slash, the think string, and the sink. A null think string is sent as empty. A set think string streams kind {@code t}. A null sink keeps the one-shot call. This method does not take a cell record.
+     * Grok uses {@code options}, the slot, and the sink. Ollama uses the model text after the slash, the think string, the sink, and the slot. A null think string is sent as empty. A set think string streams kind {@code t}. A null sink keeps the one-shot call. The slot is the stream halt a graph stop cancels. This method does not take a cell record.
      *
      * @param target The target is a provider id, or {@code provider/model}.
      * @param prompt The prompt is the caller-built prompt.
@@ -113,7 +112,7 @@ public class LlmRouter {
             return grok.completeFor(modelAfterSlash(target), prompt, options, slot, sink);
         }
         if ("ollama".equals(id)) {
-            return ollama.complete(prompt, modelAfterSlash(target), think == null ? "" : think, sink);
+            return ollama.complete(prompt, modelAfterSlash(target), think == null ? "" : think, sink, slot);
         }
         if ("llama-openapi".equals(id)) {
             return llama.completeFor(modelAfterSlash(target), prompt, new LlamaCppCallOptions(), slot, sink);
@@ -211,7 +210,6 @@ public class LlmRouter {
         return id.toLowerCase();
     }
 
-    // @aa-sdd L40 app-design.md
     /**
      * The {@code UnknownProviderException} class is the failure for a provider id that is not in the map.
      * The message is {@code unknown provider}. The facade turns this failure into {@code TYPE_ERROR} with reason {@code failed}.
