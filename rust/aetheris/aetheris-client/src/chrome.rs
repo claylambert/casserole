@@ -20337,13 +20337,41 @@ fn accept_fault_deck(cards: &mut [TurnCard], focus: usize, cell: &[u8; 16], body
 /// The function `canvas_reply_landed` reports whether a scope piece seals the canvas.
 /// `piece` is that piece. `cards` is the deck.
 /// A reply whose cell matches one card returns true. A canvas reply is the seal.
-/// An end, a fault, and a cell that is not on the deck are not. Those return false.
+/// A member reply stays quiet. The merge reply is the group turn, and that reply lands through `settle_merge`.
+/// An end, a fault, and a cell that is not on the deck return false.
 /// `piece` and `cards` are not written.
 fn canvas_reply_landed(piece: &ScopePiece, cards: &[TurnCard]) -> bool {
     match piece {
-        ScopePiece::Reply { cell, .. } => cards.iter().any(|card| card.cell == *cell),
+        ScopePiece::Reply { cell, .. } => cards.iter().any(|card| {
+            card.cell == *cell && !is_member(card.group, card.column)
+        }),
         _ => false,
     }
+}
+
+/// The function `merge_reply_snapshot` copies each merge reply before a group step.
+/// `cards` is the deck. A merge card is a card whose group is not zero and whose column is zero.
+/// Each pair is that card's cell and its reply. Member cards stay out. `cards` is not written.
+fn merge_reply_snapshot(cards: &[TurnCard]) -> Vec<([u8; 16], String)> {
+    cards
+        .iter()
+        .filter(|card| is_merge(card.group, card.column))
+        .map(|card| (card.cell, card.reply.clone()))
+        .collect()
+}
+
+/// The function `merge_output_landed` reports whether a merge reply just became the group output.
+/// `before` is the snapshot from `merge_reply_snapshot`. `cards` is the deck after `group_after`.
+/// A merge whose reply changed, and whose new reply still has words, returns true.
+/// A member reply does not count. An empty merge reply does not count. `before` and `cards` are not written.
+fn merge_output_landed(before: &[([u8; 16], String)], cards: &[TurnCard]) -> bool {
+    cards.iter().any(|card| {
+        is_merge(card.group, card.column)
+            && !graph_line(&card.reply).is_empty()
+            && before
+                .iter()
+                .any(|(cell, prior)| *cell == card.cell && prior != &card.reply)
+    })
 }
 
 /// A reply or an end on the running last card opens the next turn.
@@ -23693,7 +23721,7 @@ impl App {
     ///
     /// A token reply stores the focused Roux counts. An export file calls `land_transfer_export` when `transfer_pane` is this pane, or is held for `hold_session_export` when `export_pane` is this pane. A replace file calls `land_transfer_replace` when `transfer_roux` is true, and the file is consumed either way. `intake_mood` keeps a pass, drops a quiet piece, remembers a resend, or opens a slide and sets [`MOOD_KEYWORD`].
     ///
-    /// `land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note` before the graph cell can claim that piece. The graph walk does not see that body, and the notebook does not open a card from it. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`. A canvas reply then seals the enabled graph. Enable Graph off does not ask. A vault that is not this login does not ask.
+    /// `land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note` before the graph cell can claim that piece. The graph walk does not see that body, and the notebook does not open a card from it. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`. A canvas reply then seals the enabled graph. A member reply does not. A merge reply that settle_merge just wrote does. Enable Graph off does not ask. A vault that is not this login does not ask.
     ///
     /// A changed notebook log reveals the strip and stores the yaml when the blocks are not empty, and that user's thinking file is written either way. A piece that `console_piece_opens` accepts sets `vt_think_on`. `route_console_thought` runs only for a piece whose offered flag is false. A terminal log that gains text opens the strip and may store the terminal yaml. `ask_shell_once` runs next.
     ///
@@ -23866,6 +23894,7 @@ impl App {
             }
         }
         self.ask_shell_once();
+        let merge_before = merge_reply_snapshot(&self.cards);
         if let Some((cell, frame)) = group_after(
             &mut self.cards,
             &mut self.group_live,
@@ -23888,6 +23917,9 @@ impl App {
                 }
             }
             show = true;
+        }
+        if merge_output_landed(&merge_before, &self.cards) {
+            self.seal_graph();
         }
         self.seat_mood_canvas();
         let (pipe_wake, mood_dropped) = pipe_after_doc(
@@ -28761,7 +28793,9 @@ impl App {
     }
 
     /// The method `graph_turn_list` builds the turns the graph walk can ask.
-    /// An ephemeral card is skipped. Excluded stores empty text. Input stores the prompt. Output stores the reply. Included stores both.
+    /// An ephemeral card is skipped. A member card is skipped. A member belongs to a group and its column is above zero.
+    /// A merge card contributes its reply. A merge belongs to a group and its column is zero. An empty merge reply is skipped. The member prompts stay off that turn.
+    /// Excluded stores empty text. Input stores the prompt. Output stores the reply. Included stores both.
     /// A pair whose `graph_line` is empty is skipped. Each kept row records the words, the user, the reply, the lock, and the cell text.
     /// The allowance is the managed token count, or 0 when facts are absent. `graph_carried` marks the rows inside that window.
     /// Each kept row becomes a turn labeled `turn-` plus its place, starting at 1. A missing carry flag counts as carried.
@@ -28770,6 +28804,27 @@ impl App {
         let mut kept = Vec::new();
         for card in &self.cards {
             if card.ephemeral {
+                continue;
+            }
+            if is_member(card.group, card.column) {
+                continue;
+            }
+            if is_merge(card.group, card.column) {
+                let reply = match card.mark {
+                    Mark::Output | Mark::Included => card.reply.clone(),
+                    Mark::Excluded | Mark::Input => String::new(),
+                };
+                let words = graph_line(&reply);
+                if words.is_empty() {
+                    continue;
+                }
+                kept.push(GraphKept {
+                    words,
+                    user: String::new(),
+                    reply,
+                    locked: card.locked,
+                    card: crate::amwp::cell_text(&card.cell),
+                });
                 continue;
             }
             let (user, reply) = match card.mark {
@@ -54187,6 +54242,55 @@ casserole:
         };
         assert!(!gone.0.has_intent("house"));
         assert!(kept.0.has_intent("barn"));
+    }
+
+    /// A merge group gives the graph one turn, and that turn is the merge reply.
+    /// Two members hold replies. The merge reply is empty. The turn list is empty.
+    /// A member reply does not seal. The merge reply then lands. The turn list is that reply, on the merge card.
+    /// An ordinary card before the group stays. The member cards stay out.
+    /// The test opens no socket and no window.
+    #[test]
+    fn a_merge_reply_is_the_only_graph_turn() {
+        let mut app = super::App::new(crate::door::Door::memory_only(), None);
+        app.cards[0].group = 4;
+        app.cards[0].column = 1;
+        app.cards[0].prompt = "ask grok".to_string();
+        app.cards[0].reply = "grok said porch".to_string();
+        app.cards[0].target = "grok/grok-4.3-latest".to_string();
+        let grok = app.cards[0].cell;
+        app.cards.push(super::TurnCard::fresh(2));
+        app.cards[1].group = 4;
+        app.cards[1].column = 2;
+        app.cards[1].prompt = "ask pool".to_string();
+        app.cards[1].reply = "pool still out".to_string();
+        app.cards[1].target = "pool".to_string();
+        app.cards.push(super::TurnCard::fresh(3));
+        app.cards[2].group = 4;
+        app.cards[2].column = 0;
+        let merge = app.cards[2].cell;
+        let reply = ScopePiece::Reply {
+            cell: grok,
+            body: b"grok said porch".to_vec(),
+        };
+        assert!(!super::canvas_reply_landed(&reply, &app.cards));
+        assert!(app.graph_turn_list().is_empty());
+        let before = super::merge_reply_snapshot(&app.cards);
+        assert!(!super::merge_output_landed(&before, &app.cards));
+        app.cards[2].reply = "JOIN grok\ngrok said porch\n\nJOIN pool\npool done".to_string();
+        assert!(super::merge_output_landed(&before, &app.cards));
+        let turns = app.graph_turn_list();
+        assert_eq!(turns.len(), 1);
+        assert_eq!(turns[0].card, crate::amwp::cell_text(&merge));
+        assert!(turns[0].words.contains("pool done"));
+        assert!(!turns.iter().any(|turn| turn.card == crate::amwp::cell_text(&grok)));
+        app.cards.insert(0, super::TurnCard::fresh(4));
+        app.cards[0].prompt = "earlier".to_string();
+        app.cards[0].reply = "lane".to_string();
+        let turns = app.graph_turn_list();
+        assert_eq!(turns.len(), 2);
+        assert!(turns[0].words.contains("earlier"));
+        assert!(turns[1].words.contains("JOIN grok"));
+        assert!(!turns.iter().any(|turn| turn.words.contains("ask pool")));
     }
 
     /// A painted canvas reply folds into the enabled graph.
