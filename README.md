@@ -849,6 +849,7 @@ Two papers travel with this repository as reference material for the practice be
 | The whole map | [semantic key index](docs/specs/semantic-key-index.md) |
 | The version record | [VERSION.md](VERSION.md) |
 | What's new in 1.1.0 | [Release notes](release-notes/1.1.0.md) |
+| What's new in 1.0.1 | [Release notes](version-release-docs/1.0.1.md) |
 | The Casserole Server | [Casserole Server](casserole-server/README.md) |
 | BitNet and a llama.cpp server | [BitNet and the OpenAI-compatible llama server](bitnet/README.md) |
 | The Java Aetheris Client | [Java Aetheris Client](aetheris/java/README.md) |
