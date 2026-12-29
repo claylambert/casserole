@@ -264,6 +264,8 @@ public final class GraphDslDriver {
                     window = moodThrough(turns, i);
                 } else if ("turn".equals(opening)) {
                     window = openingWindow(turns, turn);
+                } else {
+                    // A fresh opening keeps the single turn.
                 }
                 List<GraphTurn> known = "fresh".equals(opening) ? window : turns;
                 applied += askOne(model, known, window, opening, door, land, fast);

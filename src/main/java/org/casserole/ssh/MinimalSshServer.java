@@ -278,7 +278,9 @@ public class MinimalSshServer { // @aa-sdd PK-1120 docs/specs/common/formal-plan
                             lineBuffer.append(c);
                             write(String.valueOf(c));    // echo
                         }
-                        // other control characters are ignored for now
+                        else {
+                            // other control characters are ignored for now
+                        }
                     }
                 }
 

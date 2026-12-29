@@ -410,6 +410,8 @@ public final class AmwpToon {
                 body.reason = unesc(line.substring("reason:".length()).trim());
             } else if (line.startsWith("message:")) {
                 body.message = unesc(line.substring("message:".length()).trim());
+            } else {
+                // An unmatched error line is ignored.
             }
         }
         return body;
@@ -495,6 +497,8 @@ public final class AmwpToon {
                 } catch (NumberFormatException ex) {
                     facts.headCount = 0;
                 }
+            } else {
+                // An unknown line is ignored.
             }
         }
         return facts;

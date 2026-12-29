@@ -337,6 +337,8 @@ public final class GraphStore {
                 model.seatRejected(row[1], true);
             } else if ("disabled".equals(row[0])) {
                 model.seatDisabled(row[1], true);
+            } else {
+                // An unmatched act is skipped.
             }
         }
     }

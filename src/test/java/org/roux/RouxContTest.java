@@ -539,6 +539,8 @@ class RouxContTest {
                     new RouxId(4L, 5L).write(seg, cont + FrameHeader.OFF_ID_HI);
                 } else if (kind == KIND_PLACE) {
                     FrameHeader.setChunk(seg, cont, 9);
+                } else {
+                    // Any other kind leaves the payload bytes.
                 }
             }
             PageHeader.writeCrc(seg);

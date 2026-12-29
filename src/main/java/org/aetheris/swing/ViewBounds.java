@@ -102,6 +102,8 @@ public final class ViewBounds {
                         } else if (key.equals("height")) {
                             height = value;
                             seen++;
+                        } else {
+                            // An unknown key is ignored.
                         }
                     }
                 }

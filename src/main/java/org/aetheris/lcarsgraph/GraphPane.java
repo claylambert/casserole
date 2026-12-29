@@ -2374,6 +2374,8 @@ public final class GraphPane extends JPanel {
         } else if (next == 13) {
             active = "radial";
             layout = true;
+        } else {
+            // Any other page leaves the layout flag clear.
         }
         if (layout) {
             picture.dropCluster();
@@ -2561,6 +2563,8 @@ public final class GraphPane extends JPanel {
                 return;
             }
             wrote = true;
+        } else {
+            // An unmatched name keeps the filter and the written flag.
         }
         if (wrote) {
             GraphDesk.written(model);

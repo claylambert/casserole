@@ -402,6 +402,8 @@ public final class ToonCodec { // @aa-sdd PK-970 docs/specs/java/org/casserole/s
                     cells.add("");
                     cells.add(text);
                 }
+            } else {
+                // Any other role is left out.
             }
         }
         if (hold) {

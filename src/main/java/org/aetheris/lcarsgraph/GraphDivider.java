@@ -126,6 +126,8 @@ public final class GraphDivider extends JComponent { // @aa-sdd PK-1497 docs/spe
                     pressLower();
                 } else if (pressZone == 3 && dragged) {
                     tell();
+                } else {
+                    // A release that matched no zone leaves the pane untold.
                 }
                 pressZone = 0;
                 dragged = false;

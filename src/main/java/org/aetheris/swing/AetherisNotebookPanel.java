@@ -2923,6 +2923,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     button.setToolTipText(buttonTip(hideFirst));
                 } else if (seen == 1) {
                     button.setToolTipText(buttonTip(hideSecond));
+                } else {
+                    // Any later arrow keeps its tooltip.
                 }
                 seen++;
             }
@@ -5333,6 +5335,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                                 } else if (line.startsWith("blocks: ")) {
                                     blocks = Integer.parseInt(line.substring(8).trim());
                                     sawBlocks = true;
+                                } else {
+                                    // An unmatched tally line leaves the three counts.
                                 }
                             } catch (NumberFormatException ex) {
                                 return;
@@ -5382,6 +5386,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         applyTransferReplace(text);
                     }
                 });
+            } else {
+                // An unmatched reply prefix returns.
             }
             return;
         }
@@ -11421,6 +11427,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                 body.maxCompletionPresent = true;
                 body.maxCompletionTokens = held.llamaMaxTokens;
             }
+        } else {
+            // Any other provider skips the family fields.
         }
         // Empty seat. A blank prompt drops it. A configured prompt fills it. The vestige sentence stays off.
         AmwpToon.Turn hostLine = new AmwpToon.Turn();
@@ -19781,6 +19789,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                 }
             }
             return 0;
+        } else {
+            // A provider that matched no arm keeps the Ollama session label.
         }
         for (int i = 0; i < rows.size(); i++) {
             if (want.equals(rows.get(i).label)) {
@@ -22523,6 +22533,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             body.maxCompletionTokens = entry == null ? 128000 : entry.maxCompletionTokens;
         } else if ("pool".equals(provider)) {
             body.poolBoot = poolBootId;
+        } else {
+            // Any other provider keeps the default body.
         }
         AmwpToon.Turn shape = new AmwpToon.Turn();
         shape.role = "system";
@@ -26197,6 +26209,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         loadLlamaControls();
                         deckLayout.show(deck, "llama");
                         askLlamaModels(CONSOLE_CELL);
+                    } else {
+                        // Any other family name still stores and packs.
                     }
                     sendConsoleSet();
                     dialog.pack();
@@ -26225,6 +26239,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                     if (dialogCell != null) {
                         askLlamaModels(dialogCell.id);
                     }
+                } else {
+                    // Any other family name still packs.
                 }
                 dialog.pack();
             }
@@ -26775,6 +26791,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
         } else if ("llama-openapi".equals(provider)) {
             loadLlamaControls();
             askLlamaModels(dialogCellId);
+        } else {
+            // Any other provider leaves the asks alone.
         }
         dialog.setVisible(true);
     }
@@ -27939,6 +27957,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
             entry.sendReasoningEffort = false;
         } else if ("true".equals(send)) {
             entry.sendReasoningEffort = true;
+        } else {
+            // Any other send word leaves the effort flag.
         }
         entry.stream = "true".equals(shellLine(text, "stream:"));
         entry.burnerCloud = "true".equals(shellLine(text, "burner:"));
@@ -30050,6 +30070,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                         paste = true;
                     } else if (c == '~' && ("201".equals(params) || "?201".equals(params))) {
                         paste = false;
+                    } else {
+                        // Any other final leaves paste as it stands.
                     }
                     return;
                 }
@@ -30984,6 +31006,8 @@ public class AetherisNotebookPanel extends JPanel implements AmwpClientListener,
                             hideCanvas();
                         } else if (pressZone == 2 && inspectorArrow().contains(e.getPoint())) {
                             hideInspector();
+                        } else {
+                            // Any other zone leaves both arrows.
                         }
                         pressZone = 0;
                     }

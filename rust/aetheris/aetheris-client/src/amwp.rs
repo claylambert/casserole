@@ -535,6 +535,8 @@ impl Demux {
                         body: raw[1..].to_vec(),
                     });
                 }
+            } else {
+                // Any other stream type is dropped.
             }
             return;
         }

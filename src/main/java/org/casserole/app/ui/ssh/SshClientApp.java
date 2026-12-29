@@ -4589,6 +4589,8 @@ public class SshClientApp extends JFrame
             splitFocused(true);
         } else if (choice == 1) {
             splitFocused(false);
+        } else {
+            // Any other choice leaves the terminal unsplit.
         }
     }
 
@@ -5096,6 +5098,8 @@ public class SshClientApp extends JFrame
                     approved[0] = true;
                 } else if (JFileChooser.CANCEL_SELECTION.equals(e.getActionCommand())) {
                     approved[0] = false;
+                } else {
+                    // Any other command leaves the accepted flag clear.
                 }
                 dialog.setVisible(false);
             }

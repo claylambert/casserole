@@ -1024,6 +1024,8 @@ public class SshClientProperties {
             word = PRODUCT_TAB_AETHERIS;
         } else if (PRODUCT_TAB_GRAPH.equals(tab)) {
             word = PRODUCT_TAB_GRAPH;
+        } else {
+            // Any other tab word stays ssh.
         }
         setString(UI_PRODUCT_TAB, word);
         save();
@@ -1047,6 +1049,8 @@ public class SshClientProperties {
             word = PRODUCT_TAB_AETHERIS;
         } else if (PRODUCT_TAB_GRAPH.equals(tab)) {
             word = PRODUCT_TAB_GRAPH;
+        } else {
+            // Any other tab word stays ssh.
         }
         synchronized (this) {
             setString(UI_PRODUCT_TAB, word);

@@ -1083,6 +1083,8 @@ impl Vault {
                 let _ = model.set_rejected(&row[1], true);
             } else if row[0] == "disabled" {
                 let _ = model.set_disabled(&row[1], true);
+            } else {
+                // An unmatched act is skipped.
             }
         }
         let seat_rows = self.layout_seats(canvas_id).await?;

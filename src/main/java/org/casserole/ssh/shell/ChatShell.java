@@ -2310,6 +2310,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
                     max = row.substring("max_tokens:".length()).trim();
                 } else if (row.startsWith("burner:")) {
                     burner = row.substring("burner:".length()).trim();
+                } else {
+                    // An unmatched settings line is ignored.
                 }
             }
             if (!"1".equals(version)) {
@@ -2342,6 +2344,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
                 consoleSendEffort = false;
             } else if ("true".equals(sendEffort)) {
                 consoleSendEffort = true;
+            } else {
+                // Any other send word leaves the effort flag.
             }
             if (stream != null) {
                 consoleStream = "true".equals(stream);
@@ -2752,6 +2756,8 @@ public class ChatShell implements Command, Runnable, CommandContext {
             this.consoleSendEffort = false;
         } else if ("true".equals(send)) {
             this.consoleSendEffort = true;
+        } else {
+            // Any other send word leaves the effort flag.
         }
         this.consoleStream = "true".equals(lineValue(body, "stream:"));
         String temp = lineValue(body, "temperature:");

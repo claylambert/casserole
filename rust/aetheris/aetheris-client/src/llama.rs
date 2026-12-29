@@ -248,6 +248,8 @@ pub fn token_count(json: &str) -> i32 {
                 escape = true;
             } else if c == b'"' {
                 in_string = false;
+            } else {
+                // Any other byte in a string stays in the string.
             }
             i += 1;
             continue;
@@ -278,6 +280,8 @@ pub fn token_count(json: &str) -> i32 {
             saw = false;
         } else if !c.is_ascii_whitespace() && depth == 0 {
             saw = true;
+        } else {
+            // A byte that matched no arm leaves the count and the depth.
         }
         i += 1;
     }

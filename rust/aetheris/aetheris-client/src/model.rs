@@ -1345,6 +1345,8 @@ pub fn canvas_tune(
                 tune.max_completion_tokens = Some(max);
             }
         }
+    } else {
+        // A provider that matched no arm keeps the seeded tune.
     }
     tune
 }
@@ -1369,6 +1371,8 @@ pub fn mood_tune(
                 target = format!("grok/{model}");
             }
         }
+    } else {
+        // A provider that matched no arm leaves the target.
     }
     let mut tune = ExecuteTune::ollama(ephemeral);
     tune.target = target.clone();
@@ -1380,6 +1384,8 @@ pub fn mood_tune(
         tune.think.clear();
         tune.temperature = None;
         tune.max_completion_tokens = None;
+    } else {
+        // Any other provider keeps the seeded tune.
     }
     tune
 }
@@ -1816,6 +1822,8 @@ impl ModelSession {
             self.ollama_tags.clear();
         } else if words == LLAMA_LIST_MISS {
             self.llama_tags.clear();
+        } else {
+            // Any other words skip the clear.
         }
         self.list_miss = Some(words);
         self.list_miss_gen = self.list_miss_gen.wrapping_add(1);
@@ -1969,6 +1977,8 @@ impl ModelSession {
             entry.send_reasoning_effort = false;
         } else if send == "true" {
             entry.send_reasoning_effort = true;
+        } else {
+            // Any other send word leaves the effort flag.
         }
         entry.stream = shell_line(text, "stream:") == "true";
         entry.burner_cloud = shell_line(text, "burner:") == "true";

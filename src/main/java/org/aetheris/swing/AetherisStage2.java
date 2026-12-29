@@ -250,6 +250,8 @@ public final class AetherisStage2 {
             }
         } else if ("pool".equals(provider)) {
             word = "pool";
+        } else {
+            // Any other provider leaves the word empty.
         }
         if (word.length() == 0) {
             return shownTarget(cell);
@@ -705,6 +707,8 @@ public final class AetherisStage2 {
                 current.userText = unesc(trimmed.substring("user_clob:".length()).trim());
             } else if (trimmed.startsWith("assistant_clob:")) {
                 current.assistantText = unesc(trimmed.substring("assistant_clob:".length()).trim());
+            } else {
+                // An unmatched field line is ignored.
             }
         }
         return out;

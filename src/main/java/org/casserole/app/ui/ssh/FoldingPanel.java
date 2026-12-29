@@ -866,6 +866,8 @@ final class FoldingPanel extends JPanel { // @aa-sdd PK-1508 docs/specs/java/org
             button.setToolTipText("Show the Aetheris canvas. The mux has to be up.");
         } else if ("Graph".equals(label)) {
             button.setToolTipText("Show the graph.");
+        } else {
+            // Any other label gets no tooltip.
         }
         /**
          * The listener reports the folded button and refreshes both buttons.

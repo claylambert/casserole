@@ -588,6 +588,8 @@ public class LocalPoolSshProbe {
                     ctx = parsePositive(trimmed.substring("num-ctx:".length()).trim(), ctx);
                 } else if (trimmed.startsWith("num-predict:")) {
                     reserve = parsePositive(trimmed.substring("num-predict:".length()).trim(), 0);
+                } else {
+                    // An unmatched llama line leaves the allowance inputs.
                 }
             }
         } catch (Exception ex) {
@@ -818,6 +820,8 @@ public class LocalPoolSshProbe {
                 current = row.substring("- name:".length()).trim();
             } else if (row.startsWith("password:") && name.equals(current)) {
                 return row.substring("password:".length()).trim();
+            } else {
+                // An unmatched row keeps scanning.
             }
         }
         return "";

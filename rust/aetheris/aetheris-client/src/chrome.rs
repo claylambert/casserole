@@ -6914,6 +6914,8 @@ fn seat_facts(body: &[u8]) -> Option<CanvasFacts> {
             if let Ok(value) = rest.trim().parse::<i32>() {
                 head_count = value;
             }
+        } else {
+            // An unknown line is ignored.
         }
     }
     Some(CanvasFacts {
@@ -15042,6 +15044,8 @@ fn session_tokens_of(piece: &ScopePiece) -> Option<(i32, i32, i32)> {
             chars = value.trim().parse().ok();
         } else if let Some(value) = line.strip_prefix("blocks: ") {
             blocks = value.trim().parse().ok();
+        } else {
+            // An unmatched tally line leaves the three counts.
         }
     }
     Some((used?, chars?, blocks?))
@@ -15105,6 +15109,8 @@ fn pair_session(table: &str) -> Result<Vec<(String, String)>, &'static str> {
             } else {
                 cells.push((String::new(), text));
             }
+        } else {
+            // Any other role is left out.
         }
     }
     if let Some(prior) = pending {
@@ -15704,6 +15710,8 @@ fn parse_filed(raw: &str) -> Option<Vec<FiledCell>> {
             cell.prompt = import_unesc(rest.trim());
         } else if let Some(rest) = trimmed.strip_prefix("assistant_clob:") {
             cell.reply = import_unesc(rest.trim());
+        } else {
+            // An unmatched field line is ignored.
         }
     }
     Some(out)
@@ -17397,6 +17405,8 @@ fn parse_miss(raw: &str) -> MissBody {
             reason = unesc_miss(rest.trim());
         } else if let Some(rest) = line.strip_prefix("message:") {
             message = unesc_miss(rest.trim());
+        } else {
+            // An unmatched error line is ignored.
         }
     }
     MissBody {
