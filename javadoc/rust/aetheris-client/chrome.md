@@ -1393,6 +1393,8 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`banner_token`](#function-banner_token) | The function `banner_token` reports whether a fault word stays on the status line. |
 | fn | [`graceful_notice`](#function-graceful_notice) | A named banner on an ordinary card stays on the status line. |
 | fn | [`slide_text`](#function-slide_text) | Empty garnered text becomes `execute failed`. |
+| fn | [`graph_fault_line`](#function-graph_fault_line) | The function `graph_fault_line` is the line a graph fault shows before the prefix. |
+| fn | [`graph_banner`](#function-graph_banner) | The function `graph_banner` names a graph failure on the error notice. |
 | fn | [`fault_card`](#function-fault_card) | The function `fault_card` finds the card a fault should land on. |
 | fn | [`configuration_check`](#function-configuration_check) | The yellow sentence for an `engine-down` token. |
 | fn | [`seat_fault`](#function-seat_fault) | A wire miss. `cell-busy` stays a status word. A named banner on an ordinary |
@@ -1506,6 +1508,8 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`click_inside`](#function-click_inside) | The pointer released a primary click inside the painted part of this card. |
 | fn | [`accept_fault_deck`](#function-accept_fault_deck) | The function `accept_fault_deck` appends a fault body onto one card. |
 | fn | [`canvas_reply_landed`](#function-canvas_reply_landed) | The function `canvas_reply_landed` reports whether a scope piece seals the canvas. |
+| fn | [`merge_reply_snapshot`](#function-merge_reply_snapshot) | The function `merge_reply_snapshot` copies each merge reply before a group step. |
+| fn | [`merge_output_landed`](#function-merge_output_landed) | The function `merge_output_landed` reports whether a merge reply just became the group output. |
 | fn | [`reply_opens_turn`](#function-reply_opens_turn) | A reply or an end on the running last card opens the next turn. |
 | fn | [`land_open_turn`](#function-land_open_turn) | Seat the piece. When it opens the next turn, return that card's index. |
 | fn | [`route_scope`](#function-route_scope) | The function `route_scope` applies one [`ScopePiece`] to the canvas deck. |
@@ -16498,6 +16502,36 @@ fn slide_text(raw: &str) -> String
 
 Empty garnered text becomes `execute failed`.
 
+### graph_fault_line
+
+<a id="function-graph_fault_line"></a>
+
+```rust
+fn graph_fault_line(raw: &str) -> String
+```
+
+The function `graph_fault_line` is the line a graph fault shows before the prefix.
+`raw` is the fault body. A structured body uses the message.
+An empty message uses the reason. An empty reason becomes [`SLIDE_EMPTY`](#constant-slide_empty).
+An unstructured body uses the trimmed text. An empty unstructured body becomes [`SLIDE_EMPTY`](#constant-slide_empty).
+A card fault does not call this function.
+
+### graph_banner
+
+<a id="function-graph_banner"></a>
+
+```rust
+fn graph_banner(raw: &str) -> String
+```
+
+The function `graph_banner` names a graph failure on the error notice.
+`raw` is the failure line. The line is trimmed.
+An empty line becomes [`SLIDE_EMPTY`](#constant-slide_empty).
+A line that already starts with `Graph Error:` stays that line.
+Any other line is `Graph Error:`, one space, and that line.
+A card failure does not call this function.
+The red skin and the yellow skin both show this line.
+
 ### fault_card
 
 <a id="function-fault_card"></a>
@@ -17949,8 +17983,34 @@ fn canvas_reply_landed(piece: &ScopePiece, cards: &[TurnCard]) -> bool
 The function `canvas_reply_landed` reports whether a scope piece seals the canvas.
 `piece` is that piece. `cards` is the deck.
 A reply whose cell matches one card returns true. A canvas reply is the seal.
-An end, a fault, and a cell that is not on the deck are not. Those return false.
+A member reply stays quiet. The merge reply is the group turn, and that reply lands through `settle_merge`.
+An end, a fault, and a cell that is not on the deck return false.
 `piece` and `cards` are not written.
+
+### merge_reply_snapshot
+
+<a id="function-merge_reply_snapshot"></a>
+
+```rust
+fn merge_reply_snapshot(cards: &[TurnCard]) -> Vec<([u8; 16], String)>
+```
+
+The function `merge_reply_snapshot` copies each merge reply before a group step.
+`cards` is the deck. A merge card is a card whose group is not zero and whose column is zero.
+Each pair is that card's cell and its reply. Member cards stay out. `cards` is not written.
+
+### merge_output_landed
+
+<a id="function-merge_output_landed"></a>
+
+```rust
+fn merge_output_landed(before: &[([u8; 16], String)], cards: &[TurnCard]) -> bool
+```
+
+The function `merge_output_landed` reports whether a merge reply just became the group output.
+`before` is the snapshot from `merge_reply_snapshot`. `cards` is the deck after `group_after`.
+A merge whose reply changed, and whose new reply still has words, returns true.
+A member reply does not count. An empty merge reply does not count. `before` and `cards` are not written.
 
 ### reply_opens_turn
 

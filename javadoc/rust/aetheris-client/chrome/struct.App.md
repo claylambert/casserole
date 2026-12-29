@@ -3364,7 +3364,7 @@ The method `drain_link` reads the focused session after the parked panes and ret
 
 A token reply stores the focused Roux counts. An export file calls `land_transfer_export` when `transfer_pane` is this pane, or is held for `hold_session_export` when `export_pane` is this pane. A replace file calls `land_transfer_replace` when `transfer_roux` is true, and the file is consumed either way. `intake_mood` keeps a pass, drops a quiet piece, remembers a resend, or opens a slide and sets [`MOOD_KEYWORD`](../chrome.md#constant-mood_keyword).
 
-`land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note` before the graph cell can claim that piece. The graph walk does not see that body, and the notebook does not open a card from it. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`. A canvas reply then seals the enabled graph. Enable Graph off does not ask. A vault that is not this login does not ask.
+`land_focused_canvas` clears the canvas list when this pane's user is not the user on the glass. A later body that is a model note calls `take_model_note` before the graph cell can claim that piece. The graph walk does not see that body, and the notebook does not open a card from it. A fault calls `seat_fault` and may open `slide`. `land_open_turn` may copy the prior card's Grok entry onto the new cell, keep that card's thought, and move focus onto the new card with `focus_prompt` and `land_newest`. A canvas reply then seals the enabled graph. A member reply does not. A merge reply that settle_merge just wrote does. Enable Graph off does not ask. A vault that is not this login does not ask.
 
 A changed notebook log reveals the strip and stores the yaml when the blocks are not empty, and that user's thinking file is written either way. A piece that `console_piece_opens` accepts sets `vt_think_on`. `route_console_thought` runs only for a piece whose offered flag is false. A terminal log that gains text opens the strip and may store the terminal yaml. `ask_shell_once` runs next.
 
@@ -5468,7 +5468,9 @@ fn graph_turn_list(&self) -> Vec<crate::graph::walk::GraphTurn>
 ```
 
 The method `graph_turn_list` builds the turns the graph walk can ask.
-An ephemeral card is skipped. Excluded stores empty text. Input stores the prompt. Output stores the reply. Included stores both.
+An ephemeral card is skipped. A member card is skipped. A member belongs to a group and its column is above zero.
+A merge card contributes its reply. A merge belongs to a group and its column is zero. An empty merge reply is skipped. The member prompts stay off that turn.
+Excluded stores empty text. Input stores the prompt. Output stores the reply. Included stores both.
 A pair whose `graph_line` is empty is skipped. Each kept row records the words, the user, the reply, the lock, and the cell text.
 The allowance is the managed token count, or 0 when facts are absent. `graph_carried` marks the rows inside that window.
 Each kept row becomes a turn labeled `turn-` plus its place, starting at 1. A missing carry flag counts as carried.
@@ -6103,7 +6105,7 @@ A later model note is not this path. The focused drain takes that note first.
 A thought delta with a body appends to the thought while a walk is in flight, binds the graph log, and, when thinking is on, opens the pane and offers the text.
 A pane that was closed is persisted. A reply fragment appends while a walk is in flight.
 An end takes the reply buffer and calls `land_graph_reply` while a walk is in flight.
-A fault with trimmed text stores that text as the status and finishes the walk.
+A fault with trimmed text stores that text as the status. A stop stays off the notice. Any other fault opens the error notice. The notice line starts with `Graph Error:`. The skin is red. The walk finishes.
 A scope piece for the graph cell stays off the notebook.
 Reply fragments accumulate. The stream end settles that ask, then the next turn.
 The foot shows the turns still sitting after the ask in flight. The last turn hides the row.
