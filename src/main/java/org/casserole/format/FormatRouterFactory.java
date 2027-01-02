@@ -24,9 +24,10 @@ import org.casserole.format.table.TableDetector;
 import org.casserole.format.table.TableRenderer;
 import org.springframework.stereotype.Component;
 
+// @aa-sdd L40 aetheris-stage-2-finessing.001.md
 /**
  * The {@code FormatRouterFactory} type builds a {@link FormatRouter} with the version-one handler set.
- * The order is fixed: JSON, fence, table, list, then markdown.
+ * The order is fixed: JSON, markdown, fence, table, then list.
  * JSON is the object and array text format.
  * A fence is a block wrapped in backtick lines.
  *
@@ -41,7 +42,7 @@ public class FormatRouterFactory {
      * The {@code create} method returns a new router.
      * If {@code smartFormat} is {@code false}, the router has no handlers.
      * That empty router keeps the reply text and only normalizes line endings.
-     * If {@code smartFormat} is {@code true}, the method registers json, fence, table, list, and markdown, in that order.
+     * If {@code smartFormat} is {@code true}, the method registers json, markdown, fence, table, and list, in that order.
      *
      * @param smartFormat {@code false} when the router should stay empty, or {@code true} when the five handlers should be registered.
      * @return The new router.
@@ -52,10 +53,10 @@ public class FormatRouterFactory {
             return router;
         }
         router.register(new FormatHandler("json", new JsonDetector(), new JsonRenderer()));
+        router.register(new FormatHandler("markdown", new MarkdownDetector(), new MarkdownRenderer()));
         router.register(new FormatHandler("fence", new FenceDetector(), new FenceRenderer()));
         router.register(new FormatHandler("table", new TableDetector(), new TableRenderer()));
         router.register(new FormatHandler("list", new ListDetector(), new ListRenderer()));
-        router.register(new FormatHandler("markdown", new MarkdownDetector(), new MarkdownRenderer()));
         return router;
     }
 }

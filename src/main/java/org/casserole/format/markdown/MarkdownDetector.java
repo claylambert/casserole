@@ -15,19 +15,27 @@ package org.casserole.format.markdown;
 import org.casserole.format.FormatDetector;
 import org.commonmark.node.BlockQuote;
 import org.commonmark.node.BulletList;
+import org.commonmark.node.Code;
+import org.commonmark.node.Emphasis;
 import org.commonmark.node.FencedCodeBlock;
 import org.commonmark.node.Heading;
-import org.commonmark.node.ListItem;
+import org.commonmark.node.HtmlBlock;
+import org.commonmark.node.HtmlInline;
+import org.commonmark.node.Image;
+import org.commonmark.node.IndentedCodeBlock;
+import org.commonmark.node.Link;
 import org.commonmark.node.Node;
 import org.commonmark.node.OrderedList;
+import org.commonmark.node.StrongEmphasis;
+import org.commonmark.node.ThematicBreak;
 import org.commonmark.parser.Parser;
 
+// @aa-sdd L40 aetheris-stage-2-finessing.001.md
 /**
- * The {@code MarkdownDetector} type matches CommonMark structure in a whole reply.
+ * The {@code MarkdownDetector} type matches a CommonMark reply that carries structure.
  * CommonMark is the markdown dialect this detector parses.
- * A heading, a fenced code block, or a block quote is structure.
- * A bullet list or an ordered list is structure only when the reply has at least two list items.
- * A single paragraph does not match, even when that paragraph contains emphasis.
+ * A heading, a list, a quote, a fence, a thematic break, an HTML block, emphasis, a code span, a link, or an image is structure.
+ * A reply of only plain paragraphs returns {@code false}.
  *
  * @author clayl (2026-08-25)
  */
@@ -43,16 +51,13 @@ public class MarkdownDetector implements FormatDetector {
     }
 
     /**
-     * The {@code matches} method parses the reply and looks for structure.
+     * The {@code matches} method parses the reply and walks every node.
      * A {@code null} reply or a blank reply returns {@code false}.
-     * A heading, a fenced code block, or a block quote sets the structure flag.
-     * List items are counted across every bullet list and ordered list.
-     * Two or more list items also set the structure flag.
-     * The method returns {@code true} only when structure was seen and either the item count is at least two or {@link #hasHeadingFenceOrQuote} is true.
-     * A list of one item with no heading, fence, or quote returns {@code false}.
+     * One structured node returns {@code true}.
+     * A document of only paragraphs of text and soft breaks returns {@code false}.
      *
      * @param raw The full assistant text.
-     * @return {@code true} when the reply has a heading, a fence, a quote, or at least two list items.
+     * @return {@code true} when the reply has CommonMark structure this renderer paints.
      */
     @Override
     public boolean matches(String raw) {
@@ -60,39 +65,23 @@ public class MarkdownDetector implements FormatDetector {
             return false;
         }
         Node doc = parser.parse(raw);
-        boolean structure = false;
-        int listItems = 0;
-        Node child = doc.getFirstChild();
-        while (child != null) {
-            if (child instanceof Heading) {
-                structure = true;
-            } else if (child instanceof FencedCodeBlock) {
-                structure = true;
-            } else if (child instanceof BlockQuote) {
-                structure = true;
-            } else if (child instanceof BulletList || child instanceof OrderedList) {
-                listItems += countItems(child);
-                if (listItems >= 2) {
-                    structure = true;
-                }
-            }
-            child = child.getNext();
-        }
-        return structure && (listItems >= 2 || hasHeadingFenceOrQuote(doc));
+        return containsStructure(doc);
     }
 
     /**
-     * The {@code hasHeadingFenceOrQuote} method looks at the top-level children of the document.
-     * The method returns {@code true} when one child is a heading, a fenced code block, or a block quote.
-     * Nested nodes are not visited.
+     * The {@code containsStructure} method walks one node and its descendants.
+     * The node itself is tested, then each child.
      *
-     * @param doc The parsed document.
-     * @return {@code true} when a top-level heading, fence, or quote is present.
+     * @param node The node to walk.
+     * @return {@code true} when a structured node is found.
      */
-    private boolean hasHeadingFenceOrQuote(Node doc) {
-        Node child = doc.getFirstChild();
+    private boolean containsStructure(Node node) {
+        if (isStructure(node)) {
+            return true;
+        }
+        Node child = node.getFirstChild();
         while (child != null) {
-            if (child instanceof Heading || child instanceof FencedCodeBlock || child instanceof BlockQuote) {
+            if (containsStructure(child)) {
                 return true;
             }
             child = child.getNext();
@@ -101,22 +90,28 @@ public class MarkdownDetector implements FormatDetector {
     }
 
     /**
-     * The {@code countItems} method counts the direct children that are list items.
-     * A child that is not a list item is not counted.
+     * The {@code isStructure} method reports whether one node is CommonMark structure.
+     * A heading, a fence, an indented code block, a quote, a list, a thematic break, an HTML block, raw HTML, emphasis, strong emphasis, a code span, a link, or an image returns {@code true}.
+     * Any other node returns {@code false}.
      *
-     * @param list The bullet list or ordered list node.
-     * @return The number of direct list-item children.
+     * @param node The node to test.
+     * @return {@code true} when the node is structure.
      */
-    private int countItems(Node list) {
-        int n = 0;
-        Node item = list.getFirstChild();
-        while (item != null) {
-            if (item instanceof ListItem) {
-                n++;
-            }
-            item = item.getNext();
-        }
-        return n;
+    private boolean isStructure(Node node) {
+        return node instanceof Heading
+                || node instanceof FencedCodeBlock
+                || node instanceof IndentedCodeBlock
+                || node instanceof BlockQuote
+                || node instanceof BulletList
+                || node instanceof OrderedList
+                || node instanceof ThematicBreak
+                || node instanceof HtmlBlock
+                || node instanceof HtmlInline
+                || node instanceof Emphasis
+                || node instanceof StrongEmphasis
+                || node instanceof Code
+                || node instanceof Link
+                || node instanceof Image;
     }
 }
 /*****************************************************************************************
