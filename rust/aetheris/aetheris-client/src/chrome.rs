@@ -4462,6 +4462,14 @@ fn canvas_pool_boot_for_frame<'a>(canvas: &'a str, ssh: &'a str) -> &'a str { //
     canvas
 }
 
+/// The function `feed_markdown_reply` paints one raw markdown reply into the grid.
+/// `grid` is the window. `raw` is the assistant text. `columns` is the view width of this turn.
+/// The SSH paint loops keep the server bytes. Those bytes are already painted. This function is the raw reply write.
+#[cfg_attr(not(test), allow(dead_code))]
+fn feed_markdown_reply(grid: &mut aetheris_term::Grid, raw: &str, columns: i32) {
+    crate::markdown::feed_reply(grid, raw, columns);
+}
+
 /// The host sentence for a shell pool turn that finished with no assistant text.
 const EMPTY_SHELL_REPLY: &str = "The engine returned an empty reply.";
 
@@ -36588,7 +36596,7 @@ mod tests {
     use super::{
         accept_end, accept_fault, accept_reply, accept_scope, append_scope, append_turn, ask_run,
         ask_run_doc, mint_canvas_pool_boot, mint_ssh_pool_boot, canvas_pool_boot_for_frame,
-        roll_shell_window, empty_shell_replay,
+        roll_shell_window, empty_shell_replay, feed_markdown_reply,
         reply_opens_turn, land_open_turn,
         begin_run, canvas_body, clamp_logical, clear_canvas, clear_deck, clear_plate, clear_turn,
         concat_join, connect_allowed, control_after_status, control_mark, control_tip,
@@ -47080,6 +47088,15 @@ mod tests {
         assert!(empty_shell_replay(line, &window, true).is_none());
         assert!(empty_shell_replay("", &window, false).is_none());
         assert!(empty_shell_replay(line, "pool down", false).is_none());
+    }
+
+    /// `the_markdown_reply_reaches_the_grid` paints one raw reply into the grid.
+    /// The corner is the orange frame. The SSH paint loops stay on server bytes.
+    #[test]
+    fn the_markdown_reply_reaches_the_grid() {
+        let mut grid = aetheris_term::Grid::new(80, 24);
+        feed_markdown_reply(&mut grid, "# Title", 80);
+        assert!(grid.visible_text(0).contains('\u{250C}'));
     }
 
     /// `the_canvas_pool_boot_is_not_the_ssh_boot` mints two boots.

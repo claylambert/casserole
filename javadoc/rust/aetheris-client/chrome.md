@@ -879,6 +879,7 @@ Collapse All keeps the one-line card on the deck. Expand All keeps the one-line 
 | fn | [`mint_canvas_pool_boot`](#function-mint_canvas_pool_boot) | The function `mint_canvas_pool_boot` builds the canvas pool boot. |
 | fn | [`mint_ssh_pool_boot`](#function-mint_ssh_pool_boot) | The function `mint_ssh_pool_boot` builds the SSH pool boot. |
 | fn | [`canvas_pool_boot_for_frame`](#function-canvas_pool_boot_for_frame) | The function `canvas_pool_boot_for_frame` returns the canvas pool boot. |
+| fn | [`feed_markdown_reply`](#function-feed_markdown_reply) | The function `feed_markdown_reply` paints one raw markdown reply into the grid. |
 | fn | [`roll_shell_window`](#function-roll_shell_window) | The function `roll_shell_window` keeps the recent host bytes for one pane. |
 | fn | [`empty_shell_replay`](#function-empty_shell_replay) | The function `empty_shell_replay` sends the shell line once when the host reports an empty reply. |
 | fn | [`mood_knob`](#function-mood_knob) | The function `mood_knob` returns the color and the side of the round mood button. |
@@ -9340,6 +9341,18 @@ fn canvas_pool_boot_for_frame<'a>(canvas: &'a str, ssh: &'a str) -> &'a str
 
 The function `canvas_pool_boot_for_frame` returns the canvas pool boot.
 `canvas` is the canvas id. `ssh` is the SSH id. A canvas frame sends `canvas`. It does not send `ssh`.
+
+### feed_markdown_reply
+
+<a id="function-feed_markdown_reply"></a>
+
+```rust
+fn feed_markdown_reply(grid: &mut aetheris_term::Grid, raw: &str, columns: i32)
+```
+
+The function `feed_markdown_reply` paints one raw markdown reply into the grid.
+`grid` is the window. `raw` is the assistant text. `columns` is the view width of this turn.
+The SSH paint loops keep the server bytes. Those bytes are already painted. This function is the raw reply write.
 
 ### roll_shell_window
 

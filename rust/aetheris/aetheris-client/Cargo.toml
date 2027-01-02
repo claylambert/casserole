@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 aetheris-term = { version = "1.1.0", path = "../aetheris-term" }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+comrak = { version = "1.5.0", default-features = false }
 crc32c = "0.6.8"
 egui = { version = "0.37.0", features = ["default_fonts", "experimental"] }
 egui-wgpu = { version = "0.37.0", features = ["winit"] }

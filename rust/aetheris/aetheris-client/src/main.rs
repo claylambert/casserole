@@ -31,6 +31,8 @@ mod edit;
 mod heatbar;
 /// The module holds the llama-openapi seats. The paint stays in `chrome`.
 mod llama;
+/// The module paints one CommonMark reply as VT100 for the terminal grid.
+mod markdown;
 /// The module reads and writes the SSH client settings file.
 mod door;
 /// The module stores Model Config for one cell and the same dialog for the console.

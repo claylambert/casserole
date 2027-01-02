@@ -24,6 +24,7 @@ The binary name is `aetheris-client`. The grid lives in the `aetheris-term` crat
 | module | [`edit`](edit.md) | The module keeps an undo stack in memory for one editor. |
 | module | [`heatbar`](heatbar.md) | The module paints the composer token bar. |
 | module | [`llama`](llama.md) | The module holds the llama-openapi seats. The paint stays in `chrome`. |
+| module | [`markdown`](markdown.md) | The module paints one CommonMark reply as VT100 for the terminal grid. |
 | module | [`door`](door.md) | The module reads and writes the SSH client settings file. |
 | module | [`model`](model.md) | The module stores Model Config for one cell and the same dialog for the console. |
 | module | [`mood`](mood.md) | The module builds the mood invitation and chooses which turn carries it. |
